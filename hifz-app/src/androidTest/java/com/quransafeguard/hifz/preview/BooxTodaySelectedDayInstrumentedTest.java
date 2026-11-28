@@ -148,6 +148,16 @@ public final class BooxTodaySelectedDayInstrumentedTest {
                                 CalendarText.dateWithWeekday(activity,monday.plusDays(i),true)));
                             assertTrue(cell.isClickable());
                         }
+                        View scroll=(View)field(activity,"parcoursScroll");
+                        View heading=(View)field(activity,"dashboardTitle");
+                        scroll.post(() -> scroll.scrollTo(0,heading.getTop()));
+                    });
+                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                    scenario.onActivity(activity -> {
+                        View rail=(View)field(activity,"weekStrip");
+                        android.graphics.Rect visible=new android.graphics.Rect();
+                        assertTrue("Calendar rail outside the viewport",rail.getGlobalVisibleRect(visible));
+                        assertEquals(rail.getHeight(),visible.height());
                     });
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("calendar-"+tag+".png");
                 }

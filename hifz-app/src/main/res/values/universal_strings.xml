@@ -210,4 +210,8 @@
   <string name="today_final_forecast">À prévoir selon les acquis</string>
   <string name="today_no_passage">Aucun passage admissible</string>
   <string name="today_per_page">Par page ×3</string>
+  <string name="sabqi_reader_title">Apprentissage · %1$s · %2$s</string>
+  <string name="sabqi_reader_progress">%1$d/%2$d · masque %3$d%% · révélations %4$d</string>
+  <string name="sabqi_reveal_save_error">Impossible d’enregistrer le dévoilement.</string>
+  <string name="sabqi_repeat">Répétition</string>
 </resources>

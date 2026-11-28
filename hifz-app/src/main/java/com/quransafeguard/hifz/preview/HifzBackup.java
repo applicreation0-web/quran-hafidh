@@ -239,6 +239,8 @@ final class HifzBackup {
                 "s", String.class, "");
             if (!sabqi.isEmpty()) {
                 JSONObject lesson = new JSONObject(sabqi);
+                if (lesson.has("revealPending") && !(lesson.get("revealPending") instanceof Boolean))
+                    throw new IllegalArgumentException("Invalid persisted Sabqi reveal");
                 if (lesson.getInt("version") == SabqiFortyFiveRecoveryPolicy.CONFIGURED_VERSION)
                     validateConfiguredSabqi(values, lesson, span, cursor, geometry);
             }

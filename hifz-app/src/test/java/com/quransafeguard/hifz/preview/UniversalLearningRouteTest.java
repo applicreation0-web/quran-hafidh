@@ -165,7 +165,14 @@ public final class UniversalLearningRouteTest {
         assertTrue(prefs.setConfiguredSabqiReps(30));
         assertEquals(10,prefs.sabqiLessonTargetReps());
         assertEquals(100,prefs.sabqiLessonMaskForNextRep(9));
-        for (int rep = 0; rep < 10; rep++) assertTrue(prefs.recordSabqiRepetition(token,rep,rep == 9));
+        assertFalse(prefs.markSabqiReveal(token,0));
+        for (int rep = 0; rep < 9; rep++) assertTrue(prefs.recordSabqiRepetition(token,rep,false));
+        assertFalse(prefs.markSabqiReveal("stale",9));
+        assertTrue(prefs.markSabqiReveal(token,9));
+        assertTrue(prefs.markSabqiReveal(token,9));
+        HifzPrefs afterRecreation = new HifzPrefs(raw,geometry);
+        assertTrue(afterRecreation.recordSabqiRepetition(token,9,false));
+        assertEquals(1,prefs.sabqiAssisted());
         assertEquals(20,prefs.sabqiLessonTargetReps());
         assertFalse(prefs.sabqiLessonReadyForCredit());
         assertTrue(prefs.progressionSnapshotV6().learned.isEmpty());

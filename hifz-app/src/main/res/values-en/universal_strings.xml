@@ -210,4 +210,8 @@
   <string name="today_final_forecast">Depends on memorized passages</string>
   <string name="today_no_passage">No eligible passage</string>
   <string name="today_per_page">Per page ×3</string>
+  <string name="sabqi_reader_title">Learning · %1$s · %2$s</string>
+  <string name="sabqi_reader_progress">%1$d/%2$d · %3$d%% hidden · reveals %4$d</string>
+  <string name="sabqi_reveal_save_error">Unable to save the reveal.</string>
+  <string name="sabqi_repeat">Repeat</string>
 </resources>

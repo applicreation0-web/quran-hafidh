@@ -1886,6 +1886,23 @@ public final class HifzPrefs {
         catch(Exception invalid){return "";}
     }
 
+    boolean markSabqiReveal(String expectedToken, int expectedRep) {
+        synchronized (V6_STATE_LOCK) {
+            if (!universalProfile() || expectedToken == null || expectedToken.isEmpty()) return false;
+            try {
+                JSONObject lesson = new JSONObject(p.getString(SABQI_LESSON_SNAPSHOT,""));
+                if (!expectedToken.equals(lesson.getString("sessionId")) || expectedRep != sabqiRep()
+                        || expectedRep != lesson.getInt("reps") || expectedRep >= sabqiLessonTargetReps()
+                        || sabqiLessonMaskForNextRep(expectedRep) <= 0) return false;
+                if (lesson.optBoolean("revealPending")) return true;
+                lesson.put("revealPending",true);
+                return p.edit().putString(SABQI_LESSON_SNAPSHOT,lesson.toString()).commit();
+            } catch (JSONException | RuntimeException invalid) {
+                return false;
+            }
+        }
+    }
+
     boolean recordSabqiRepetition(String expectedToken,int expectedRep,boolean revealed) {
         synchronized(V6_STATE_LOCK) {
             try {
@@ -1897,14 +1914,15 @@ public final class HifzPrefs {
                     || !expectedToken.equals(root.getString("sessionId"))
                     || root.getInt("reps")!=expectedRep || sabqiRep()!=expectedRep
                     || expectedRep<0 || expectedRep>=target)return false;
-                int next=expectedRep+1,assisted=root.getInt("assisted")+(revealed?1:0);
-                root.put("reps",next).put("assisted",assisted);
+                boolean assistedThisRep = revealed || root.optBoolean("revealPending");
+                int next=expectedRep+1,assisted=root.getInt("assisted")+(assistedThisRep?1:0);
+                root.put("reps",next).put("assisted",assisted).remove("revealPending");
                 if(version!=1) {
                     int passReveals=root.getInt("passReveals");
                     if(passReveals<0)return false;
                     boolean finalMask = version == 2 ? SabqiFortyFiveRecoveryPolicy.maskedFinalRep(expectedRep)
                         : SabqiFortyFiveRecoveryPolicy.configuredMaskForNextRep(root.getInt("base"), expectedRep) == 100;
-                    if(revealed && finalMask) passReveals++;
+                    if(assistedThisRep && finalMask) passReveals++;
                     if(next==target && passReveals>0){
                         // Failure cannot earn the learned-lines receipt.
                         target=nextSabqiRecoveryTarget(root,target);
@@ -1931,7 +1949,7 @@ public final class HifzPrefs {
                 int version=frozen.getInt("version");
                 if(!supportedSabqiLessonVersion(version))return false;
                 frozen.put("reps",0).put("assisted",0)
-                    .put("sessionId",UUID.randomUUID().toString());
+                    .put("sessionId",UUID.randomUUID().toString()).remove("revealPending");
                 if(version!=1)frozen.put("target",version == 2 ? SabqiFortyFiveRecoveryPolicy.BASE : frozen.getInt("base"))
                     .put("passReveals",0);
                 return p.edit().putString(SABQI_LESSON_SNAPSHOT,frozen.toString())

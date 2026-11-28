@@ -10,10 +10,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.core.app.ApplicationProvider;
 import com.quransafeguard.hifz.core.VerseRef;
 import com.quransafeguard.hifz.core.VerseRange;
 import java.io.File;
+import java.time.LocalDate;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -157,6 +159,70 @@ public final class FragilityReaderVisualInstrumentedTest {
             HifzClock.resetClockForTests();
             assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
             HifzBackup.restore(context,original);
+        }
+    }
+
+    @Test public void sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        new HifzPrefs(context);
+        JSONObject original = HifzBackup.export(context);
+        int originalLanguage = HaafidhActivity.languageIndex(context);
+        SharedPreferences raw = context.getSharedPreferences("quran_hifz_preview_v1",0);
+        LocalDate monday = LocalDate.of(2026,12,7);
+        try {
+            HifzClock.setClockForTests(java.time.Clock.fixed(
+                monday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(),java.time.ZoneOffset.UTC));
+            assertTrue(raw.edit().clear().commit());
+            assertTrue(HaafidhActivity.setLanguage(context,0));
+            HifzPrefs prefs = new HifzPrefs(context,true);
+            GeometryRepository geo = GeometryRepository.get(context);
+            assertTrue(prefs.configureNewProfile(UniversalLearningRoute.parse("2:84-2:88"),
+                Collections.emptyList(),Collections.emptyList(),false,false,3,geo));
+            assertTrue(prefs.setConfiguredSabqiReps(10));
+            prefs.setSabqiLineCursor(prefs.universalLearningRoute(geo).at(0).first);
+            assertEquals(monday,prefs.openSabqiLesson(geo,monday));
+            String token=prefs.sabqiLessonToken();
+            for (int rep=0; rep<9; rep++) assertTrue(prefs.recordSabqiRepetition(token,rep,false));
+            Intent intent=new Intent(context,HifzSessionActivity.class)
+                .putExtra(HifzSessionActivity.EXTRA_MODE,HifzSessionActivity.SABQI)
+                .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE,monday.toString());
+            try (ActivityScenario<HifzSessionActivity> activity=ActivityScenario.launch(intent)) {
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Masked Sabqi");
+                activity.onActivity(a -> {
+                    assertEquals(100,field(a,"currentMask"));
+                    View reveal=(View)field(a,"revealButton");
+                    long tick=android.os.SystemClock.uptimeMillis();
+                    for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP}) {
+                        android.view.MotionEvent event=android.view.MotionEvent.obtain(tick,tick,action,8f,8f,0);
+                        try { assertTrue(reveal.dispatchTouchEvent(event)); }
+                        finally { event.recycle(); }
+                    }
+                });
+                String checkpoint = raw.getString(HifzPrefs.SABQI_LESSON_SNAPSHOT,"");
+                assertTrue(new JSONObject(checkpoint).getBoolean("revealPending"));
+                String[] tags={"fr","en","wo"};
+                for (int language : new int[]{1,2,0,2,1,0}) {
+                    activity.onActivity(a -> chooseLanguage(a,language));
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                    activity.onActivity(a -> {
+                        assertEquals(tags[language],a.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                        assertEquals(100,field(a,"currentMask"));
+                        assertEquals(9,prefs.sabqiRep());
+                        assertEquals(0,prefs.sabqiAssisted());
+                        assertEquals(checkpoint,raw.getString(HifzPrefs.SABQI_LESSON_SNAPSHOT,""));
+                        assertTrue(prefs.progressionSnapshotV6().learned.isEmpty());
+                    });
+                }
+                activity.onActivity(a -> click(a,a.getString(R.string.sabqi_repeat)));
+                assertEquals(1,prefs.sabqiAssisted());
+                assertEquals(20,prefs.sabqiLessonTargetReps());
+                assertFalse(prefs.sabqiLessonReadyForCredit());
+                assertTrue(prefs.progressionSnapshotV6().learned.isEmpty());
+            }
+        } finally {
+            HifzClock.resetClockForTests();
+            HifzBackup.restore(context,original);
+            assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
         }
     }
 

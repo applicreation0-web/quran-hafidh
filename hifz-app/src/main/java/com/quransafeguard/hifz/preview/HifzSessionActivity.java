@@ -346,7 +346,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         program.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
         program.setMaxLines(2);
         top.addView(program);
-        if (MURAJAAH_ACTIVE.equals(mode))
+        if (MURAJAAH_ACTIVE.equals(mode) || universalSession && SABQI.equals(mode))
             top.addView(Ui.iconButton(this, R.drawable.ic_ui_language, getString(R.string.app_language),
                 view -> {
                     if (audioHost.getVisibility() == View.VISIBLE
@@ -730,7 +730,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted = true;
             clock.pause();
             currentMask = 0;
-            program.setText("Apprentissage · " + sabqiBlock.verseLabel() + " · " + sabqiBlock.lineIds.size() + " lignes");
+            program.setText(getString(R.string.sabqi_reader_title,sabqiBlock.verseLabel(),
+            getResources().getQuantityString(R.plurals.today_lines,sabqiBlock.lineIds.size(),sabqiBlock.lineIds.size())));
             progress.setText(assistancePassed
                 ? target+"/"+target+" · prêt à valider · révélations " + prefs.sabqiAssisted()
                 : target+"/"+target+" · à renforcer · révélations " + prefs.sabqiAssisted());
@@ -743,10 +744,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         sessionCompleted = false;
         currentMask = prefs.sabqiLessonMaskForNextRep(rep);
-        program.setText("Apprentissage · " + sabqiBlock.verseLabel() + " · " + sabqiBlock.lineIds.size() + " lignes");
+        program.setText(getString(R.string.sabqi_reader_title,sabqiBlock.verseLabel(),
+            getResources().getQuantityString(R.plurals.today_lines,sabqiBlock.lineIds.size(),sabqiBlock.lineIds.size())));
         updateSabqiProgress(rep, prefs.sabqiAssisted());
         showCurrent();
-        addRoundAction(R.drawable.ic_ui_repeat,"Répétition",v->completeSabqiRep());
+        addRoundAction(R.drawable.ic_ui_repeat,getString(R.string.sabqi_repeat),v->completeSabqiRep());
         LinearLayout revealAction = Ui.roundAction(this,R.drawable.ic_ui_reveal,"Révéler",null);
         revealButton = (Button) revealAction.getChildAt(0);
         configureRevealButton(revealButton);
@@ -756,8 +758,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private void updateSabqiProgress(int rep, int reveals) {
         int target=prefs.sabqiLessonTargetReps();
-        progress.setText(Math.min(rep+1,target) + "/" + target +
-            " · masque " + currentMask + "% · révélations " + reveals);
+        progress.setText(getString(R.string.sabqi_reader_progress,Math.min(rep+1,target),target,currentMask,reveals));
         eink.local(progress, prefs);
     }
 
@@ -3181,7 +3182,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         button.setOnTouchListener((view,event)->{
             int action=event.getActionMasked();
             if(action==android.view.MotionEvent.ACTION_DOWN){
-                if(currentMask<=0)return false;revealedThisRep=true;
+                if(currentMask<=0)return false;
+                if (universalSession && SABQI.equals(mode) && !prefs.markSabqiReveal(sabqiLessonToken,prefs.sabqiRep())) {
+                    onError(getString(R.string.sabqi_reveal_save_error));
+                    return true;
+                }
+                revealedThisRep=true;
                 if (maintenanceDraft != null) {
                     if (!maintenancePageReady || !prefs.juzMaintenance().reveal(maintenanceDraft, maintenancePlan)) {
                         onError("Impossible d’enregistrer le dévoilement.");

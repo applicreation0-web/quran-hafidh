@@ -210,4 +210,8 @@
   <string name="today_final_forecast">Dep na ci li nga mokkal</string>
   <string name="today_no_passage">Amul pàcc bu méngoo</string>
   <string name="today_per_page">Xët bu nekk ×3</string>
+  <string name="sabqi_reader_title">Mokkal · %1$s · %2$s</string>
+  <string name="sabqi_reader_progress">%1$d/%2$d · %3$d%% nëbb · ubbi %4$d</string>
+  <string name="sabqi_reveal_save_error">Mënuñu denc ubbi bi.</string>
+  <string name="sabqi_repeat">Defaat</string>
 </resources>
