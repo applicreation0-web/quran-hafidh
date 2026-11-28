@@ -285,7 +285,7 @@ final class HifzBackup {
             LocalDate.parse(date);
             String receipt = (String) typedUniversalValue(values,JuzMaintenanceStore.RECEIPT+date,"s",String.class,"");
             String unit = (String) typedUniversalValue(values,key,"s",String.class,"");
-            if (receipt.isBlank() || geometry.linesForExactIds(
+            if (receipt.trim().isEmpty() || geometry.linesForExactIds(
                     ConsolidationPhysicalUnitPolicy.decodeLineUnit(unit)).isEmpty())
                 throw new IllegalArgumentException("Invalid weekly maintenance review evidence");
         }

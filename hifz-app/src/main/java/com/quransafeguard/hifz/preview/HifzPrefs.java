@@ -787,18 +787,23 @@ public final class HifzPrefs {
                 .putString("unconsolidatedPromotedRanges", rangesJson(sortRangesPreservingBoundaries(deepRanges)))
                 .putBoolean(UNIVERSAL_DEEP, deep)
                 .putBoolean(UNIVERSAL_MAINTENANCE, maintenance)
-                .putString(UNIVERSAL_ITQAN_HISTORY, new JSONArray().put(new JSONObject(java.util.Map.of(
-                    "from", programStartDate().toString(), "disciplines", itqanMask(deep, maintenance)))).toString())
+                .putString(UNIVERSAL_ITQAN_HISTORY, new JSONArray().put(datedConfiguration(programStartDate(), "disciplines", itqanMask(deep, maintenance))).toString())
                 .putInt(UNIVERSAL_LEARNING_LINES, linesPerLesson)
                 .putInt("learningDaysPerWeek", days)
                 .putString(WEEKLY_PROGRAM_HISTORY, new JSONArray()
-                    .put(new JSONObject(java.util.Map.of("from", programStartDate().toString(),
-                        "mode", WeeklyProgram.MANUAL_SEVEN.name()))).toString())
+                    .put(datedConfiguration(programStartDate(), "mode", WeeklyProgram.MANUAL_SEVEN.name())).toString())
                 .remove(UNIVERSAL_SETUP);
             if (!ordered.isEmpty()) editor.putString("sabqiStart", ordered.get(0).getStart().toString())
                 .putString("sabqiEnd", ordered.get(ordered.size()-1).getEndInclusive().toString());
             return editor.commit();
         }
+    }
+
+    private static JSONObject datedConfiguration(LocalDate start, String property, Object value) {
+        java.util.Map<String,Object> record = new java.util.LinkedHashMap<>();
+        record.put("from", start.toString());
+        record.put(property, value);
+        return new JSONObject(record);
     }
 
     List<VerseRange> configuredUniversalLearningRanges() {

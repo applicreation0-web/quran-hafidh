@@ -5,6 +5,7 @@ import com.quransafeguard.hifz.core.VerseRef;
 import com.quransafeguard.hifz.core.QuranCanon;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -43,14 +44,14 @@ final class CapHifzForecast {
 
         Quarter(LocalDate date, VerseRef sabqi, VerseRef itqan,
                 boolean sabqiComplete, boolean firstTailComplete) {
-            this(date, sabqi, itqan, sabqiComplete, firstTailComplete, List.of(), List.of(), null, null);
+            this(date, sabqi, itqan, sabqiComplete, firstTailComplete, Collections.emptyList(), Collections.emptyList(), null, null);
         }
 
         Quarter(LocalDate date, VerseRef sabqi, VerseRef itqan, boolean sabqiComplete,
                 boolean firstTailComplete, List<Milestone> sabqiMilestones, List<Milestone> tailMilestones,
                 LocalDate sabqiFinish, LocalDate tailFinish) {
             this(date, sabqi, itqan, sabqiComplete, firstTailComplete,
-                sabqiMilestones, tailMilestones, List.of(), List.of(), sabqiFinish, tailFinish);
+                sabqiMilestones, tailMilestones, Collections.emptyList(), Collections.emptyList(), sabqiFinish, tailFinish);
         }
 
         Quarter(LocalDate date, VerseRef sabqi, VerseRef itqan, boolean sabqiComplete,
@@ -62,10 +63,10 @@ final class CapHifzForecast {
             this.itqan = itqan;
             this.sabqiComplete = sabqiComplete;
             this.firstTailComplete = firstTailComplete;
-            this.sabqiMilestones = List.copyOf(sabqiMilestones);
-            this.tailMilestones = List.copyOf(tailMilestones);
-            this.sabqiSurahFinishes = List.copyOf(sabqiSurahFinishes);
-            this.tailSurahFinishes = List.copyOf(tailSurahFinishes);
+            this.sabqiMilestones = Collections.unmodifiableList(new ArrayList<>(sabqiMilestones));
+            this.tailMilestones = Collections.unmodifiableList(new ArrayList<>(tailMilestones));
+            this.sabqiSurahFinishes = Collections.unmodifiableList(new ArrayList<>(sabqiSurahFinishes));
+            this.tailSurahFinishes = Collections.unmodifiableList(new ArrayList<>(tailSurahFinishes));
             this.sabqiFinish = sabqiFinish;
             this.tailFinish = tailFinish;
         }
@@ -223,14 +224,14 @@ final class CapHifzForecast {
      *  Stops are actual forecast events, never evenly-spaced invented dates. */
     static List<Milestone> visibleMilestones(List<Milestone> chronological) {
         if (chronological.size() <= 2)
-            return List.copyOf(chronological);
+            return Collections.unmodifiableList(new ArrayList<>(chronological));
         Milestone nearest = chronological.get(0);
         for (int i = 1; i < chronological.size(); i++) {
             Milestone next = chronological.get(i);
             if (next.verse.getSurah() != nearest.verse.getSurah())
-                return List.of(nearest, next);
+                return Collections.unmodifiableList(Arrays.asList(nearest, next));
         }
-        return List.of(nearest, chronological.get(1));
+        return Collections.unmodifiableList(Arrays.asList(nearest, chronological.get(1)));
     }
 
     private static int firstPendingBoundary(GeometryRepository geometry, List<Milestone> bounds, int cursor) {
