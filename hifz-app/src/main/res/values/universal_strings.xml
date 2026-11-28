@@ -185,4 +185,29 @@
   <string name="settings_declared_protected">Conservez les passages d’une séance en cours jusqu’à sa fin.</string>
   <string name="settings_sabqi_repetitions">Répétitions · prochaines séances Sabqi</string>
   <string name="settings_sabqi_repetitions_value">%1$d répétitions</string>
+  <string name="today_choose_one">Choisir une séance</string>
+  <string name="today_sabqi">Apprentissage · Sabqi</string>
+  <string name="today_itqan_maintenance">Itqān · Maintien</string>
+  <string name="today_itqan_deep">Itqān · Consolidation</string>
+  <string name="today_sabqi_final">Finale · Sabqi</string>
+  <string name="today_itqan_final">Finale · Itqān</string>
+  <string name="today_cumulative_read">Lecture cumulative</string>
+  <string name="today_optional_review">Révision facultative</string>
+  <string name="today_waiting">Séance en attente</string>
+  <string name="today_waiting_details">Terminez la séance du jour pour ouvrir la révision cumulative du soir.</string>
+  <string name="today_optional">Facultative</string>
+  <string name="today_review_minutes">%1$d min · dont %2$d min pour les fragilités</string>
+  <string name="today_reported_session_date">Séance reportée du %1$s</string>
+  <plurals name="today_lines">
+    <item quantity="one">%d ligne</item>
+    <item quantity="other">%d lignes</item>
+  </plurals>
+  <plurals name="today_pages">
+    <item quantity="one">%d page</item>
+    <item quantity="other">%d pages</item>
+  </plurals>
+  <string name="today_session_number">Séance %1$s</string>
+  <string name="today_final_forecast">À prévoir selon les acquis</string>
+  <string name="today_no_passage">Aucun passage admissible</string>
+  <string name="today_per_page">Par page ×3</string>
 </resources>

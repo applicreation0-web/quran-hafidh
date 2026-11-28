@@ -185,4 +185,29 @@
   <string name="settings_declared_protected">Keep the passages of a session that is still open.</string>
   <string name="settings_sabqi_repetitions">Repetitions · upcoming Sabqi sessions</string>
   <string name="settings_sabqi_repetitions_value">%1$d repetitions</string>
+  <string name="today_choose_one">Choose a session</string>
+  <string name="today_sabqi">Learning · Sabqi</string>
+  <string name="today_itqan_maintenance">Itqān · Maintenance</string>
+  <string name="today_itqan_deep">Itqān · Deep consolidation</string>
+  <string name="today_sabqi_final">Final review · Sabqi</string>
+  <string name="today_itqan_final">Final review · Itqān</string>
+  <string name="today_cumulative_read">Cumulative reading</string>
+  <string name="today_optional_review">Optional review</string>
+  <string name="today_waiting">Waiting for the lesson</string>
+  <string name="today_waiting_details">Finish the lesson for this day to open the evening cumulative review.</string>
+  <string name="today_optional">Optional</string>
+  <string name="today_review_minutes">%1$d min · including %2$d min for weak passages</string>
+  <string name="today_reported_session_date">Rescheduled from %1$s</string>
+  <plurals name="today_lines">
+    <item quantity="one">%d line</item>
+    <item quantity="other">%d lines</item>
+  </plurals>
+  <plurals name="today_pages">
+    <item quantity="one">%d page</item>
+    <item quantity="other">%d pages</item>
+  </plurals>
+  <string name="today_session_number">Session %1$s</string>
+  <string name="today_final_forecast">Depends on memorized passages</string>
+  <string name="today_no_passage">No eligible passage</string>
+  <string name="today_per_page">Per page ×3</string>
 </resources>

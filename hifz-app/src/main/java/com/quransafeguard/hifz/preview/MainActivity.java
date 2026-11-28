@@ -1476,28 +1476,81 @@ public final class MainActivity extends HaafidhActivity {
         return label!=null&&label.startsWith("✓ ")?label.substring(2):label;
     }
 
-    private static String modeTitle(String mode){
-        if(HifzSessionActivity.SABQI.equals(mode))return "Apprentissage";
-        if(HifzSessionActivity.ITQAN.equals(mode))return "Stabilisation";
-        return "séance";
+    private String modeTitle(String mode) {
+        if (mode == null) return getString(R.string.today_choose_one);
+        if (ActiveReviewSlots.Slot.fromMode(mode) != null || HifzSessionActivity.MURAJAAH_ACTIVE.equals(mode))
+            return getString(R.string.path_active_review);
+        switch (mode) {
+            case HifzSessionActivity.SABQI:
+                return getString(R.string.today_sabqi);
+            case HifzSessionActivity.ITQAN:
+                boolean maintenance = prefs.universalProfile() ? prefs.universalMaintenanceDue(HifzClock.today())
+                    : prefs.itqanEntretienActive();
+                return getString(maintenance ? R.string.today_itqan_maintenance : R.string.today_itqan_deep);
+            case HifzSessionActivity.SABQI_TODAY_REVIEW:
+            case HifzSessionActivity.LEARNING_CONSOLIDATION:
+                return getString(R.string.path_strengthen);
+            case HifzSessionActivity.RECENT_SABQI_REVIEW:
+                return getString(R.string.path_consolidate);
+            case HifzSessionActivity.LEARNING_FINAL:
+                return getString(R.string.today_sabqi_final);
+            case HifzSessionActivity.CONSOLIDATION_FINAL:
+                return getString(R.string.today_itqan_final);
+            case HifzSessionActivity.POST_FINAL_RECALL:
+                return getString(R.string.today_cumulative_read);
+            case HifzSessionActivity.MURAJAAH:
+                return getString(R.string.today_optional_review);
+            default:
+                return getString(R.string.today_choose_one);
+        }
+    }
+
+    private String todaySessionDetail(TodaySession session) {
+        ActiveReviewSlots.Slot review = ActiveReviewSlots.Slot.fromMode(session.mode);
+        if (review != null) {
+            int duration = prefs.activeReviewSlots().targetMinutes(session.scheduled, review, prefs.activeReviewMinutes(geometry));
+            return getString(R.string.today_review_minutes,duration,ActiveReviewDurationPolicy.fragilityMinutes(duration));
+        }
+        if (session.scheduled != null && session.scheduled.isBefore(HifzClock.today()))
+            return getString(R.string.today_reported_session_date,CalendarText.date(this,session.scheduled));
+        String detail = readableScheduleEssentials(session.label);
+        if (!hasUsefulSchedulePreview(detail)) return "";
+        List<String> rendered = new ArrayList<>();
+        for (String token : detail.split(" · ")) {
+            String[] words = token.split(" ",2);
+            if (words.length == 2 && words[0].matches("\\d{1,6}")) {
+                int count = Integer.parseInt(words[0]);
+                int format = words[1].startsWith("ligne") ? R.plurals.today_lines
+                    : words[1].startsWith("page") ? R.plurals.today_pages : 0;
+                rendered.add(format == 0 ? token : getResources().getQuantityString(format,count,count));
+            } else if (token.startsWith("séance ")) {
+                rendered.add(getString(R.string.today_session_number,words[1]));
+            } else if (token.equals("à prévoir selon les acquis")) {
+                rendered.add(getString(R.string.today_final_forecast));
+            } else if (token.equals("aucun passage admissible")) {
+                rendered.add(getString(R.string.today_no_passage));
+            } else if (token.equals("par page ×3")) {
+                rendered.add(getString(R.string.today_per_page));
+            } else if (!token.startsWith("Fragilités ")) {
+                rendered.add(token);
+            }
+        }
+        return String.join(" · ",rendered);
     }
 
     private void showTodayWindow(List<TodaySession> sessions){
         String[] items=new String[sessions.size()];
         for(int i=0;i<items.length;i++){
-            TodaySession s=sessions.get(i);
-            String slot=s.slot==ActiveReviewSlots.Slot.MORNING?"MATIN · ":
-                s.slot==ActiveReviewSlots.Slot.EVENING?"SOIR · ":"";
-            String title=readableScheduleTitle(s.label,prefs.itqanEntretienActive());
-            String essential=readableScheduleEssentials(s.label);
-            // Completed finales are identified independently from the Itqān
-            // line geometry. Never present a Sabqi finale as Itqān repetition.
-            items[i]=(s.done?"✓ ":s.next?"▸ ":"  ")+slot+title+
-                (s.waiting?" · En attente":
-                    (s.done?" · Terminé":s.mode.equals(HifzSessionActivity.MURAJAAH)
-                        ?" · Facultative":" · À faire"))+
-                ("Détails disponibles".equals(essential) || "Terminée".equals(essential)
-                    ? "" : "\n"+essential);
+            TodaySession session=sessions.get(i);
+            String slot = session.slot == null ? "" : getString(session.slot == ActiveReviewSlots.Slot.MORNING
+                ? R.string.calendar_morning : R.string.calendar_evening)+" · ";
+            String detail = todaySessionDetail(session);
+            int status = session.waiting ? R.string.today_waiting
+                : session.done ? R.string.calendar_done
+                : HifzSessionActivity.MURAJAAH.equals(session.mode) ? R.string.today_optional : R.string.calendar_due;
+            String marker = session.done ? "✓ " : session.next ? "▸ " : "";
+            items[i] = marker+slot+modeTitle(session.mode)+" · "+getString(status)
+                +(detail.isEmpty() ? "" : "\n"+detail);
         }
         android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<String>(
             this,android.R.layout.simple_list_item_1,items) {
@@ -1520,14 +1573,14 @@ public final class MainActivity extends HaafidhActivity {
             }
         };
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Aujourd’hui · Choisir une séance")
+            .setTitle(R.string.today_choose_one)
             .setAdapter(adapter,(dialog,which)->{
                 TodaySession session=sessions.get(which);
                 if(session.waiting && !session.done) {
                     new android.app.AlertDialog.Builder(this)
-                        .setTitle("Séance en attente")
-                        .setMessage("Termine d’abord la séance du jour avant la révision cumulative du soir.")
-                        .setPositiveButton("Fermer",null).show();
+                        .setTitle(R.string.today_waiting)
+                        .setMessage(R.string.today_waiting_details)
+                        .setPositiveButton(R.string.ui_close,null).show();
                     return;
                 }
                 if(HifzSessionActivity.POST_FINAL_RECALL.equals(session.mode)

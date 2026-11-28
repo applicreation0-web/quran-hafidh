@@ -29,7 +29,8 @@ public final class TodayWindowSourceContractTest {
         org.junit.Assert.assertFalse("Passive reading is no longer a scheduled session",
             main.contains("addToday(out,\"Révision passive"));
         assertTrue("each line carries its state and the next one due is marked",
-            main.contains("items[i]=(s.done?\"✓ \":s.next?\"▸ \":\"  \")+slot+title+")
-                && main.contains("(s.done?\" · Terminé\""));
+            main.contains("session.done ? \"✓ \" : session.next ? \"▸ \" : \"\"")
+                && main.contains("session.done ? R.string.calendar_done")
+                && main.contains("modeTitle(session.mode)"));
     }
 }

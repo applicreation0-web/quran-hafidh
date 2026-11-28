@@ -185,4 +185,29 @@
   <string name="settings_declared_protected">Bàyyil pàcc yi nekk ci jotaay bu jeexagul.</string>
   <string name="settings_sabqi_repetitions">Yoon yi · jotaayi Sabqi yu ñëw</string>
   <string name="settings_sabqi_repetitions_value">%1$d yoon</string>
+  <string name="today_choose_one">Tànnal jotaay</string>
+  <string name="today_sabqi">Mokkal · Sabqi</string>
+  <string name="today_itqan_maintenance">Itqān · Sàmm</string>
+  <string name="today_itqan_deep">Itqān · Dëgëral</string>
+  <string name="today_sabqi_final">Nafar bu mujj · Sabqi</string>
+  <string name="today_itqan_final">Nafar bu mujj · Itqān</string>
+  <string name="today_cumulative_read">Jàng pàcc yi boole</string>
+  <string name="today_optional_review">Nafar bu la warul</string>
+  <string name="today_waiting">Jotaay biy xaar</string>
+  <string name="today_waiting_details">Jeexal jotaayu bés bi ngir ubbi nafaru ngoon bi.</string>
+  <string name="today_optional">Warul</string>
+  <string name="today_review_minutes">%1$d simili · %2$d ci pàcc yu jafe yi</string>
+  <string name="today_reported_session_date">Jotaay bi ñu toxal woon ci %1$s</string>
+  <plurals name="today_lines">
+    <item quantity="one">%d rëdd</item>
+    <item quantity="other">%d rëdd</item>
+  </plurals>
+  <plurals name="today_pages">
+    <item quantity="one">%d xët</item>
+    <item quantity="other">%d xët</item>
+  </plurals>
+  <string name="today_session_number">Jotaay %1$s</string>
+  <string name="today_final_forecast">Dep na ci li nga mokkal</string>
+  <string name="today_no_passage">Amul pàcc bu méngoo</string>
+  <string name="today_per_page">Xët bu nekk ×3</string>
 </resources>
