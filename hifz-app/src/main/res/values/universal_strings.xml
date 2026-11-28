@@ -214,4 +214,14 @@
   <string name="sabqi_reader_progress">%1$d/%2$d · masque %3$d%% · révélations %4$d</string>
   <string name="sabqi_reveal_save_error">Impossible d’enregistrer le dévoilement.</string>
   <string name="sabqi_repeat">Répétition</string>
+  <string name="path_group_learning">ACQUISITION</string>
+  <string name="path_group_mastery">MAÎTRISE</string>
+  <string name="path_group_review">RÉVISION</string>
+  <string name="path_maintain_secondary">(Maintien)</string>
+  <string name="path_historical_itqan">Stabiliser (Maintien) · Premier passage, puis maintien après An-Nās</string>
+  <string name="path_masked_weekly_maintenance">Maintiens de la semaine · masqués</string>
+  <plurals name="path_missed_sessions">
+    <item quantity="one">%d séance non effectuée · contenu décalé  ›</item>
+    <item quantity="other">%d séances non effectuées · contenu décalé  ›</item>
+  </plurals>
 </resources>

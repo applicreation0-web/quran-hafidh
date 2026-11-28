@@ -214,4 +214,14 @@
   <string name="sabqi_reader_progress">%1$d/%2$d · %3$d%% hidden · reveals %4$d</string>
   <string name="sabqi_reveal_save_error">Unable to save the reveal.</string>
   <string name="sabqi_repeat">Repeat</string>
+  <string name="path_group_learning">LEARNING</string>
+  <string name="path_group_mastery">MASTERY</string>
+  <string name="path_group_review">REVIEW</string>
+  <string name="path_maintain_secondary">(Maintenance)</string>
+  <string name="path_historical_itqan">Deep consolidation (Maintenance) · First pass, then maintenance after An-Nās</string>
+  <string name="path_masked_weekly_maintenance">This week’s maintenance · masked</string>
+  <plurals name="path_missed_sessions">
+    <item quantity="one">%d missed session · work postponed  ›</item>
+    <item quantity="other">%d missed sessions · work postponed  ›</item>
+  </plurals>
 </resources>

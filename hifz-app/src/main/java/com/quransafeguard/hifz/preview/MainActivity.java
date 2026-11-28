@@ -178,7 +178,7 @@ public final class MainActivity extends HaafidhActivity {
         if(!wideBoox())path.addView(jumpToWeek);
         // Hifz semantic grammar: paired by the real corpus and operation.
         // Sabqi: introduce one set, then cumulatively revisit it.
-        path.addView(pathSectionTitle("ACQUISITION"));
+        path.addView(pathSectionTitle(getString(R.string.path_group_learning)));
         LinearLayout learningModes = Ui.row(this);
         LinearLayout sabqi = pathTile(learningModes, PathDestination.LEARNING, "1 page/semaine",
             v -> openMode(HifzSessionActivity.SABQI));
@@ -188,14 +188,14 @@ public final class MainActivity extends HaafidhActivity {
         else path.addView(learningModes);
 
         // Itqan: one bounded memorization unit, then its accumulated units.
-        path.addView(pathSectionTitle("MAÎTRISE"));
+        path.addView(pathSectionTitle(getString(R.string.path_group_mastery)));
         LinearLayout otherModes = Ui.row(this);
         itqanCard = pathTile(otherModes, PathDestination.DEEP, stabilizationProgramCue(),
             v -> openMode(HifzSessionActivity.ITQAN));
         // The future Maintien regime is a second title line, directly beneath
         // Stabiliser, in the exact same BOOX book font. Never strand it below
         // the pictogram or alter the six destination icons.
-        TextView maintienCue = Ui.bookText(this, "(Maintien)", 19f, true);
+        TextView maintienCue = Ui.bookText(this, getString(R.string.path_maintain_secondary), 19f, true);
         maintienCue.setGravity(Gravity.CENTER);
         maintienCue.setPadding(0,Ui.dp(this,1),0,0);
         itqanCard.addView(maintienCue, 1);
@@ -209,7 +209,7 @@ public final class MainActivity extends HaafidhActivity {
         else path.addView(otherModes);
 
         // Same acquired corpus, two modalities: text masked vs text visible.
-        path.addView(pathSectionTitle("RÉVISION"));
+        path.addView(pathSectionTitle(getString(R.string.path_group_review)));
         LinearLayout reviewModes = Ui.row(this);
         LinearLayout activeRevision = pathTile(reviewModes, PathDestination.ACTIVE_REVIEW, "Récitation masquée",
             v -> showRevisionSelector(false));
@@ -757,17 +757,17 @@ public final class MainActivity extends HaafidhActivity {
                 ((TextView)itqanCard.getChildAt(0)).setText(maintaining ? R.string.path_maintain : R.string.path_deepen_short);
             if(itqanCard.getChildCount()>1 && itqanCard.getChildAt(1) instanceof TextView){
                 TextView prochain=(TextView)itqanCard.getChildAt(1);
-                prochain.setText("(Maintien)");
+                prochain.setText(R.string.path_maintain_secondary);
                 prochain.setVisibility(universal || afterNas ? View.GONE : View.VISIBLE);
             }
             itqanCard.setContentDescription(universal
                 ? getString(maintaining ? R.string.setup_maintenance : R.string.setup_deep)
-                : afterNas ? "Maintien · "+JuzMaintenanceStore.CUE
-                    : "Stabiliser (Maintien) · Premier passage ; ensuite Maintien après An-Nās");
+                : afterNas ? getString(R.string.path_maintain) + " · " + getString(R.string.maintenance_cue)
+                    : getString(R.string.path_historical_itqan));
         }
         if(consolidationCard.getChildAt(0) instanceof TextView)
             ((TextView)consolidationCard.getChildAt(0)).setText(R.string.path_consolidate);
-        String subtitle=afterNas?"Maintiens de la semaine · masqués":getString(R.string.study_itqan_review);
+        String subtitle=getString(afterNas?R.string.path_masked_weekly_maintenance:R.string.study_itqan_review);
         if(consolidationCard.getChildCount()>3 && consolidationCard.getChildAt(3) instanceof TextView)
             ((TextView)consolidationCard.getChildAt(3)).setText(subtitle);
         consolidationCard.setContentDescription(getString(R.string.path_consolidate)+" · "+subtitle);
@@ -792,7 +792,7 @@ public final class MainActivity extends HaafidhActivity {
         if(geometry==null)return;
         backlogPending=HifzBacklog.pending(prefs,ledger,HifzClock.today(),effectiveLearningDaysPerWeek());
         int count=HifzBacklog.lateCount(backlogPending,HifzClock.today());
-        String summary=count+" séance"+(count>1?"s":"")+" non effectuée"+(count>1?"s":"")+" · contenu décalé  ›";
+        String summary=getResources().getQuantityString(R.plurals.path_missed_sessions,count,count);
         for(TextView label:new TextView[]{backlogHomeRow,backlogParcoursRow}) {
             if(label==null)continue;
             // The home has no missed-session counter: the next lesson simply shifts.

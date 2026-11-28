@@ -127,8 +127,8 @@ public final class BooxPortraitHomeSourceContractTest {
         String panel = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CapHifzPanel.java");
         String timeline = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CapHifzTimelineView.java");
         assertTrue("The two group headings are French and do not repeat icon labels",
-            home.contains("pathSectionTitle(\"ACQUISITION\")")
-            && home.contains("pathSectionTitle(\"MAÎTRISE\")"));
+            home.contains("pathSectionTitle(getString(R.string.path_group_learning))")
+            && home.contains("pathSectionTitle(getString(R.string.path_group_mastery))"));
         assertFalse(home.contains("pathSectionTitle(\"SABQI\")"));
         assertFalse(home.contains("pathSectionTitle(\"ITQĀN\")"));
         assertTrue("BOOX must fill the unused footer without any ScrollView",

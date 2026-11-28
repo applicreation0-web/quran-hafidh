@@ -51,7 +51,7 @@ public final class BooxMemoryPalaceNavigationContractTest {
             main.contains("refreshItqanCardVocabulary(); // Correct title on first draw"));
         assertTrue(main.contains("setText(maintaining ? R.string.path_maintain : R.string.path_deepen_short)"));
         assertTrue(main.contains("prochain.setVisibility(universal || afterNas ? View.GONE : View.VISIBLE)"));
-        assertTrue(main.contains("afterNas ? \"Maintien · \"+JuzMaintenanceStore.CUE"));
+        assertTrue(main.contains("afterNas ? getString(R.string.path_maintain) + \" · \" + getString(R.string.maintenance_cue)"));
     }
 
     @Test public void weeklyBooxCirclesAreEmptyAndStateUsesFillAndOutline() throws Exception {
@@ -85,7 +85,7 @@ public final class BooxMemoryPalaceNavigationContractTest {
     @Test public void maintiensTitleIsAdjacentAndUsesSameTypefaceBeforeNas() throws Exception {
         String main = source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/MainActivity.java");
         assertTrue("Future Maintien is a second title line, in the same font as Stabiliser",
-            main.contains("Ui.bookText(this, \"(Maintien)\", 19f, true)"));
+            main.contains("Ui.bookText(this, getString(R.string.path_maintain_secondary), 19f, true)"));
         assertTrue("Subtitle is inserted immediately after heading, before weighted pictogram",
             main.contains("itqanCard.addView(maintienCue, 1);"));
         assertFalse("Do not strand future Maintien below the pictogram",

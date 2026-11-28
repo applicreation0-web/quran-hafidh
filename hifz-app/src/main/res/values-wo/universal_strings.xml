@@ -187,7 +187,7 @@
   <string name="settings_sabqi_repetitions_value">%1$d yoon</string>
   <string name="today_choose_one">Tànnal jotaay</string>
   <string name="today_sabqi">Mokkal · Sabqi</string>
-  <string name="today_itqan_maintenance">Itqān · Sàmm</string>
+  <string name="today_itqan_maintenance">Itqān · Wéyal nafar</string>
   <string name="today_itqan_deep">Itqān · Dëgëral</string>
   <string name="today_sabqi_final">Nafar bu mujj · Sabqi</string>
   <string name="today_itqan_final">Nafar bu mujj · Itqān</string>
@@ -214,4 +214,14 @@
   <string name="sabqi_reader_progress">%1$d/%2$d · %3$d%% nëbb · ubbi %4$d</string>
   <string name="sabqi_reveal_save_error">Mënuñu denc ubbi bi.</string>
   <string name="sabqi_repeat">Defaat</string>
+  <string name="path_group_learning">MOKKAL</string>
+  <string name="path_group_mastery">SÀMM AK DËGËRAL</string>
+  <string name="path_group_review">NAFAR</string>
+  <string name="path_maintain_secondary">(Wéyal nafar)</string>
+  <string name="path_historical_itqan">Dëgëral (Wéyal nafar) · Dëgëral ba An-Nās, ba noppi wéyal nafar</string>
+  <string name="path_masked_weekly_maintenance">Wéyal nafar ci ayubés bi · nëbb</string>
+  <plurals name="path_missed_sessions">
+    <item quantity="one">%d jotaay bu des · toxal nañu ko  ›</item>
+    <item quantity="other">%d jotaay yu des · toxal nañu leen  ›</item>
+  </plurals>
 </resources>

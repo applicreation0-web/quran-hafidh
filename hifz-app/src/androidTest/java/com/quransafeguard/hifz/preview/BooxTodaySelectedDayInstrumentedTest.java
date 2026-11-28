@@ -118,6 +118,16 @@ public final class BooxTodaySelectedDayInstrumentedTest {
         }
     }
 
+    private static boolean containsText(View view, String text) {
+        if (view instanceof TextView && text.contentEquals(((TextView)view).getText())) return true;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for (int i=0; i<group.getChildCount(); i++)
+                if (containsText(group.getChildAt(i),text)) return true;
+        }
+        return false;
+    }
+
     @Test public void localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary() {
         android.content.Context app = androidx.test.core.app.ApplicationProvider.getApplicationContext();
         int savedLanguage = HaafidhActivity.languageIndex(app);
@@ -136,6 +146,15 @@ public final class BooxTodaySelectedDayInstrumentedTest {
                     scenario.onActivity(activity -> {
                         assertEquals(tag,activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
                         call(activity,"showParcours");
+                        View root=(View)field(activity,"parcoursScroll");
+                        for (int title : new int[]{R.string.path_group_learning,R.string.path_group_mastery,R.string.path_group_review})
+                            assertTrue(containsText(root,activity.getString(title)));
+                        if (!tag.equals("fr"))
+                            for (String french : new String[]{"ACQUISITION","MAÎTRISE","RÉVISION","(Maintien)"})
+                                assertFalse(containsText(root,french));
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("parcours-"+tag+".png");
+                    scenario.onActivity(activity -> {
                         set(activity,"weekRows",rows);
                         set(activity,"selectedWeekDate",monday.plusDays(6));
                         call(activity,"renderSelectedWeekDay");
