@@ -58,6 +58,8 @@ Les états concernent la portée décrite dans chaque ligne. Le mandat reste app
 8. Un maintien terminé après minuit créait un reçu sur le jour de clôture, même le dimanche. Le reçu universel est daté du créneau où le brouillon a été ouvert. Une fois le protocole terminé, l’écran confirme la validation sans ouvrir un autre maintien.
 9. Une restauration pouvait accepter un emploi du temps incompatible avec les disciplines restaurées. Les capacités du calendrier effectif et futur sont vérifiées avant écriture. Les semaines passées restent consultables.
 
+10. Une consolidation profonde ultérieure pouvait rendre impossible la reprise d’un maintien suspendu. Le scénario a été reproduit avec les répétitions réelles du moteur, puis rejoué en JVM après correction. Le reçu du maintien garde sa date d’ouverture, le dernier reçu Itqān partagé reste le plus récent, et le juz reste à revoir tant que la passe masquée attend. La passe clôt uniquement les preuves gelées à son ouverture.
+
 ## Test historique avec source externe
 
 Le test du passeport documentaire Ibn Kathir exige un fichier `IK_J2_REVIEW_PATH` issu du Hafs épinglé. La récupération à la reprise a échoué à la vérification SHA-256 de la source externe. Le test documentaire demeure conditionnel et distinct d’un test synthétique qui exécute le validateur de staging avec toutes les mutations originales, dont activation, approbation, pages, droits et troncature. Ces tests de staging n’accordent aucun droit sur un corpus ou une amorce.

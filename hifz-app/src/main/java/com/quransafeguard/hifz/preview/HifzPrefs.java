@@ -2674,6 +2674,7 @@ public final class HifzPrefs {
             throw new IllegalArgumentException("Stabilisation unit required");
         List<String> bonus = bonusLineIds == null ? Collections.emptyList() : bonusLineIds;
         synchronized (V6_STATE_LOCK) {
+            if (universalProfile() && juzMaintenance().ownsDate(date)) return false;
             if(!ItqanPhysicalProof11711.complete(p,lineIds,bonus,nextBlockIndex,
                     finalBlock,unitStart,unitEnd,nextCursor,date)
                     ||!legacyItqanRepetitionProof(unitStart,unitEnd))return false;
@@ -3855,13 +3856,26 @@ public final class HifzPrefs {
 
     private String postNasConsolidationSnapshot(LocalDate date) {
         JSONArray units=postNasMaintainedHizbs(date);
+        if (universalProfile()) {
+            String old = mondayOf(date)+"|"+units.toString();
+            LinkedHashSet<String> selected = new LinkedHashSet<>();
+            if (!old.equals(p.getString(POST_NAS_WEEK_DONE,""))) {
+                for (int i = 0; i < units.length(); i++) selected.add(units.optString(i));
+            }
+            int max = ConsolidationCycleEngine.maxUnitsFor(ConsolidationCycleEngine.Protocol.POST_NAS_WEEKLY_MASKED);
+            for (String id : juzMaintenance().pendingReviews(date).values()) {
+                if (selected.size() == max) break;
+                selected.add(id);
+            }
+            units = new JSONArray(selected);
+        }
         return units.length()==0?"":mondayOf(date).toString()+"|"+units.toString();
     }
 
     private boolean postNasConsolidationPending(LocalDate date) {
         String snapshot=postNasConsolidationSnapshot(date);
         return postNasConsolidationDay(date)&&!snapshot.isEmpty()
-            && !snapshot.equals(p.getString(POST_NAS_WEEK_DONE,""));
+            && (universalProfile() || !snapshot.equals(p.getString(POST_NAS_WEEK_DONE,"")));
     }
 
     boolean universalMaintenanceReviewDue(LocalDate date) {
@@ -3879,7 +3893,13 @@ public final class HifzPrefs {
 
     private List<ConsolidationCycleEngine.Unit> postNasConsolidationUnits(LocalDate date) {
         if(!postNasConsolidationPending(date))return Collections.emptyList();
-        JSONArray hizbs=postNasMaintainedHizbs(date);
+        String snapshot = postNasConsolidationSnapshot(date);
+        JSONArray hizbs;
+        try {
+            hizbs = new JSONArray(snapshot.substring(snapshot.indexOf('|')+1));
+        } catch (JSONException invalid) {
+            throw new IllegalStateException("Unreadable weekly maintenance review source", invalid);
+        }
         ArrayList<ConsolidationCycleEngine.Unit> units=new ArrayList<>();
         for(int i=0;i<hizbs.length();i++) {
             String id=hizbs.optString(i,"");
@@ -4669,8 +4689,7 @@ public final class HifzPrefs {
                 boolean universal = universalProfile();
                 String snapshot = universal ? frozenConsolidationSnapshot(family, id)
                     : postNasConsolidationSnapshot(day);
-                if (snapshot.isEmpty() || (universal ? snapshot.equals(p.getString(POST_NAS_WEEK_DONE,""))
-                        : !postNasConsolidationPending(day))) return false;
+                if (snapshot.isEmpty() || !universal && !postNasConsolidationPending(day)) return false;
                 try {
                     if (!maintainedUnitsMatch(day, snapshot, completed.cycle().units()))
                         throw new IllegalStateException("Maintien units changed during weekly consolidation");
@@ -4680,6 +4699,23 @@ public final class HifzPrefs {
                 SharedPreferences.Editor editor = p.edit().putString(POST_NAS_WEEK_DONE,snapshot)
                     .remove(consolidationStateKey(family));
                 if (!universal) editor.putString("lastStabilizationSnowballEveningDate",date);
+                else {
+                    try {
+                        JSONObject checkpoint = new JSONObject(p.getString(consolidationStateKey(family),""));
+                        JSONArray refs = checkpoint.optJSONArray("maintenanceReviewRefs");
+                        if (refs == null && snapshot.equals(p.getString(POST_NAS_WEEK_DONE,""))) return false;
+                        if (refs != null) juzMaintenance().closeFrozenReviews(editor,refs,persisted.unitIds());
+                    } catch (JSONException invalid) {
+                        throw new IllegalStateException("Unreadable maintenance review receipts", invalid);
+                    }
+                    // The old single-week store is only for sessions opened before this queue.
+                    String legacy = mondayOf(day)+"|"+postNasMaintainedHizbs(day).toString();
+                    JSONArray oldUnits = postNasMaintainedHizbs(day);
+                    boolean covered = oldUnits.length() != 0;
+                    for (int i = 0; i < oldUnits.length(); i++)
+                        covered &= persisted.unitIds().contains(oldUnits.optString(i));
+                    if (covered) editor.putString(POST_NAS_WEEK_DONE,legacy);
+                }
                 return editor.commit();
             }
         }
@@ -4964,6 +5000,16 @@ public final class HifzPrefs {
                 String prefix = "stabilization-";
                 if (!cycle.cycleId().startsWith(prefix)) return false;
                 LocalDate day = LocalDate.parse(cycle.cycleId().substring(prefix.length()));
+                if (prior.isEmpty()) {
+                    JSONArray refs = new JSONArray();
+                    for (var pending : juzMaintenance().pendingReviews(day).entrySet())
+                        if (session.unitIds().contains(pending.getValue())) refs.put(pending.getKey());
+                    root.put("maintenanceReviewRefs",refs);
+                } else {
+                    JSONObject existing = new JSONObject(p.getString(consolidationStateKey(cycle.family()),""));
+                    if (existing.has("maintenanceReviewRefs"))
+                        root.put("maintenanceReviewRefs",existing.getJSONArray("maintenanceReviewRefs"));
+                }
                 if (!maintainedUnitsMatch(day, snapshot, cycle.units())) {
                     snapshot = postNasConsolidationSnapshot(day);
                     if (!postNasConsolidationPending(day) || !maintainedUnitsMatch(day, snapshot, cycle.units()))

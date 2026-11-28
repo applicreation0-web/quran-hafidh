@@ -23,7 +23,8 @@ import java.util.Set;
 final class JuzMaintenanceStore {
     static final String DRAFT = "itqanJuzMaintenanceDraftV1";
     static final String NEXT = "itqanJuzMaintenanceNextV1";
-    private static final String RECEIPT = "itqanJuzMaintenanceReceiptV1|";
+    static final String RECEIPT = "itqanJuzMaintenanceReceiptV1|";
+    static final String REVIEW_PENDING = "universalJuzReviewPendingV1|";
     static final String CUE = "1 juz visible, puis le même juz masqué. Pages dévoilées à corriger à la fin.";
 
     enum Phase {
@@ -106,7 +107,7 @@ final class JuzMaintenanceStore {
             if (!today.equals(HifzClock.today()) || !enabled) return null;
             Draft saved = read();
             LocalDate date = saved == null ? today : receiptDate(saved, today);
-            if (today.isBefore(date) || !afterLastReceipt(date)) return null;
+            if (today.isBefore(date) || !canUseDate(saved, date)) return null;
             if (saved != null) return saved;
             int start = prefs.getInt(NEXT, 1);
             if (start < 1 || start > 30) throw new IllegalStateException("Invalid maintenance position");
@@ -162,7 +163,7 @@ final class JuzMaintenanceStore {
             if (!current(expected, plan) || !today.equals(HifzClock.today())
                     || today.isBefore(expected.opened)) return false;
             LocalDate date = receiptDate(expected, today);
-            if (prefs.contains(RECEIPT + date) || !afterLastReceipt(date)) return false;
+            if (!canUseDate(expected, date)) return false;
             int next = expected.index + 1;
             List<Integer> revealed = expected.revealed;
             Phase phase = expected.phase;
@@ -183,13 +184,58 @@ final class JuzMaintenanceStore {
 
             String label = "Maintien · juz " + expected.juz + " · " + plan.pages.size() + " pages";
             SharedPreferences.Editor editor = prefs.edit().remove(DRAFT).putInt(NEXT, expected.juz % 30 + 1)
-                .putString(RECEIPT + date, label)
-                .putString("lastItqanDate", date.toString()).putString("lastItqanLabel", label)
-                .putLong("itqanElapsedMs", 0L);
+                .putString(RECEIPT + date, label);
+            if (afterLastReceipt(date))
+                editor.putString("lastItqanDate", date.toString()).putString("lastItqanLabel", label)
+                    .putLong("itqanElapsedMs", 0L);
             List<String> lines = new ArrayList<>();
             for (int page : plan.pages) lines.addAll(plan.linesByPage.get(page));
-            HifzPrefs.appendPostNasMaintainedUnit(prefs,editor,date,lines);
+            if (prefs.contains(HifzPrefs.UNIVERSAL_LEARNING))
+                editor.putString(REVIEW_PENDING + date, ConsolidationPhysicalUnitPolicy.encodeLineUnit(lines));
+            else HifzPrefs.appendPostNasMaintainedUnit(prefs,editor,date,lines);
             return editor.commit();
+        }
+    }
+
+    private boolean canUseDate(Draft draft, LocalDate date) {
+        if (prefs.contains(RECEIPT + date)) return false;
+        if (draft == null || !prefs.contains(HifzPrefs.UNIVERSAL_LEARNING)) return afterLastReceipt(date);
+        // A different discipline can advance while this draft is suspended.
+        return !date.toString().equals(prefs.getString("lastItqanDate", ""));
+    }
+
+    boolean ownsDate(String date) {
+        Draft draft = read();
+        return prefs.contains(RECEIPT + date) || draft != null && draft.opened.toString().equals(date);
+    }
+
+    List<DashboardLedger.Record> receipts() {
+        List<DashboardLedger.Record> records = new ArrayList<>();
+        for (var entry : prefs.getAll().entrySet())
+            if (entry.getKey().startsWith(RECEIPT)) {
+                LocalDate date = LocalDate.parse(entry.getKey().substring(RECEIPT.length()));
+                records.add(new DashboardLedger.Record(date, HifzSessionActivity.ITQAN, (String) entry.getValue()));
+            }
+        records.sort(java.util.Comparator.comparing(record -> record.date));
+        return records;
+    }
+
+    Map<String,String> pendingReviews(LocalDate day) {
+        Map<String,String> pending = new java.util.TreeMap<>();
+        for (var entry : prefs.getAll().entrySet()) {
+            String key = entry.getKey();
+            if (key.startsWith(REVIEW_PENDING) && !LocalDate.parse(key.substring(REVIEW_PENDING.length())).isAfter(day))
+                pending.put(key, (String) entry.getValue());
+        }
+        return pending;
+    }
+
+    void closeFrozenReviews(SharedPreferences.Editor editor, JSONArray keys, List<String> unitIds) throws JSONException {
+        for (int i = 0; i < keys.length(); i++) {
+            String key = keys.getString(i);
+            if (!key.startsWith(REVIEW_PENDING) || !unitIds.contains(prefs.getString(key, "")))
+                throw new IllegalStateException("Unproven frozen maintenance review receipt");
+            editor.remove(key);
         }
     }
 

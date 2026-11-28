@@ -246,6 +246,7 @@ final class HifzBackup {
             var legacy = HifzPrefs.decodeRanges((String) typedUniversalValue(values, "legacyMurajaahPromotedRanges", "s", String.class, "[]"));
             var promoted = HifzPrefs.decodeRanges((String) typedUniversalValue(values, "promotedRanges", "s", String.class, "[]"));
             var outstanding = HifzPrefs.decodeRanges((String) typedUniversalValue(values, "unconsolidatedPromotedRanges", "s", String.class, "[]"));
+            validateMaintenanceReviewRefs(values, geometry);
             int nextJuz = (Integer) typedUniversalValue(values, JuzMaintenanceStore.NEXT, "i", Integer.class, 1);
             if (nextJuz < 1 || nextJuz > 30) throw new IllegalArgumentException("Invalid next maintenance juz");
             String rawDraft = (String) typedUniversalValue(values, JuzMaintenanceStore.DRAFT, "s", String.class, null);
@@ -267,6 +268,24 @@ final class HifzBackup {
             }
         } catch (RuntimeException failure) {
             throw new JSONException("Parcours universel invalide dans la sauvegarde.");
+        }
+    }
+
+    private static void validateMaintenanceReviewRefs(JSONObject values, GeometryRepository geometry) throws JSONException {
+        for (Iterator<String> keys = values.keys(); keys.hasNext();) {
+            String key = keys.next();
+            if (key.startsWith(JuzMaintenanceStore.RECEIPT)) {
+                LocalDate.parse(key.substring(JuzMaintenanceStore.RECEIPT.length()));
+                typedUniversalValue(values,key,"s",String.class,null);
+            }
+            if (!key.startsWith(JuzMaintenanceStore.REVIEW_PENDING)) continue;
+            String date = key.substring(JuzMaintenanceStore.REVIEW_PENDING.length());
+            LocalDate.parse(date);
+            String receipt = (String) typedUniversalValue(values,JuzMaintenanceStore.RECEIPT+date,"s",String.class,"");
+            String unit = (String) typedUniversalValue(values,key,"s",String.class,"");
+            if (receipt.isBlank() || geometry.linesForExactIds(
+                    ConsolidationPhysicalUnitPolicy.decodeLineUnit(unit)).isEmpty())
+                throw new IllegalArgumentException("Invalid weekly maintenance review evidence");
         }
     }
 

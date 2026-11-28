@@ -404,6 +404,60 @@ public final class UniversalLearningRouteTest {
         assertTrue(prefs.progressionSnapshotV6().acquired.isEmpty());
     }
 
+    @Test public void suspendedMaintenanceFinishesAfterNewerDeepCreditAndRetainsWeeklyProof() {
+        LocalDate saturday = LocalDate.of(2026, 12, 5);
+        LocalDate monday = saturday.plusDays(2);
+        LocalDate tuesday = monday.plusDays(1);
+        HifzClock.setClockForTests(Clock.fixed(saturday.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
+        InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
+        raw.edit().putString("programStartDate", saturday.toString())
+            .putBoolean(HifzPrefs.UNIVERSAL_SETUP, true).commit();
+        HifzPrefs prefs = new HifzPrefs(raw, geometry);
+        var declared = UniversalLearningRoute.parse("j1", geometry);
+        var deep = UniversalLearningRoute.parse("1:1-1:1");
+        assertTrue(prefs.configureNewProfile(Collections.emptyList(), declared, deep, true, true, 0, geometry));
+        var store = prefs.juzMaintenance();
+        var opened = store.open(saturday, geometry, prefs.activeMurajaahCorpus());
+        assertNotNull(opened);
+        var plan = JuzMaintenanceStore.plan(opened.juz, geometry, prefs.activeMurajaahCorpus());
+        assertTrue(store.advance(opened, plan, saturday));
+        assertTrue(prefs.setUniversalItqanDisciplines(true, false));
+        HifzClock.setClockForTests(Clock.fixed(monday.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
+        assertNull(store.open(monday, geometry, prefs.activeMurajaahCorpus()));
+        VerseRef start = deep.get(0).getStart();
+        VerseRef end = deep.get(0).getEndInclusive();
+        var blocks = StabilizationHalfPagePolicy.planPage(geometry.linesForExactIds(
+            prefs.ordinaryItqanLineIds(start,end,geometry)));
+        assertEquals(1,blocks.size());
+        var block = blocks.get(0);
+        assertTrue(MorningProtocolFixture.completeItqan(prefs,block.lineIds,1,true,
+            start,end,start,monday.toString(),"synthetic deep",Collections.emptyList()));
+
+        HifzClock.setClockForTests(Clock.fixed(tuesday.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
+        assertTrue(prefs.setUniversalItqanDisciplines(true, true));
+        assertEquals(1,store.open(tuesday,geometry,prefs.activeMurajaahCorpus()).index);
+        for (int step = 1; step < 2 * plan.pages.size(); step++)
+            assertTrue(store.advance(store.read(),plan,tuesday));
+        assertEquals(monday.toString(),prefs.lastItqanDate());
+        assertEquals("synthetic deep",prefs.lastItqanLabel());
+        assertEquals(saturday,store.receipts().get(0).date);
+
+        LocalDate followingSaturday = saturday.plusWeeks(3);
+        assertTrue(prefs.universalMaintenanceReviewDue(followingSaturday));
+        var units = prefs.stabilizedConsolidationUnits(followingSaturday);
+        assertEquals(1,units.size());
+        var family = ConsolidationCycleEngine.Family.STABILIZATION;
+        var engine = new ConsolidationCycleEngine();
+        var session = engine.openSession(engine.startCycle("stabilization-"+followingSaturday,family,units.get(0)),"synthetic");
+        assertTrue(prefs.persistConsolidationSession(session));
+        session = engine.recordRepetition(session);
+        assertTrue(prefs.persistConsolidationSession(session));
+        assertTrue(prefs.completeSnowballEvening(family,followingSaturday.toString(),session));
+        assertFalse(prefs.universalMaintenanceReviewDue(followingSaturday.plusWeeks(1)));
+        assertEquals(1,store.receipts().size());
+        assertTrue(prefs.progressionSnapshotV6().acquired.isEmpty());
+    }
+
     @Test public void declaredRangesCanBeEditedWithoutCreditsAndCannotStrandOpenMaintenance() {
         LocalDate saturday = LocalDate.of(2026, 11, 28);
         HifzClock.setClockForTests(Clock.fixed(saturday.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
