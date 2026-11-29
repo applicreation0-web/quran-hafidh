@@ -8,9 +8,11 @@ import java.util.Locale;
 /** Schema-v4 speed state. Entretien and Consolidation never update each other's calibration. */
 final class HifzSpeedStore {
     private static final String PREFS = "quran_hifz_preview_v1";
+    private final Context context;
     private final SharedPreferences p;
 
     HifzSpeedStore(Context context) {
+        this.context = context;
         p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
@@ -61,13 +63,15 @@ final class HifzSpeedStore {
         return speedSummary(consolidationSecondsPerLine(), consolidationCalibrated(), consolidationSamples());
     }
 
-    private static String speedSummary(double secondsPerLine, boolean calibrated, int samples) {
+    private String speedSummary(double secondsPerLine, boolean calibrated, int samples) {
+        int count = Math.max(1, samples);
         String state = calibrated
-            ? Math.max(1, samples) + (samples == 1 ? " mesure" : " mesures")
-            : "estimation";
-        return String.format(Locale.ROOT, "%.1f s/ligne · %s", Math.max(0.0, secondsPerLine), state);
+            ? context.getResources().getQuantityString(R.plurals.speed_measurements, count, count)
+            : context.getString(R.string.speed_estimate);
+        return context.getString(R.string.speed_summary, Math.max(0.0, secondsPerLine), state);
     }
 
+    // Historical receipt text is persisted alongside the cursor and must stay stable.
     static String instrumentationLabel(int lines, long elapsedMs, SpeedCalibration.Result result) {
         int safeLines = Math.max(0, lines);
         if (result == null) return safeLines + " lignes";

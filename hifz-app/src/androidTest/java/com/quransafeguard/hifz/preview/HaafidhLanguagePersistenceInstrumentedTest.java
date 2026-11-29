@@ -74,6 +74,8 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
         int[] cycle = {0, 1, 2, 0, 2, 1};
         String[] tags = {"fr", "en", "wo"};
         String[] labels = {"Masquer la page", "Hide the page", "Nëbb xët wi"};
+        String[] speedUnits = {"s/ligne", "s/line", "s/rëdd"};
+        String[] diagnosticVersions = {"Version : 2.0.0 (63)", "Version: 2.0.0 (63)", "Sumb: 2.0.0 (63)"};
         String[] days = {
             "Lundi Mardi Mercredi Jeudi Vendredi Samedi Dimanche",
             "Monday Tuesday Wednesday Thursday Friday Saturday Sunday",
@@ -93,6 +95,10 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
                 config.setLocale(Locale.forLanguageTag(tags[language]));
                 Context display = context.createConfigurationContext(config);
                 assertEquals(labels[language], display.getString(R.string.fragility_hide));
+                assertEquals(diagnosticVersions[language], display.getString(R.string.diagnostic_version,"2.0.0",63));
+                HifzSpeedStore speed = new HifzSpeedStore(display);
+                assertTrue(speed.consolidationSummary().contains(" " + speedUnits[language] + " · "));
+                assertTrue(speed.maintenanceSummary().contains(" " + speedUnits[language] + " · "));
                 String[] remaining = {"17 lignes à apprendre","17 lines left to learn","17 rëdd yu war a mokkal"};
                 assertEquals(remaining[language],display.getString(R.string.settings_lines_remaining,17));
                 String positions=display.getString(R.string.settings_live_positions,"49:1","114:6");

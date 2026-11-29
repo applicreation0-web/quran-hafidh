@@ -32,9 +32,9 @@ public final class DiagnosticLiveProgressionSourceContractTest {
         assertTrue("must read the same live per-line snapshot the Progress Map uses",
             settings.contains("HifzPrefs.ProgressionSnapshot progression=prefs.progressionSnapshotV6();"));
         assertTrue("Acquis count must come from the live ACQUIRED set, honestly labeled in lines",
-            settings.contains("\"\\nLignes acquises (Itqan) : \"+progression.acquired.size()"));
+            settings.contains("getString(R.string.diagnostic_acquired,progression.acquired.size())"));
         assertTrue("À stabiliser count must come from the live STABILIZED set, honestly labeled in lines",
-            settings.contains("\"\\nLignes à stabiliser (Itqan) : \"+progression.stabilized.size()"));
+            settings.contains("getString(R.string.diagnostic_stabilized,progression.stabilized.size())"));
         assertFalse("must not fall back to the stale declared-corpus range count",
             settings.contains("prefs.itqanRanges().size()"));
         assertFalse("must not fall back to the stale Sabqi-only pending-promotion range count",
@@ -46,7 +46,7 @@ public final class DiagnosticLiveProgressionSourceContractTest {
         // promotedRanges() is a live, correct Sabqi-track signal — only its old "Pages promues"
         // label was wrong: List<VerseRange>.size() counts discontiguous range segments, not pages.
         assertTrue("must relabel the range-segment count honestly instead of implying a page count",
-            settings.contains("\"\\nPlages promues (Sabqi) : \"+prefs.promotedRanges().size()"));
+            settings.contains("getString(R.string.diagnostic_promoted,prefs.promotedRanges().size())"));
         assertFalse("the old page-count-implying label must not remain",
             settings.contains("Pages promues"));
     }

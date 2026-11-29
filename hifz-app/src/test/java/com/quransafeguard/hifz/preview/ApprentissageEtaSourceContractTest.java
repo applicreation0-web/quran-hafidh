@@ -39,12 +39,12 @@ public final class ApprentissageEtaSourceContractTest {
     @Test public void diagnosticShowsALiveApprentissageEtaNextToTheRawPosition() throws Exception {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         assertTrue("the estimate must sit right next to the raw Apprentissage position it explains",
-            settings.contains("+\"\\nEstimation fin Apprentissage : \"+apprentissageEtaSummary()"));
+            settings.contains("getString(R.string.diagnostic_learning_eta,apprentissageEtaSummary())"));
         assertTrue("Sabqi weekly pace reflects selected seven-day programme",
             settings.contains("int weeklyPace=prefs.learningLinesPerSession()*Math.max(0,sabqiDays);"));
         assertTrue("No allocated Sabqi day must never divide by zero",
-            settings.contains("if(weeklyPace==0)return remaining+"));
+            settings.contains("if(weeklyPace==0)return getString(R.string.diagnostic_no_sabqi_days,remaining);"));
         assertTrue("A cleared target must say so plainly",
-            settings.contains("if(remaining==0)return \"à jour\";"));
+            settings.contains("if(remaining==0)return getString(R.string.diagnostic_up_to_date);"));
     }
 }

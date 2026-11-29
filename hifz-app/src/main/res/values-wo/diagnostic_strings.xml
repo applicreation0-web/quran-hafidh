@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostic_title">"Saytu Hifz"</string>
+    <string name="diagnostic_version">"Sumb: %1$s (%2$d)"</string>
+    <string name="diagnostic_schema">"Tëralinu jumtukaay: %1$d"</string>
+    <string name="diagnostic_program_start">"Tambalinu tëralin wi: %1$s"</string>
+    <string name="diagnostic_learning">"Mokkal: %1$s → %2$s · rëdd %3$d"</string>
+    <string name="diagnostic_learning_eta">"Waxtu jeexitalu mokkal: %1$s"</string>
+    <string name="diagnostic_acquired">"Rëdd yi ñu mokkal (Itqān): %1$d"</string>
+    <string name="diagnostic_corpus">"Pàcc yi ñuy liggéey: %1$d"</string>
+    <string name="diagnostic_promoted">"Pàcc yi jàll (Sabqi): %1$d"</string>
+    <string name="diagnostic_stabilized">"Rëdd yi ñuy dëgëral (Itqān): %1$d"</string>
+    <string name="diagnostic_rotation_start">"Tambalinu wërngal bi: %1$s"</string>
+    <string name="diagnostic_stabilization_position">"Fi dëgëral bi tollu: %1$s"</string>
+    <string name="diagnostic_passive_position">"Fi nafar ak xool bi tollu: %1$s"</string>
+    <string name="diagnostic_active_position">"Fi nafar gumba bi tollu: %1$s"</string>
+    <string name="diagnostic_active_unavailable">"Jàppandiwul · saytul pàcc yi walla fi nga tollu"</string>
+    <string name="diagnostic_consolidation_queue">"Li des ci nafar bu boole: %1$d"</string>
+    <string name="diagnostic_quarantine">"Rëdd yi ñu ber: %1$d"</string>
+    <string name="diagnostic_stabilization_eta">"Waxtu jeexitalu dëgëral: %1$s"</string>
+    <string name="diagnostic_passive_speed">"Yàggay nafar ak xool: %1$s"</string>
+    <string name="diagnostic_consolidation_speed">"Yàggay nafar bu boole: %1$s"</string>
+    <string name="diagnostic_resume_stabilization">"Delloo ci dëgëral"</string>
+    <string name="diagnostic_resolution_interrupted">"Defar bi taxaw na · jéemaatal ci Saytu."</string>
+    <string name="diagnostic_resolution_count">"Rëdd yi dellu ci dëgëral: %1$d"</string>
+    <string name="diagnostic_up_to_date">"Dafa mat"</string>
+    <string name="diagnostic_no_itqan_days">"Rëdd yi des: %1$d · tëraluñu bésu Itqān"</string>
+    <string name="diagnostic_no_sabqi_days">"Rëdd yi des: %1$d · tëraluñu bésu Sabqi"</string>
+    <string name="diagnostic_eta">"Rëdd yi des: %1$d · ayu-bés yi ~%2$d · ~%3$s"</string>
+    <string name="speed_estimate">"xayma"</string>
+    <string name="speed_summary">"%1$.1f s/rëdd · %2$s"</string>
+    <plurals name="speed_measurements">
+        <item quantity="one">%1$d natt</item>
+        <item quantity="other">%1$d natt</item>
+    </plurals>
+</resources>

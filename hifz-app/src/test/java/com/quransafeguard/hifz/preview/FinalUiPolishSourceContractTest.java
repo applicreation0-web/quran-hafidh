@@ -86,7 +86,9 @@ public final class FinalUiPolishSourceContractTest {
         assertTrue(settings.contains("getString(R.string.settings_consolidation_speed)"));
         assertTrue(settings.contains("speedStore.maintenanceSummary()"));
         assertTrue(settings.contains("speedStore.consolidationSummary()"));
-        assertTrue(speed.contains("s/ligne"));
+        assertTrue(speed.contains("context.getString(R.string.speed_summary"));
+        assertTrue(speed.contains("getQuantityString(R.plurals.speed_measurements"));
+        assertTrue(speed.contains("s/ligne")); // Historical receipt format.
         assertFalse(speed.contains("+ \"L/\""));
     }
 

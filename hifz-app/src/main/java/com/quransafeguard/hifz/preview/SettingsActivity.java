@@ -1088,37 +1088,42 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         // never moved as real Itqan/Stabilisation work happened. They now read the same live
         // per-line schema6 state the Progress Map and every session-completion method use.
         HifzPrefs.ProgressionSnapshot progression=prefs.progressionSnapshotV6();
-        String state="Version : "+BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")"
-            +"\nSchéma : "+prefs.schema()+"\nDébut programme : "+prefs.programStartDate()
-            +"\nApprentissage : "+prefs.sabqiStart()+" → "+prefs.sabqiEnd()+" · ligne "+prefs.sabqiLineCursor()
-            +"\nEstimation fin Apprentissage : "+apprentissageEtaSummary()
-            +"\nLignes acquises (Itqan) : "+progression.acquired.size()+"\nCorpus de travail : "+prefs.effectiveItqanRanges().size()+" plage(s)"
-            +"\nPlages promues (Sabqi) : "+prefs.promotedRanges().size()+"\nLignes à stabiliser (Itqan) : "+progression.stabilized.size()
-            +"\nDébut rotation : "+prefs.itqanRotationStart()+"\nPosition Stabilisation : "+prefs.itqanRotationLiveCursor(geometry)
-            +"\nPosition Révision passive : "+prefs.murajaahCursor()
-            +"\nPosition Révision active : "+(prefs.isActiveMurajaahCursorValid()
-                ? prefs.activeMurajaahCursor().toString() : "indisponible · corpus ou curseur à vérifier")
-            +"\nFile de Consolidation : "+prefs.recentSabqi().size()
-            +"\nQuarantaine : "+quarantine.size()+" ligne(s)"
-            +"\nEstimation fin Stabilisation : "+stabilizationEtaSummary()
-            +"\nVitesse Révision passive : "+speedStore.maintenanceSummary()
-            +"\nVitesse Consolidation : "+speedStore.consolidationSummary();
+        String state=String.join("\n",
+            getString(R.string.diagnostic_version,BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE),
+            getString(R.string.diagnostic_schema,prefs.schema()),
+            getString(R.string.diagnostic_program_start,prefs.programStartDate()),
+            getString(R.string.diagnostic_learning,prefs.sabqiStart(),prefs.sabqiEnd(),prefs.sabqiLineCursor()),
+            getString(R.string.diagnostic_learning_eta,apprentissageEtaSummary()),
+            getString(R.string.diagnostic_acquired,progression.acquired.size()),
+            getString(R.string.diagnostic_corpus,prefs.effectiveItqanRanges().size()),
+            getString(R.string.diagnostic_promoted,prefs.promotedRanges().size()),
+            getString(R.string.diagnostic_stabilized,progression.stabilized.size()),
+            getString(R.string.diagnostic_rotation_start,prefs.itqanRotationStart()),
+            getString(R.string.diagnostic_stabilization_position,prefs.itqanRotationLiveCursor(geometry)),
+            getString(R.string.diagnostic_passive_position,prefs.murajaahCursor()),
+            getString(R.string.diagnostic_active_position,prefs.isActiveMurajaahCursorValid()
+                ? prefs.activeMurajaahCursor().toString() : getString(R.string.diagnostic_active_unavailable)),
+            getString(R.string.diagnostic_consolidation_queue,prefs.recentSabqi().size()),
+            getString(R.string.diagnostic_quarantine,quarantine.size()),
+            getString(R.string.diagnostic_stabilization_eta,stabilizationEtaSummary()),
+            getString(R.string.diagnostic_passive_speed,speedStore.maintenanceSummary()),
+            getString(R.string.diagnostic_consolidation_speed,speedStore.consolidationSummary()));
         AlertDialog.Builder dialog=new AlertDialog.Builder(this)
-            .setTitle("Diagnostic Hifz").setMessage(state).setPositiveButton("Fermer",null);
+            .setTitle(R.string.diagnostic_title).setMessage(state).setPositiveButton(R.string.ui_close,null);
         if(!quarantine.isEmpty()){
-            dialog.setNeutralButton("Reprendre en Stabilisation",(d,w)->{
+            dialog.setNeutralButton(R.string.diagnostic_resume_stabilization,(d,w)->{
                 int resolved=0;
                 for(String lineId:new ArrayList<>(quarantine)){
                     try{
                         prefs.resolveV6Quarantine(lineId,HifzV6Migration.QuarantineResolution.RETURN_TO_STABILIZATION);
                         resolved++;
                     }catch(RuntimeException error){
-                        Toast.makeText(this,"Résolution interrompue · réessayez depuis Diagnostic.",Toast.LENGTH_LONG).show();
+                        Toast.makeText(this,R.string.diagnostic_resolution_interrupted,Toast.LENGTH_LONG).show();
                         break;
                     }
                 }
                 refreshAll();
-                if(resolved>0)Toast.makeText(this,"Quarantaine résolue · "+resolved+" ligne(s) à reprendre en Stabilisation.",Toast.LENGTH_LONG).show();
+                if(resolved>0)Toast.makeText(this,getString(R.string.diagnostic_resolution_count,resolved),Toast.LENGTH_LONG).show();
             });
         }
         dialog.show();
@@ -1141,22 +1146,22 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     private String stabilizationEtaSummary(){
         int remaining=prefs.stabilizationLinesRemaining(geometry);
-        if(remaining==0)return "à jour";
+        if(remaining==0)return getString(R.string.diagnostic_up_to_date);
         int weeklyPace=forecastItqanLinesPerWeek();
-        if(weeklyPace==0)return remaining+" ligne(s) restante(s) · aucun jour Itqān programmé";
+        if(weeklyPace==0)return getString(R.string.diagnostic_no_itqan_days,remaining);
         int weeks=(remaining+weeklyPace-1)/weeklyPace;
-        return remaining+" ligne(s) restante(s) · estimation ~"+weeks+" semaine(s) · ~"+HifzClock.today().plusWeeks(weeks);
+        return getString(R.string.diagnostic_eta,remaining,weeks,HifzClock.today().plusWeeks(weeks));
     }
 
     /** Seven-day Sabqi forecast: only the Recommended programme fixes 3×5 lines.
      * A manual choice of zero days must NOT divide by zero or fabricate progress. */
     private String apprentissageEtaSummary(){
         int remaining=prefs.sabqiLinesRemaining(geometry);
-        if(remaining==0)return "à jour";
+        if(remaining==0)return getString(R.string.diagnostic_up_to_date);
         int sabqiDays=prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.RECOMMENDED
             ?3:effectiveLearningDaysPerWeek();
         int weeklyPace=prefs.learningLinesPerSession()*Math.max(0,sabqiDays);
-        if(weeklyPace==0)return remaining+" ligne(s) restante(s) · aucun jour Sabqi programmé";
+        if(weeklyPace==0)return getString(R.string.diagnostic_no_sabqi_days,remaining);
         int weeks;
         if (prefs.universalProfile()) {
             int lessons = prefs.forecastUniversalSabqiLessons(geometry);
@@ -1164,7 +1169,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         } else {
             weeks = (remaining + weeklyPace - 1) / weeklyPace;
         }
-        return remaining+" ligne(s) restante(s) · estimation ~"+weeks+" semaine(s) · ~"+HifzClock.today().plusWeeks(weeks);
+        return getString(R.string.diagnostic_eta,remaining,weeks,HifzClock.today().plusWeeks(weeks));
     }
 
     private void confirmReset(){

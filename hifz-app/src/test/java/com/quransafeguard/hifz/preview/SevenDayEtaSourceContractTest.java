@@ -13,9 +13,9 @@ public final class SevenDayEtaSourceContractTest {
     assertTrue(java.contains("* ItqanFourSessionPolicy.WEEKLY_PAGE_LINES_PER_SESSION;"));
     assertTrue(java.contains("(6-effectiveLearningDaysPerWeek())*7"));
     assertTrue(java.contains("int sabqiDays=prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.RECOMMENDED"));
-    assertTrue(java.contains("if(weeklyPace==0)return remaining+"));
-    assertTrue(java.contains("aucun jour Itqān programmé"));
-    assertTrue(java.contains("aucun jour Sabqi programmé"));
+    assertTrue(java.contains("if(weeklyPace==0)return getString("));
+    assertTrue(java.contains("R.string.diagnostic_no_itqan_days,remaining"));
+    assertTrue(java.contains("R.string.diagnostic_no_sabqi_days,remaining"));
     assertFalse(java.contains("int weeks=(remaining+PreviewConfig.STABILIZATION_WEEKLY_LINES-1)/PreviewConfig.STABILIZATION_WEEKLY_LINES;"));
     String eta=java.substring(java.indexOf("private int forecastItqanLinesPerWeek()"),java.indexOf("private void confirmReset()"));
     assertFalse(eta.contains("transitionV6Lines"));

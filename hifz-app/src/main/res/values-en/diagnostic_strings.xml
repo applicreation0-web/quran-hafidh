@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostic_title">"Hifz diagnostics"</string>
+    <string name="diagnostic_version">"Version: %1$s (%2$d)"</string>
+    <string name="diagnostic_schema">"Data schema: %1$d"</string>
+    <string name="diagnostic_program_start">"Programme start: %1$s"</string>
+    <string name="diagnostic_learning">"Learning: %1$s → %2$s · line %3$d"</string>
+    <string name="diagnostic_learning_eta">"Estimated learning completion: %1$s"</string>
+    <string name="diagnostic_acquired">"Acquired lines (Itqān): %1$d"</string>
+    <string name="diagnostic_corpus">"Working ranges: %1$d"</string>
+    <string name="diagnostic_promoted">"Promoted ranges (Sabqi): %1$d"</string>
+    <string name="diagnostic_stabilized">"Lines to stabilise (Itqān): %1$d"</string>
+    <string name="diagnostic_rotation_start">"Rotation start: %1$s"</string>
+    <string name="diagnostic_stabilization_position">"Stabilisation position: %1$s"</string>
+    <string name="diagnostic_passive_position">"Passive review position: %1$s"</string>
+    <string name="diagnostic_active_position">"Active review position: %1$s"</string>
+    <string name="diagnostic_active_unavailable">"Unavailable · check the review ranges or position"</string>
+    <string name="diagnostic_consolidation_queue">"Consolidation queue: %1$d"</string>
+    <string name="diagnostic_quarantine">"Quarantined lines: %1$d"</string>
+    <string name="diagnostic_stabilization_eta">"Estimated stabilisation completion: %1$s"</string>
+    <string name="diagnostic_passive_speed">"Passive review speed: %1$s"</string>
+    <string name="diagnostic_consolidation_speed">"Consolidation speed: %1$s"</string>
+    <string name="diagnostic_resume_stabilization">"Return to stabilisation"</string>
+    <string name="diagnostic_resolution_interrupted">"Repair interrupted · retry from diagnostics."</string>
+    <string name="diagnostic_resolution_count">"Lines returned to stabilisation: %1$d"</string>
+    <string name="diagnostic_up_to_date">"Up to date"</string>
+    <string name="diagnostic_no_itqan_days">"Lines remaining: %1$d · no Itqān days scheduled"</string>
+    <string name="diagnostic_no_sabqi_days">"Lines remaining: %1$d · no Sabqi days scheduled"</string>
+    <string name="diagnostic_eta">"Lines remaining: %1$d · estimated weeks ~%2$d · ~%3$s"</string>
+    <string name="speed_estimate">"estimate"</string>
+    <string name="speed_summary">"%1$.1f s/line · %2$s"</string>
+    <plurals name="speed_measurements">
+        <item quantity="one">%1$d measurement</item>
+        <item quantity="other">%1$d measurements</item>
+    </plurals>
+</resources>

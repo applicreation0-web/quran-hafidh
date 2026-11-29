@@ -37,7 +37,7 @@ public final class StabilizationEtaSourceContractTest {
     @Test public void diagnosticShowsALiveEtaDerivedFromThePace() throws Exception {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         assertTrue("Diagnostic must surface the estimate, not just raw counts",
-            settings.contains("+\"\\nEstimation fin Stabilisation : \"+stabilizationEtaSummary()"));
+            settings.contains("getString(R.string.diagnostic_stabilization_eta,stabilizationEtaSummary())"));
         assertTrue("forecast is programme-specific rather than stale fixed 22 lines",
             settings.contains("int weeklyPace=forecastItqanLinesPerWeek();")
                 && settings.contains("if(mode==HifzPrefs.WeeklyProgram.RECOMMENDED && !prefs.itqanPostNasMaintenance())")
@@ -48,6 +48,6 @@ public final class StabilizationEtaSourceContractTest {
         assertTrue("the projection must be dated from today, not a static offset",
             settings.contains("HifzClock.today().plusWeeks(weeks)"));
         assertTrue("a cleared queue must say so plainly instead of a meaningless \"0 weeks\"",
-            settings.contains("if(remaining==0)return \"à jour\";"));
+            settings.contains("if(remaining==0)return getString(R.string.diagnostic_up_to_date);"));
     }
 }
