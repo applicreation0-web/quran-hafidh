@@ -9,10 +9,12 @@ enum ReadingSource {
         "Alxuraan — Ci pirim aw dégginam ci wolof", "latin-2014");
 
     static final String WOLOF_CONSOLIDATED_EDITION = "latin-2020-consolidated";
+    static final String CHIADMI_ELECTRONIC_EDITION = "electronic-2013-v1.1";
 
     boolean acceptsEdition(String candidate) {
         return editionId.equals(candidate) || (this == LOO_NGAABU
-            && WOLOF_CONSOLIDATED_EDITION.equals(candidate));
+            && WOLOF_CONSOLIDATED_EDITION.equals(candidate))
+            || (this == CHIADMI && CHIADMI_ELECTRONIC_EDITION.equals(candidate));
     }
 
     enum Kind { TAFSIR, TRANSLATION }

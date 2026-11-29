@@ -29,6 +29,7 @@ SOURCES = {
 }
 MAX_TEXT = 65536
 WOLOF_CONSOLIDATED_EDITION = "latin-2020-consolidated"
+CHIADMI_ELECTRONIC_EDITION = "electronic-2013-v1.1"
 CONSOLIDATION_HASHES = ("base_pdf_sha256", "comparison_pdf_sha256", "correction_log_sha256")
 
 def is_hash(value):
@@ -116,7 +117,8 @@ def build(path, source, digest, segments, review, report):
     lang,author,title,default_edition = SOURCES[source]
     edition_id = review.get("edition_id", default_edition)
     consolidated = source == "wo.loo_ngaabu" and edition_id == WOLOF_CONSOLIDATED_EDITION
-    if edition_id != default_edition and not consolidated:
+    electronic_chiadmi = source == "fr.chiadmi" and edition_id == CHIADMI_ELECTRONIC_EDITION
+    if edition_id != default_edition and not consolidated and not electronic_chiadmi:
         raise ValueError("unsupported edition for source")
     metadata = dict(source_id=source,language=lang,author=author,work_title=title,
                     edition_id=edition_id,kind="translation",canon="hafs-6236",
@@ -202,6 +204,11 @@ def self_test():
             assert sha(p)==output_hash
         else:
             raise AssertionError("existing pack overwritten")
+        fr_electronic = pathlib.Path(temp)/"fr2013.sqlite"
+        build(fr_electronic,"fr.chiadmi","a"*64,segments,
+              dict(review,edition_id=CHIADMI_ELECTRONIC_EDITION),report)
+        with sqlite3.connect(fr_electronic) as db:
+            assert db.execute("SELECT value FROM manifest WHERE key='edition_id'").fetchone()==(CHIADMI_ELECTRONIC_EDITION,)
         wo_review = dict(review,source_id="wo.loo_ngaabu",edition_id=WOLOF_CONSOLIDATED_EDITION)
         wo_report,wo_segments = inspect(rows,"wo.loo_ngaabu")
         target = pathlib.Path(temp)/"wo.sqlite"

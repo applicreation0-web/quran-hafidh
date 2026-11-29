@@ -47,6 +47,9 @@ public final class ReadingConsultationInstrumentedTest {
         assertEquals(ReadingSource.LOO_NGAABU, ReadingSource.releaseTranslation(ReadingSource.LOO_NGAABU.id));
         assertEquals(ReadingSource.CLEARY, ReadingSource.translation(ReadingSource.CLEARY.id));
         assertEquals(ReadingSource.Kind.TAFSIR, ReadingSource.JALALAYN.kind);
+        assertTrue(ReadingSource.CHIADMI.acceptsEdition(ReadingSource.CHIADMI_ELECTRONIC_EDITION));
+        assertFalse(ReadingSource.LOO_NGAABU.acceptsEdition(ReadingSource.CHIADMI_ELECTRONIC_EDITION));
+        assertFalse(ReadingSource.CHIADMI.acceptsEdition(ReadingSource.WOLOF_CONSOLIDATED_EDITION));
         Context context = ApplicationProvider.getApplicationContext();
         ReadingSource wolof = ReadingSource.LOO_NGAABU;
         PrivateTranslationStore store = new PrivateTranslationStore(context);
