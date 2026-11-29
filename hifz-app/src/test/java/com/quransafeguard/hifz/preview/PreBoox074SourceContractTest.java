@@ -56,7 +56,7 @@ public final class PreBoox074SourceContractTest {
         if (!Files.exists(root)) root = Paths.get("..", root.toString());
         for (Path path : (Iterable<Path>) Files.walk(root).filter(p -> p.toString().endsWith(".java"))::iterator) {
             String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
-            if (path.getFileName().toString().equals("HifzClock.java")) assertTrue(text.contains("LocalDate.now(clock)"));
+            if (path.getFileName().toString().equals("HifzClock.java")) assertTrue(text.contains("LocalDate.now()") && text.contains("LocalDate.now(override)"));
             else assertFalse(path.toString(), text.contains("LocalDate.now("));
         }
     }

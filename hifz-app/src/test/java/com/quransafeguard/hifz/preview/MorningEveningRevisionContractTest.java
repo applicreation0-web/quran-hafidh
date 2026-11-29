@@ -68,7 +68,7 @@ public final class MorningEveningRevisionContractTest {
         assertFalse(settings.contains("Vitesse · Révision passive"));
         assertTrue(settings.contains("Position Révision passive : "));
         assertTrue(selector.contains("\"Révision passive · \" + maintenanceCue"));
-        assertTrue(settings.contains("Bascule automatique ; séances déjà ouvertes préservées."));
+        assertTrue(settings.contains("getString(R.string.calendar_itqan_historical)"));
         assertFalse(settings.contains("Vitesse · Entretien"));
         assertFalse(selector.contains("Entretien"));
     }

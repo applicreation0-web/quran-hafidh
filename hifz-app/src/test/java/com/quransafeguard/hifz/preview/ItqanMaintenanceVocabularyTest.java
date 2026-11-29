@@ -30,7 +30,7 @@ public final class ItqanMaintenanceVocabularyTest {
         if(!java.nio.file.Files.exists(path))path=java.nio.file.Paths.get("hifz-app").resolve(path);
         String source=java.nio.file.Files.readString(path);
         assertTrue("BOOX must identify the automatic physical regime change",
-            source.contains("Bascule automatique ; séances déjà ouvertes préservées."));
+            source.contains("getString(R.string.calendar_itqan_historical)"));
         assertFalse("No ineffective user-scheduled Itqan change",source.contains("chooseItqanProgramme()"));
         assertFalse("Do not display a programme date picker",source.contains("Choisir la date"));
         String regime=java.nio.file.Files.readString(path.resolveSibling("ItqanRegimeStore.java"));

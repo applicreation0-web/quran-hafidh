@@ -44,4 +44,14 @@
   <string name="calendar_day_month">%1$d %2$s</string>
   <string name="calendar_date_weekday">%1$s %2$s</string>
   <string name="calendar_month_year">%1$s %2$d</string>
+  <string name="calendar_time_morning">Waxtu suba</string>
+  <string name="calendar_time_evening">Waxtu ngoon</string>
+  <string name="calendar_time_hint">Waxtu yii ay tegtal lañu. Mën nga yokk waxtu ci subas Dibéer.</string>
+  <string name="calendar_sunday_extended">(mën nga yokk waxtu Dibéer)</string>
+  <string name="calendar_program">Nasu ayubés bi</string>
+  <string name="calendar_itqan_historical">Itqān · Dëgëral ba An-Nās, ba noppi wéyal nafar. Jotaay yi nga tàmbali dañuy wéyal seen yoon wi.</string>
+  <string name="calendar_program_default">Nasu jëkk bi · 3 Sabqi / 3 Itqān</string>
+  <string name="calendar_program_manual">Ci sa tànneef · %1$d bési Sabqi · nafar bu mujj Dibéer</string>
+  <string name="calendar_program_legacy">Nasu bu yàgg · 6 bés, dafay soppi Altine</string>
+  <string name="calendar_choose_manual">Tànnal limu bési Sabqi</string>
 </resources>

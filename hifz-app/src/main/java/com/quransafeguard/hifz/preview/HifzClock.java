@@ -6,19 +6,20 @@ import java.util.Objects;
 
 /** Single wall-clock boundary for every date-sensitive Hifz flow. */
 final class HifzClock {
-    private static volatile Clock clock = Clock.systemDefaultZone();
+    private static volatile Clock testClock;
 
     private HifzClock() {}
 
     static LocalDate today() {
-        return LocalDate.now(clock);
+        Clock override = testClock;
+        return override == null ? LocalDate.now() : LocalDate.now(override);
     }
 
     static void setClockForTests(Clock value) {
-        clock = Objects.requireNonNull(value, "clock");
+        testClock = Objects.requireNonNull(value, "clock");
     }
 
     static void resetClockForTests() {
-        clock = Clock.systemDefaultZone();
+        testClock = null;
     }
 }

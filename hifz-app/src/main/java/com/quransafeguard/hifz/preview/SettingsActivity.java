@@ -88,7 +88,7 @@ public final class SettingsActivity extends HaafidhActivity {
         roadmapLimit.setTextColor(Ui.MUTED);
         parcours.addView(roadmapLimit);
 
-        weeklyProgramSetting=Ui.settingRow(this,"Programme",
+        weeklyProgramSetting=Ui.settingRow(this,getString(R.string.calendar_program),
             weeklyProgramSummary(),v->chooseWeeklyProgram());
         if (!prefs.universalProfile()) {
             parcours.addView(weeklyProgramSetting);
@@ -97,8 +97,7 @@ public final class SettingsActivity extends HaafidhActivity {
         // Informational only: the real An-Nas latch determines the regime.
         // Never offer a false calendar switch that cannot alter that latch.
         TextView itqanRegimeInfo=Ui.text(this,
-            "Itqān : consolidation avant An-Nās, maintien de la maîtrise après An-Nās. "
-                +"Bascule automatique ; séances déjà ouvertes préservées.",16f,false);
+            getString(R.string.calendar_itqan_historical),16f,false);
         if (prefs.universalProfile()) {
             addUniversalDisciplineSwitch(parcours, R.string.setup_deep, true);
             addUniversalDisciplineSwitch(parcours, R.string.setup_maintenance, false);
@@ -119,13 +118,13 @@ public final class SettingsActivity extends HaafidhActivity {
             refreshWeeklyCadence();
         });
         parcours.addView(learningDaysSetting);parcours.addView(Ui.divider(this));
-        morningTimeSetting=Ui.settingRow(this,"Matin · horaire",
+        morningTimeSetting=Ui.settingRow(this,getString(R.string.calendar_time_morning),
             suggestedTimeLabel(true),v->chooseSuggestedTime(true));
         parcours.addView(morningTimeSetting);parcours.addView(Ui.divider(this));
-        eveningTimeSetting=Ui.settingRow(this,"Soir · horaire",
+        eveningTimeSetting=Ui.settingRow(this,getString(R.string.calendar_time_evening),
             suggestedTimeLabel(false),v->chooseSuggestedTime(false));
         parcours.addView(eveningTimeSetting);parcours.addView(Ui.divider(this));
-        TextView noLock=Ui.text(this,"Horaires indicatifs : aucune séance bloquée. Le dimanche matin peut être prolongé.",16f,false);
+        TextView noLock=Ui.text(this,getString(R.string.calendar_time_hint),16f,false);
         parcours.addView(noLock);
 
 
@@ -413,7 +412,7 @@ public final class SettingsActivity extends HaafidhActivity {
         String[] parts=time.split(":");
         int end=(Integer.parseInt(parts[0])+1)%24;
         return time+" – "+String.format(java.util.Locale.ROOT,"%02d:%s",end,parts[1])
-            +(morning?" (dimanche extensible)":"");
+            +(morning?" "+getString(R.string.calendar_sunday_extended):"");
     }
 
     private void chooseSuggestedTime(boolean morning) {
@@ -424,32 +423,31 @@ public final class SettingsActivity extends HaafidhActivity {
             String selected=String.format(java.util.Locale.ROOT,"%02d:%02d",h,m);
             boolean saved=morning?prefs.setSuggestedMorningTime(selected)
                 :prefs.setSuggestedEveningTime(selected);
-            if(!saved){Ui.showFatal(this,"Impossible d’enregistrer l’horaire.");return;}
+            if(!saved){Ui.showFatal(this,getString(R.string.setup_save_error));return;}
             refreshWeeklyCadence();
         },hour,minute,true).show();
     }
 
     private String weeklyProgramSummary() {
         return prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.RECOMMENDED
-            ? "Standard · 3 Sabqi / 3 Itqān"
+            ? getString(R.string.calendar_program_default)
             : prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.MANUAL_SEVEN
-                ? "Manuel · jours Sabqi : "+effectiveLearningDaysPerWeek()
-                    +" · dimanche Finales" : "Historique 6 jours · migration lundi";
+                ? getString(R.string.calendar_program_manual,effectiveLearningDaysPerWeek())
+                : getString(R.string.calendar_program_legacy);
     }
 
     private void chooseWeeklyProgram() {
         HifzPrefs.WeeklyProgram previous=prefs.weeklyProgramMode();
         HifzPrefs.WeeklyProgram[] modes={HifzPrefs.WeeklyProgram.RECOMMENDED,
             HifzPrefs.WeeklyProgram.MANUAL_SEVEN};
-        String[] titles={"Standard · 3 Sabqi / 3 Itqān",
-            "Manuel · nombre de jours Sabqi"};
+        String[] titles={getString(R.string.calendar_program_default),getString(R.string.calendar_choose_manual)};
         int[] choice={previous==HifzPrefs.WeeklyProgram.MANUAL_SEVEN?1:0};
-        new AlertDialog.Builder(this).setTitle("Programme hebdomadaire")
+        new AlertDialog.Builder(this).setTitle(R.string.calendar_program)
             .setSingleChoiceItems(titles,choice[0],(dialog,index)->choice[0]=index)
-            .setNegativeButton("Annuler",null)
-            .setPositiveButton("Enregistrer",(dialog,index)->{
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(R.string.setup_save,(dialog,index)->{
                 if(!prefs.setWeeklyProgramMode(modes[choice[0]])){
-                    Ui.showFatal(this,"Impossible de sauvegarder le programme.");
+                    Ui.showFatal(this,getString(R.string.setup_save_error));
                     return;
                 }
                 learningDaysSetting.setEnabled(prefs.universalProfile()

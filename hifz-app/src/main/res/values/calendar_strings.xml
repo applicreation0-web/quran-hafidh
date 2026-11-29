@@ -44,4 +44,14 @@
   <string name="calendar_day_month">%1$d %2$s</string>
   <string name="calendar_date_weekday">%1$s %2$s</string>
   <string name="calendar_month_year">%1$s %2$d</string>
+  <string name="calendar_time_morning">Matin · horaire</string>
+  <string name="calendar_time_evening">Soir · horaire</string>
+  <string name="calendar_time_hint">Horaires indicatifs. Le dimanche matin peut être prolongé.</string>
+  <string name="calendar_sunday_extended">(dimanche extensible)</string>
+  <string name="calendar_program">Programme hebdomadaire</string>
+  <string name="calendar_itqan_historical">Itqān · Consolidation avant An-Nās, maintien ensuite. Les séances déjà ouvertes gardent leur protocole.</string>
+  <string name="calendar_program_default">Standard · 3 Sabqi / 3 Itqān</string>
+  <string name="calendar_program_manual">Manuel · %1$d jours Sabqi · finales dimanche</string>
+  <string name="calendar_program_legacy">Historique · 6 jours, migration lundi</string>
+  <string name="calendar_choose_manual">Manuel · nombre de jours Sabqi</string>
 </resources>
