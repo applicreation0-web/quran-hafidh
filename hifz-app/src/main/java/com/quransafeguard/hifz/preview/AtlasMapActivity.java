@@ -1,6 +1,5 @@
 package com.quransafeguard.hifz.preview;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 
@@ -12,7 +11,7 @@ import android.os.Bundle;
  * A build without the private, verified 114-surah catalogue fails closed instead of
  * reverting to the historical Ibn Kathir pilot/list.
  */
-public final class AtlasMapActivity extends Activity {
+public final class AtlasMapActivity extends HaafidhNavigationActivity {
     static final String EXTRA_SURAH = "mapSurah";
     static final String EXTRA_AYAH = "mapAyah";
 
@@ -20,6 +19,7 @@ public final class AtlasMapActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        handleSystemBack(this::onInAppBack);
         if (!BuildConfig.AYAH_THEMES_FINAL_PRIVATE) {
             Ui.showFatal(this, "Atlas nécessite son corpus privé vérifié des 114 sourates.");
             return;
@@ -54,9 +54,8 @@ public final class AtlasMapActivity extends Activity {
         super.onSaveInstanceState(out);
     }
 
-    @Override public void onBackPressed() {
-        if (atlas != null && atlas.back()) return;
-        super.onBackPressed();
+    private boolean onInAppBack() {
+        return atlas != null && atlas.back();
     }
 
     @Override protected void onDestroy() {

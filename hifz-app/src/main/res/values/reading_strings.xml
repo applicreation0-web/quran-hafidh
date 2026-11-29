@@ -17,4 +17,22 @@
     <string name="reading_checksum">Utilisez un pack autorisé pour la consultation personnelle hors ligne. Saisissez son SHA-256 fourni séparément.</string>
     <string name="reading_installed">Pack installé.</string>
     <string name="reading_tafsir_missing">Tafsir indisponible pour ce verset.</string>
+    <string name="reading_back">Retour</string>
+    <string name="reading_anchors_show">Afficher les ancres</string>
+    <string name="reading_anchors_hide">Masquer les ancres</string>
+    <string name="reading_recall">Révision active</string>
+    <string name="reading_passage_previous">Passage vers le haut</string>
+    <string name="reading_passage_next">Passage vers le bas</string>
+    <string name="reading_annotate">Annoter</string>
+    <string name="reading_annotation_undo">Annuler la note</string>
+    <string name="reading_annotation_clear">Effacer les notes</string>
+    <string name="reading_go_surah">Aller à une sourate</string>
+    <string name="reading_go_hizb">Aller à un Hizb</string>
+    <string name="reading_active_passage">Passage Ayah Themes actif sur cette page</string>
+    <string name="reading_pen_disable">Désactiver le crayon</string>
+    <string name="reading_pen_enable">Activer le crayon</string>
+    <string name="reading_mask_disable">Désactiver le masque libre · gommer sauf amorces et repères</string>
+    <string name="reading_mask_disable_no_anchors">Désactiver le masque libre · repères indisponibles sur cette page</string>
+    <string name="reading_mask_enable">Masque libre · Révision active, gommer sauf amorces</string>
+    <string name="reading_no_anchor">Aucune ancre sur cette page</string>
 </resources>

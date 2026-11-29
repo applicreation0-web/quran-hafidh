@@ -103,6 +103,13 @@ public final class ReadingConsultationInstrumentedTest {
             scenario.onActivity(activity -> ((Button) field(activity, "tafsirButton")).performClick());
             await(scenario, activity -> text(host(activity), BODY) != null);
             scenario.onActivity(activity -> {
+                android.graphics.Rect visible = new android.graphics.Rect();
+                assertTrue("Synthetic content has a visible viewport", text(host(activity), BODY).getGlobalVisibleRect(visible));
+                assertTrue(visible.height() > 0);
+            });
+            if (android.os.Build.VERSION.SDK_INT >= 35)
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("consultation-synthetic.png");
+            scenario.onActivity(activity -> {
                 assertEquals(FIRST, field(activity, "consultationVerse"));
                 assertEquals(1, field(activity, "page"));
                 View advance = byDescription(host(activity), activity.getString(R.string.reading_next));

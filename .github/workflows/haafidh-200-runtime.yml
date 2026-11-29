@@ -40,7 +40,7 @@ jobs:
           test ! -d hifz-app/src/private114/assets
       - name: Re-run historical and new JVM tests
         run: |
-          gradle --no-daemon --init-script scripts/no_apk.init.gradle \
+          gradle --no-daemon --init-script scripts/no_apk.init.gradle --init-script scripts/synthetic_reading.init.gradle \
             :hifz-core:test :hifz-app:testDebugUnitTest :hifz-app:sourceContractTest
       - name: Check out the pinned 1.17.24 reference for the synthetic update
         uses: actions/checkout@v4
@@ -97,7 +97,7 @@ jobs:
         with:
           api-level: 26
           arch: x86
-          target: default
+          target: google_apis
           profile: pixel
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: bash scripts/run_200_runtime_checks.sh --min-sdk

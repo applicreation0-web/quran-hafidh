@@ -1,6 +1,5 @@
 package com.quransafeguard.hifz.preview;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -25,7 +24,7 @@ import java.util.List;
  * Graphical documentary map for the 1,903 verified Ibn Kathir groups.
  * It is read-only: no Hifz cursor, credit, review corpus or memorisation state is touched.
  */
-public final class IbnKathirMapActivity extends Activity implements MushafView.Listener {
+public final class IbnKathirMapActivity extends HaafidhNavigationActivity implements MushafView.Listener {
     static final String EXTRA_SURAH = "mapSurah";
     static final String EXTRA_AYAH = "mapAyah";
 
@@ -67,6 +66,7 @@ public final class IbnKathirMapActivity extends Activity implements MushafView.L
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        handleSystemBack(this::onInAppBack);
         if(BuildConfig.AYAH_THEMES_FINAL_PRIVATE) {
             try {
                 GeometryRepository qcf=GeometryRepository.get(this);
@@ -631,21 +631,18 @@ public final class IbnKathirMapActivity extends Activity implements MushafView.L
         super.onSaveInstanceState(out);
     }
 
-    @Override public void onBackPressed() {
-        if(map114!=null){if(!map114.back())super.onBackPressed();return;}
-        if (baqaraPilot != null) {
-            if (!baqaraPilot.handleBack()) super.onBackPressed();
-            return;
-        }
+    private boolean onInAppBack() {
+        if (map114 != null) return map114.back();
+        if (baqaraPilot != null) return baqaraPilot.handleBack();
         if (commentaryOpen) {
             closeCommentary();
-            return;
+            return true;
         }
         if (surah == 2 && themeChoice >= 0) {
             openThemeOverview();
-            return;
+            return true;
         }
-        super.onBackPressed();
+        return false;
     }
 
     @Override protected void onDestroy() {

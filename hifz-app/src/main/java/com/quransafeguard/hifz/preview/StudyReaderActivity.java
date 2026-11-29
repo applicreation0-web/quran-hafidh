@@ -43,7 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Lecture/Etude. Tafsir stays outside all memorisation modes; audio belongs to Hifz modes only. */
-public final class StudyReaderActivity extends HaafidhActivity implements MushafView.Listener {
+public final class StudyReaderActivity extends HaafidhNavigationActivity implements MushafView.Listener {
     private static final float TAFSIR_MIN_SP = 16f;
     private static final float TAFSIR_MAX_SP = 26f;
     private static final float TAFSIR_DEFAULT_SP = 18f;
@@ -115,6 +115,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        handleSystemBack(this::onInAppBack);
         mapPreview = getIntent().getBooleanExtra(EXTRA_MAP_PREVIEW, false);
         mapUnitPreview = mapPreview && getIntent().getBooleanExtra("map114UnitMode", false);
         if(mapPreview) {
@@ -221,7 +222,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         topControls.setGravity(Gravity.CENTER_VERTICAL);
         topControls.setBackgroundColor(Ui.PAPER);
         topControls.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
-        Button back = Ui.iconButton(this, R.drawable.ic_ui_back, "Retour", v -> finish());
+        Button back = Ui.iconButton(this, R.drawable.ic_ui_back, getString(R.string.reading_back), v -> finish());
         LinearLayout titleRow = Ui.row(this);
         Ui.weight(titleRow, 1f);
         titleRow.setGravity(Gravity.CENTER);
@@ -255,21 +256,21 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         readerActions.setMinimumHeight(Ui.dp(this, 48));
         tafsirButton = tafsirReaderAction();
         readerActions.addView(tafsirButton);
-        semanticButton = Ui.iconButton(this, R.drawable.ic_ui_semantic_anchor, "Afficher les ancres", v -> toggleSemanticCues());
+        semanticButton = Ui.iconButton(this, R.drawable.ic_ui_semantic_anchor, getString(R.string.reading_anchors_show), v -> toggleSemanticCues());
         semanticButton.setVisibility(ayahThemesCues!=null?View.VISIBLE:View.GONE);
         readerActions.addView(semanticButton);
         // Correspondences are reached through the single contextual QCF margin mark.
         // One discreet access point, using the existing Révision pictogram.
         // The 100% mask only affects the current Lecture surface.
-        freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_palace_torch,"Révision active",
+        freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_palace_torch,getString(R.string.reading_recall),
             v -> toggleFreeActiveMask());
         Ui.setButtonIcon(freeActiveMaskButton,R.drawable.ic_ui_revision);
         freeActiveMaskButton.setVisibility(ayahThemesCues!=null?View.VISIBLE:View.GONE);
         readerActions.addView(freeActiveMaskButton);
         updateFreeActiveMaskButton();
         if(mapUnitPreview){
-            atlasPassageUp=Ui.iconButton(this,R.drawable.ic_ui_previous,"Passage vers le haut",v->moveAtlasPassage(-1));
-            atlasPassageDown=Ui.iconButton(this,R.drawable.ic_ui_previous,"Passage vers le bas",v->moveAtlasPassage(1));
+            atlasPassageUp=Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.reading_passage_previous),v->moveAtlasPassage(-1));
+            atlasPassageDown=Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.reading_passage_next),v->moveAtlasPassage(1));
             Ui.setButtonIcon(atlasPassageUp,R.drawable.ic_ui_previous);
             atlasPassageUp.setRotation(90f);
             Ui.setButtonIcon(atlasPassageDown,R.drawable.ic_ui_previous);
@@ -279,12 +280,12 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
             updateAtlasPassageButtons();
         }
         updateSemanticButton();
-        annotationButton = Ui.iconButton(this, R.drawable.ic_ui_edit, "Annoter", v -> toggleAnnotationMode());
+        annotationButton = Ui.iconButton(this, R.drawable.ic_ui_edit, getString(R.string.reading_annotate), v -> toggleAnnotationMode());
         annotationButton.setSelected(annotationEnabled);
         readerActions.addView(annotationButton);
-        annotationUndoButton = Ui.iconButton(this, R.drawable.ic_ui_undo, "Annuler la note",
+        annotationUndoButton = Ui.iconButton(this, R.drawable.ic_ui_undo, getString(R.string.reading_annotation_undo),
             v -> annotationOverlay.undoLastStroke());
-        annotationClearButton = Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, "Effacer les notes",
+        annotationClearButton = Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, getString(R.string.reading_annotation_clear),
             v -> annotationOverlay.clearCurrentPage());
         annotationUndoButton.setVisibility(View.GONE);
         annotationClearButton.setVisibility(View.GONE);
@@ -305,7 +306,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         surahPicker.setClickable(true);
         surahPicker.setFocusable(true);
         surahPicker.setEnabled(false);
-        surahPicker.setContentDescription("Aller à une sourate");
+        surahPicker.setContentDescription(getString(R.string.reading_go_surah));
         surahPicker.setOnClickListener(v -> showSurahPicker());
         pageRail.addView(surahPicker, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         rubPicker = Ui.bookText(this, "", 13f, true);
@@ -313,7 +314,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         rubPicker.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         rubPicker.setClickable(true);
         rubPicker.setFocusable(true);
-        rubPicker.setContentDescription("Aller à un Hizb");
+        rubPicker.setContentDescription(getString(R.string.reading_go_hizb));
         rubPicker.setOnClickListener(v -> showRubPicker());
         pageRail.addView(rubPicker, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         updateRubPickerLabel();
@@ -331,7 +332,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
             atlasCueFooter.setEllipsize(null);
             atlasCueFooter.setOnClickListener(v->showFullAtlasCue());
             atlasCueFooter.setPadding(Ui.dp(this,5),Ui.dp(this,2),Ui.dp(this,5),Ui.dp(this,3));
-            atlasCueFooter.setContentDescription("Passage Ayah Themes actif sur cette page");
+            atlasCueFooter.setContentDescription(getString(R.string.reading_active_passage));
             readerStack.addView(atlasCueFooter,new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -579,7 +580,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         annotationOverlay.setDrawingEnabled(annotationEnabled);
         annotationButton.setSelected(annotationEnabled);
         Ui.setIconDescription(annotationButton,
-            annotationEnabled ? "Désactiver le crayon" : "Activer le crayon");
+            annotationEnabled ? getString(R.string.reading_pen_disable) : getString(R.string.reading_pen_enable));
         annotationUndoButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
         annotationClearButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
     }
@@ -599,8 +600,8 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
     private void updateSemanticButton() {
         if (semanticButton == null) return;
         semanticButton.setSelected(semanticCuesEnabled);
-        String description=semanticCuesEnabled?"Masquer les ancres"
-            :"Afficher les ancres";
+        String description=semanticCuesEnabled?getString(R.string.reading_anchors_hide)
+            :getString(R.string.reading_anchors_show);
         Ui.setIconDescription(semanticButton,description);
         int icon=R.drawable.ic_ui_semantic_anchor;
         if (icon != 0) Ui.setButtonIcon(semanticButton, icon);
@@ -737,8 +738,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
             mushaf.clearSemanticCues();
         }
         if(!freeActiveMask)mushaf.setMaskFollowsSelection(true);
-        mushaf.setMaskEntropy(hifzPrefs.maskEntropyFor(freeActiveMask
-            ?HifzSessionActivity.MURAJAAH_ACTIVE:"reader_default"));
+        applyReadingMaskEntropy();
         updateFreeActiveMaskButton();
         updateDiscriminantButton();
         // Repaint the same original QCF folio without Atlas focus overlays.
@@ -749,14 +749,26 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         showControls();
     }
 
+    private void applyReadingMaskEntropy() {
+        SharedPreferences reader = getSharedPreferences("hifz_study", MODE_PRIVATE);
+        String key = freeActiveMask ? "activeMaskEntropy" : "defaultMaskEntropy";
+        String entropy = reader.getString(key, "");
+        if (entropy.isEmpty()) {
+            entropy = hifzPrefs.existingMaskEntropy(freeActiveMask ? HifzSessionActivity.MURAJAAH_ACTIVE : "reader_default");
+            if (entropy == null || entropy.isEmpty()) entropy = java.util.UUID.randomUUID().toString();
+            reader.edit().putString(key, entropy).apply();
+        }
+        mushaf.setMaskEntropy(entropy);
+    }
+
     private void updateFreeActiveMaskButton() {
         if(freeActiveMaskButton==null)return;
         freeActiveMaskButton.setSelected(freeActiveMask);
         Ui.setIconDescription(freeActiveMaskButton,freeActiveMask
             ?(freeActiveMaskPageReady
-                ?"Désactiver le masque libre · gommer sauf amorces et repères"
-                :"Désactiver le masque libre · repères indisponibles sur cette page")
-            :"Masque libre · Révision active, gommer sauf amorces");
+                ?getString(R.string.reading_mask_disable)
+                :getString(R.string.reading_mask_disable_no_anchors))
+            :getString(R.string.reading_mask_enable));
     }
 
     private void selectAtlasPassageOnPage(int nextPage){
@@ -823,7 +835,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         if(atlasPassagePosition<0||atlasPassagePosition>=atlasPassages.size())
             selectAtlasPassageOnPage(page);
         if(atlasPassagePosition<0||atlasPassagePosition>=atlasPassages.size()){
-            atlasCueFooter.setText("Aucune ancre sur cette page");return;
+            atlasCueFooter.setText(R.string.reading_no_anchor);return;
         }
         MawdudiPassageIndex.Passage active=atlasPassages.get(atlasPassagePosition);
         String sourceTitle=ayahThemesCues.titleForPassage(active.id);
@@ -836,7 +848,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
             title=mapPreviewUnits.displayContextTitle(active.id,unit.id,sourceTitle);
         }
         if(title==null||title.isEmpty()){
-            atlasCueFooter.setText("Aucune ancre sur cette page");return;
+            atlasCueFooter.setText(R.string.reading_no_anchor);return;
         }
         SpannableStringBuilder caption=new SpannableStringBuilder();
         if(!unitTitle.isEmpty()){
@@ -1520,7 +1532,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
     @Override public void onReady() {
         if(freeActiveMask){
             mushaf.setMaskFollowsSelection(false);
-            mushaf.setMaskEntropy(hifzPrefs.maskEntropyFor(HifzSessionActivity.MURAJAAH_ACTIVE));
+            applyReadingMaskEntropy();
         }
         if (pendingJumpVerse != null) {
             selected = pendingJumpVerse;
@@ -1599,9 +1611,10 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         super.finish();
     }
 
-    @Override public void onBackPressed() {
-        if (isTafsirOpen()) { closeTafsirPanels(); return; }
-        super.onBackPressed();
+    private boolean onInAppBack() {
+        if (!isTafsirOpen()) return false;
+        closeTafsirPanels();
+        return true;
     }
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_PAGE_UP) { go(-1); return true; }

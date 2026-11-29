@@ -135,3 +135,7 @@ La recherche de la forme exacte et des graphies proches n’a pas fourni d’att
 
 
 Pour l’unité « minute », **simili** est attesté par le MEN et par les données CLDR. Une étude de radio publiée dans *Glottopol* observe au contraire une nette préférence pour l’emprunt *minute* dans son corpus en 2010. Le choix provisoire conserve **simili** dans les interfaces pédagogiques et laisse le test de compréhension orale décider entre **simili**, **minit** et l’abréviation familière. [Terminologie MEN](https://senprof.education.sn/PROGRAMME%20LECTURE%20POUR%20TOUS/documentation/Terminologies/Terminologie%20wolof%20fusion.pdf) · [Données CLDR](https://unicode.org/cldr/charts/42/summary/wo.html) · [Glottopol n° 14, p. 26](https://glottopol.univ-rouen.fr/telecharger/numero_14/gpl14_complet.pdf).
+
+### Consultation du texte
+
+L’onglet wolof « Tekki yi » utilise une racine attestée dans des ressources pédagogiques pour la traduction. « Nëbb » suit l’usage de masquer ou cacher. Le sens des formulations de l’interface, notamment les termes utilisés pour les ancres et les étapes d’Itqān, doit être vérifié en contexte par la revue wolof prévue. [Péncum Wolof](https://pencumwolof.com/tekki/) · [Manuel du Peace Corps, exercice de traduction](https://yojik.eu/languages/PeaceCorps/Wolof/ED226616.pdf)

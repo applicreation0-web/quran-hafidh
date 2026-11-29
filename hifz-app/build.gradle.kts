@@ -476,6 +476,7 @@ tasks.named("preBuild").configure {
 dependencies {
     implementation(project(":hifz-core"))
     implementation("org.brotli:dec:0.1.2")
+    implementation("androidx.activity:activity:1.10.1")
     testImplementation("junit:junit:4.13.2")
     // JVM tests load the real KFQC geometry and V6 JSON state; android.jar's org.json is a stub.
     testImplementation("org.json:json:20240303")

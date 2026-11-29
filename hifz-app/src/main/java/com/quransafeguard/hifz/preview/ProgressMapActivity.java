@@ -17,7 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Read-only progress over canonical QCF lines and pages. */
-public final class ProgressMapActivity extends android.app.Activity {
+public final class ProgressMapActivity extends HaafidhNavigationActivity {
     private HifzPrefs prefs;
     private GeometryRepository geometry;
     private ProgressGridView grid;
@@ -33,6 +33,7 @@ public final class ProgressMapActivity extends android.app.Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        handleSystemBack(this::onInAppBack);
         prefs = new HifzPrefs(this);
         try {
             geometry = GeometryRepository.get(this);
@@ -179,9 +180,10 @@ public final class ProgressMapActivity extends android.app.Activity {
         if(progressScroll!=null)progressScroll.post(()->progressScroll.scrollTo(0,0));
     }
 
-    @Override public void onBackPressed() {
-        if(selectedJuz>0)showAllPages();
-        else super.onBackPressed();
+    private boolean onInAppBack() {
+        if (selectedJuz <= 0) return false;
+        showAllPages();
+        return true;
     }
 
     private LinearLayout legend() {

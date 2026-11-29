@@ -3,6 +3,7 @@ package com.quransafeguard.hifz.preview;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+
 import java.util.Locale;
 
 /** Uses a locale-specific context without mutating process defaults or persisted engine state. */
@@ -28,10 +29,8 @@ public abstract class HaafidhActivity extends Activity {
     private int displayedLanguage;
 
     @Override protected void attachBaseContext(Context base) {
-        Configuration config = new Configuration(base.getResources().getConfiguration());
         displayedLanguage = languageIndex(base);
-        config.setLocale(Locale.forLanguageTag(LANGUAGE_TAGS[displayedLanguage]));
-        super.attachBaseContext(base.createConfigurationContext(config));
+        super.attachBaseContext(localizedContext(base, displayedLanguage));
     }
 
     @Override protected void onResume() {
@@ -39,14 +38,24 @@ public abstract class HaafidhActivity extends Activity {
         if (displayedLanguage != languageIndex(this)) recreate();
     }
 
+    static Context localizedContext(Context base, int language) {
+        Configuration config = new Configuration(base.getResources().getConfiguration());
+        config.setLocale(Locale.forLanguageTag(LANGUAGE_TAGS[language]));
+        return base.createConfigurationContext(config);
+    }
+
     final android.app.AlertDialog chooseLanguage() {
-        return new android.app.AlertDialog.Builder(this)
+        return chooseLanguage(this);
+    }
+
+    static android.app.AlertDialog chooseLanguage(Activity activity) {
+        return new android.app.AlertDialog.Builder(activity)
             .setTitle(R.string.app_language)
-            .setSingleChoiceItems(LANGUAGE_LABELS, languageIndex(this), (dialog, index) -> {
+            .setSingleChoiceItems(LANGUAGE_LABELS, languageIndex(activity), (dialog, index) -> {
                 dialog.dismiss();
-                if (index == languageIndex(this)) return;
-                if (setLanguage(this, index)) recreate();
-                else android.widget.Toast.makeText(this, R.string.setup_save_error, android.widget.Toast.LENGTH_LONG).show();
+                if (index == languageIndex(activity)) return;
+                if (setLanguage(activity, index)) activity.recreate();
+                else android.widget.Toast.makeText(activity, R.string.setup_save_error, android.widget.Toast.LENGTH_LONG).show();
             })
             .setNegativeButton(R.string.ui_close, null)
             .show();

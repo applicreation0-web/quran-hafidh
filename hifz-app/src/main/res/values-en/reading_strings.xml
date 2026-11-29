@@ -17,4 +17,22 @@
     <string name="reading_checksum">Use a pack authorised for personal offline reading. Enter its separately supplied SHA-256.</string>
     <string name="reading_installed">Pack installed.</string>
     <string name="reading_tafsir_missing">Tafsir unavailable for this verse.</string>
+    <string name="reading_back">Back</string>
+    <string name="reading_anchors_show">Show anchors</string>
+    <string name="reading_anchors_hide">Hide anchors</string>
+    <string name="reading_recall">Active review</string>
+    <string name="reading_passage_previous">Previous passage</string>
+    <string name="reading_passage_next">Next passage</string>
+    <string name="reading_annotate">Annotate</string>
+    <string name="reading_annotation_undo">Undo note</string>
+    <string name="reading_annotation_clear">Clear notes</string>
+    <string name="reading_go_surah">Go to a surah</string>
+    <string name="reading_go_hizb">Go to a hizb</string>
+    <string name="reading_active_passage">Current Ayah Themes passage on this page</string>
+    <string name="reading_pen_disable">Turn off the pen</string>
+    <string name="reading_pen_enable">Turn on the pen</string>
+    <string name="reading_mask_disable">Turn off the mask · keep openings and anchors</string>
+    <string name="reading_mask_disable_no_anchors">Turn off the mask · anchors unavailable on this page</string>
+    <string name="reading_mask_enable">Free mask · recall with openings</string>
+    <string name="reading_no_anchor">No anchor on this page</string>
 </resources>

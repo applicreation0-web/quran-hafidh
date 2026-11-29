@@ -1152,6 +1152,10 @@ public final class HifzPrefs {
         return "maskEntropy_" + mode.toLowerCase(Locale.ROOT);
     }
 
+    String existingMaskEntropy(String mode) {
+        return p.getString(maskEntropyKey(mode), "");
+    }
+
     public String maskEntropyFor(String mode) {
         String key = maskEntropyKey(mode);
         String current = p.getString(key, "");

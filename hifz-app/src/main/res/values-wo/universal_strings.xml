@@ -226,8 +226,8 @@
   </plurals>
   <string name="itqan_reader_block">Itqān · Xaaj %1$d/%2$d · %3$s · ×%4$d</string>
   <string name="itqan_reader_unit">Itqān · %1$s · ×%2$d</string>
-  <string name="itqan_reader_progress">%1$d/%2$d · Kumpa %3$d%% · Ubbi %4$d</string>
-  <string name="itqan_reader_recovery_progress">%1$d/%2$d · Dellu 5 + 5 · Kumpa %3$d%% · Ubbi %4$d</string>
+  <string name="itqan_reader_progress">%1$d/%2$d · Nëbb %3$d%% · Ubbi %4$d</string>
+  <string name="itqan_reader_recovery_progress">%1$d/%2$d · Dellu 5 + 5 · Nëbb %3$d%% · Ubbi %4$d</string>
   <string name="itqan_reader_ready">%1$d yoon · Pare na ngir dëggal · Ubbi %2$d</string>
   <string name="itqan_reader_retry">%1$d yoon · War naa dellu · Ubbi %2$d</string>
   <string name="itqan_reader_validate">Dëggal</string>

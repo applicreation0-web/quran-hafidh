@@ -17,4 +17,22 @@
     <string name="reading_checksum">Jëfandikool dencukaay bu ñu la may nga jàng ko ci sa jumtukaay te amul internet. Dugal SHA-256 bi ñu la joxoon ci wet.</string>
     <string name="reading_installed">Dencukaay bi dugg na.</string>
     <string name="reading_tafsir_missing">Amul tafsiir ci aaya bii.</string>
+    <string name="reading_back">Dellu</string>
+    <string name="reading_anchors_show">Wone ndégtali yi</string>
+    <string name="reading_anchors_hide">Nëbb ndégtali yi</string>
+    <string name="reading_recall">Seetlu ci xel</string>
+    <string name="reading_passage_previous">Xaaj bi jiitu</string>
+    <string name="reading_passage_next">Xaaj bi topp</string>
+    <string name="reading_annotate">Bind ci xët wi</string>
+    <string name="reading_annotation_undo">Dindi mbind mu mujj mi</string>
+    <string name="reading_annotation_clear">Far mbind yi</string>
+    <string name="reading_go_surah">Dem ci saar</string>
+    <string name="reading_go_hizb">Dem ci hizb</string>
+    <string name="reading_active_passage">Xaaju Ayah Themes bi ci xët wii</string>
+    <string name="reading_pen_disable">Tëj bindukaay bi</string>
+    <string name="reading_pen_enable">Ubbi bindukaay bi</string>
+    <string name="reading_mask_disable">Dindi nëbbu bi · bàyyi ndoorte ak ndégtali yi</string>
+    <string name="reading_mask_disable_no_anchors">Dindi nëbbu bi · amul ndégtali ci xët wii</string>
+    <string name="reading_mask_enable">Nëbb xët wi · fàttaliku ak ndoorte yi</string>
+    <string name="reading_no_anchor">Amul ndégtali ci xët wii</string>
 </resources>

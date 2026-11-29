@@ -127,10 +127,10 @@ public final class AtlasFinalizationSourceContractTest {
         assertTrue(map.contains("Unité Atlas · "));
         assertFalse("Passage captions belong to Lecture, not the unit-only Atlas",
             map.contains("Passage Ayah Themes · "));
-        assertTrue(reader.contains("Passage Ayah Themes actif sur cette page"));
-        assertTrue(reader.contains("\"Afficher les ancres\""));
+        assertTrue(reader.contains("setContentDescription(getString(R.string.reading_active_passage))"));
+        assertTrue(reader.contains("getString(R.string.reading_anchors_show)"));
         assertTrue("Ancre uses only its dedicated icon",
-            reader.contains("R.drawable.ic_ui_semantic_anchor, \"Afficher les ancres\""));
+            reader.contains("R.drawable.ic_ui_semantic_anchor, getString(R.string.reading_anchors_show)"));
         assertTrue("Frozen Amorces retain the independently approved key-round icon",
             read("hifz-app/src/main/res/drawable/ic_ui_recall_key.xml").contains("Lucide key-round"));
     }

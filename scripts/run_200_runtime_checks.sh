@@ -11,17 +11,32 @@ device_dir="/sdcard/Android/data/$target/files"
 runner="$target.test/androidx.test.runner.AndroidJUnitRunner"
 fragility="$package.FragilityReaderVisualInstrumentedTest#standaloneVisibleMaskedAndDeferredPreserveAllAcquisitionAndActiveEvidence"
 
+synthetic_init="$PWD/scripts/synthetic_reading.init.gradle"
 reference="${1:?Expected the pinned 1.17.24 checkout or --min-sdk}"
-if [[ "$reference" != --min-sdk ]]; then
+if [[ "$reference" == --min-sdk ]]; then
+    test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 26
+    mkdir -p "$evidence/api26"
+    adb shell dumpsys webviewupdate > "$evidence/api26/webview.txt"
+    grep -Eq 'Current WebView package.*com\.' "$evidence/api26/webview.txt"
+else
     test "$(git -C "$reference" rev-parse HEAD)" = fe271ca6c3dff7b9e31ca5b0a2801c9fece3be0c
     test ! -d "$reference/hifz-app/src/private114/assets"
-    gradle --no-daemon -p "$reference" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+    gradle --no-daemon --init-script "$synthetic_init" -p "$reference" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
 fi
-gradle --no-daemon :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+gradle --no-daemon --init-script "$synthetic_init" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
 mapfile -t app_apk < <(find hifz-app/build/outputs/apk/debug -name '*.apk' -type f)
 mapfile -t test_apk < <(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -type f)
 test "${#app_apk[@]}" -eq 1
 test "${#test_apk[@]}" -eq 1
+check_synthetic_apk() {
+    local asset_index
+    asset_index="$(zipinfo -1 "$1")" || return 1
+    if grep -q '^assets/tafsir/' <<< "$asset_index"; then
+        echo "Unexpected Tafsir asset in synthetic APK"
+        return 1
+    fi
+}
+check_synthetic_apk "${app_apk[0]}"
 
 instrument() {
     local tests="$1" count="$2" output="$3"
@@ -37,6 +52,7 @@ run_update() {
     mapfile -t old_test < <(find "$reference/hifz-app/build/outputs/apk/androidTest/debug" -name '*.apk' -type f)
     test "${#old_app[@]}" -eq 1
     test "${#old_test[@]}" -eq 1
+    check_synthetic_apk "${old_app[0]}"
     local destroy="$package.ProcessDeathPersistenceInstrumentedTest"
     local dest="$evidence/debug-update-62-to-63"
     mkdir -p "$dest"
@@ -84,8 +100,6 @@ run_case() {
 }
 
 if [[ "$reference" == --min-sdk ]]; then
-    test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 26
-    mkdir -p "$evidence/api26"
     adb install -r "${app_apk[0]}"
     adb install -r "${test_apk[0]}"
     instrument "$package.ReadingConsultationInstrumentedTest,$package.HaafidhLanguagePersistenceInstrumentedTest" \
@@ -103,10 +117,22 @@ fi
 consultation="$package.ReadingConsultationInstrumentedTest#offlinePanelKeepsVerseAndFontOnRecreationAndClosesOnMask"
 frames=(fragilite-visible fragilite-masquee fragilite-cible fragilite-reprise)
 run_update
-run_case 720x1600 360 1.0 \
-    "$package.HaafidhLanguagePersistenceInstrumentedTest,$fragility,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsOutstandingAssistedRecall,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsPausedTimedRecall,$package.FragilityReaderVisualInstrumentedTest#programmedBudgetsExpireWithoutCreditOrLosingAnyOfTwelvePages,$package.BooxTodaySelectedDayInstrumentedTest#localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary,$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted,$package.ReadingConsultationInstrumentedTest,$package.FragilityReaderVisualInstrumentedTest#deepItqanRevealSurvivesAllLanguageTransitions" 13 \
-    "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo
-run_case 1080x2400 440 1.0 "$fragility,$consultation" 2 "${frames[@]}"
-run_case 900x1200 220 1.5 "$fragility,$consultation" 2 "${frames[@]}"
-run_case 1404x1872 240 1.5 "$fragility,$consultation" 2 "${frames[@]}"
+phone_cases=(
+    "$package.HaafidhLanguagePersistenceInstrumentedTest"
+    "$fragility"
+    "$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsOutstandingAssistedRecall"
+    "$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsPausedTimedRecall"
+    "$package.FragilityReaderVisualInstrumentedTest#programmedBudgetsExpireWithoutCreditOrLosingAnyOfTwelvePages"
+    "$package.BooxTodaySelectedDayInstrumentedTest#localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary"
+    "$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted"
+    "$package.ReadingConsultationInstrumentedTest"
+    "$package.FragilityReaderVisualInstrumentedTest#deepItqanRevealSurvivesAllLanguageTransitions"
+)
+phone_tests="$(IFS=,; printf '%s' "${phone_cases[*]}")"
+run_case 720x1600 360 1.0 "$phone_tests" 13 \
+    "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en \
+    calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo consultation-synthetic
+run_case 1080x2400 440 1.0 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
+run_case 900x1200 220 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
+run_case 1404x1872 240 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
 adb shell dumpsys activity exit-info "$target" > "$evidence/activity-exits.txt"

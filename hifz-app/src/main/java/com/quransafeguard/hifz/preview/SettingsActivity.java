@@ -29,7 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 
 /** BOOX-oriented configuration. Rotation anchor is editable; live cursors are read-only. */
-public final class SettingsActivity extends HaafidhActivity {
+public final class SettingsActivity extends HaafidhNavigationActivity {
     static final String EXTRA_INITIAL_RESTORE = "initialRestore";
     private static final int REQUEST_AUDIO_ZIP = 4103;
     private static final int REQUEST_BACKUP_EXPORT = 4104;
@@ -48,6 +48,7 @@ public final class SettingsActivity extends HaafidhActivity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        handleSystemBack(this::onInAppBack);
         prefs = new HifzPrefs(this);
         if (getIntent().getBooleanExtra(EXTRA_INITIAL_RESTORE, false) && prefs.universalSetupPending()) {
             LinearLayout restore = subScreen(null, R.string.setup_restore, 0);
@@ -66,8 +67,8 @@ public final class SettingsActivity extends HaafidhActivity {
         // Spec UI pass 2 (§6): a six-line root; each rubric opens its own short sub-screen. Every
         // row below is the same as before — only where it is shown changed.
         LinearLayout root = subScreen(null, R.string.nav_settings, 0);
-        root.addView(Ui.settingRow(this, getString(R.string.app_language), LANGUAGE_LABELS[languageIndex(this)],
-            view -> chooseLanguage()));
+        root.addView(Ui.settingRow(this, getString(R.string.app_language), HaafidhActivity.LANGUAGE_LABELS[HaafidhActivity.languageIndex(this)],
+            view -> HaafidhActivity.chooseLanguage(this)));
         LinearLayout parcours = subScreen(root, R.string.nav_plan, R.string.settings_plan_intro);
         LinearLayout corpus = subScreen(root, R.string.settings_corpus, R.string.settings_corpus_intro);
         LinearLayout revision = subScreen(root, R.string.settings_review, R.string.settings_review_intro);
@@ -307,7 +308,10 @@ public final class SettingsActivity extends HaafidhActivity {
         showScreen(parent!=null?parent:rootScreen);
     }
 
-    @Override public void onBackPressed(){goBack();}
+    private boolean onInAppBack() {
+        goBack();
+        return true;
+    }
 
     private void section(LinearLayout root,String title){
         TextView view=Ui.bookText(this,title,18,true);
@@ -922,7 +926,7 @@ public final class SettingsActivity extends HaafidhActivity {
         Uri uri=data.getData();if(uri==null)return;
         try{
             int flags=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
-            if(flags!=0)getContentResolver().takePersistableUriPermission(uri,flags);
+            if(flags!=0)getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         }catch(SecurityException ignored){}
         audioStatus.setText("Import et vérification…");
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

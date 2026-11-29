@@ -1,0 +1,6 @@
+// Applied to both checkouts in public CI. Runtime consultation coverage uses test-generated SQLite.
+gradle.allprojects {
+    tasks.matching { task -> task.name == 'prepareHifzTafsirRelease' }.configureEach { task ->
+        task.onlyIf('Historical Jalalayn corpus excluded from public synthetic testing') { false }
+    }
+}

@@ -26,7 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Quran Hifz personal home. No Safeguard/blocking API is linked here. */
-public final class MainActivity extends HaafidhActivity {
+public final class MainActivity extends HaafidhNavigationActivity {
     private HifzPrefs prefs;
     private PostFinalRecallStore postFinalStore;
     private HifzSpeedStore speedStore;
@@ -64,6 +64,7 @@ public final class MainActivity extends HaafidhActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        handleSystemBack(this::onInAppBack);
         SemanticPassageRepository.preloadAsync(this);
         prefs = new HifzPrefs(this, true);
         if (prefs.universalSetupPending()) {
@@ -307,8 +308,8 @@ public final class MainActivity extends HaafidhActivity {
         for (LinearLayout panel : new LinearLayout[]{language, acquired, goal, disciplines, schedule, confirmation})
             panels.addView(panel);
         root.addView(panels);
-        language.addView(Ui.settingRow(this, getString(R.string.app_language), LANGUAGE_LABELS[languageIndex(this)],
-            view -> chooseLanguage()));
+        language.addView(Ui.settingRow(this, getString(R.string.app_language), HaafidhActivity.LANGUAGE_LABELS[HaafidhActivity.languageIndex(this)],
+            view -> HaafidhActivity.chooseLanguage(this)));
         acquired.addView(Ui.text(this, getString(R.string.setup_ranges_help), 16f, false));
         android.widget.EditText declared = rangeInput(acquired, R.string.setup_declared_ranges, R.id.setup_declared);
         goal.addView(Ui.text(this, getString(R.string.setup_ranges_help), 16f, false));
@@ -718,9 +719,10 @@ public final class MainActivity extends HaafidhActivity {
         setContentView(parcoursScroll);
     }
 
-    @Override public void onBackPressed() {
-        if (showingParcours) { showHome(); return; }
-        super.onBackPressed();
+    private boolean onInAppBack() {
+        if (!showingParcours) return false;
+        showHome();
+        return true;
     }
 
     @Override protected void onResume() {
