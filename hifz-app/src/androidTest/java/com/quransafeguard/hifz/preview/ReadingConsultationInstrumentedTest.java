@@ -1,9 +1,11 @@
 package com.quransafeguard.hifz.preview;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.sqlite.SQLiteDatabase;
+import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -65,7 +67,18 @@ public final class ReadingConsultationInstrumentedTest {
                 "UPDATE segments SET last_ayah=3 WHERE surah=1 AND first_ayah=1")));
             assertThrows(IOException.class, () -> install(store, source, mutate(context, verified,
                 "UPDATE notes SET first_ayah=2 WHERE surah=1")));
+            assertThrows(IOException.class, () -> install(store, source, mutate(context, verified,
+                "UPDATE manifest SET value='unnamed author' WHERE key='author'")));
+            assertThrows(IOException.class, () -> install(store, source, mutate(context, verified,
+                "UPDATE manifest SET value='other edition' WHERE key='edition_id'")));
             assertEquals(BODY, store.load(source, SECOND).text);
+            File dir = new File(context.getNoBackupFilesDir(), "reading_packs");
+            File[] installed = dir.listFiles((parent, name) -> name.startsWith(source.id + "-") && name.endsWith(".sqlite"));
+            assertNotNull(installed);
+            assertEquals(1, installed.length);
+            byte[] damaged = mutate(context, verified, "UPDATE segments SET body='ALTERED' WHERE surah=1");
+            Files.write(installed[0].toPath(), damaged);
+            assertThrows(IllegalStateException.class, () -> new PrivateTranslationStore(context).load(source, FIRST));
         } finally {
             removePack(context, source);
         }
@@ -133,6 +146,77 @@ public final class ReadingConsultationInstrumentedTest {
         }
     }
 
+    @Test public void atlasPanelKeepsItsBoundsAndReportsAnAbsentSourceWithoutFallback() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        ReadingSource missing = ReadingSource.CHIADMI;
+        removePack(context, missing);
+        SharedPreferences reading = context.getSharedPreferences("hifz_tafsir_reading", Context.MODE_PRIVATE);
+        reading.edit().clear().putString("consultation_tab", ReadingSource.Kind.TRANSLATION.name())
+            .putString("translation_source", missing.id).commit();
+        Intent intent = new Intent(context, StudyReaderActivity.class)
+            .putExtra(StudyReaderActivity.EXTRA_MAP_PREVIEW, true)
+            .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1)
+            .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE, FIRST.toString())
+            .putExtra("map114FocusStart", 1)
+            .putExtra("map114FocusEnd", 2);
+        try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(intent)) {
+            await(scenario, activity -> FIRST.equals(field(activity, "selected")));
+            scenario.onActivity(activity -> ((Button) field(activity, "tafsirButton")).performClick());
+            await(scenario, activity -> text(host(activity), activity.getString(R.string.reading_missing)) != null);
+            scenario.onActivity(activity -> {
+                assertNotNull(text(host(activity), missing.menuLabel()));
+                assertNull(text(host(activity), BODY));
+                assertFalse(byDescription(host(activity), activity.getString(R.string.reading_previous)).isEnabled());
+                assertTrue(byDescription(host(activity), activity.getString(R.string.reading_next)).performClick());
+                assertEquals(SECOND, field(activity, "consultationVerse"));
+            });
+            scenario.recreate();
+            await(scenario, activity -> SECOND.equals(field(activity, "consultationVerse"))
+                && text(host(activity), activity.getString(R.string.reading_missing)) != null);
+            scenario.onActivity(activity -> {
+                assertFalse(byDescription(host(activity), activity.getString(R.string.reading_next)).isEnabled());
+                assertEquals(FIRST, field(activity, "selected"));
+                assertEquals(1, field(activity, "page"));
+                assertEquals(missing.id, reading.getString("translation_source", ""));
+                activity.onBackPressed();
+                assertFalse(activity.isFinishing());
+                assertEquals(View.GONE, host(activity).getVisibility());
+            });
+        } finally {
+            reading.edit().clear().commit();
+        }
+    }
+
+    @Test public void acceptedDocumentAndChecksumDraftStayDuringRotation() {
+        Context context = ApplicationProvider.getApplicationContext();
+        Intent request = new Intent(context, StudyReaderActivity.class)
+            .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1)
+            .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE, FIRST.toString());
+        Uri synthetic = Uri.parse("content://example.invalid/synthetic-reading-pack");
+        try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(request)) {
+            scenario.onActivity(activity -> {
+                try {
+                    Field source = StudyReaderActivity.class.getDeclaredField("pendingImportSource");
+                    source.setAccessible(true);
+                    source.set(activity, ReadingSource.CLEARY);
+                    Field requestCode = StudyReaderActivity.class.getDeclaredField("IMPORT_TRANSLATION");
+                    requestCode.setAccessible(true);
+                    activity.onActivityResult(requestCode.getInt(null), Activity.RESULT_OK, new Intent().setData(synthetic));
+                    ((android.widget.EditText) field(activity, "pendingChecksum")).setText("123abc");
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertEquals(ReadingSource.CLEARY, field(activity, "pendingImportSource"));
+                assertEquals(synthetic, field(activity, "pendingImportUri"));
+                assertEquals("123abc", ((android.widget.EditText) field(activity, "pendingChecksum")).getText().toString());
+                assertTrue(((android.app.AlertDialog) field(activity, "importDialog")).isShowing());
+            });
+        }
+    }
+
     private static String hifzStores(Context context) throws org.json.JSONException {
         org.json.JSONObject backup = HifzBackup.export(context);
         backup.remove("exportedAtEpochMs");
@@ -160,8 +244,9 @@ public final class ReadingConsultationInstrumentedTest {
                     String[][] manifest = {{"source_id", source.id}, {"language", source.language},
                         {"kind","translation"}, {"canon","hafs-6236"}, {"schema_version","1"},
                         {"expected_keys","6236"}, {"actual_keys","6236"}, {"rights_scope","personal-local"},
-                        {"status","approved"}, {"source_sha256",ZERO_HASH}, {"work_title","SYNTHETIC WORK"},
-                        {"author","SYNTHETIC AUTHOR"}, {"editor","SYNTHETIC EDITOR"}, {"edition","SYNTHETIC EDITION"},
+                        {"status","approved"}, {"source_sha256",ZERO_HASH}, {"work_title",source.title},
+                        {"author",source.author}, {"editor","SYNTHETIC EDITOR"}, {"edition","SYNTHETIC EDITION"},
+                        {"edition_id",source.editionId},
                         {"source_url","https://example.invalid"}, {"retrieval_date","2026-11-29"},
                         {"provenance","SYNTHETIC TEST ONLY"}, {"rights_evidence","SYNTHETIC TEST ONLY"}};
                     for (String[] item : manifest) db.execSQL("INSERT INTO manifest VALUES(?,?)", item);
@@ -205,7 +290,10 @@ public final class ReadingConsultationInstrumentedTest {
     }
 
     private static void removePack(Context context, ReadingSource source) throws IOException {
-        Files.deleteIfExists(new File(context.getNoBackupFilesDir(), "reading_packs/" + source.id + ".sqlite").toPath());
+        File directory = new File(context.getNoBackupFilesDir(), "reading_packs");
+        File[] files = directory.listFiles((dir, name) -> name.equals(source.id + ".active")
+            || name.startsWith(source.id + "-") && name.endsWith(".sqlite"));
+        if (files != null) for (File installed : files) Files.deleteIfExists(installed.toPath());
     }
 
     private static ViewGroup host(StudyReaderActivity activity) {

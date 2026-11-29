@@ -93,6 +93,9 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
     private MawdudiMapData mapPreviewUnits;
     private VerseRef consultationVerse;
     private ReadingSource pendingImportSource;
+    private Uri pendingImportUri;
+    private EditText pendingChecksum;
+    private AlertDialog importDialog;
     private int consultationRequest;
     // Atlas-only navigation state; never changes ordinary reading or Hifz settings.
     private boolean mapUnitPreview;
@@ -104,6 +107,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
     private boolean restoreAtlasTafsir;
     private boolean largeScreen;
     private HifzPrefs hifzPrefs;
+    private PrivateTranslationStore translationStore;
     private GeometryRepository geometry;
     private final EinkController eink = new EinkController();
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -167,6 +171,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         }
         if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         hifzPrefs = new HifzPrefs(this);
+        translationStore = new PrivateTranslationStore(this);
         largeScreen = getResources().getConfiguration().smallestScreenWidthDp >= 600;
         // CP02 Lecture-only: 1053 Ayah Themes starts with exact QCF word-1 geometry.
         // No private pack means no markers, NEVER a fallback to old documentary headings.
@@ -181,8 +186,13 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
             controlsVisible=state.getBoolean("map114ControlsVisible",true);
             restoreAtlasTafsir=state.getBoolean("map114TafsirOpen",false);
             consultationVerse=parseConsultationVerse(state.getString("consultationVerse"));
-            if(state.containsKey("pendingTranslation"))
+            if (state.containsKey("pendingTranslation")) {
                 pendingImportSource=ReadingSource.translation(state.getString("pendingTranslation"));
+                String savedUri = state.getString("pendingTranslationUri");
+                if (savedUri != null && !freeActiveMask) {
+                    pendingImportUri = Uri.parse(savedUri);
+                }
+            }
         }
 
         rootRow = new LinearLayout(this);
@@ -350,6 +360,8 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         }
         scheduleAutoHide();
         loadGeometryForSurahPicker();
+        if (pendingImportUri != null)
+            showTranslationChecksum(state.getString("pendingTranslationChecksum", ""));
     }
 
     private void loadGeometryForSurahPicker() {
@@ -1157,7 +1169,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         io.execute(() -> {
             PrivateTranslationStore.Entry entry;
             try {
-                entry = new PrivateTranslationStore(this).load(chosen, verse);
+                entry = translationStore.load(chosen, verse);
             } catch (RuntimeException invalid) {
                 runOnUiThread(() -> {
                     if (canRenderConsultation(request)) body.setText(R.string.reading_invalid);
@@ -1206,19 +1218,37 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != IMPORT_TRANSLATION) return;
-        ReadingSource target = pendingImportSource;
-        pendingImportSource = null;
-        if (target == null || resultCode != RESULT_OK || data == null || data.getData() == null || freeActiveMask)
+        if (pendingImportSource == null || resultCode != RESULT_OK || data == null
+                || data.getData() == null || freeActiveMask) {
+            clearTranslationSelection();
             return;
-        Uri uri = data.getData();
-        EditText checksum = new EditText(this);
-        checksum.setSingleLine(true);
-        checksum.setHint("SHA-256");
-        new AlertDialog.Builder(this).setTitle(target.menuLabel()).setMessage(R.string.reading_checksum)
-            .setView(checksum).setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.reading_import, (dialog, button) ->
-                importTranslation(target, uri, checksum.getText().toString().trim()))
-            .show();
+        }
+        pendingImportUri = data.getData();
+        showTranslationChecksum("");
+    }
+
+    private void showTranslationChecksum(String draft) {
+        pendingChecksum = new EditText(this);
+        pendingChecksum.setSingleLine(true);
+        pendingChecksum.setHint("SHA-256");
+        pendingChecksum.setText(draft);
+        importDialog = new AlertDialog.Builder(this).setTitle(pendingImportSource.menuLabel())
+            .setMessage(R.string.reading_checksum).setView(pendingChecksum)
+            .setOnCancelListener(dialog -> clearTranslationSelection())
+            .setNegativeButton(android.R.string.cancel, (dialog, button) -> clearTranslationSelection())
+            .setPositiveButton(R.string.reading_import, (dialog, button) -> {
+                String expected = pendingChecksum.getText().toString().trim();
+                ReadingSource source = pendingImportSource;
+                Uri selectedFile = pendingImportUri;
+                clearTranslationSelection();
+                importTranslation(source, selectedFile, expected);
+            }).show();
+    }
+
+    private void clearTranslationSelection() {
+        pendingImportSource = null;
+        pendingImportUri = null;
+        pendingChecksum = null;
     }
 
     private void importTranslation(ReadingSource source, Uri uri, String checksum) {
@@ -1226,7 +1256,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
             boolean success;
             try (InputStream input = getContentResolver().openInputStream(uri)) {
                 if (input == null) throw new java.io.IOException("No readable selection");
-                new PrivateTranslationStore(this).install(source, input, checksum);
+                translationStore.install(source, input, checksum);
                 success = true;
             } catch (java.io.IOException | RuntimeException failure) {
                 success = false;
@@ -1477,6 +1507,10 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
         out.putBoolean("map114TafsirOpen",isTafsirOpen());
         if (consultationVerse != null) out.putString("consultationVerse", consultationVerse.toString());
         if (pendingImportSource != null) out.putString("pendingTranslation", pendingImportSource.id);
+        if (pendingImportUri != null && pendingChecksum != null) {
+            out.putString("pendingTranslationUri", pendingImportUri.toString());
+            out.putString("pendingTranslationChecksum", pendingChecksum.getText().toString());
+        }
         if(atlasPassagePosition>=0&&atlasPassagePosition<atlasPassages.size())
             out.putString("map114ReaderPassageId",atlasPassages.get(atlasPassagePosition).id);
         if(mapUnitPreview)out.putInt("map114PassageIndex",atlasPassagePosition);
@@ -1588,6 +1622,7 @@ public final class StudyReaderActivity extends HaafidhActivity implements Mushaf
     }
 
     @Override protected void onDestroy() {
+        if (importDialog != null) importDialog.dismiss();
         if(correspondenceSelector!=null)correspondenceSelector.dismiss();
         consultationRequest++;
         io.shutdownNow();

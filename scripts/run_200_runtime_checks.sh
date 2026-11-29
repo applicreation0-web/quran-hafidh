@@ -89,7 +89,7 @@ if [[ "$reference" == --min-sdk ]]; then
     adb install -r "${app_apk[0]}"
     adb install -r "${test_apk[0]}"
     instrument "$package.ReadingConsultationInstrumentedTest,$package.HaafidhLanguagePersistenceInstrumentedTest" \
-        4 "$evidence/api26/result.txt"
+        6 "$evidence/api26/result.txt"
     exit 0
 fi
 
@@ -104,9 +104,9 @@ consultation="$package.ReadingConsultationInstrumentedTest#offlinePanelKeepsVers
 frames=(fragilite-visible fragilite-masquee fragilite-cible fragilite-reprise)
 run_update
 run_case 720x1600 360 1.0 \
-    "$package.HaafidhLanguagePersistenceInstrumentedTest,$fragility,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsOutstandingAssistedRecall,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsPausedTimedRecall,$package.FragilityReaderVisualInstrumentedTest#programmedBudgetsExpireWithoutCreditOrLosingAnyOfTwelvePages,$package.BooxTodaySelectedDayInstrumentedTest#localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary,$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted,$package.ReadingConsultationInstrumentedTest" 10 \
+    "$package.HaafidhLanguagePersistenceInstrumentedTest,$fragility,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsOutstandingAssistedRecall,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsPausedTimedRecall,$package.FragilityReaderVisualInstrumentedTest#programmedBudgetsExpireWithoutCreditOrLosingAnyOfTwelvePages,$package.BooxTodaySelectedDayInstrumentedTest#localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary,$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted,$package.ReadingConsultationInstrumentedTest,$package.FragilityReaderVisualInstrumentedTest#deepItqanRevealSurvivesAllLanguageTransitions" 13 \
     "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo
-run_case 1080x2400 440 1.0 "$fragility" 1 "${frames[@]}"
-run_case 900x1200 220 1.5 "$fragility" 1 "${frames[@]}"
+run_case 1080x2400 440 1.0 "$fragility,$consultation" 2 "${frames[@]}"
+run_case 900x1200 220 1.5 "$fragility,$consultation" 2 "${frames[@]}"
 run_case 1404x1872 240 1.5 "$fragility,$consultation" 2 "${frames[@]}"
 adb shell dumpsys activity exit-info "$target" > "$evidence/activity-exits.txt"

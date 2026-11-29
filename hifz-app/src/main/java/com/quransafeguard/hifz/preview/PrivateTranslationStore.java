@@ -8,22 +8,43 @@ import com.quransafeguard.hifz.core.QuranCanon;
 import com.quransafeguard.hifz.core.VerseRef;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 
 /** Verifies user-selected SQLite files in private staging before atomically installing them. */
 final class PrivateTranslationStore {
     static final int MAX_BYTES = 64 * 1024 * 1024;
     private static final int MAX_TEXT = 64 * 1024;
+    private static final Object PACK_LOCK = new Object();
     private final File directory;
+    private final EnumMap<ReadingSource, VerifiedFile> verifiedFiles = new EnumMap<>(ReadingSource.class);
+
+    private static final class VerifiedFile {
+        final File file;
+        final long size, modified;
+
+        VerifiedFile(File file) {
+            this.file = file;
+            this.size = file.length();
+            this.modified = file.lastModified();
+        }
+
+        boolean matches(File candidate) {
+            return file.equals(candidate) && size == candidate.length() && modified == candidate.lastModified();
+        }
+    }
 
     PrivateTranslationStore(Context context) {
         directory = new File(context.getNoBackupFilesDir(), "reading_packs");
@@ -44,47 +65,104 @@ final class PrivateTranslationStore {
         }
     }
 
-    private File file(ReadingSource source) {
+    private File selectionFile(ReadingSource source) {
         if (source.kind != ReadingSource.Kind.TRANSLATION) throw new IllegalArgumentException("translation required");
-        return new File(directory, source.id + ".sqlite");
+        return new File(directory, source.id + ".active");
+    }
+
+    private File packFile(ReadingSource source, String hash) {
+        return new File(directory, source.id + "-" + hash + ".sqlite");
     }
 
     void install(ReadingSource source, InputStream input, String expectedHash) throws IOException {
-        File destination = file(source);
+        File selection = selectionFile(source);
         if (!isHash(expectedHash)) throw new IOException("Invalid detached SHA-256");
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
             throw new IOException("Private storage unavailable");
+        String hash = expectedHash.toLowerCase(Locale.ROOT);
         File staging = File.createTempFile("reading-", ".sqlite", directory);
         try {
-            MessageDigest hash = sha256();
+            MessageDigest digest = sha256();
             try (FileOutputStream output = new FileOutputStream(staging)) {
                 byte[] buffer = new byte[32768];
                 int total = 0;
                 for (int size; (size = input.read(buffer)) != -1;) {
                     if ((total += size) > MAX_BYTES) throw new IOException("Pack exceeds size limit");
-                    hash.update(buffer, 0, size);
+                    digest.update(buffer, 0, size);
                     output.write(buffer, 0, size);
                 }
                 output.getFD().sync();
             }
-            if (!MessageDigest.isEqual(hash.digest(), decodeHash(expectedHash)))
+            if (!MessageDigest.isEqual(digest.digest(), decodeHash(hash)))
                 throw new IOException("Pack checksum mismatch");
             validate(staging, source);
-            Files.move(staging.toPath(), destination.toPath(),
-                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            synchronized (PACK_LOCK) {
+                File content = packFile(source, hash);
+                File marker = File.createTempFile("selection-", ".tmp", directory);
+                try {
+                    try (FileOutputStream output = new FileOutputStream(marker)) {
+                        output.write(hash.getBytes(StandardCharsets.US_ASCII));
+                        output.getFD().sync();
+                    }
+                    moveAtomically(staging, content);
+                    moveAtomically(marker, selection);
+                    verifiedFiles.remove(source);
+                    File[] obsolete = directory.listFiles((dir, name) ->
+                        name.startsWith(source.id + "-") && name.endsWith(".sqlite") && !name.equals(content.getName()));
+                    if (obsolete != null) for (File older : obsolete) older.delete();
+                } finally {
+                    marker.delete();
+                }
+            }
         } finally {
-            Files.deleteIfExists(staging.toPath());
+            staging.delete();
         }
     }
 
+    private static void moveAtomically(File source, File target) throws IOException {
+        Files.move(source.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING);
+    }
+
     Entry load(ReadingSource source, VerseRef verse) {
-        File pack = file(source);
-        if (!pack.isFile()) return null;
+        synchronized (PACK_LOCK) {
+            File selection = selectionFile(source);
+            if (!selection.isFile()) return null;
+            try {
+                if (selection.length() != 64) throw new IOException("Invalid active translation selection");
+                String hash = new String(Files.readAllBytes(selection.toPath()), StandardCharsets.US_ASCII);
+                if (!isHash(hash)) throw new IOException("Invalid active translation hash");
+                File pack = packFile(source, hash);
+                VerifiedFile verified = verifiedFiles.get(source);
+                if (verified == null || !verified.matches(pack)) {
+                    if (!pack.isFile() || pack.length() > MAX_BYTES || !MessageDigest.isEqual(digest(pack), decodeHash(hash)))
+                        throw new IOException("Installed pack checksum mismatch");
+                    verifiedFiles.put(source, new VerifiedFile(pack));
+                }
+                return readEntry(pack, source, verse);
+            } catch (IOException damaged) {
+                throw new IllegalStateException("Invalid installed translation", damaged);
+            }
+        }
+    }
+
+    private static byte[] digest(File file) throws IOException {
+        MessageDigest digest = sha256();
+        try (FileInputStream input = new FileInputStream(file)) {
+            byte[] buffer = new byte[32768];
+            for (int size; (size = input.read(buffer)) != -1;) digest.update(buffer, 0, size);
+        }
+        return digest.digest();
+    }
+
+    private static Entry readEntry(File pack, ReadingSource source, VerseRef verse) {
         try (SQLiteDatabase db = open(pack);
              Cursor row = db.rawQuery("SELECT first_ayah,last_ayah,body FROM segments "
                  + "WHERE surah=? AND first_ayah<=? AND last_ayah>=?", new String[]{
                      Integer.toString(verse.getSurah()), Integer.toString(verse.getAyah()),
                      Integer.toString(verse.getAyah())})) {
+            if (!source.id.equals(metadata(db, "source_id")) || !source.author.equals(metadata(db, "author")))
+                throw new IllegalStateException("Installed source identity mismatch");
             if (!row.moveToFirst()) throw new IllegalStateException("Pack coverage damaged");
             int first = row.getInt(0);
             List<String> notes = new ArrayList<>();
@@ -92,7 +170,8 @@ final class PrivateTranslationStore {
                 new String[]{Integer.toString(verse.getSurah()), Integer.toString(first)})) {
                 while (note.moveToNext()) notes.add(note.getString(0));
             }
-            return new Entry(row.getString(2), metadata(db, "edition"), metadata(db, "source_url"),
+            return new Entry(row.getString(2), metadata(db, "edition"),
+                metadata(db, "provenance") + "\n" + metadata(db, "source_url"),
                 notes, first, row.getInt(1));
         }
     }
@@ -137,13 +216,15 @@ final class PrivateTranslationStore {
 
     private static void requireMetadata(SQLiteDatabase db, ReadingSource source) throws IOException {
         if (!source.id.equals(metadata(db, "source_id")) || !source.language.equals(metadata(db, "language"))
+                || !source.author.equals(metadata(db, "author")) || !source.title.equals(metadata(db, "work_title"))
+                || !source.editionId.equals(metadata(db, "edition_id"))
                 || !"translation".equals(metadata(db, "kind")) || !"hafs-6236".equals(metadata(db, "canon"))
                 || !"1".equals(metadata(db, "schema_version"))
                 || !"6236".equals(metadata(db, "expected_keys")) || !"6236".equals(metadata(db, "actual_keys"))
                 || !"personal-local".equals(metadata(db, "rights_scope"))
                 || !"approved".equals(metadata(db, "status")) || !isHash(metadata(db, "source_sha256")))
             throw new IOException("Manifest does not match this source");
-        for (String key : new String[]{"work_title", "author", "editor", "edition", "source_url",
+        for (String key : new String[]{"editor", "edition", "source_url",
                 "retrieval_date", "provenance", "rights_evidence"}) metadata(db, key);
     }
 

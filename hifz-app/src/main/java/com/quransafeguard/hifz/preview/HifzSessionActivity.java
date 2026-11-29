@@ -1614,14 +1614,17 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 : ItqanMaintenancePolicy.validationAllowed(itqanRegime, prefs.itqanAssisted());
             awaitingValidation=assistancePassed;sessionCompleted=true;clock.pause();currentMask=0;
             program.setText(itqanProgramLabel());
-            progress.setText(assistancePassed
+            if (universalSession) progress.setText(getString(
+                assistancePassed ? R.string.itqan_reader_ready : R.string.itqan_reader_retry,
+                itqanTargetReps, prefs.itqanAssisted()));
+            else progress.setText(assistancePassed
                 ? itqanTargetReps+"/"+itqanTargetReps+" · prêt à valider · révélations "+prefs.itqanAssisted()
                 : itqanTargetReps+"/"+itqanTargetReps+" · à renforcer · révélations "+prefs.itqanAssisted()+" · maximum 2");
             showCurrent();
-            if (assistancePassed) addRoundAction(R.drawable.ic_ui_validate,"Valider",v->runValidationSafely(this::validateItqan));
+            if (assistancePassed) addRoundAction(R.drawable.ic_ui_validate, universalSession ? getString(R.string.itqan_reader_validate) : "Valider",v->runValidationSafely(this::validateItqan));
             else addRoundAction(R.drawable.ic_ui_resume,"Reprendre",v->restartItqanAfterAssistance());
             if (ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan))
-                addRoundAction(R.drawable.ic_ui_repeat,"Échec · 5 visibles + 5 masquées",
+                addRoundAction(R.drawable.ic_ui_repeat, universalSession ? getString(R.string.itqan_reader_retry_action) : "Échec · 5 visibles + 5 masquées",
                     v->beginItqanThirtyRecovery());
             return;
         }
@@ -1629,8 +1632,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         currentMask=ItqanBalancedMaskSchedule.maskForNextRep(itqanUnitPlan, rep);
         program.setText(itqanProgramLabel());
         updateItqanProgress(rep,prefs.itqanAssisted());showCurrent();
-        addRoundAction(R.drawable.ic_ui_repeat,"Répétition",v->completeItqanRep());
-        LinearLayout revealAction = Ui.roundAction(this,R.drawable.ic_ui_reveal,"Révéler",null);
+        addRoundAction(R.drawable.ic_ui_repeat, universalSession ? getString(R.string.sabqi_repeat) : "Répétition",v->completeItqanRep());
+        LinearLayout revealAction = Ui.roundAction(this,R.drawable.ic_ui_reveal, universalSession ? getString(R.string.itqan_reader_reveal) : "Révéler",null);
         revealButton=(Button)revealAction.getChildAt(0);
         configureRevealButton(revealButton);
         actions.addView(revealAction);
@@ -1806,11 +1809,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             VerseRef start = currentSelection.isEmpty() ? itqanUnit.start : currentSelection.get(0);
             VerseRef end = currentSelection.isEmpty() ? itqanUnit.end : currentSelection.get(currentSelection.size() - 1);
             String where=QuranSurahNames.block(geometry,currentLineIds,QuranSurahNames.range(start,end));
+            if (universalSession)
+                return getString(R.string.itqan_reader_block, itqanBlockIndex + 1, itqanBlockCount, where, itqanTargetReps);
             return "Stabilisation · bloc "+(itqanBlockIndex+1)+"/"+itqanBlockCount+" · "+where+" · ×"+itqanTargetReps;
         }
         String unitRange=QuranSurahNames.range(itqanUnit.start,itqanUnit.end);
         String where=itqanRegime==ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE
             ?unitRange:QuranSurahNames.block(geometry,currentLineIds,unitRange);
+        if (universalSession) return getString(R.string.itqan_reader_unit, where, itqanTargetReps);
         return "Stabilisation · "+where+" · ×"+itqanTargetReps
             +(itqanRegime==ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE
                 ?" · répétition d’un hizb · "+ItqanMaintenancePolicy.VISIBLE_REPS+" lectures + "+ItqanMaintenancePolicy.ANCHOR_REPS+" avec ancrages":"")
@@ -1869,6 +1875,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void updateItqanProgress(int rep,int reveals){
+        if (universalSession) {
+            int stage = ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan) && rep >= ItqanThirtyRecoveryPolicy.BASE
+                ? R.string.itqan_reader_recovery_progress : R.string.itqan_reader_progress;
+            progress.setText(getString(stage, Math.min(rep + 1, itqanTargetReps),
+                itqanTargetReps, currentMask, reveals));
+            eink.local(progress, prefs);
+            return;
+        }
         String stage=ItqanMaintenancePolicy.anchoredRecallRep(itqanUnitPlan, rep)
             ? "rappel avec ancrages" : "masque "+currentMask+"%";
         String recovery=ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan) && rep>=30

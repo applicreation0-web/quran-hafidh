@@ -21,6 +21,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
+import java.util.List;
 import org.json.JSONObject;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -223,6 +224,75 @@ public final class FragilityReaderVisualInstrumentedTest {
             HifzClock.resetClockForTests();
             HifzBackup.restore(context,original);
             assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
+        }
+    }
+
+    @Test public void deepItqanRevealSurvivesAllLanguageTransitions() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        new HifzPrefs(context);
+        JSONObject original = HifzBackup.export(context);
+        int originalLanguage = HaafidhActivity.languageIndex(context);
+        SharedPreferences raw = context.getSharedPreferences("quran_hifz_preview_v1", 0);
+        LocalDate monday = LocalDate.of(2026, 12, 7);
+        try {
+            HifzClock.setClockForTests(java.time.Clock.fixed(
+                monday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
+            assertTrue(raw.edit().clear().commit());
+            assertTrue(HaafidhActivity.setLanguage(context, 0));
+            HifzPrefs prefs = new HifzPrefs(context, true);
+            GeometryRepository geometry = GeometryRepository.get(context);
+            List<VerseRange> ranges = UniversalLearningRoute.parse("1:1-1:1");
+            assertTrue(prefs.configureNewProfile(Collections.emptyList(), ranges, ranges, true, false, 0, geometry));
+            AnchoringQueue.Entry entry = prefs.currentAnchoringEntry(geometry);
+            assertNotNull(entry);
+            VerseRef start = GeometryRepository.parseVerse(entry.start);
+            VerseRef end = GeometryRepository.parseVerse(entry.end);
+            ItqanRegimeStore.UnitPlan plan = prefs.itqanUnitPlan(entry);
+            assertTrue(ItqanThirtyRecoveryPolicy.eligible(plan));
+            assertTrue(prefs.stampItqanUnitPlan(entry, plan));
+            List<StabilizationHalfPagePolicy.Unit> blocks = StabilizationHalfPagePolicy.planPage(geometry.linesForExactIds(
+                prefs.ordinaryItqanLineIds(start, end, geometry)));
+            assertTrue(prefs.ensureItqanBlockProofV7(geometry, blocks.get(0).lineIds, start, end, plan, monday.toString()));
+            String token = prefs.itqanBlockProofTokenV7();
+            for (int rep = 0; rep < 29; rep++) assertTrue(prefs.recordItqanRepV7(token, rep, false, plan));
+            Intent intent = new Intent(context, HifzSessionActivity.class)
+                .putExtra(HifzSessionActivity.EXTRA_MODE, HifzSessionActivity.ITQAN)
+                .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE, monday.toString());
+            try (ActivityScenario<HifzSessionActivity> activity = ActivityScenario.launch(intent)) {
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity, "mushaf", "Masked deep Itqan");
+                activity.onActivity(a -> {
+                    assertEquals(100, field(a, "currentMask"));
+                    View reveal = (View) field(a, "revealButton");
+                    long tick = android.os.SystemClock.uptimeMillis();
+                    for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
+                        android.view.MotionEvent event = android.view.MotionEvent.obtain(tick, tick, action, 8f, 8f, 0);
+                        try { assertTrue(reveal.dispatchTouchEvent(event)); }
+                        finally { event.recycle(); }
+                    }
+                });
+                String checkpoint = raw.getString(ItqanPhysicalProof11711.KEY, "");
+                assertTrue(new JSONObject(checkpoint).getBoolean("pendingReveal"));
+                String[] tags = {"fr", "en", "wo"};
+                for (int language : new int[]{1,2,0,2,1,0}) {
+                    activity.onActivity(a -> chooseLanguage(a, language));
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                    activity.onActivity(a -> {
+                        assertEquals(tags[language], a.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                        assertEquals(100, field(a, "currentMask"));
+                        assertEquals(29, prefs.itqanRep());
+                        assertEquals(checkpoint, raw.getString(ItqanPhysicalProof11711.KEY, ""));
+                    });
+                }
+                activity.onActivity(a -> click(a, a.getString(R.string.sabqi_repeat)));
+                assertEquals(1, prefs.itqanAssisted());
+                assertEquals(40, prefs.itqanBlockProofTargetV7(plan));
+                assertFalse(prefs.itqanBlockProofReadyV7(plan));
+                assertTrue(prefs.progressionSnapshotV6().acquired.isEmpty());
+            }
+        } finally {
+            HifzClock.resetClockForTests();
+            HifzBackup.restore(context, original);
+            assertTrue(HaafidhActivity.setLanguage(context, originalLanguage));
         }
     }
 

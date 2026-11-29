@@ -224,4 +224,13 @@
     <item quantity="one">%d séance non effectuée · contenu décalé  ›</item>
     <item quantity="other">%d séances non effectuées · contenu décalé  ›</item>
   </plurals>
+  <string name="itqan_reader_block">Itqān · Bloc %1$d/%2$d · %3$s · ×%4$d</string>
+  <string name="itqan_reader_unit">Itqān · %1$s · ×%2$d</string>
+  <string name="itqan_reader_progress">%1$d/%2$d · Masque %3$d%% · Dévoilements %4$d</string>
+  <string name="itqan_reader_recovery_progress">%1$d/%2$d · Reprise 5 + 5 · Masque %3$d%% · Dévoilements %4$d</string>
+  <string name="itqan_reader_ready">%1$d répétitions · Prêt à valider · Dévoilements %2$d</string>
+  <string name="itqan_reader_retry">%1$d répétitions · À renforcer · Dévoilements %2$d</string>
+  <string name="itqan_reader_validate">Valider</string>
+  <string name="itqan_reader_reveal">Révéler</string>
+  <string name="itqan_reader_retry_action">Reprise · 5 visibles + 5 masquées</string>
 </resources>

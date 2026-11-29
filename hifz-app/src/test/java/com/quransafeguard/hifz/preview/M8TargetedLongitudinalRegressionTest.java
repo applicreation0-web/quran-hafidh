@@ -21,6 +21,24 @@ public final class M8TargetedLongitudinalRegressionTest {
     private static final LocalDate START=LocalDate.of(2026,10,5);
     private static final int[] BOUNDARIES={119,120,121,122,179,180,364,365,547};
 
+    private static void traceDay(int horizon, int day, HifzPrefs prefs, Object[] events,
+                                 Set<String> receipts, List<DashboardLedger.Record> history) throws Exception {
+        HifzPrefs.ProgressionSnapshot state = prefs.progressionSnapshotV6();
+        StringBuilder trace = new StringBuilder(Arrays.toString(events))
+            .append('|').append(new TreeSet<>(state.learned))
+            .append('|').append(new TreeSet<>(state.stabilized))
+            .append('|').append(new TreeSet<>(state.acquired))
+            .append('|').append(new TreeSet<>(receipts))
+            .append('|').append(prefs.itqanPostNasMaintenance())
+            .append('|').append(prefs.itqanRotationState().cursor);
+        for (DashboardLedger.Record record : history)
+            trace.append('|').append(record.date).append(':').append(record.type).append(':').append(record.label);
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(trace.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        System.out.println("M8R_EVENT horizon=" + horizon + " day=" + day + " sha256="
+            + java.util.HexFormat.of().formatHex(digest));
+    }
+
     private static String modeFor(CadenceAction action) {
         if(action==CadenceAction.LEARNING)return HifzSessionActivity.SABQI;
         if(action==CadenceAction.STABILIZATION)return HifzSessionActivity.ITQAN;
@@ -162,6 +180,9 @@ public final class M8TargetedLongitudinalRegressionTest {
             if(pastNas)assertTrue("An-Nas latch lost after restart "+i,
                 new HifzPrefs(disk).itqanPostNasMaintenance());
 
+            traceDay(horizon, i, prefs,
+                new Object[]{date, weekday, programme, action, expected, skip, remaining, restored, sundays},
+                receipts, visible);
             for(int checkpoint:BOUNDARIES)
                 if(i==checkpoint){
                     assertNoDuplicateCredits(new HifzPrefs(disk),acquiredOracle,
