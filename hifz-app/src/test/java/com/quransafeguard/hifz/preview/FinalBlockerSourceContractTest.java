@@ -31,6 +31,7 @@ public final class FinalBlockerSourceContractTest {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         assertTrue(prefs.contains("List<String> v6QuarantineLineIds()"));
         assertTrue(settings.contains("RETURN_TO_STABILIZATION"));
-        assertTrue(settings.contains("Quarantaine"));
+        assertTrue(settings.contains("R.string.diagnostic_quarantine,quarantine.size()")
+            && settings.contains("setNeutralButton(R.string.diagnostic_resume_stabilization"));
     }
 }

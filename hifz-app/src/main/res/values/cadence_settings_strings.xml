@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cadence_learning_clause">"%1$s · Apprentissage"</string>
+    <string name="cadence_stabilization_clause">"%1$s · Stabilisation"</string>
+    <string name="cadence_finals">"%1$s · Finales"</string>
+    <string name="cadence_finals_legacy">"%1$s · Finales (parcours historique)"</string>
+    <string name="cadence_split">"%1$d j. apprentissage · %2$d j. stabilisation"</string>
+    <string name="cadence_split_finals">"%1$d j. apprentissage · %2$d j. stabilisation · finales dimanche"</string>
+    <string name="cadence_legacy_baqara">"%1$s · 3/3 avant la fin d’Al-Baqara"</string>
+    <string name="cadence_consolidation_evening">"Consolidation · soir %1$s"</string>
+    <string name="cadence_legacy_protocol">"Renforcement (soir %1$s) et consolidation (soir %2$s) :\n1. Renforcement Sabqi : protocole conservé. Consolidation Itqān : ×7 sur le nouveau bloc, puis passage continu des blocs précédents (sans refaire chacun ×7).\n2. Dimanche matin : finale Sabqi. Dimanche soir : finale Itqān pendant le premier régime seulement. Après An-Nās, aucune finale Itqān.\n3. Révision active puis fragilités, matin et soir sauf dimanche soir. Finale Itqān si nécessaire. Lecture libre hors programme."</string>
+    <string name="cadence_choose_title">"Séances d’apprentissage par semaine"</string>
+    <string name="cadence_midweek_title">"Changement en cours de semaine"</string>
+    <string name="cadence_midweek_message">"Cette semaine a commencé avec l’ancienne répartition. Changer maintenant peut modifier le type d’une séance à rattraper cette semaine. Continuer ?"</string>
+    <string name="settings_save_action">"Enregistrer"</string>
+    <string name="settings_choose_action">"Choisir"</string>
+    <string name="settings_delete_action">"Supprimer"</string>
+    <string name="settings_range_index">"Plage %1$d"</string>
+    <string name="settings_range_new_start">"Début de la nouvelle plage"</string>
+    <string name="settings_range_edit">"Modifier la plage"</string>
+    <string name="settings_range_delete">"Supprimer la plage"</string>
+    <string name="settings_range_delete_stabilization">"Supprimer cette plage à stabiliser ?"</string>
+    <string name="settings_range_delete_acquired">"Supprimer cette plage acquise ?"</string>
+    <string name="settings_range_acquired_minimum">"Conservez au moins une plage acquise."</string>
+    <string name="settings_range_conflict">"Plages incompatibles. Vérifiez leurs bornes et leurs chevauchements."</string>
+</resources>

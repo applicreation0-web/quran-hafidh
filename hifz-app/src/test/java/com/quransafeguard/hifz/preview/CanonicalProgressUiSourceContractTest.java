@@ -32,14 +32,14 @@ public final class CanonicalProgressUiSourceContractTest {
     @Test public void settingsExposeCanonicalWeeklyCadenceAndNotLegacySchedule() throws Exception {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         assertTrue(settings.contains("private String weeklyCadenceSummary(){"));
-        assertTrue(settings.contains("· Apprentissage   ·   \""));
-        assertTrue(settings.contains("· Stabilisation   ·   \""));
+        assertTrue(settings.contains("getString(R.string.cadence_learning_clause,learningDays)"));
+        assertTrue(settings.contains("getString(R.string.cadence_stabilization_clause,stabilizationDays)"));
         assertTrue(settings.contains("CalendarText.weekday(this,DayOfWeek.SUNDAY,true)")
-            && settings.contains(" · Finales (historique uniquement)"));
+            && settings.contains("R.string.cadence_finals_legacy"));
         assertTrue("Manual mode must describe Sunday as fixed, not a freely selected weekday",
-            settings.contains("jours Stabilisation + finales dimanche"));
+            settings.contains("getString(R.string.cadence_split_finals,days,6-days)"));
         assertTrue("Standard mode must use six weekdays and a reserved Sunday",
-            settings.contains("3 jours Apprentissage · 3 jours Stabilisation"));
+            settings.contains("getString(R.string.cadence_split,3,3)"));
         assertFalse(settings.contains("days+\"/6 jours\""));
         assertFalse(settings.contains("Mar/Jeu · Stabilisation"));
         assertFalse(settings.contains("Sam/Dim · Révision"));
@@ -76,7 +76,7 @@ public final class CanonicalProgressUiSourceContractTest {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         assertTrue(settings.contains("subScreen(null, R.string.settings_about, 0)"));
         assertTrue(settings.contains("getString(R.string.settings_progress_schema)"));
-        assertTrue(settings.contains("consolidationSchemaNote.setText(\"Consolidation · soir \"+stabilizationDays);"));
+        assertTrue(settings.contains("consolidationSchemaNote.setText(getString(R.string.cadence_consolidation_evening,stabilizationDays));"));
         assertFalse(settings.contains("section(root,\"Repères\")"));
         assertFalse(settings.contains("addRepere(root"));
     }

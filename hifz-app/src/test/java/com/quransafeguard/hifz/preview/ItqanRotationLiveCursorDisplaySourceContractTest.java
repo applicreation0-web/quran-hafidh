@@ -50,9 +50,9 @@ public final class ItqanRotationLiveCursorDisplaySourceContractTest {
         assertTrue("Settings status line must read the live rotation position",
             settings.contains("prefs.itqanRotationLiveCursor(geometry)"));
         assertTrue("Diagnostic must read the live rotation position too",
-            settings.contains("\"\\nPosition Stabilisation : \"+prefs.itqanRotationLiveCursor(geometry)"));
+            settings.contains("getString(R.string.diagnostic_stabilization_position,prefs.itqanRotationLiveCursor(geometry))"));
         assertFalse("neither display site may still read the legacy field directly",
             settings.contains("\"Position Stabilisation · \"+prefs.itqanCursor()")
-                || settings.contains("\"\\nPosition Stabilisation : \"+prefs.itqanCursor()"));
+                || settings.contains("getString(R.string.diagnostic_stabilization_position,prefs.itqanCursor())"));
     }
 }

@@ -60,8 +60,8 @@ public final class PreDebugVisualRestorationSourceContractTest {
         assertTrue(main.contains("Standard · 3 Sabqi / 3 Itqān"));
         assertTrue(main.contains("Manuel · nombre de jours"));
         assertFalse(main.contains("Manuel : répartition choisie"));
-        assertTrue(settings.contains("jours Stabilisation + finales dimanche"));
-        assertTrue(settings.contains("3 jours Apprentissage · 3 jours Stabilisation"));
+        assertTrue(settings.contains("getString(R.string.cadence_split_finals,days,6-days)"));
+        assertTrue(settings.contains("getString(R.string.cadence_split,3,3)"));
         assertTrue("Historical cadence changes remain effective-dated",
             read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzPrefs.java")
                 .contains("weeklyProgramTransitionsV1"));

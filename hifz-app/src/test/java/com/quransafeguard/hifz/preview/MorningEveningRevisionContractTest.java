@@ -64,9 +64,13 @@ public final class MorningEveningRevisionContractTest {
     @Test public void settingsDescribeNewReviewAndRetainLegacyVocabularyInDiagnostics() throws Exception {
         String settings=source("SettingsActivity.java");
         String selector=source("RevisionSelector.java");
-        assertTrue(settings.contains("Révision active puis fragilités, matin et soir sauf dimanche soir"));
+        assertTrue(settings.contains("renforcementSchemaNote.setText(getString(R.string.cadence_legacy_protocol,learningDays,stabilizationDays))"));
+        Path strings=Paths.get("hifz-app/src/main/res/values/cadence_settings_strings.xml");
+        if(!Files.exists(strings))strings=Paths.get("..").resolve(strings);
+        assertTrue(Files.readString(strings,StandardCharsets.UTF_8)
+            .contains("Révision active puis fragilités, matin et soir sauf dimanche soir"));
         assertFalse(settings.contains("Vitesse · Révision passive"));
-        assertTrue(settings.contains("Position Révision passive : "));
+        assertTrue(settings.contains("getString(R.string.diagnostic_passive_position,prefs.murajaahCursor())"));
         assertTrue(selector.contains("\"Révision passive · \" + maintenanceCue"));
         assertTrue(settings.contains("getString(R.string.calendar_itqan_historical)"));
         assertFalse(settings.contains("Vitesse · Entretien"));

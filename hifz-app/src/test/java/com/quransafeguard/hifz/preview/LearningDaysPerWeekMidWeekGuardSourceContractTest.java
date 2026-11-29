@@ -51,8 +51,8 @@ public final class LearningDaysPerWeekMidWeekGuardSourceContractTest {
         String warn = method(settings,
             "private void warnBeforeMidWeekCadenceChange(int days){", "private void applyLearningDaysPerWeek(int days){");
         assertTrue("the warning must be overridable, not a hard block until Sunday",
-            warn.contains(".setPositiveButton(\"Continuer\",(dialog,which)->applyLearningDaysPerWeek(days))"));
+            warn.contains(".setPositiveButton(R.string.setup_next,(dialog,which)->applyLearningDaysPerWeek(days))"));
         assertTrue("cancelling must leave the stored setting untouched",
-            warn.contains(".setNegativeButton(\"Annuler\",null)"));
+            warn.contains(".setNegativeButton(R.string.settings_cancel,null)"));
     }
 }

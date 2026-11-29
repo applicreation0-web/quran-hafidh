@@ -371,12 +371,13 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 stabilization.isEmpty() ? getString(R.string.setup_none) : stabilization);
         }
         String learningDays=daysFor(CadenceAction.LEARNING),stabilizationDays=daysFor(CadenceAction.STABILIZATION);
-        StringBuilder out=new StringBuilder();
-        if(!learningDays.isEmpty())out.append(learningDays).append(" · Apprentissage   ·   ");
-        if(!stabilizationDays.isEmpty())out.append(stabilizationDays).append(" · Stabilisation   ·   ");
-        return prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.CLASSIC
-            ? out.append(CalendarText.weekday(this,DayOfWeek.SUNDAY,true)).append(" · Finales (historique uniquement)").toString()
-            : out.append(CalendarText.weekday(this,DayOfWeek.SUNDAY,true)).append(" · Finales").toString();
+        List<String> parts=new ArrayList<>();
+        if(!learningDays.isEmpty())parts.add(getString(R.string.cadence_learning_clause,learningDays));
+        if(!stabilizationDays.isEmpty())parts.add(getString(R.string.cadence_stabilization_clause,stabilizationDays));
+        int finals=prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.CLASSIC
+            ? R.string.cadence_finals_legacy : R.string.cadence_finals;
+        parts.add(getString(finals,CalendarText.weekday(this,DayOfWeek.SUNDAY,true)));
+        return String.join("   ·   ",parts);
     }
 
     private String learningDaysSummary(){
@@ -389,10 +390,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         }
         int days=effectiveLearningDaysPerWeek();
         String base=prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.RECOMMENDED
-            ? "3 jours Apprentissage · 3 jours Stabilisation"
-            : days+" jours Apprentissage · "+(6-days)
-                +" jours Stabilisation + finales dimanche";
-        return prefs.roadmapMode()==HifzPrefs.RoadmapMode.AUTO ? base+"   ·   3/3 avant la fin d’Al-Baqara" : base;
+            ? getString(R.string.cadence_split,3,3)
+            : getString(R.string.cadence_split_finals,days,6-days);
+        return prefs.roadmapMode()==HifzPrefs.RoadmapMode.AUTO
+            ? getString(R.string.cadence_legacy_baqara,base) : base;
     }
 
     private void refreshWeeklyCadence(){
@@ -406,11 +407,13 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         TextView value=Ui.settingValue(learningDaysSetting);
         if(value!=null)value.setText(learningDaysSummary());
         String stabilizationDays=daysFor(CadenceAction.STABILIZATION),learningDays=daysFor(CadenceAction.LEARNING);
-        consolidationSchemaNote.setText("Consolidation · soir "+stabilizationDays);
-        renforcementSchemaNote.setText("Renforcement (soir "+learningDays+") et Consolidation (soir "+stabilizationDays+") :"
-            +"\n1. Renforcement Sabqi : protocole conservé. Consolidation Itqān : ×7 sur le nouveau bloc, puis passage continu des blocs précédents (sans refaire chacun ×7)."
-            +"\n2. Dimanche matin : finale Sabqi. Dimanche soir : finale Itqān seulement pendant le premier régime. Après An-Nās, aucune finale Itqān."
-            +"\n3. Révision active puis fragilités, matin et soir sauf dimanche soir. Finale Itqān conservée si nécessaire. Lecture libre hors programme.");
+        boolean historicalProfile=!prefs.universalProfile();
+        consolidationSchemaNote.setVisibility(historicalProfile ? View.VISIBLE : View.GONE);
+        renforcementSchemaNote.setVisibility(historicalProfile ? View.VISIBLE : View.GONE);
+        if(historicalProfile){
+            consolidationSchemaNote.setText(getString(R.string.cadence_consolidation_evening,stabilizationDays));
+            renforcementSchemaNote.setText(getString(R.string.cadence_legacy_protocol,learningDays,stabilizationDays));
+        }
     }
 
     private String suggestedTimeLabel(boolean morning) {
@@ -564,14 +567,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         int checkedIndex=0;
         for(int i=0;i<labels.length;i++){
             int days=min+i;
-            labels[i]=days+" Apprentissage  +  "+(6-days)+" Stabilisation  = 6 jours + dimanche Finales";
+            labels[i]=getString(R.string.cadence_split_finals,days,6-days);
             if(days==current)checkedIndex=i;
         }
         int[] selection={checkedIndex};
-        new AlertDialog.Builder(this).setTitle("Séances d’Apprentissage par semaine")
+        new AlertDialog.Builder(this).setTitle(R.string.cadence_choose_title)
             .setSingleChoiceItems(labels,checkedIndex,(dialog,which)->selection[0]=which)
-            .setNegativeButton("Annuler",null)
-            .setPositiveButton("Enregistrer",(dialog,which)->{
+            .setNegativeButton(R.string.settings_cancel,null)
+            .setPositiveButton(R.string.settings_save_action,(dialog,which)->{
                 int days=min+selection[0];
                 if(days==current){applyLearningDaysPerWeek(days);return;}
                 if(HifzClock.today().getDayOfWeek()==DayOfWeek.SUNDAY){applyLearningDaysPerWeek(days);return;}
@@ -587,19 +590,17 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
      * it's a warning the learner can override, not a hard block until Sunday.
      */
     private void warnBeforeMidWeekCadenceChange(int days){
-        new AlertDialog.Builder(this).setTitle("Changement en cours de semaine")
-            .setMessage("Cette semaine a déjà commencé avec l’ancienne répartition. Changer maintenant peut "
-                + "faire que le rattrapage d’un jour resté dû cette semaine ne corresponde plus au type de "
-                + "séance prévu à l’origine. Continuer quand même ?")
-            .setNegativeButton("Annuler",null)
-            .setPositiveButton("Continuer",(dialog,which)->applyLearningDaysPerWeek(days))
+        new AlertDialog.Builder(this).setTitle(R.string.cadence_midweek_title)
+            .setMessage(R.string.cadence_midweek_message)
+            .setNegativeButton(R.string.settings_cancel,null)
+            .setPositiveButton(R.string.setup_next,(dialog,which)->applyLearningDaysPerWeek(days))
             .show();
     }
 
     private void applyLearningDaysPerWeek(int days){
-        if(!prefs.setLearningDaysPerWeek(days)){Toast.makeText(this,"Impossible d’enregistrer ce réglage.",Toast.LENGTH_LONG).show();return;}
+        if(!prefs.setLearningDaysPerWeek(days)){Toast.makeText(this,R.string.setup_save_error,Toast.LENGTH_LONG).show();return;}
         refreshWeeklyCadence();
-        Toast.makeText(this,"Cadence 6 jours + finales dimanche : "+days+" Apprentissage + "+(6-days)+" Stabilisation.",Toast.LENGTH_LONG).show();
+        Toast.makeText(this,getString(R.string.cadence_split_finals,days,6-days),Toast.LENGTH_LONG).show();
     }
 
     private void refreshSabqi(){
@@ -722,18 +723,18 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void renderRanges(LinearLayout box,List<VerseRange> ranges,boolean stabilization){
         box.removeAllViews();
         if(ranges.isEmpty()){
-            TextView empty=Ui.text(this,"Aucune plage",16f,false);empty.setTextColor(Ui.MUTED);empty.setPadding(Ui.dp(this,4),Ui.dp(this,4),0,Ui.dp(this,4));box.addView(empty);return;
+            TextView empty=Ui.text(this,getString(R.string.settings_no_ranges),16f,false);empty.setTextColor(Ui.MUTED);empty.setPadding(Ui.dp(this,4),Ui.dp(this,4),0,Ui.dp(this,4));box.addView(empty);return;
         }
         for(int i=0;i<ranges.size();i++){
             final int index=i;VerseRange range=ranges.get(i);LinearLayout row=Ui.row(this);row.setMinimumHeight(Ui.dp(this,46));
-            TextView label=Ui.text(this,"Plage "+(i+1),16f,true);
+            TextView label=Ui.text(this,getString(R.string.settings_range_index,i+1),16f,true);
             if(getResources().getConfiguration().smallestScreenWidthDp>=600)label.setTextSize(19f);
             label.setPadding(Ui.dp(this,4),0,Ui.dp(this,6),0);row.addView(label);
             TextView value=Ui.menuSubline(this,QuranSurahNames.range(range.getStart(),range.getEndInclusive()));
             value.setMaxLines(Integer.MAX_VALUE);value.setEllipsize(null);
             Ui.weight(value,1);row.addView(value);
-            row.addView(Ui.iconButton(this,R.drawable.ic_ui_edit,"Modifier la plage",v->{if(stabilization)chooseStabilizationRange(range,index);else chooseAcquiredRange(range,index);}));
-            row.addView(Ui.iconButton(this,R.drawable.ic_ui_annotation_erase,"Supprimer la plage",v->{if(stabilization)removeStabilizationRange(index);else removeAcquiredRange(index);}));box.addView(row);
+            row.addView(Ui.iconButton(this,R.drawable.ic_ui_edit,getString(R.string.settings_range_edit),v->{if(stabilization)chooseStabilizationRange(range,index);else chooseAcquiredRange(range,index);}));
+            row.addView(Ui.iconButton(this,R.drawable.ic_ui_annotation_erase,getString(R.string.settings_range_delete),v->{if(stabilization)removeStabilizationRange(index);else removeAcquiredRange(index);}));box.addView(row);
             if(i+1<ranges.size())box.addView(Ui.divider(this));
         }
     }
@@ -745,9 +746,9 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         List<VerseRange> current=stabilization?prefs.unconsolidatedPromotedRanges():prefs.itqanRanges();
         VerseRef fallback=stabilization?prefs.itqanRotationStart():prefs.itqanRanges().get(0).getStart();
         VerseRef initialStart=existing==null?fallback:existing.getStart();
-        chooseVerse(existing==null?"Début de la nouvelle plage":"Début de la plage",initialStart,start->
-            chooseVerse("Fin de la plage",existing==null?start:existing.getEndInclusive(),end->{
-                if(GeometryRepository.ordinal(start)>GeometryRepository.ordinal(end)){Toast.makeText(this,"Le début de plage doit précéder sa fin.",Toast.LENGTH_LONG).show();return;}
+        chooseVerse(getString(existing==null? R.string.settings_range_new_start : R.string.setup_range_first),initialStart,start->
+            chooseVerse(getString(R.string.setup_range_last),existing==null?start:existing.getEndInclusive(),end->{
+                if(GeometryRepository.ordinal(start)>GeometryRepository.ordinal(end)){Toast.makeText(this,R.string.setup_range_order_error,Toast.LENGTH_LONG).show();return;}
                 ArrayList<VerseRange> ranges=new ArrayList<>(current);VerseRange replacement=new VerseRange(start,end);
                 if(index<0)ranges.add(replacement);else ranges.set(index,replacement);
                 saveV6Ranges(ranges,stabilization);
@@ -757,16 +758,16 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void removeStabilizationRange(int index){
         ArrayList<VerseRange> ranges=new ArrayList<>(prefs.unconsolidatedPromotedRanges());
         VerseRange target=ranges.get(index);
-        new AlertDialog.Builder(this).setTitle("Supprimer cette plage à stabiliser ?").setMessage(QuranSurahNames.range(target.getStart(),target.getEndInclusive()))
-            .setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{ranges.remove(index);saveV6Ranges(ranges,true);}).show();
+        new AlertDialog.Builder(this).setTitle(R.string.settings_range_delete_stabilization).setMessage(QuranSurahNames.range(target.getStart(),target.getEndInclusive()))
+            .setNegativeButton(R.string.settings_cancel,null).setPositiveButton(R.string.settings_delete_action,(d,w)->{ranges.remove(index);saveV6Ranges(ranges,true);}).show();
     }
 
     private void removeAcquiredRange(int index){
         ArrayList<VerseRange> ranges=new ArrayList<>(prefs.itqanRanges());
-        if(ranges.size()<=1){Toast.makeText(this,"Au moins une plage Acquise doit rester définie.",Toast.LENGTH_LONG).show();return;}
+        if(ranges.size()<=1){Toast.makeText(this,R.string.settings_range_acquired_minimum,Toast.LENGTH_LONG).show();return;}
         VerseRange target=ranges.get(index);
-        new AlertDialog.Builder(this).setTitle("Supprimer cette plage Acquise ?").setMessage(QuranSurahNames.range(target.getStart(),target.getEndInclusive()))
-            .setNegativeButton("Annuler",null).setPositiveButton("Supprimer",(d,w)->{ranges.remove(index);saveV6Ranges(ranges,false);}).show();
+        new AlertDialog.Builder(this).setTitle(R.string.settings_range_delete_acquired).setMessage(QuranSurahNames.range(target.getStart(),target.getEndInclusive()))
+            .setNegativeButton(R.string.settings_cancel,null).setPositiveButton(R.string.settings_delete_action,(d,w)->{ranges.remove(index);saveV6Ranges(ranges,false);}).show();
     }
 
     private void saveV6Ranges(List<VerseRange> ranges,boolean stabilization){
@@ -774,9 +775,9 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             boolean saved=stabilization
                 ?prefs.setV6StabilizationRanges(ranges,geometry)
                 :prefs.setV6AcquiredRanges(ranges,geometry);
-            if(!saved){Toast.makeText(this,"Impossible d’enregistrer les plages.",Toast.LENGTH_LONG).show();return;}
+            if(!saved){Toast.makeText(this,R.string.setup_save_error,Toast.LENGTH_LONG).show();return;}
         }catch(IllegalArgumentException|IllegalStateException error){
-            Toast.makeText(this,error.getMessage()==null?"Plages incompatibles.":error.getMessage(),Toast.LENGTH_LONG).show();return;
+            Toast.makeText(this,R.string.settings_range_conflict,Toast.LENGTH_LONG).show();return;
         }
         refreshRangeLists();refreshItqan();refreshEffectiveItqanCorpus();
         boolean rotationInvalid=!prefs.isRotationStartValid();
@@ -867,11 +868,11 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         new AlertDialog.Builder(this)
             .setTitle("Sourates difficiles à stabiliser")
             .setMultiChoiceItems(labels,checked,(dialog,which,isChecked)->checked[which]=isChecked)
-            .setNegativeButton("Annuler",null)
-            .setPositiveButton("Enregistrer",(dialog,which)->{
+            .setNegativeButton(R.string.settings_cancel,null)
+            .setPositiveButton(R.string.settings_save_action,(dialog,which)->{
                 ArrayList<Integer> chosen=new ArrayList<>();
                 for(int i=0;i<candidates.size();i++)if(checked[i])chosen.add(candidates.get(i));
-                if(!prefs.setHardAnchoringSurahs(chosen)){Toast.makeText(this,"Impossible d’enregistrer ce réglage.",Toast.LENGTH_LONG).show();return;}
+                if(!prefs.setHardAnchoringSurahs(chosen)){Toast.makeText(this,R.string.setup_save_error,Toast.LENGTH_LONG).show();return;}
                 refreshHardAnchoring();
             }).show();
     }
@@ -1075,8 +1076,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         NumberPicker ayah=new NumberPicker(this);ayah.setMinValue(1);ayah.setMaxValue(QuranCanon.INSTANCE.ayahCount(current.getSurah()));ayah.setValue(current.getAyah());ayah.setWrapSelectorWheel(false);
         surah.setOnValueChangedListener((picker,oldValue,newValue)->{int max=QuranCanon.INSTANCE.ayahCount(newValue);ayah.setMaxValue(max);if(ayah.getValue()>max)ayah.setValue(max);});
         TextView colon=Ui.text(this," : ",18,true);box.addView(surah);box.addView(colon);box.addView(ayah);
-        new AlertDialog.Builder(this).setTitle(title).setView(box).setNegativeButton("Annuler",null)
-            .setPositiveButton("Choisir",(d,w)->chosen.accept(new VerseRef(surah.getValue(),ayah.getValue()))).show();
+        new AlertDialog.Builder(this).setTitle(title).setView(box).setNegativeButton(R.string.settings_cancel,null)
+            .setPositiveButton(R.string.settings_choose_action,(d,w)->chosen.accept(new VerseRef(surah.getValue(),ayah.getValue()))).show();
     }
 
     private void showDiagnostic(){

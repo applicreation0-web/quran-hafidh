@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cadence_learning_clause">"%1$s · Learning"</string>
+    <string name="cadence_stabilization_clause">"%1$s · Stabilisation"</string>
+    <string name="cadence_finals">"%1$s · Final checks"</string>
+    <string name="cadence_finals_legacy">"%1$s · Final checks (historical programme)"</string>
+    <string name="cadence_split">"%1$d learning days · %2$d stabilisation days"</string>
+    <string name="cadence_split_finals">"%1$d learning days · %2$d stabilisation days · Sunday final checks"</string>
+    <string name="cadence_legacy_baqara">"%1$s · 3/3 before the end of Al-Baqara"</string>
+    <string name="cadence_consolidation_evening">"Consolidation · evening %1$s"</string>
+    <string name="cadence_legacy_protocol">"Reinforcement (evening %1$s) and consolidation (evening %2$s):\n1. Sabqi reinforcement follows the existing protocol. Itqān consolidation repeats the new block ×7, then runs through the earlier blocks once in sequence.\n2. Sunday morning: Sabqi final check. Sunday evening: Itqān final check during the first regime only. After An-Nās, there is no Itqān final check.\n3. Active review then weak spots, morning and evening except Sunday evening. Itqān final check when needed. Free reading outside the programme."</string>
+    <string name="cadence_choose_title">"Learning sessions per week"</string>
+    <string name="cadence_midweek_title">"Change during the week"</string>
+    <string name="cadence_midweek_message">"This week started with the previous schedule. A change now may alter the type of a session you still need to make up this week. Continue?"</string>
+    <string name="settings_save_action">"Save"</string>
+    <string name="settings_choose_action">"Choose"</string>
+    <string name="settings_delete_action">"Delete"</string>
+    <string name="settings_range_index">"Range %1$d"</string>
+    <string name="settings_range_new_start">"Start of new range"</string>
+    <string name="settings_range_edit">"Edit range"</string>
+    <string name="settings_range_delete">"Delete range"</string>
+    <string name="settings_range_delete_stabilization">"Delete this range to stabilise?"</string>
+    <string name="settings_range_delete_acquired">"Delete this acquired range?"</string>
+    <string name="settings_range_acquired_minimum">"Keep at least one acquired range."</string>
+    <string name="settings_range_conflict">"The ranges are incompatible. Check their endpoints and overlaps."</string>
+</resources>

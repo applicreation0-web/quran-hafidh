@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cadence_learning_clause">"%1$s · Mokkal"</string>
+    <string name="cadence_stabilization_clause">"%1$s · Dëgëral"</string>
+    <string name="cadence_finals">"%1$s · Seetlu mujj"</string>
+    <string name="cadence_finals_legacy">"%1$s · Seetlu mujj (tëralin bu yàgg bi)"</string>
+    <string name="cadence_split">"%1$d fan mokkal · %2$d fan dëgëral"</string>
+    <string name="cadence_split_finals">"%1$d fan mokkal · %2$d fan dëgëral · Dibéer seetlu mujj"</string>
+    <string name="cadence_legacy_baqara">"%1$s · 3/3 laata Al-Baqara jeex"</string>
+    <string name="cadence_consolidation_evening">"Nafar bu boole · guddi %1$s"</string>
+    <string name="cadence_legacy_protocol">"Ndëgëral (guddi %1$s) ak nafar bu boole (guddi %2$s):\n1. Ndëgëralu Sabqi topp na tëralin bi. Itqān: baamtu xaaj bu bees bi ×7, ba noppi jàng xaaj yu jiitu yi toppante benn yoon.\n2. Dibéer suba: seetlu mujj Sabqi. Dibéer guddi: seetlu mujj Itqān ci tëralin bu jëkk bi rekk. Ginnaaw An-Nās amul seetlu mujj Itqān.\n3. Nafar gumba ak pàcc yu jafe suba ak guddi, lu dul Dibéer guddi. Seetlu mujj Itqān su soxlaa. Jàng bu sañ-sañ ci biti tëralin wi."</string>
+    <string name="cadence_choose_title">"Jotaayi mokkal ci ayu-bés"</string>
+    <string name="cadence_midweek_title">"Soppi ci diggu ayu-bés"</string>
+    <string name="cadence_midweek_message">"Ayu-bés bi tàmbali na ak tëralin bu yàgg bi. Soo soppee léegi, mën na soppi xeetu jotaay bi nga war a defaat ci ayu-bés bi. Ndax dangay wéyal?"</string>
+    <string name="settings_save_action">"Denc"</string>
+    <string name="settings_choose_action">"Tànn"</string>
+    <string name="settings_delete_action">"Far"</string>
+    <string name="settings_range_index">"Pàcc %1$d"</string>
+    <string name="settings_range_new_start">"Tambalinu pàcc bu bees bi"</string>
+    <string name="settings_range_edit">"Soppi pàcc bi"</string>
+    <string name="settings_range_delete">"Far pàcc bi"</string>
+    <string name="settings_range_delete_stabilization">"Ndax danga bëgg a far pàcc bii nga war a dëgëral?"</string>
+    <string name="settings_range_delete_acquired">"Ndax danga bëgg a far pàcc bii nga mokkal?"</string>
+    <string name="settings_range_acquired_minimum">"Bàyyil lu néewnéew benn pàcc bu nga mokkal."</string>
+    <string name="settings_range_conflict">"Pàcc yi méngooñu. Saytul seen tambalin ak seen muj, ak fu ñu di daje."</string>
+</resources>

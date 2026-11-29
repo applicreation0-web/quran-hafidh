@@ -74,7 +74,7 @@ public final class FinalUiPolishSourceContractTest {
         assertTrue(session.contains("return \"Révision\""));
         assertTrue(settings.contains("subScreen(null, R.string.settings_about, 0)"));
         assertTrue(settings.contains("getString(R.string.settings_progress_schema)"));
-        assertTrue(settings.contains("consolidationSchemaNote.setText(\"Consolidation · soir \"+stabilizationDays);"));
+        assertTrue(settings.contains("consolidationSchemaNote.setText(getString(R.string.cadence_consolidation_evening,stabilizationDays));"));
         assertFalse(settings.contains("section(root,\"Repères\")"));
         assertFalse(settings.contains("addRepere(root"));
     }
