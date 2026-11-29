@@ -40,6 +40,18 @@ jobs:
           test ! -d hifz-app/src/private114/assets
       - name: Test offline translation pack compiler using synthetic data only
         run: python3 scripts/private_translation_pack.py --self-test
+      - name: Prepare the pinned legacy review for JVM verification
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/legacy-bridge-fixture"
+          index=hifz-app/src/main/java/com/quransafeguard/hifz/preview/IbnKathirGroupIndex.java
+          words=hifz-app/src/main/word-source/quran-ws-v1.1.2
+          python3 scripts/build_ibn_kathir_amorce_review.py "$index" "$words" scripts/data/quran-uthmani-tanzil.txt "$fixture/raw.json"
+          python3 scripts/audit_ibn_kathir_exact_hafs_qcf.py "$index" "$words" "$fixture/exact.json"
+          python3 scripts/gate_ibn_kathir_amorce_approvals.py "$fixture/raw.json" "$fixture/exact.json" "$fixture/gate.json"
+          python3 scripts/audit_ibn_kathir_j2.py "$fixture/raw.json" "$fixture/exact.json" "$fixture/gate.json" "$fixture/j2"
+          test -s "$fixture/j2/ik-j2-review.json"
+          echo "IK_J2_REVIEW_PATH=$fixture/j2/ik-j2-review.json" >> "$GITHUB_ENV"
       - name: Re-run historical and new JVM tests
         run: |
           gradle --no-daemon --init-script scripts/no_apk.init.gradle --init-script scripts/synthetic_reading.init.gradle \

@@ -124,6 +124,50 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
         }
     }
 
+    @Test public void settingsDiagnosticShowsInstalledVersionInEachLanguage() throws Exception {
+        var instrumentation=InstrumentationRegistry.getInstrumentation();
+        Context context=instrumentation.getTargetContext();
+        int originalLanguage=HaafidhActivity.languageIndex(context);
+        String[] tags={"fr","en","wo"};
+        try {
+            for (int language=0;language<tags.length;language++){
+                assertTrue(HaafidhActivity.setLanguage(context,language));
+                try (ActivityScenario<SettingsActivity> settings=ActivityScenario.launch(SettingsActivity.class)){
+                    settings.onActivity(activity -> clickSettingsRow(activity,R.string.settings_advanced));
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("settings-"+tags[language]+".png");
+                    settings.onActivity(activity -> clickSettingsRow(activity,R.string.settings_diagnostic));
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("diagnostic-"+tags[language]+".png");
+                    var nodes=instrumentation.getUiAutomation().getRootInActiveWindow();
+                    assertNotNull("Diagnostic window unavailable",nodes);
+                    Context display=HaafidhActivity.localizedContext(context,language);
+                    String installedVersion=display.getString(R.string.diagnostic_version,
+                        BuildConfig.VERSION_NAME,BuildConfig.VERSION_CODE);
+                    assertFalse("Installed version missing in "+tags[language],
+                        nodes.findAccessibilityNodeInfosByText(installedVersion).isEmpty());
+                }
+            }
+        } finally {
+            assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
+        }
+    }
+
+    private static void clickSettingsRow(SettingsActivity activity,int label) {
+        String text=activity.getString(label);
+        var matches=new java.util.ArrayList<android.view.View>();
+        activity.getWindow().getDecorView().findViewsWithText(matches,text,
+            android.view.View.FIND_VIEWS_WITH_TEXT);
+        for (var match:matches){
+            if (match instanceof android.widget.TextView
+                    && text.contentEquals(((android.widget.TextView)match).getText())
+                    && match.getParent() instanceof android.view.View
+                    && match.getParent().getParent() instanceof android.view.View) {
+                var row=(android.view.View)match.getParent().getParent();
+                if (row.isClickable() && row.performClick()) return;
+            }
+        }
+        fail("Settings row missing: "+text);
+    }
+
     @Test public void freeMemoryKeepsCounterMaskAndSelectionThroughAllLanguagePairs() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         new HifzPrefs(context);

@@ -8,7 +8,9 @@ from collections import defaultdict
 from pathlib import Path
 from build_ibn_kathir_amorce_review import CHUNKS,read_groups,require
 
-URL="https://text.quran.ws/files/mushaf/hafs.json"
+# This upstream commit contains the exact bytes used by the original review.
+URL=("https://raw.githubusercontent.com/quran-ws/quran-text/"
+     "427d198e42465fc813c59acdc224271ac87e0695/data/mushaf/hafs.json")
 SHA="9b9eb07ff5cff144bf964400924e593d97115e4b937db3c61783f782a5168075"
 
 def norm(text):
