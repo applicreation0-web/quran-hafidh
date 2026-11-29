@@ -32,4 +32,14 @@
     <string name="timeline_final_goal_access">"Final goal %1$s"</string>
     <string name="timeline_around_access">" around %1$s"</string>
     <string name="timeline_unknown_date_access">", date unknown"</string>
+    <string name="panel_week">"Learning %1$s · Mastery %2$s · Active review %3$s morning / %4$s evening"</string>
+    <string name="panel_earned_one">"%1$d line confirmed this week"</string>
+    <string name="panel_earned_other">"%1$d lines confirmed this week"</string>
+    <string name="panel_carryover">" · Resume %1$s"</string>
+    <string name="panel_today_access">"Actual position on %1$s. Learning working position: %2$s."</string>
+    <string name="panel_nas_finished">" Mastery completed at An-Nās."</string>
+    <string name="panel_mastery_access">" Mastery working position: %1$s."</string>
+    <string name="panel_no_advance">" No progress credited in advance."</string>
+    <string name="panel_select_access">"Choose a milestone from the menu: %1$s, %2$s, %3$s %4$d. Forecast, not confirmed progress."</string>
+    <string name="panel_open_access">"Open the Mushaf from Cap Hifdh: %1$s, %2$s, %3$s %4$d. Forecast, not confirmed progress."</string>
 </resources>

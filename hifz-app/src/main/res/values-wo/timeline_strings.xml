@@ -32,4 +32,14 @@
     <string name="timeline_final_goal_access">"Jubluwaay bu mujj %1$s"</string>
     <string name="timeline_around_access">" ci %1$s"</string>
     <string name="timeline_unknown_date_access">", xamunu bés bi"</string>
+    <string name="panel_week">"Mokkal %1$s · Dëgëral %2$s · Seetlaat %3$s suba / %4$s guddi"</string>
+    <string name="panel_earned_one">"%1$d rëdd bu nga mokkal ayu-bés bii"</string>
+    <string name="panel_earned_other">"%1$d rëdd yi nga mokkal ayu-bés bii"</string>
+    <string name="panel_carryover">" · Wéyal %1$s"</string>
+    <string name="panel_today_access">"Fi nga toll ci %1$s. Mokkal : %2$s."</string>
+    <string name="panel_nas_finished">" Dëgëral jeex na ci An-Nās."</string>
+    <string name="panel_mastery_access">" Fi nga toll ci dëgëral : %1$s."</string>
+    <string name="panel_no_advance">" Amul li ñu la jagleel bala ngay mokkal."</string>
+    <string name="panel_select_access">"Tànnal màndarga ci lim bi : %1$s, %2$s, %3$s %4$d. Natt la, du li nga mokkal."</string>
+    <string name="panel_open_access">"Ubbi Mus-haaf ci Cap Hifdh : %1$s, %2$s, %3$s %4$d. Natt la, du li nga mokkal."</string>
 </resources>

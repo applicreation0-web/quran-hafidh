@@ -179,16 +179,16 @@ final class CapHifzPanel extends LinearLayout {
     private void renderWeek() {
         LocalDate end = today;
         Map<Track, CapHifzEvidence.Count> weekly = counts(monday, end);
-        line("Acquisition " + weekly.get(Track.SABQI).fraction() + "  ·  Maîtrise " + weekly.get(Track.ITQAN).fraction()
-            + "  ·  Active " + weekly.get(Track.MORNING).fraction() + " matin / "
-            + weekly.get(Track.EVENING).fraction() + " soir", 15);
+        line(context.getString(R.string.panel_week, weekly.get(Track.SABQI).fraction(),
+            weekly.get(Track.ITQAN).fraction(), weekly.get(Track.MORNING).fraction(),
+            weekly.get(Track.EVENING).fraction()), 15);
         long earned = finalDates.entrySet().stream().filter(row -> {
             LocalDate proof = row.getValue().acquired;
             LocalDate first = earlier(learningDates.get(row.getKey()), stabilizationDates.get(row.getKey()));
             return acquired.contains(row.getKey()) && first != null && !first.isBefore(monday)
                 && !first.isAfter(proof) && !proof.isAfter(end);
         }).count();
-        line(earned + (earned == 1 ? " ligne acquise cette semaine" : " lignes acquises cette semaine")
+        line(context.getString(earned == 1 ? R.string.panel_earned_one : R.string.panel_earned_other, earned)
             + carryovers(), 12);
     }
 
@@ -214,10 +214,10 @@ final class CapHifzPanel extends LinearLayout {
 
     private String carryovers() {
         List<String> open = new ArrayList<>();
-        if (prefs.sabqiReportDate(today) != null) open.add("Acquisition");
-        if (prefs.hasItqanForecastCarryover(today)) open.add("Maîtrise");
-        if (prefs.activeReviewSlots().earlierCurrentDraftExists(today)) open.add("Révision active");
-        return open.isEmpty() ? "" : " · Reprise " + String.join(", ", open);
+        if (prefs.sabqiReportDate(today) != null) open.add(context.getString(R.string.cap_acquisition));
+        if (prefs.hasItqanForecastCarryover(today)) open.add(context.getString(R.string.cap_mastery));
+        if (prefs.activeReviewSlots().earlierCurrentDraftExists(today)) open.add(context.getString(R.string.path_active_review));
+        return open.isEmpty() ? "" : context.getString(R.string.panel_carryover, String.join(", ", open));
     }
 
     private void renderForecast() {
@@ -597,11 +597,10 @@ final class CapHifzPanel extends LinearLayout {
                 + "\n"+context.getString(R.string.cap_acquisition_short)+" " + sabqi
                 + (nasActuallyFinished ? "" : " · "+context.getString(R.string.cap_mastery_short)+" " + itqan));
             checkpointLabel.setContentDescription(
-                "Situation réelle au " + CalendarText.date(context,today)
-                + ". Position de travail Acquisition : " + sabqi
-                + (nasActuallyFinished ? ". Maîtrise achevée à An-Nās."
-                    : ". Position de travail Maîtrise : " + itqan)
-                + " Aucune progression anticipée.");
+                context.getString(R.string.panel_today_access, CalendarText.date(context,today), sabqi)
+                + (nasActuallyFinished ? context.getString(R.string.panel_nas_finished)
+                    : context.getString(R.string.panel_mastery_access, itqan))
+                + context.getString(R.string.panel_no_advance));
             return;
         }
         if (shownCheckpoints.isEmpty()) {
@@ -620,11 +619,10 @@ final class CapHifzPanel extends LinearLayout {
                 + choice.verse.getAyah() + " · " + CalendarText.date(context,choice.date)
             : checkpointDisplay(choice));
         checkpointLabel.setContentDescription((dropdownPreview
-            ? "Choisir un jalon dans le menu : " : "Ouvrir le Mushaf depuis Cap Hifdh : ")
-            + track + ", "
-            + CalendarText.date(context,choice.date) + ", "
-            + QuranSurahNames.name(choice.verse.getSurah())
-            + " " + choice.verse.getAyah() + ". Prévision, pas acquis.");
+            ? context.getString(R.string.panel_select_access, track, CalendarText.date(context,choice.date),
+                QuranSurahNames.name(choice.verse.getSurah()), choice.verse.getAyah())
+            : context.getString(R.string.panel_open_access, track, CalendarText.date(context,choice.date),
+                QuranSurahNames.name(choice.verse.getSurah()), choice.verse.getAyah())));
         if (timeline != null)
             timeline.setSelection(choice.date, choice.sabqi, choice.verse);
     }

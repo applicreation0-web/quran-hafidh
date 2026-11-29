@@ -32,4 +32,14 @@
     <string name="timeline_final_goal_access">"Objectif final %1$s"</string>
     <string name="timeline_around_access">" vers %1$s"</string>
     <string name="timeline_unknown_date_access">", date indéterminée"</string>
+    <string name="panel_week">"Acquisition %1$s · Maîtrise %2$s · Active %3$s matin / %4$s soir"</string>
+    <string name="panel_earned_one">"%1$d ligne acquise cette semaine"</string>
+    <string name="panel_earned_other">"%1$d lignes acquises cette semaine"</string>
+    <string name="panel_carryover">" · Reprise %1$s"</string>
+    <string name="panel_today_access">"Situation réelle au %1$s. Position de travail Acquisition : %2$s."</string>
+    <string name="panel_nas_finished">" Maîtrise achevée à An-Nās."</string>
+    <string name="panel_mastery_access">" Position de travail Maîtrise : %1$s."</string>
+    <string name="panel_no_advance">" Aucune progression anticipée."</string>
+    <string name="panel_select_access">"Choisir un jalon dans le menu : %1$s, %2$s, %3$s %4$d. Prévision, pas acquis."</string>
+    <string name="panel_open_access">"Ouvrir le Mushaf depuis Cap Hifdh : %1$s, %2$s, %3$s %4$d. Prévision, pas acquis."</string>
 </resources>
