@@ -708,7 +708,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }catch(IllegalStateException unverified) {
             sessionCompleted=false;clock.pause();
             program.setText("Apprentissage · séance à reprendre");
-            progress.setText("La séance ancienne ne permet pas de vérifier sa date. Reprenez ce bloc.");
+            progress.setText(getString(R.string.session_old_date));
             addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartSabqiAfterAssistance());
             return;
         }
@@ -998,7 +998,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void completeGroupedCycleRep() {
         if (isSundayFinalPageRepetition() && currentMask == 100
                 && (sundayFinalAnchorUnavailable || !sundayFinalMaskedPageReady)) {
-            onError("Masque non prêt : répétition masquée non validée.");
+            onError(getString(R.string.session_mask_not_ready));
             return;
         }
         if (!takeRepLock() || consolidationSession == null || consolidationSession.readyToClose()) return;
@@ -1149,7 +1149,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         boolean closed;
         try { closed=prefs.completeConsolidationSessionV6(consolidationSession, geometry, sessionDate.toString(), label); }
         catch(IllegalStateException missingEvening) {
-            onError("Finale refusée : Consolidation ×7 du soir manquant. Aucune ligne créditée.");
+            onError(getString(R.string.session_itqan_final_guard));
             return;
         }
         if (!closed) {
@@ -1212,7 +1212,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         boolean closed;
         try { closed=prefs.completeLearningConsolidationSessionV6(consolidationSession, geometry, sessionDate.toString(), label); }
         catch(IllegalStateException missingEvening) {
-            onError("Finale refusée : Renforcement ×10 du soir manquant. Aucune ligne créditée.");
+            onError(getString(R.string.session_sabqi_final_guard));
             return;
         }
         if (!closed) {
@@ -1593,7 +1593,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             // Do not erase its progress automatically or silently date it today.
             sessionCompleted=true;clock.pause();
             program.setText("Stabilisation · reprise nécessaire");
-            progress.setText("Anciennes répétitions conservées, mais lot physique non authentifiable. Reprendre explicitement le bloc.");
+            progress.setText(getString(R.string.session_old_proof));
             addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartItqanAfterAssistance());
             return;
         }
@@ -1603,7 +1603,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan)) {
             itqanTargetReps=prefs.itqanBlockProofTargetV7(itqanUnitPlan);
             if (itqanTargetReps<ItqanThirtyRecoveryPolicy.BASE) {
-                onError("Protocole Itqān incomplet : reprise protégée.");
+                onError(getString(R.string.session_itqan_incomplete));
                 return;
             }
         }
@@ -1784,7 +1784,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         String label=itqanProgramLabel()+" · validé · "+anchoringInstrumentation();
         if(!prefs.completeFrozenItqanSubblockV6(frozenItqan,geometry,sessionDate.toString(),label)) {
-            onError("Validation non enregistrée : séance ou date à vérifier.");
+            onError(getString(R.string.session_wrong_date));
             return;
         }
         metricsStore.recordAnchoring(label);
@@ -1896,7 +1896,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         boolean revealed=consumeReveal();
         if(frozenItqan!=null) {
             if(!prefs.recordFrozenItqanRep(frozenItqan,geometry,revealed,sessionDate)) {
-                onError("La répétition est périmée : aucune progression enregistrée.");
+                onError(getString(R.string.session_expired_rep));
                 return;
             }
             frozenItqan=prefs.frozenItqanSnapshot(geometry);
@@ -1917,12 +1917,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         int rep=prefs.itqanRep();if(rep>=itqanTargetReps)return;
         int oldMask=currentMask;rep++;
         if(!prefs.recordItqanRepV7(itqanProofToken,rep-1,revealed,itqanUnitPlan)){
-            onError("Séance modifiée ou périmée : aucune répétition créditée.");return;
+            onError(getString(R.string.session_expired_work));return;
         }
         if (ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan)) {
             itqanTargetReps=prefs.itqanBlockProofTargetV7(itqanUnitPlan);
             if(itqanTargetReps<ItqanThirtyRecoveryPolicy.BASE) {
-                onError("Cible de répétition Itqān non authentifiable.");return;
+                onError(getString(R.string.session_itqan_target));return;
             }
         }
         if(rep>=itqanTargetReps){
@@ -1954,7 +1954,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             :ItqanMaintenancePolicy.validationAllowed(itqanRegime, prefs.itqanAssisted());
         if (!passes) {
             if (ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan)) {
-                onError("Récitation finale non validée : reprise 5+5 nécessaire.");
+                onError(getString(R.string.session_itqan_final_retry));
                 return;
             }
             restartItqanAfterAssistance();
@@ -1967,7 +1967,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         VerseRef next = corpus.nextAnchored(itqanUnit.end, prefs.repairedItqanRotationStart());
         String proofDate=prefs.itqanBlockProofDateV7();
         if(!proofDate.equals(sessionDate.toString()) || !sessionDate.equals(HifzClock.today())) {
-            onError("La preuve Itqān ne correspond pas à la date réelle de cette séance.");
+            onError(getString(R.string.session_itqan_date_proof));
             return;
         }
         String label="Stabilisation · bloc "+(itqanBlockIndex+1)+"/"+itqanBlockCount

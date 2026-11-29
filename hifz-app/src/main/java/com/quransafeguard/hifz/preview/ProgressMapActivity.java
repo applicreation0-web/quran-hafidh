@@ -38,7 +38,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
         try {
             geometry = GeometryRepository.get(this);
         } catch (Throwable error) {
-            Ui.showFatal(this, "La géométrie du Mushaf est indisponible. Fermez puis rouvrez l’application.");
+            Ui.showFatal(this, getString(R.string.free_mem_geometry_error));
             return;
         }
 
@@ -50,11 +50,11 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
 
         LinearLayout top = Ui.row(this);
         top.setPadding(0, 0, 0, Ui.dp(this, 2));
-        backButton=Ui.iconButton(this,R.drawable.ic_ui_back,"Retour",v->{
+        backButton=Ui.iconButton(this,R.drawable.ic_ui_back,getString(R.string.reading_back),v->{
             if(selectedJuz>0)showAllPages();else finish();
         });
         top.addView(backButton);
-        TextView title = Ui.bookText(this, "Progression", 18, true);
+        TextView title = Ui.bookText(this, getString(R.string.nav_progress), 18, true);
         Ui.weight(title, 1f);
         title.setGravity(Gravity.CENTER);
         top.addView(title);
@@ -88,7 +88,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
         gridParams.topMargin = Ui.dp(this, 4);
         pageDetails.addView(grid, gridParams);
         root.addView(pageDetails);
-        grid.setContentDescription("Pages du juz");
+        grid.setContentDescription(getString(R.string.progress_pages));
         if(savedInstanceState!=null){
             int restored=savedInstanceState.getInt("freeze2SelectedJuz",0);
             if(restored>=1 && restored<=30)showJuz(restored);
@@ -164,8 +164,8 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
         pageDetails.setVisibility(View.VISIBLE);
 
         juzHeading.setText("Juz "+juz);
-        Ui.setIconDescription(backButton,"Retour aux 30 juz");
-        grid.setContentDescription("Juz "+juz+" · pages "+first+" à "+last);
+        Ui.setIconDescription(backButton,getString(R.string.progress_back_juz));
+        grid.setContentDescription(getString(R.string.progress_juz_pages,juz,first,last));
         if(progressScroll!=null)progressScroll.post(()->progressScroll.scrollTo(0,0));
     }
     /** A single back step to the 30 gauges, not to a redundant 604-page map. */
@@ -175,8 +175,8 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
         pageDetails.setVisibility(View.GONE);
         juzOverview.setVisibility(View.VISIBLE);
 
-        Ui.setIconDescription(backButton,"Retour");
-        grid.setContentDescription("Pages du juz");
+        Ui.setIconDescription(backButton,getString(R.string.reading_back));
+        grid.setContentDescription(getString(R.string.progress_pages));
         if(progressScroll!=null)progressScroll.post(()->progressScroll.scrollTo(0,0));
     }
 
@@ -191,7 +191,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
         box.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
         LinearLayout line = null;
         int[] statuses = {ProgressGridView.ACQUIS, ProgressGridView.STABILISER, ProgressGridView.APPRENTISSAGE, ProgressGridView.VIDE};
-        String[] labels = {"Acquis", "Stabilisé", "Appris", "Pas commencé"};
+        int[] labels = {R.string.progress_acquired, R.string.progress_stabilized, R.string.progress_learned, R.string.progress_not_started};
         for (int i = 0; i < statuses.length; i++) {
             LinearLayout row = Ui.row(this);
             row.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 8), 0);
@@ -210,7 +210,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
             boolean wideBoox = getResources().getConfiguration().smallestScreenWidthDp >= 600;
             int size = Ui.dp(this, wideBoox ? 22 : 14);
             row.addView(swatch, new LinearLayout.LayoutParams(size, size));
-            TextView label = Ui.text(this, labels[i], wideBoox ? 18f : 11f, false);
+            TextView label = Ui.text(this, getString(labels[i]), wideBoox ? 18f : 11f, false);
             label.setTextColor(Ui.MUTED);
             label.setPadding(Ui.dp(this, 4), 0, 0, 0);
             row.addView(label);
@@ -241,7 +241,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
             } catch (RuntimeException corruptOrUnconfiguredState) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    Toast.makeText(this, "Progression indisponible · ouvrez Diagnostic si le problème persiste.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getString(R.string.progress_unavailable), Toast.LENGTH_LONG).show();
                 });
                 return;
             }

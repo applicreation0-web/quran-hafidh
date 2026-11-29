@@ -18,7 +18,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Private source-original PDF only. No text generation and no external network. */
-public final class AtlasSourcePdfActivity extends Activity {
+public final class AtlasSourcePdfActivity extends HaafidhActivity {
  public static final String EXTRA_SURAH="atlasV2Surah",EXTRA_AYAH="atlasV2Ayah";
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private final AtomicInteger generation=new AtomicInteger();
@@ -34,17 +34,17 @@ public final class AtlasSourcePdfActivity extends Activity {
   super.onCreate(state);
   LinearLayout root=Ui.column(this);root.setBackgroundColor(Ui.PAPER);
   LinearLayout header=Ui.row(this);header.setGravity(Gravity.CENTER_VERTICAL);
-  header.addView(Ui.iconButton(this,R.drawable.ic_ui_back,"Retour",v->finish()),
+  header.addView(Ui.iconButton(this,R.drawable.ic_ui_back,getString(R.string.reading_back),v->finish()),
      new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48)));
-  heading=Ui.bookText(this,"Commentaire original · ouverture…",14f,true);
+  heading=Ui.bookText(this,getString(R.string.pdf_opening),14f,true);
   heading.setGravity(Gravity.CENTER);
   header.addView(heading,new LinearLayout.LayoutParams(0,Ui.dp(this,52),1));
   root.addView(header);
   image=new ImageView(this);image.setBackgroundColor(Ui.PAPER);
   image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-  image.setContentDescription("Page originale du commentaire de Maududi");
+  image.setContentDescription(getString(R.string.pdf_original_page));
   root.addView(image,new LinearLayout.LayoutParams(-1,0,1));
-  foot=Ui.text(this,"PDF original Maududi · hors ligne · balayer pour feuilleter",12f,false);
+  foot=Ui.text(this,getString(R.string.pdf_swipe),12f,false);
   foot.setGravity(Gravity.CENTER);
   root.addView(foot,new LinearLayout.LayoutParams(-1,Ui.dp(this,46)));
   image.setOnTouchListener((v,e)->{
@@ -58,9 +58,10 @@ public final class AtlasSourcePdfActivity extends Activity {
    }
   });
   setContentView(root);
+  Ui.respectSystemBars(this,root,0,0,0,0);
   final int s=getIntent().getIntExtra(EXTRA_SURAH,-1);
   final int a=getIntent().getIntExtra(EXTRA_AYAH,-1);
-  if(s<1||s>114||a<1){fail("Référence Atlas invalide");return;}
+  if(s<1||s>114||a<1){fail(getString(R.string.pdf_invalid_reference));return;}
   io.execute(()->{
    try{
     MawdudiPassageIndex pi=MawdudiPassageIndex.load(this);
@@ -73,10 +74,10 @@ public final class AtlasSourcePdfActivity extends Activity {
     if(renderer.getPageCount()!=3117)throw new IllegalStateException("PDF edition mismatch");
     runOnUiThread(()->{
      if(destroyed)return;
-     heading.setText("Maududi · unité "+unit.ordinal+" · "+s+":"+unit.start+"–"+unit.end);
+     heading.setText(getString(R.string.pdf_unit,unit.ordinal,s,unit.start,unit.end));
      render(page);
     });
-   }catch(Exception e){runOnUiThread(()->fail("Commentaire original indisponible"));}
+   }catch(Exception e){runOnUiThread(()->fail(getString(R.string.pdf_unavailable)));}
   });
  }
  private File verifiedPdf()throws Exception{
@@ -117,7 +118,7 @@ public final class AtlasSourcePdfActivity extends Activity {
   if(destroyed)return;
   int selected=Math.max(first,Math.min(last,desired));page=selected;
   int token=generation.incrementAndGet();
-  foot.setText("Maududi · PDF "+selected+" / 3117 · unité pages "+first+"–"+last);
+  foot.setText(getString(R.string.pdf_page_info,selected,first,last));
   int w=Math.max(350,Math.min(1600,getResources().getDisplayMetrics().widthPixels-18));
   int h=Math.max(450,Math.min(2050,getResources().getDisplayMetrics().heightPixels-Ui.dp(this,105)));
   io.execute(()->{
@@ -138,7 +139,7 @@ public final class AtlasSourcePdfActivity extends Activity {
     });
    }catch(Exception e){
     if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
-    runOnUiThread(()->fail("Impossible d'afficher cette page"));
+    runOnUiThread(()->fail(getString(R.string.pdf_render_error)));
    }
   });
  }

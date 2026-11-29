@@ -110,7 +110,7 @@ public final class ProgressMapSourceContractTest {
         assertTrue(activity.contains("HifzPrefs.ProgressionSnapshot progression = prefs.progressionSnapshotV6();"));
         assertTrue(activity.contains("catch (RuntimeException corruptOrUnconfiguredState)"));
         assertTrue("a failed computation must tell the learner, not just leave the grid blank forever",
-            activity.contains("Toast.makeText(this, \"Progression indisponible · ouvrez Diagnostic si le problème persiste.\", Toast.LENGTH_LONG).show();"));
+            activity.contains("Toast.makeText(this, getString(R.string.progress_unavailable), Toast.LENGTH_LONG).show();"));
         assertTrue("posted UI updates must not touch a destroyed Activity's views (no configChanges "
                 + "is declared for this screen, so rotation recreates it while the background scan may "
                 + "still be in flight)",

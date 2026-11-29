@@ -222,10 +222,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             getString(R.string.free_mem_entry_hint),
             v->startActivity(new Intent(this,FreeMemActivity.class))));
         advanced.addView(Ui.divider(this));
-        advanced.addView(Ui.settingRow(this,"Diagnostic","État Hifz",v->showDiagnostic()));advanced.addView(Ui.divider(this));
+        advanced.addView(Ui.settingRow(this,getString(R.string.settings_diagnostic),getString(R.string.settings_diagnostic_hint),v->showDiagnostic()));advanced.addView(Ui.divider(this));
         parents.put(about,advanced);
         advanced.addView(Ui.settingRow(this,"À propos du parcours","",v->showScreen(about)));advanced.addView(Ui.divider(this));
-        advanced.addView(Ui.settingRow(this,"Réinitialiser","Progression Hifz",v->confirmReset()));
+        advanced.addView(Ui.settingRow(this,getString(R.string.settings_reset_action),getString(R.string.settings_reset_hint),v->confirmReset()));
 
         // Read-only technical definitions: no new mode, scheduler, Hifz event or credit.
         section(about,"Lexique du Hifz");
@@ -1167,9 +1167,9 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     }
 
     private void confirmReset(){
-        new AlertDialog.Builder(this).setTitle("Réinitialiser la progression Hifz ?")
-            .setMessage("Efface la progression Hifz locale (Apprentissage, Stabilisation, Consolidation, Révision, positions et chronos). Le Mushaf, les Tafsir et l’audio installé ne sont pas modifiés.")
-            .setNegativeButton("Annuler",null).setPositiveButton("Réinitialiser",(d,w)->{prefs.resetPreviewState();getSharedPreferences("hifz_preview_session_gates",MODE_PRIVATE).edit().clear().apply();refreshAll();}).show();
+        new AlertDialog.Builder(this).setTitle(R.string.settings_reset_title)
+            .setMessage(R.string.settings_reset_warning)
+            .setNegativeButton(R.string.settings_cancel,null).setPositiveButton(R.string.settings_reset_action,(d,w)->{prefs.resetPreviewState();getSharedPreferences("hifz_preview_session_gates",MODE_PRIVATE).edit().clear().apply();refreshAll();}).show();
     }
 
 }
