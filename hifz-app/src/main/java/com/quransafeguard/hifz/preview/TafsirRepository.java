@@ -110,7 +110,15 @@ public final class TafsirRepository {
         }
     }
 
-    private synchronized File materialize() throws Exception {
+    private static final Object INSTALL_LOCK = new Object();
+
+    private File materialize() throws Exception {
+        synchronized (INSTALL_LOCK) {
+            return materializeLocked();
+        }
+    }
+
+    private File materializeLocked() throws Exception {
         File dir = new File(app.getNoBackupFilesDir(), "tafsir");
         if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create Tafsir directory");
         File dest = new File(dir, DB_NAME);
@@ -131,8 +139,8 @@ public final class TafsirRepository {
                 out.getFD().sync();
             }
             if (!databaseMatches(tmp)) throw new IllegalStateException("Tafsir corpus integrity check failed");
-            if (dest.exists() && !dest.delete()) throw new IllegalStateException("Cannot replace Tafsir database");
-            if (!tmp.renameTo(dest)) throw new IllegalStateException("Cannot install Tafsir database");
+            java.nio.file.Files.move(tmp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             return dest;
         } finally {
             for (InputStream stream : streams) try { stream.close(); } catch (Exception ignored) {}

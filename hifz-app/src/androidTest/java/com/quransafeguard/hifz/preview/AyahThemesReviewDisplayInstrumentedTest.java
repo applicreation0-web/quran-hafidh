@@ -180,15 +180,11 @@ public final class AyahThemesReviewDisplayInstrumentedTest {
      assertTrue("Jalalayn has a live embedded text panel",panel.getChildCount()>0);
      assertEquals("Mushaf must stay visible",android.view.View.VISIBLE,
          ((MushafView)field(active,"mushaf")).getVisibility());
-     Object tafsir=field(active,"mapPreviewJalalayn");
-     assertNotNull("Jalalayn controller must be live",tafsir);
-     assertNull("Lecture must not open the old fullscreen Tafsir dialog",field(tafsir,"dialog"));
-     assertTrue("Inline Tafsir is active",(Boolean)tafsir.getClass()
-         .getDeclaredMethod("isShowing").invoke(tafsir));
+     assertEquals("Embedded panel starts on the selected verse",field(active,"selected"),
+         field(active,"consultationVerse"));
     }catch(Exception error){throw new AssertionError(error);}
    });
    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-   HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-atlas-inline-jalalayn-qcf-visible.png");
    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
     StudyReaderActivity active=reader.get();
     int before=(Integer)field(active,"page");

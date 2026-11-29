@@ -1,0 +1,20 @@
+<resources>
+    <string name="reading_access">Tafsiir ak tekki yi</string>
+    <string name="reading_verse">Seet aaya %1$s</string>
+    <string name="reading_select_verse">Laal benn aaya ngir seet ko.</string>
+    <string name="reading_tafsir">Tafsiir</string>
+    <string name="reading_translations">Tekki yi</string>
+    <string name="reading_previous">Aaya bi jiitu</string>
+    <string name="reading_next">Aaya bi topp</string>
+    <string name="reading_font_down">Wàññi dayob mbind mi</string>
+    <string name="reading_font_up">Yokk dayob mbind mi</string>
+    <string name="reading_reference">Cosaanu mbind mi</string>
+    <string name="reading_close">Tëj</string>
+    <string name="reading_loading">Mi ngi yeb…</string>
+    <string name="reading_import">Dugal dencukaay bu nekk ci jumtukaay bi</string>
+    <string name="reading_missing">Amul dencukaay bu ñu dugal ci gongikuwaay bii.</string>
+    <string name="reading_invalid">Mëneesul jàng dencukaay bi walla jaarul ci seetlu yi.</string>
+    <string name="reading_checksum">Jëfandikool dencukaay bu ñu la may nga jàng ko ci sa jumtukaay te amul internet. Dugal SHA-256 bi ñu la joxoon ci wet.</string>
+    <string name="reading_installed">Dencukaay bi dugg na.</string>
+    <string name="reading_tafsir_missing">Amul tafsiir ci aaya bii.</string>
+</resources>

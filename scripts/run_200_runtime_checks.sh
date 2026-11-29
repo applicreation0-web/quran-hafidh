@@ -87,12 +87,13 @@ if [[ -n "$(adb shell pm path "$launcher" | tr -d '\r')" ]]; then
     adb shell pm disable-user --user 0 "$launcher"
 fi
 
+consultation="$package.ReadingConsultationInstrumentedTest#offlinePanelKeepsVerseAndFontOnRecreationAndClosesOnMask"
 frames=(fragilite-visible fragilite-masquee fragilite-cible fragilite-reprise)
 run_update
 run_case 720x1600 360 1.0 \
-    "$package.HaafidhLanguagePersistenceInstrumentedTest,$fragility,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsOutstandingAssistedRecall,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsPausedTimedRecall,$package.FragilityReaderVisualInstrumentedTest#programmedBudgetsExpireWithoutCreditOrLosingAnyOfTwelvePages,$package.BooxTodaySelectedDayInstrumentedTest#localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary,$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted" 8 \
+    "$package.HaafidhLanguagePersistenceInstrumentedTest,$fragility,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsOutstandingAssistedRecall,$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsPausedTimedRecall,$package.FragilityReaderVisualInstrumentedTest#programmedBudgetsExpireWithoutCreditOrLosingAnyOfTwelvePages,$package.BooxTodaySelectedDayInstrumentedTest#localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary,$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted,$package.ReadingConsultationInstrumentedTest" 10 \
     "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo
 run_case 1080x2400 440 1.0 "$fragility" 1 "${frames[@]}"
 run_case 900x1200 220 1.5 "$fragility" 1 "${frames[@]}"
-run_case 1404x1872 240 1.5 "$fragility" 1 "${frames[@]}"
+run_case 1404x1872 240 1.5 "$fragility,$consultation" 2 "${frames[@]}"
 adb shell dumpsys activity exit-info "$target" > "$evidence/activity-exits.txt"

@@ -45,8 +45,10 @@ public final class AtlasHistoricalDualRailAndTafsirTest {
         String reader=code("StudyReaderActivity.java");
         String dialog=code("MapJalalaynDialog.java");
         assertTrue(reader.contains("readerStack.addView(bottomTafsir"));
-        assertTrue(reader.contains("panelHost,()->{"));
-        assertTrue(reader.contains("if(mapPreviewJalalayn.accepts(verse))mapPreviewJalalayn.selectVerse(verse);"));
+        assertTrue(reader.contains("ViewGroup host = largeScreen ? sideTafsir : bottomTafsir;"));
+        assertTrue(reader.contains("host.addView(shell,"));
+        assertTrue(reader.contains("verse != null && isTafsirOpen()) showConsultation(verse)"));
+        assertTrue(reader.contains("MapJalalaynDialog.boundedAyah(first, last, requested.getAyah())"));
         assertTrue(reader.contains("MawdudiMapScreen.cleanPassageCaption(title)"));
         assertTrue(dialog.contains("if(embeddedHost!=null) {"));
         assertTrue(dialog.contains("embeddedHost.addView(shell,"));

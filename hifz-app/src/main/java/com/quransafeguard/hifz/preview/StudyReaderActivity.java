@@ -1,6 +1,8 @@
 package com.quransafeguard.hifz.preview;
 
+import android.app.AlertDialog;
 import android.app.Dialog;
+import android.net.Uri;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -20,6 +22,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -27,7 +30,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.quransafeguard.hifz.core.QuranCanon;
 import com.quransafeguard.hifz.core.VerseRef;
+
+import java.io.InputStream;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,13 +43,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Lecture/Etude. Tafsir stays outside all memorisation modes; audio belongs to Hifz modes only. */
-public final class StudyReaderActivity extends android.app.Activity implements MushafView.Listener {
+public final class StudyReaderActivity extends HaafidhActivity implements MushafView.Listener {
     private static final float TAFSIR_MIN_SP = 16f;
     private static final float TAFSIR_MAX_SP = 26f;
     private static final float TAFSIR_DEFAULT_SP = 18f;
     private static final String TAFSIR_PREFS = "hifz_tafsir_reading";
     private static final String TAFSIR_FONT_KEY = "commentary_font_size_sp";
     private static final String TAFSIR_EDITION_KEY = "edition";
+    private static final String READING_TAB_KEY = "consultation_tab";
+    private static final String TRANSLATION_KEY = "translation_source";
+    private static final int IMPORT_TRANSLATION = 91;
     /** Jump straight to a page (int extra) and, optionally, highlight one verse on it (string extra, e.g. "2:255"). */
     public static final String EXTRA_JUMP_PAGE = "jumpPage";
     public static final String EXTRA_JUMP_VERSE = "jumpVerse";
@@ -82,7 +91,9 @@ public final class StudyReaderActivity extends android.app.Activity implements M
     private boolean controlsVisible = true;
     private boolean mapPreview;
     private MawdudiMapData mapPreviewUnits;
-    private MapJalalaynDialog mapPreviewJalalayn;
+    private VerseRef consultationVerse;
+    private ReadingSource pendingImportSource;
+    private int consultationRequest;
     // Atlas-only navigation state; never changes ordinary reading or Hifz settings.
     private boolean mapUnitPreview;
     private TextView atlasCueFooter;
@@ -169,6 +180,9 @@ public final class StudyReaderActivity extends android.app.Activity implements M
             semanticCuesEnabled=ayahThemesCues!=null&&state.getBoolean("map114SemanticCues",semanticCuesEnabled);
             controlsVisible=state.getBoolean("map114ControlsVisible",true);
             restoreAtlasTafsir=state.getBoolean("map114TafsirOpen",false);
+            consultationVerse=parseConsultationVerse(state.getString("consultationVerse"));
+            if(state.containsKey("pendingTranslation"))
+                pendingImportSource=ReadingSource.translation(state.getString("pendingTranslation"));
         }
 
         rootRow = new LinearLayout(this);
@@ -375,8 +389,8 @@ public final class StudyReaderActivity extends android.app.Activity implements M
 
     /** Same icon grammar as Amorces/Annoter; the hint stays in the description/tooltip. */
     private Button tafsirReaderAction() {
-        Button button = Ui.iconButton(this, R.drawable.ic_ui_tafsir, "Tafsir", v -> openTafsir());
-        button.setContentDescription("Tafsir · touchez un verset puis ouvrez le commentaire");
+        Button button = Ui.iconButton(this, R.drawable.ic_ui_tafsir, getString(R.string.reading_access), v -> openTafsir());
+        button.setContentDescription(getString(R.string.reading_access));
         return button;
     }
 
@@ -443,7 +457,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
         mushaf.clearReveal();
         page = next;
         selected = null;
-        tafsirButton.setContentDescription("Tafsir · touchez un verset puis ouvrez le commentaire");
+        tafsirButton.setContentDescription(getString(R.string.reading_access));
         if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         updateSurahPickerLabel();
         updateRubPickerLabel();
@@ -479,7 +493,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
         }
         selected = verse;
         updateDiscriminantButton();
-        tafsirButton.setContentDescription("Tafsir " + verse.getSurah() + ":" + verse.getAyah());
+        tafsirButton.setContentDescription(getString(R.string.reading_verse, verse.toString()));
         if(!mapUnitPreview&&!freeActiveMask)mushaf.setSelection(Collections.singletonList(verse), Collections.emptyList());
         refreshOpenTafsir(verse);
         if (tafsirWasOpen && !largeScreen) hideControls(); else showControls();
@@ -697,6 +711,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
     private void toggleFreeActiveMask() {
         if(ayahThemesCues==null)return;
         freeActiveMask=!freeActiveMask;
+        if (freeActiveMask) closeTafsirPanels();
         // Remove relation links before showing the first masked frame.
         if(freeActiveMask)AtlasDiscriminantMarkers.show(mushaf,page,null,true);
         freeActiveMaskPageReady=false;
@@ -848,79 +863,101 @@ public final class StudyReaderActivity extends android.app.Activity implements M
     }
 
     private void openTafsir() {
-        final VerseRef verse = selected;
-        if (verse == null) {
-            Toast.makeText(this, "Touchez d’abord un verset pour ouvrir le Tafsir.", Toast.LENGTH_LONG).show();
+        if (freeActiveMask) return;
+        if (selected == null) {
+            Toast.makeText(this, R.string.reading_select_verse, Toast.LENGTH_LONG).show();
             showControls();
             return;
         }
-        if(mapPreview) {
-            // Atlas/Jalalayn is now non-modal: BOOX side panel, phone bottom panel.
-            // Both preserve the genuine QCF page, selected verse and Hifz data.
-            if(mapPreviewJalalayn!=null)mapPreviewJalalayn.close();
-            int first=getIntent().getIntExtra("map114FocusStart",verse.getAyah());
-            int last=getIntent().getIntExtra("map114FocusEnd",verse.getAyah());
-            if(mapUnitPreview&&atlasPassagePosition>=0&&atlasPassagePosition<atlasPassages.size()){
-                MawdudiPassageIndex.Passage focus=atlasPassages.get(atlasPassagePosition);
-                first=Math.max(first,focus.firstAyah);
-                last=Math.min(last,focus.lastAyah);
-            }
-            final ViewGroup panelHost=largeScreen?sideTafsir:bottomTafsir;
-            if(panelHost==null)return;
-            mapPreviewJalalayn=new MapJalalaynDialog(this,verse.getSurah(),first,last,
-                verse.getAyah(),panelHost,()->{
-                    panelHost.setVisibility(View.GONE);
-                    mushaf.clearReveal();
-                    eink.local(panelHost,hifzPrefs);
-                    showControls();
-                });
-            mapPreviewJalalayn.show();
-            showControls();
-            eink.local(panelHost,hifzPrefs);
-            return;
-        }
-        if (largeScreen) { openSideTafsir(verse); return; }
-        openBottomTafsir(verse);
+        showConsultation(consultationVerse == null ? selected : consultationVerse);
     }
 
     private boolean isTafsirOpen() {
-        return (mapPreviewJalalayn!=null&&mapPreviewJalalayn.isShowing())
-            || (largeScreen && sideTafsir != null && sideTafsir.getVisibility() == View.VISIBLE)
+        return (largeScreen && sideTafsir != null && sideTafsir.getVisibility() == View.VISIBLE)
             || (!largeScreen && bottomTafsir != null && bottomTafsir.getVisibility() == View.VISIBLE);
     }
 
     private void refreshOpenTafsir(VerseRef verse) {
-        if (verse == null) return;
-        if(mapPreview&&mapPreviewJalalayn!=null&&mapPreviewJalalayn.isShowing()) {
-            if(mapPreviewJalalayn.accepts(verse))mapPreviewJalalayn.selectVerse(verse);
-            else {
-                mapPreviewJalalayn.close();
-                openTafsir();
-            }
-            return;
-        }
-        if (largeScreen && sideTafsir != null && sideTafsir.getVisibility() == View.VISIBLE) {
-            openSideTafsir(verse);
-            return;
-        }
-        if (!largeScreen && bottomTafsir != null && bottomTafsir.getVisibility() == View.VISIBLE) {
-            bottomTafsir.removeAllViews();
-            bottomTafsir.addView(buildTafsirPanel(verse, this::closeBottomTafsir), new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            mushaf.revealSelectionAboveBottomPanel();
-            eink.local(bottomTafsir, hifzPrefs);
-        }
+        if (verse != null && isTafsirOpen()) showConsultation(verse);
     }
 
-    private void openBottomTafsir(VerseRef verse) {
-        if (bottomTafsir == null) return;
-        hideControls();
-        bottomTafsir.removeAllViews();
-        bottomTafsir.addView(buildTafsirPanel(verse, this::closeBottomTafsir), new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        bottomTafsir.setVisibility(View.VISIBLE);
-        mushaf.revealSelectionAboveBottomPanel();
-        eink.local(bottomTafsir, hifzPrefs);
+    private void showConsultation(VerseRef requested) {
+        if (freeActiveMask) return;
+        int first = 1;
+        int last = QuranCanon.INSTANCE.ayahCount(requested.getSurah());
+        if (mapPreview) {
+            first = getIntent().getIntExtra("map114FocusStart", requested.getAyah());
+            last = getIntent().getIntExtra("map114FocusEnd", requested.getAyah());
+            if (mapUnitPreview && atlasPassagePosition >= 0 && atlasPassagePosition < atlasPassages.size()) {
+                MawdudiPassageIndex.Passage focus = atlasPassages.get(atlasPassagePosition);
+                first = Math.max(first, focus.firstAyah);
+                last = Math.min(last, focus.lastAyah);
+            }
+        }
+        if (first < 1 || last < first || last > QuranCanon.INSTANCE.ayahCount(requested.getSurah())) return;
+        VerseRef verse = new VerseRef(requested.getSurah(), MapJalalaynDialog.boundedAyah(first, last, requested.getAyah()));
+        consultationVerse = verse;
+        ViewGroup host = largeScreen ? sideTafsir : bottomTafsir;
+        if (host == null) return;
+        int request = ++consultationRequest;
+        Runnable close = this::closeTafsirPanels;
+        SharedPreferences prefs = getSharedPreferences(TAFSIR_PREFS, MODE_PRIVATE);
+        boolean translation = ReadingSource.Kind.TRANSLATION.name().equals(prefs.getString(READING_TAB_KEY, ""));
+        LinearLayout shell = Ui.column(this);
+        addConsultationNavigation(shell, prefs, translation, verse, first, last);
+        LinearLayout panel = translation ? buildTranslationPanel(verse, request, close)
+            : buildTafsirPanel(verse, request, close);
+        shell.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1f));
+        host.removeAllViews();
+        host.addView(shell, new ViewGroup.LayoutParams(-1, -1));
+        host.setVisibility(View.VISIBLE);
+        if (!largeScreen && !mapPreview) {
+            hideControls();
+            mushaf.revealSelectionAboveBottomPanel();
+        } else {
+            showControls();
+        }
+        eink.local(host, hifzPrefs);
+    }
+
+    private void addConsultationNavigation(LinearLayout shell, SharedPreferences prefs, boolean translation,
+                                           VerseRef verse, int first, int last) {
+        LinearLayout row = Ui.row(this);
+        for (ReadingSource.Kind kind : ReadingSource.Kind.values()) {
+            boolean isTranslation = kind == ReadingSource.Kind.TRANSLATION;
+            Button tab = tafsirEditionSelector(getString(isTranslation ? R.string.reading_translations : R.string.reading_tafsir));
+            boolean active = translation == isTranslation;
+            tab.setSelected(active);
+            tab.setEnabled(!active);
+            tab.setGravity(Gravity.CENTER);
+            tab.setTypeface(Ui.typeface(this, active ? Typeface.BOLD : Typeface.NORMAL));
+            tab.setOnClickListener(v -> {
+                prefs.edit().putString(READING_TAB_KEY, kind.name()).apply();
+                showConsultation(verse);
+            });
+            row.addView(tab, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
+        }
+        Button previous = Ui.iconButton(this, R.drawable.ic_ui_previous, getString(R.string.reading_previous),
+            v -> showConsultation(new VerseRef(verse.getSurah(), MapJalalaynDialog.stepAyah(first, last, verse.getAyah(), -1))));
+        Button next = Ui.iconButton(this, R.drawable.ic_ui_next, getString(R.string.reading_next),
+            v -> showConsultation(new VerseRef(verse.getSurah(), MapJalalaynDialog.stepAyah(first, last, verse.getAyah(), 1))));
+        previous.setEnabled(verse.getAyah() > first);
+        next.setEnabled(verse.getAyah() < last);
+        row.addView(previous, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        row.addView(next, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        shell.addView(row);
+    }
+
+    private boolean canRenderConsultation(int request) {
+        return !freeActiveMask && !isFinishing() && !isDestroyed()
+            && request == consultationRequest && isTafsirOpen();
+    }
+
+    private static VerseRef parseConsultationVerse(String value) {
+        if (value == null || !value.matches("[0-9]{1,3}:[0-9]{1,3}")) return null;
+        String[] key = value.split(":");
+        try { return new VerseRef(Integer.parseInt(key[0]), Integer.parseInt(key[1])); }
+        catch (IllegalArgumentException invalid) { return null; }
     }
 
     private void closeBottomTafsir() {
@@ -934,18 +971,11 @@ public final class StudyReaderActivity extends android.app.Activity implements M
     }
 
     private void closeTafsirPanels() {
-        if(mapPreviewJalalayn!=null){mapPreviewJalalayn.close();mapPreviewJalalayn=null;}
+        consultationRequest++;
+        consultationVerse = null;
+        activeTafsirTarget = null;
         closeSideTafsir();
         if (bottomTafsir != null && bottomTafsir.getVisibility() == View.VISIBLE) closeBottomTafsir();
-    }
-
-    private void openSideTafsir(VerseRef verse) {
-        sideTafsir.removeAllViews();
-        LinearLayout shell = buildTafsirPanel(verse, this::closeSideTafsir);
-        sideTafsir.addView(shell, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        sideTafsir.setVisibility(View.VISIBLE);
-        showControls();
     }
 
     private void closeSideTafsir() {
@@ -955,7 +985,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
         }
     }
 
-    private LinearLayout buildTafsirPanel(VerseRef verse, Runnable closeAction) {
+    private LinearLayout buildTafsirPanel(VerseRef verse, int request, Runnable closeAction) {
         SharedPreferences readingPrefs = getSharedPreferences(TAFSIR_PREFS, MODE_PRIVATE);
         final float[] fontSize = {
             Math.max(TAFSIR_MIN_SP, Math.min(TAFSIR_MAX_SP,
@@ -971,7 +1001,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
 
         LinearLayout titleRow = Ui.row(this);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = Ui.bookText(this, "Tafsir · " + verse.getSurah() + ":" + verse.getAyah(), 13.5f, true);
+        TextView title = Ui.bookText(this, getString(R.string.reading_tafsir) + " · " + verse, 13.5f, true);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setGravity(Gravity.CENTER_VERTICAL);
@@ -984,19 +1014,19 @@ public final class StudyReaderActivity extends android.app.Activity implements M
         source.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 2), Ui.dp(this, 3));
         source.setVisibility(View.GONE);
 
-        Button minus = tafsirTextControl("A−", "Réduire le texte", v -> {
+        Button minus = tafsirTextControl("A−", getString(R.string.reading_font_down), v -> {
             fontSize[0] = Math.max(TAFSIR_MIN_SP, fontSize[0] - 2f);
             readingPrefs.edit().putFloat(TAFSIR_FONT_KEY, fontSize[0]).apply();
             if (loaded[0] != null) renderTafsirText(loaded[0], fontSize[0]);
         });
-        Button plus = tafsirTextControl("A+", "Agrandir le texte", v -> {
+        Button plus = tafsirTextControl("A+", getString(R.string.reading_font_up), v -> {
             fontSize[0] = Math.min(TAFSIR_MAX_SP, fontSize[0] + 2f);
             readingPrefs.edit().putFloat(TAFSIR_FONT_KEY, fontSize[0]).apply();
             if (loaded[0] != null) renderTafsirText(loaded[0], fontSize[0]);
         });
-        Button info = Ui.iconButton(this, R.drawable.ic_ui_info, "Référence", v ->
+        Button info = Ui.iconButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v ->
             source.setVisibility(source.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
-        Button close = Ui.iconButton(this, R.drawable.ic_ui_close, "Fermer le Tafsir", v -> closeAction.run());
+        Button close = Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run());
         titleRow.addView(minus);
         titleRow.addView(plus);
         titleRow.addView(info);
@@ -1022,8 +1052,10 @@ public final class StudyReaderActivity extends android.app.Activity implements M
         io.execute(() -> {
             try {
                 Map<MultiTafsirRepository.Edition, TafsirRepository.Entry> available =
-                    new MultiTafsirRepository(this).loadAvailable(verse);
+                    mapPreview ? Collections.singletonMap(MultiTafsirRepository.Edition.JALALAYN,
+                        new TafsirRepository(this).load(verse)) : new MultiTafsirRepository(this).loadAvailable(verse);
                 runOnUiThread(() -> {
+                    if (!canRenderConsultation(request)) return;
                     textColumn.removeAllViews();
                     editionRow.removeAllViews();
                     MultiTafsirRepository.Edition resolved = currentEdition[0];
@@ -1034,17 +1066,16 @@ public final class StudyReaderActivity extends android.app.Activity implements M
                     }
                     currentEdition[0] = resolved;
 
-                    if (available.isEmpty()) {
+                    if (available.isEmpty() || available.get(resolved) == null) {
                         editionRow.setVisibility(View.GONE);
-                        title.setText("Tafsir · " + verse.getSurah() + ":" + verse.getAyah());
+                        title.setText(getString(R.string.reading_tafsir) + " · " + verse);
                         source.setText("");
-                        textColumn.addView(tafsirText("Indisponible pour ce verset.", fontSize[0], false));
+                        textColumn.addView(tafsirText(getString(R.string.reading_tafsir_missing), fontSize[0], false));
                         return;
                     }
 
                     TafsirRepository.Entry entry = available.get(currentEdition[0]);
                     loaded[0] = entry;
-                    readingPrefs.edit().putString(TAFSIR_EDITION_KEY, currentEdition[0].storageValue).apply();
                     applyTafsirIdentity(title, source, verse, entry);
                     renderTafsir(textColumn, entry, fontSize[0]);
 
@@ -1062,13 +1093,152 @@ public final class StudyReaderActivity extends android.app.Activity implements M
                 });
             } catch (Throwable error) {
                 runOnUiThread(() -> {
+                    if (!canRenderConsultation(request)) return;
                     editionRow.setVisibility(View.GONE);
                     textColumn.removeAllViews();
-                    textColumn.addView(tafsirText("Tafsir indisponible.", fontSize[0], false));
+                    textColumn.addView(tafsirText(getString(R.string.reading_tafsir_missing), fontSize[0], false));
                 });
             }
         });
         return shell;
+    }
+
+    private LinearLayout buildTranslationPanel(VerseRef verse, int request, Runnable closeAction) {
+        SharedPreferences prefs = getSharedPreferences(TAFSIR_PREFS, MODE_PRIVATE);
+        ReadingSource chosen = ReadingSource.translation(prefs.getString(TRANSLATION_KEY, ""));
+        LinearLayout panel = Ui.column(this);
+        Button selector = tafsirEditionSelector(chosen.menuLabel() + " ▾");
+        selector.setOnClickListener(v -> {
+            PopupMenu menu = new PopupMenu(this, selector);
+            for (ReadingSource source : ReadingSource.values()) {
+                if (source.kind != ReadingSource.Kind.TRANSLATION) continue;
+                menu.getMenu().add(source.menuLabel()).setOnMenuItemClickListener(item -> {
+                    if (!canRenderConsultation(request)) return false;
+                    prefs.edit().putString(TRANSLATION_KEY, source.id).apply();
+                    showConsultation(verse);
+                    return true;
+                });
+            }
+            menu.show();
+        });
+        panel.addView(selector, new LinearLayout.LayoutParams(-1, Ui.dp(this, 44)));
+
+        LinearLayout controls = Ui.row(this);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = Ui.bookText(this, verse.toString(), 13.5f, true);
+        controls.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView body = tafsirText(getString(R.string.reading_loading), consultationFont(prefs), false);
+        body.setTextIsSelectable(true);
+        for (int delta : new int[]{-2, 2}) {
+            controls.addView(tafsirTextControl(delta < 0 ? "A−" : "A+",
+                getString(delta < 0 ? R.string.reading_font_down : R.string.reading_font_up), v -> {
+                    float size = Math.max(TAFSIR_MIN_SP, Math.min(TAFSIR_MAX_SP, consultationFont(prefs) + delta));
+                    prefs.edit().putFloat(TAFSIR_FONT_KEY, size).apply();
+                    body.setTextSize(size);
+                }));
+        }
+        TextView details = Ui.text(this, chosen.title + "\n" + chosen.menuLabel(), 12f, false);
+        details.setVisibility(View.GONE);
+        controls.addView(Ui.iconButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v ->
+            details.setVisibility(details.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
+        controls.addView(Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run()));
+        panel.addView(controls);
+        Button importPack = tafsirEditionSelector(getString(R.string.reading_import));
+        importPack.setOnClickListener(v -> selectTranslationFile(chosen));
+        panel.addView(importPack, new LinearLayout.LayoutParams(-1, Ui.dp(this, 44)));
+
+        LinearLayout text = Ui.column(this);
+        text.addView(details);
+        text.addView(body);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(text);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        io.execute(() -> {
+            PrivateTranslationStore.Entry entry;
+            try {
+                entry = new PrivateTranslationStore(this).load(chosen, verse);
+            } catch (RuntimeException invalid) {
+                runOnUiThread(() -> {
+                    if (canRenderConsultation(request)) body.setText(R.string.reading_invalid);
+                });
+                return;
+            }
+            runOnUiThread(() -> {
+                if (!canRenderConsultation(request)) return;
+                if (entry == null) {
+                    body.setText(R.string.reading_missing);
+                    return;
+                }
+                details.append("\n" + entry.edition + "\n" + entry.provenance);
+                StringBuilder display = new StringBuilder();
+                if (entry.firstAyah != entry.lastAyah)
+                    display.append(verse.getSurah()).append(':').append(entry.firstAyah)
+                        .append('–').append(entry.lastAyah).append("\n\n");
+                display.append(entry.text);
+                for (String note : entry.notes) display.append("\n\n").append(note);
+                body.setText(display);
+                eink.local(panel, hifzPrefs);
+            });
+        });
+        return panel;
+    }
+
+    private float consultationFont(SharedPreferences prefs) {
+        return Math.max(TAFSIR_MIN_SP, Math.min(TAFSIR_MAX_SP,
+            prefs.getFloat(TAFSIR_FONT_KEY, TAFSIR_DEFAULT_SP)));
+    }
+
+    private void selectTranslationFile(ReadingSource source) {
+        if (freeActiveMask) return;
+        pendingImportSource = source;
+        Intent choose = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/vnd.sqlite3",
+                "application/x-sqlite3", "application/octet-stream"});
+        try { startActivityForResult(choose, IMPORT_TRANSLATION); }
+        catch (android.content.ActivityNotFoundException unavailable) {
+            pendingImportSource = null;
+            Toast.makeText(this, R.string.reading_invalid, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != IMPORT_TRANSLATION) return;
+        ReadingSource target = pendingImportSource;
+        pendingImportSource = null;
+        if (target == null || resultCode != RESULT_OK || data == null || data.getData() == null || freeActiveMask)
+            return;
+        Uri uri = data.getData();
+        EditText checksum = new EditText(this);
+        checksum.setSingleLine(true);
+        checksum.setHint("SHA-256");
+        new AlertDialog.Builder(this).setTitle(target.menuLabel()).setMessage(R.string.reading_checksum)
+            .setView(checksum).setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.reading_import, (dialog, button) ->
+                importTranslation(target, uri, checksum.getText().toString().trim()))
+            .show();
+    }
+
+    private void importTranslation(ReadingSource source, Uri uri, String checksum) {
+        io.execute(() -> {
+            boolean success;
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new java.io.IOException("No readable selection");
+                new PrivateTranslationStore(this).install(source, input, checksum);
+                success = true;
+            } catch (java.io.IOException | RuntimeException failure) {
+                success = false;
+            }
+            boolean installed = success;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                Toast.makeText(this, installed ? R.string.reading_installed : R.string.reading_invalid,
+                    Toast.LENGTH_LONG).show();
+                if (installed && isTafsirOpen() && consultationVerse != null) showConsultation(consultationVerse);
+            });
+        });
     }
 
     private Button tafsirTextControl(String label, String description, View.OnClickListener listener) {
@@ -1124,6 +1294,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
         for (MultiTafsirRepository.Edition edition : MultiTafsirRepository.Edition.values()) {
             if (!available.containsKey(edition)) continue;
             menu.getMenu().add(edition.displayName).setOnMenuItemClickListener(item -> {
+                if (freeActiveMask || activeTafsirTarget != textColumn || !isTafsirOpen()) return false;
                 currentEdition[0] = edition;
                 readingPrefs.edit().putString(TAFSIR_EDITION_KEY, edition.storageValue).apply();
                 anchor.setText(edition.displayName + " ▾");
@@ -1264,7 +1435,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
                         focus.add(v);
                 if(focus.isEmpty())return false;
                 if(selected==null||!focus.contains(selected))selected=focus.get(0);
-                tafsirButton.setContentDescription("Tafsir "+selected.getSurah()+":"+selected.getAyah());
+                tafsirButton.setContentDescription(getString(R.string.reading_verse, selected.toString()));
                 // The focus veil is the only selection: no unrelated weak-spot outlines.
                 mushaf.setHighlightVerses(java.util.Collections.emptyList());
                 mushaf.show(page,focus,
@@ -1288,8 +1459,8 @@ public final class StudyReaderActivity extends android.app.Activity implements M
             for(VerseRef verse:MawdudiMapModel.highlightedVerses(passage,page,qcf))
                 if(verse.getAyah()>=first&&verse.getAyah()<=last)focus.add(verse);
             selected=focus.isEmpty()?null:focus.get(0);
-            tafsirButton.setContentDescription(selected==null?"Tafsir · touchez un verset puis ouvrez le commentaire"
-                :"Tafsir "+selected.getSurah()+":"+selected.getAyah());
+            tafsirButton.setContentDescription(selected==null?getString(R.string.reading_access)
+                :getString(R.string.reading_verse, selected.toString()));
             mushaf.setHighlightVerses(focus);
             mushaf.show(page,focus,focus.isEmpty()?Collections.emptyList():qcf.lineIdsForVerseRange(
                 new VerseRef(passage.surah,first),new VerseRef(passage.surah,last)),0,!focus.isEmpty());
@@ -1304,6 +1475,8 @@ public final class StudyReaderActivity extends android.app.Activity implements M
         out.putBoolean("readerFreeActiveMask",freeActiveMask);
         out.putBoolean("map114ControlsVisible",controlsVisible);
         out.putBoolean("map114TafsirOpen",isTafsirOpen());
+        if (consultationVerse != null) out.putString("consultationVerse", consultationVerse.toString());
+        if (pendingImportSource != null) out.putString("pendingTranslation", pendingImportSource.id);
         if(atlasPassagePosition>=0&&atlasPassagePosition<atlasPassages.size())
             out.putString("map114ReaderPassageId",atlasPassages.get(atlasPassagePosition).id);
         if(mapUnitPreview)out.putInt("map114PassageIndex",atlasPassagePosition);
@@ -1317,7 +1490,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
         }
         if (pendingJumpVerse != null) {
             selected = pendingJumpVerse;
-            tafsirButton.setContentDescription("Tafsir " + pendingJumpVerse.getSurah() + ":" + pendingJumpVerse.getAyah());
+            tafsirButton.setContentDescription(getString(R.string.reading_verse, pendingJumpVerse.toString()));
             if(!showMap114Focus()) {
                 if(freeActiveMask)showFreeActiveMaskPage();
                 else mushaf.show(page, Collections.singletonList(pendingJumpVerse), Collections.emptyList(), 0);
@@ -1416,7 +1589,7 @@ public final class StudyReaderActivity extends android.app.Activity implements M
 
     @Override protected void onDestroy() {
         if(correspondenceSelector!=null)correspondenceSelector.dismiss();
-        if(mapPreviewJalalayn!=null){mapPreviewJalalayn.close();mapPreviewJalalayn=null;}
+        consultationRequest++;
         io.shutdownNow();
         if (semanticTitleDialog != null && semanticTitleDialog.isShowing()) semanticTitleDialog.dismiss();
         if (mushaf != null) {

@@ -1,0 +1,218 @@
+package com.quransafeguard.hifz.preview;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import com.quransafeguard.hifz.core.QuranCanon;
+import com.quransafeguard.hifz.core.VerseRef;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.RandomAccessFile;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Verifies user-selected SQLite files in private staging before atomically installing them. */
+final class PrivateTranslationStore {
+    static final int MAX_BYTES = 64 * 1024 * 1024;
+    private static final int MAX_TEXT = 64 * 1024;
+    private final File directory;
+
+    PrivateTranslationStore(Context context) {
+        directory = new File(context.getNoBackupFilesDir(), "reading_packs");
+    }
+
+    static final class Entry {
+        final String text, edition, provenance;
+        final List<String> notes;
+        final int firstAyah, lastAyah;
+
+        Entry(String text, String edition, String provenance, List<String> notes, int firstAyah, int lastAyah) {
+            this.text = text;
+            this.edition = edition;
+            this.provenance = provenance;
+            this.notes = notes;
+            this.firstAyah = firstAyah;
+            this.lastAyah = lastAyah;
+        }
+    }
+
+    private File file(ReadingSource source) {
+        if (source.kind != ReadingSource.Kind.TRANSLATION) throw new IllegalArgumentException("translation required");
+        return new File(directory, source.id + ".sqlite");
+    }
+
+    void install(ReadingSource source, InputStream input, String expectedHash) throws IOException {
+        File destination = file(source);
+        if (!isHash(expectedHash)) throw new IOException("Invalid detached SHA-256");
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
+            throw new IOException("Private storage unavailable");
+        File staging = File.createTempFile("reading-", ".sqlite", directory);
+        try {
+            MessageDigest hash = sha256();
+            try (FileOutputStream output = new FileOutputStream(staging)) {
+                byte[] buffer = new byte[32768];
+                int total = 0;
+                for (int size; (size = input.read(buffer)) != -1;) {
+                    if ((total += size) > MAX_BYTES) throw new IOException("Pack exceeds size limit");
+                    hash.update(buffer, 0, size);
+                    output.write(buffer, 0, size);
+                }
+                output.getFD().sync();
+            }
+            if (!MessageDigest.isEqual(hash.digest(), decodeHash(expectedHash)))
+                throw new IOException("Pack checksum mismatch");
+            validate(staging, source);
+            Files.move(staging.toPath(), destination.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(staging.toPath());
+        }
+    }
+
+    Entry load(ReadingSource source, VerseRef verse) {
+        File pack = file(source);
+        if (!pack.isFile()) return null;
+        try (SQLiteDatabase db = open(pack);
+             Cursor row = db.rawQuery("SELECT first_ayah,last_ayah,body FROM segments "
+                 + "WHERE surah=? AND first_ayah<=? AND last_ayah>=?", new String[]{
+                     Integer.toString(verse.getSurah()), Integer.toString(verse.getAyah()),
+                     Integer.toString(verse.getAyah())})) {
+            if (!row.moveToFirst()) throw new IllegalStateException("Pack coverage damaged");
+            int first = row.getInt(0);
+            List<String> notes = new ArrayList<>();
+            try (Cursor note = db.rawQuery("SELECT body FROM notes WHERE surah=? AND first_ayah=? ORDER BY position",
+                new String[]{Integer.toString(verse.getSurah()), Integer.toString(first)})) {
+                while (note.moveToNext()) notes.add(note.getString(0));
+            }
+            return new Entry(row.getString(2), metadata(db, "edition"), metadata(db, "source_url"),
+                notes, first, row.getInt(1));
+        }
+    }
+
+    private static SQLiteDatabase open(File file) {
+        return SQLiteDatabase.openDatabase(file.getPath(), null,
+            SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
+    }
+
+    private static void validate(File path, ReadingSource source) throws IOException {
+        try (RandomAccessFile header = new RandomAccessFile(path, "r")) {
+            header.seek(18);
+            if (header.read() != 1 || header.read() != 1)
+                throw new IOException("Pack must be a standalone SQLite file without a WAL");
+        }
+        try (SQLiteDatabase db = open(path)) {
+            try (Cursor integrity = db.rawQuery("PRAGMA integrity_check(1)", null)) {
+                if (!integrity.moveToFirst() || !"ok".equals(integrity.getString(0)))
+                    throw new IOException("SQLite integrity failure");
+            }
+            for (String table : new String[]{"manifest", "segments", "notes"}) {
+                try (Cursor schema = db.rawQuery("SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
+                        new String[]{table})) {
+                    if (!schema.moveToFirst() || !schema.getString(0).startsWith("CREATE TABLE"))
+                        throw new IOException("Invalid table");
+                }
+            }
+            requireMetadata(db, source);
+            validateSegments(db);
+            validateNotes(db);
+        }
+    }
+
+    private static String metadata(SQLiteDatabase db, String key) {
+        try (Cursor row = db.rawQuery("SELECT value FROM manifest WHERE key=?", new String[]{key})) {
+            if (!row.moveToFirst() || !validText(row, 0, 4096)) throw new IllegalStateException("Missing metadata");
+            String value = row.getString(0);
+            if (row.moveToNext()) throw new IllegalStateException("Repeated metadata");
+            return value;
+        }
+    }
+
+    private static void requireMetadata(SQLiteDatabase db, ReadingSource source) throws IOException {
+        if (!source.id.equals(metadata(db, "source_id")) || !source.language.equals(metadata(db, "language"))
+                || !"translation".equals(metadata(db, "kind")) || !"hafs-6236".equals(metadata(db, "canon"))
+                || !"1".equals(metadata(db, "schema_version"))
+                || !"6236".equals(metadata(db, "expected_keys")) || !"6236".equals(metadata(db, "actual_keys"))
+                || !"personal-local".equals(metadata(db, "rights_scope"))
+                || !"approved".equals(metadata(db, "status")) || !isHash(metadata(db, "source_sha256")))
+            throw new IOException("Manifest does not match this source");
+        for (String key : new String[]{"work_title", "author", "editor", "edition", "source_url",
+                "retrieval_date", "provenance", "rights_evidence"}) metadata(db, key);
+    }
+
+    private static void validateSegments(SQLiteDatabase db) throws IOException {
+        int ordinal = 1;
+        try (Cursor row = db.rawQuery("SELECT surah, first_ayah, last_ayah, body FROM segments "
+                + "ORDER BY surah, first_ayah", null)) {
+            while (row.moveToNext()) {
+                if (ordinal > QuranCanon.TOTAL_VERSES) throw new IOException("Unexpected segment");
+                VerseRef next = QuranCanon.INSTANCE.fromOrdinal(ordinal);
+                if (!integer(row, 0, next.getSurah(), next.getSurah())
+                        || !integer(row, 1, next.getAyah(), next.getAyah())
+                        || !integer(row, 2, next.getAyah(), QuranCanon.INSTANCE.ayahCount(next.getSurah()))
+                        || !validText(row, 3, MAX_TEXT))
+                    throw new IOException("Invalid, overlapping or missing verse segment");
+                ordinal += row.getInt(2) - next.getAyah() + 1;
+            }
+        }
+        if (ordinal != QuranCanon.TOTAL_VERSES + 1) throw new IOException("Incomplete verse coverage");
+    }
+
+    private static void validateNotes(SQLiteDatabase db) throws IOException {
+        try (Cursor row = db.rawQuery("SELECT n.surah,n.first_ayah,n.position,n.body,s.surah "
+                + "FROM notes n LEFT JOIN segments s ON s.surah=n.surah AND s.first_ayah=n.first_ayah "
+                + "ORDER BY n.surah,n.first_ayah,n.position", null)) {
+            long surah = 0, first = 0, position = 0;
+            int size = 0;
+            while (row.moveToNext()) {
+                if (!integer(row, 0, 1, 114) || !integer(row, 1, 1, 286)
+                        || row.isNull(4) || !validText(row, 3, MAX_TEXT))
+                    throw new IOException("Invalid translation note");
+                if (surah != row.getLong(0) || first != row.getLong(1)) {
+                    surah = row.getLong(0);
+                    first = row.getLong(1);
+                    position = 0;
+                    size = 0;
+                }
+                if (!integer(row, 2, ++position, position) || position > 64
+                        || (size += row.getString(3).length()) > MAX_TEXT)
+                    throw new IOException("Invalid note sequence or size");
+            }
+        }
+    }
+
+    private static boolean integer(Cursor row, int column, long min, long max) {
+        return row.getType(column) == Cursor.FIELD_TYPE_INTEGER
+            && row.getLong(column) >= min && row.getLong(column) <= max;
+    }
+
+    private static boolean validText(Cursor row, int column, int max) {
+        if (row.getType(column) != Cursor.FIELD_TYPE_STRING) return false;
+        String text = row.getString(column);
+        return text.length() <= max && !text.trim().isEmpty() && text.indexOf(0) < 0
+            && text.indexOf('\uFFFD') < 0;
+    }
+
+    private static boolean isHash(String hash) {
+        return hash != null && hash.matches("[0-9a-fA-F]{64}");
+    }
+
+    private static byte[] decodeHash(String hash) {
+        byte[] bytes = new byte[32];
+        for (int i = 0; i < bytes.length; i++)
+            bytes[i] = (byte) Integer.parseInt(hash.substring(i * 2, i * 2 + 2), 16);
+        return bytes;
+    }
+
+    private static MessageDigest sha256() {
+        try { return MessageDigest.getInstance("SHA-256"); }
+        catch (NoSuchAlgorithmException error) { throw new AssertionError(error); }
+    }
+}

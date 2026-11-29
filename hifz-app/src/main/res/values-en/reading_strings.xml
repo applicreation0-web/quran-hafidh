@@ -1,0 +1,20 @@
+<resources>
+    <string name="reading_access">Tafsir and translations</string>
+    <string name="reading_verse">Consult verse %1$s</string>
+    <string name="reading_select_verse">Tap a verse to consult it.</string>
+    <string name="reading_tafsir">Tafsir</string>
+    <string name="reading_translations">Translations</string>
+    <string name="reading_previous">Previous verse</string>
+    <string name="reading_next">Next verse</string>
+    <string name="reading_font_down">Decrease text size</string>
+    <string name="reading_font_up">Increase text size</string>
+    <string name="reading_reference">Source details</string>
+    <string name="reading_close">Close</string>
+    <string name="reading_loading">Loading…</string>
+    <string name="reading_import">Import a local pack</string>
+    <string name="reading_missing">No pack installed for this source.</string>
+    <string name="reading_invalid">The pack could not be read or did not pass validation.</string>
+    <string name="reading_checksum">Use a pack authorised for personal offline reading. Enter its separately supplied SHA-256.</string>
+    <string name="reading_installed">Pack installed.</string>
+    <string name="reading_tafsir_missing">Tafsir unavailable for this verse.</string>
+</resources>
