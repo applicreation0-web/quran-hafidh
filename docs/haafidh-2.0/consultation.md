@@ -48,3 +48,8 @@ Le script local `scripts/private_translation_pack.py` accepte le Parquet Wolof (
 | Cleary | Édition intégrale Starlatch 2004, ISBN 9781929694440, contrôlée sur les notices. L’exemplaire numérisé consulté est à accès restreint. | Obtenir le fichier intégral de cette édition. [Google Books](https://books.google.com/books?id=BWEQAQAAIAAJ) · [Internet Archive](https://archive.org/details/qurannewtranslat0000unse_y4o5) |
 
 Ces résultats portent sur la couverture et le rapprochement des sources. Les textes n’entrent dans aucun commit ni artefact CI. Les trois packs authentiques restent en attente de revue puis d’import privé.
+
+
+### Durcissement du compilateur local après qualification Work
+
+Le socle `f08e1a56` est vert en CI 46300617006. Le compilateur lit désormais les octets une seule fois : l’empreinte de revue et l’analyse JSON/Parquet portent sur le même instantané immuable. Il publie le SQLite complet via création atomique d’un lien sur le même système de fichiers, sans écraser un fichier existant ; si les liens physiques ne sont pas disponibles, il refuse la publication. Le contrôle d’intégrité reste actif même sous Python optimisé. Le test synthétique vérifie la modification de l’entrée après lecture et l’empreinte du pack préservé lors d’une tentative de remplacement. Aucun corpus réel ni données personnelles ajoutés ; aucun changement Android, Al-Jalalayn ou moteur Hifz. Les brouillons privés restent à récupérer dans Work ; aucune qualification éditoriale déduite de ces seuls contrôles.

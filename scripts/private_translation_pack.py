@@ -7,7 +7,9 @@ is required before building a pack from ambiguous rows.
 import argparse
 import collections
 import hashlib
+import io
 import json
+import os
 import pathlib
 import sqlite3
 import tempfile
@@ -38,13 +40,14 @@ def integer(v):
 def valid_text(v, limit=MAX_TEXT):
     return isinstance(v,str) and bool(v.strip()) and "\x00" not in v and "\ufffd" not in v and len(v.encode("utf-16-le"))//2 <= limit
 
-def read_rows(path, source):
-    if path.suffix.lower() == ".parquet":
+def read_rows(raw, suffix, source):
+    # Parse exactly the immutable bytes whose digest is recorded in the review.
+    if suffix.lower() == ".parquet":
         if source != "wo.loo_ngaabu":
             raise ValueError("Parquet adapter is only for the Wolof dataset")
         import pyarrow.parquet as pq
-        return pq.read_table(path).to_pylist()
-    rows = json.loads(path.read_text(encoding="utf-8"))
+        return pq.read_table(io.BytesIO(raw)).to_pylist()
+    rows = json.loads(raw.decode("utf-8"))
     if not isinstance(rows,list):
         raise ValueError("expected a JSON list of segments")
     return rows
@@ -132,15 +135,21 @@ def build(path, source, digest, segments, review, report):
                 db.execute("INSERT INTO segments VALUES(?,?,?,?)",(s,a,z,body))
                 db.executemany("INSERT INTO notes VALUES(?,?,?,?)",((s,a,i,n) for i,n in enumerate(notes,1)))
             db.commit()
-            assert db.execute("PRAGMA integrity_check").fetchone()==("ok",)
+            if db.execute("PRAGMA integrity_check").fetchone()!=("ok",):
+                raise ValueError("SQLite integrity check failed")
         finally:
             db.close()
         if stage.stat().st_size>64*1024*1024:
             raise ValueError("pack exceeds Android limit")
-        # Exclusive creation: do not overwrite any existing user pack.
-        with path.open("xb") as out:
-            out.write(stage.read_bytes())
-    return sha(path)
+        # Publish a fully closed, validated file atomically, without overwriting.
+        # The staging directory is on the destination filesystem. Hard-link
+        # creation either succeeds atomically or fails closed (including on
+        # filesystems without hard links); never expose a partially copied pack.
+        with stage.open("rb") as completed:
+            os.fsync(completed.fileno())
+        digest_out=sha(stage)
+        os.link(stage,path)
+    return digest_out
 
 def self_test():
     rows = [dict(surah=s,first_ayah=a,last_ayah=a,body="SYNTHETIC") for s,a in sorted(CANON)]
@@ -157,19 +166,28 @@ def self_test():
     assert not inspect([dict(sourate=1,verset=1,translation={"fr":"SYNTHETIC"})],"fr.chiadmi")[0]["complete"]
     with tempfile.TemporaryDirectory() as temp:
         p=pathlib.Path(temp)/"test.sqlite"
+        input_path=pathlib.Path(temp)/"input.json"
+        input_path.write_text(json.dumps(rows),encoding="utf-8")
+        snapshot=input_path.read_bytes()
+        snapshot_hash=hashlib.sha256(snapshot).hexdigest()
+        input_path.write_text("[]",encoding="utf-8")
+        assert hashlib.sha256(snapshot).hexdigest()==snapshot_hash
+        assert inspect(read_rows(snapshot,".json","fr.chiadmi"),"fr.chiadmi")[0]["complete"]
+        assert not inspect(read_rows(input_path.read_bytes(),".json","fr.chiadmi"),"fr.chiadmi")[0]["complete"]
         review=dict(source_sha256="a"*64,source_id="fr.chiadmi",status="approved")
         review.update({k:"SYNTHETIC" for k in ("editor","edition","source_url","retrieval_date","provenance","rights_evidence")})
-        assert len(build(p,"fr.chiadmi","a"*64,segments,review,report))==64
+        output_hash=build(p,"fr.chiadmi","a"*64,segments,review,report)
+        assert output_hash==sha(p) and len(output_hash)==64
         with sqlite3.connect(p) as db:
             assert db.execute("SELECT count(*) FROM segments").fetchone()==(6236,)
             assert db.execute("SELECT value FROM manifest WHERE key='source_id'").fetchone()==("fr.chiadmi",)
         try:
             build(p,"fr.chiadmi","a"*64,segments,review,report)
         except FileExistsError:
-            pass
+            assert sha(p)==output_hash
         else:
             raise AssertionError("existing pack overwritten")
-    print("PASS: synthetic coverage, overlap, missing keys, bounds, grouped segments, source identity, SQLite and overwrite guard")
+    print("PASS: synthetic coverage, overlap, missing keys, bounds, grouped segments, source identity, SQLite, immutable input snapshot and atomic no-overwrite guard")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -184,7 +202,8 @@ def main():
         return
     if not args.source or not args.input:
         p.error("--source and --input required")
-    digest=sha(args.input)
+    raw=args.input.read_bytes()
+    digest=hashlib.sha256(raw).hexdigest()
     review=json.loads(args.review.read_text(encoding="utf-8")) if args.review else {}
     if args.review and (review.get("source_sha256")!=digest or review.get("source_id")!=args.source):
         p.error("review must match exact input hash and source")
@@ -194,7 +213,7 @@ def main():
     reasons=review.get("exclusion_reasons",{})
     if excluded and (not isinstance(reasons,dict) or any(not valid_text(reasons.get(str(i)),4096) for i in excluded)):
         p.error("every excluded row requires an explicit reviewed reason")
-    report,segments=inspect(read_rows(args.input,args.source),args.source,excluded)
+    report,segments=inspect(read_rows(raw,args.input.suffix,args.source),args.source,excluded)
     report.update(source_id=args.source,source_sha256=digest)
     print(json.dumps(report,ensure_ascii=False,indent=2))
     if args.output:
