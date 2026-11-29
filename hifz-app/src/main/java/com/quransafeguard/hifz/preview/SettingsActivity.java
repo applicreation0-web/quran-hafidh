@@ -325,8 +325,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         refreshWeeklyCadence();
         if(acquiredStatus!=null) {
             int count=prefs.acquiredLineCountV6();
-            acquiredStatus.setText(count==0?"0 ligne acquise · aucune plage initiale":
-                count+" lignes réellement acquises · progression conservée");
+            acquiredStatus.setText(count==0?getString(R.string.settings_acquired_empty):
+                getString(R.string.settings_acquired_count,count));
         }
         refreshRangeLists();refreshSabqi();refreshItqan();refreshHardAnchoring();refreshEffectiveItqanCorpus();refreshMurajaah();refreshAudio();
     }
@@ -604,14 +604,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     private void refreshSabqi(){
         if (prefs.universalProfile()) {
-            sabqiStatus.setText(prefs.sabqiLinesRemaining(geometry)+" lignes à apprendre");
+            sabqiStatus.setText(getString(R.string.settings_lines_remaining,prefs.sabqiLinesRemaining(geometry)));
             return;
         }
         int first=geometry.firstLineIndex(prefs.sabqiStart()),last=geometry.lastLineIndex(prefs.sabqiEnd());
         int total=last-first+1;
         boolean aligned=total>0&&(total%PreviewConfig.SABQI_LINES==0
             || SabqiRoute.ROUTE_END.equals(prefs.sabqiEnd()));
-        sabqiStatus.setText(total+" lignes"+(aligned?"":" · ⚠ fin à ajuster"));
+        sabqiStatus.setText(getString(R.string.settings_line_count,total)+(aligned?"":getString(R.string.settings_adjust_end)));
         TextView startValue=Ui.settingValue(sabqiStartRow),endValue=Ui.settingValue(sabqiEndRow);
         if(startValue!=null)startValue.setText(prefs.sabqiStart().toString());
         if(endValue!=null)endValue.setText(prefs.sabqiEnd().toString());
@@ -829,7 +829,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         VerseRef liveItqanCursor=prefs.itqanRotationLiveCursor(geometry);
         boolean invalid=liveItqanCursor!=null&&!prefs.itqanWorkCorpus().contains(liveItqanCursor)
             ||!prefs.isMurajaahCursorValid();
-        itqanStatus.setText((invalid?"⚠ ":"")+"Position Stabilisation · "+liveItqanCursor+"   ·   Révision · "+prefs.murajaahCursor());
+        itqanStatus.setText((invalid?"⚠ ":"")+getString(R.string.settings_live_positions,
+            String.valueOf(liveItqanCursor),String.valueOf(prefs.murajaahCursor())));
         itqanStatus.setTextColor(Ui.MUTED);
         itqanStatus.setVisibility(View.VISIBLE);
     }
@@ -837,7 +838,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void refreshHardAnchoring(){
         int count=prefs.hardAnchoringSurahs().size();
         TextView value=Ui.settingValue(hardAnchoringSetting);
-        if(value!=null)value.setText(count+" "+(count==1?"sourate":"sourates"));
+        if(value!=null)value.setText(getString(count==1?R.string.settings_surah_one:R.string.settings_surah_many,count));
     }
 
     private List<Integer> availableHardAnchoringSurahs(){
@@ -878,9 +879,9 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void refreshEffectiveItqanCorpus(){
         List<VerseRange> effective=prefs.effectiveItqanRanges();
         List<VerseRange> pending=prefs.unconsolidatedPromotedRanges();
-        String corpus=effective.isEmpty()?"aucune plage":rangeSummary(effective);
-        String waiting=pending.isEmpty()?"aucune":rangeSummary(pending);
-        effectiveCorpusStatus.setText("Corpus de travail · "+corpus+"\nÀ stabiliser · "+waiting);
+        String corpus=effective.isEmpty()?getString(R.string.settings_no_ranges):rangeSummary(effective);
+        String waiting=pending.isEmpty()?getString(R.string.setup_none):rangeSummary(pending);
+        effectiveCorpusStatus.setText(getString(R.string.settings_work_corpus,corpus,waiting));
     }
 
     private static String rangeSummary(List<VerseRange> ranges){
@@ -945,7 +946,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     private void refreshAudio(){
         HifzAudioPack pack=new HifzAudioPack(this);
-        if(pack.installed()) audioStatus.setText("✓ prêt · 6 236 versets");
+        if(pack.installed()) audioStatus.setText(R.string.settings_audio_ready);
         else audioStatus.setText(getString(R.string.settings_choose_audio));
     }
 
@@ -958,7 +959,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             Uri downloads=Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload");
             intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,downloads);
         }
-        startActivityForResult(Intent.createChooser(intent,"Choisir "+HifzAudioPack.PACK_FILE_NAME),REQUEST_AUDIO_ZIP);
+        startActivityForResult(Intent.createChooser(intent,getString(R.string.settings_audio_file,HifzAudioPack.PACK_FILE_NAME)),REQUEST_AUDIO_ZIP);
     }
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
@@ -979,13 +980,13 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             int flags=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
             if(flags!=0)getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         }catch(SecurityException ignored){}
-        audioStatus.setText("Import et vérification…");
+        audioStatus.setText(R.string.settings_audio_importing);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         new Thread(()->{
             HifzAudioPack.ImportResult result=new HifzAudioPack(getApplicationContext()).importZip(uri);
             runOnUiThread(()->{
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                if(result.ok){refreshAudio();Toast.makeText(this,"Audio installé.",Toast.LENGTH_LONG).show();}
+                if(result.ok){refreshAudio();Toast.makeText(this,R.string.settings_audio_installed,Toast.LENGTH_LONG).show();}
                 else{audioStatus.setText(result.message);Toast.makeText(this,result.message,Toast.LENGTH_LONG).show();}
             });
         },"hifz-audio-import").start();

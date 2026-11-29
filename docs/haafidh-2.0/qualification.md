@@ -201,3 +201,8 @@ Ce candidat localise les dialogues Fragilités (file, pages, erreur), le refus d
 ### Reprise — rubriques principales des paramètres
 
 CI 46279864493 intégralement verte sur b82fa254. Le candidat localise 40 libellés et explications des réglages (120 entrées FR/EN/WO) : plages, acquis, rotation, audio, E-Ink, lexique et schéma pédagogique. Les contrats d’affichage suivent les identifiants de ressources sans supprimer les contrôles de lecture seule ni les appels historiques. Aucun changement des stores, du calcul de cadence ou des protocoles. Les résumés dynamiques, certains dialogues et diagnostics restent à contrôler ; la relecture wolof demeure obligatoire.
+
+
+### Reprise — états dynamiques des paramètres
+
+CI 46282739145 arrêtée sur deux contrôles Gradle de convergence qui exigeaient des chaînes françaises désormais externalisées. Le commit 5072597c contrôle les mêmes callbacks et ressources FR/EN/WO, sans retrait des gardes. Sa CI 46290365984 est en cours. Ce candidat localise 14 états et messages dynamiques (42 entrées) : acquis, lignes restantes, positions de travail, corpus, compte de sourates et état d’import audio. Les compteurs, positions, validation du pack, droits de lecture SAF et appels de navigation restent identiques. Le cycle instrumenté de 120 changements de langue vérifie également le formatage des lignes restantes et la conservation des références canoniques. Le wolof reste provisoire ; les dialogues historiques, les textes d’erreur internes et le diagnostic nécessitent encore un audit. Pas de GO release.

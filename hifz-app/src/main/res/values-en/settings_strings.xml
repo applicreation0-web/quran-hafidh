@@ -40,4 +40,18 @@
     <string name="settings_progress_schema">"Learning → Learned → Stabilization → Stabilized → Consolidation → Confirmed → Review"</string>
     <string name="settings_carryover_note">"Flexible carryover · a missed session remains due at the next slot of the same type — no day is lost."</string>
     <string name="settings_back">"Back"</string>
+    <string name="settings_acquired_empty">"0 confirmed lines · no initial range"</string>
+    <string name="settings_acquired_count">"%1$d confirmed lines · progress preserved"</string>
+    <string name="settings_lines_remaining">"%1$d lines left to learn"</string>
+    <string name="settings_line_count">"%1$d lines"</string>
+    <string name="settings_adjust_end">" · ⚠ adjust end"</string>
+    <string name="settings_live_positions">"Stabilization position · %1$s   ·   Review · %2$s"</string>
+    <string name="settings_surah_one">"%1$d surah"</string>
+    <string name="settings_surah_many">"%1$d surahs"</string>
+    <string name="settings_no_ranges">"no range"</string>
+    <string name="settings_work_corpus">"Working corpus · %1$s\nTo stabilize · %2$s"</string>
+    <string name="settings_audio_ready">"✓ ready · 6,236 verses"</string>
+    <string name="settings_audio_file">"Choose %1$s"</string>
+    <string name="settings_audio_importing">"Importing and checking…"</string>
+    <string name="settings_audio_installed">"Audio installed."</string>
 </resources>

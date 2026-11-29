@@ -40,4 +40,18 @@
     <string name="settings_progress_schema">"Apprentissage → Appris → Stabilisation → Stabilisé → Consolidation → Acquis → Révision"</string>
     <string name="settings_carryover_note">"Report souple · une séance manquée reste due au prochain créneau du même type — aucun jour n’est perdu."</string>
     <string name="settings_back">"Retour"</string>
+    <string name="settings_acquired_empty">"0 ligne acquise · aucune plage initiale"</string>
+    <string name="settings_acquired_count">"%1$d lignes réellement acquises · progression conservée"</string>
+    <string name="settings_lines_remaining">"%1$d lignes à apprendre"</string>
+    <string name="settings_line_count">"%1$d lignes"</string>
+    <string name="settings_adjust_end">" · ⚠ fin à ajuster"</string>
+    <string name="settings_live_positions">"Position Stabilisation · %1$s   ·   Révision · %2$s"</string>
+    <string name="settings_surah_one">"%1$d sourate"</string>
+    <string name="settings_surah_many">"%1$d sourates"</string>
+    <string name="settings_no_ranges">"aucune plage"</string>
+    <string name="settings_work_corpus">"Corpus de travail · %1$s\nÀ stabiliser · %2$s"</string>
+    <string name="settings_audio_ready">"✓ prêt · 6 236 versets"</string>
+    <string name="settings_audio_file">"Choisir %1$s"</string>
+    <string name="settings_audio_importing">"Import et vérification…"</string>
+    <string name="settings_audio_installed">"Audio installé."</string>
 </resources>
