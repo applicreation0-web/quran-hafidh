@@ -37,17 +37,20 @@ final class HifzBackup {
     private HifzBackup() {}
 
     static JSONObject export(Context context) throws JSONException {
-        recoverIfNecessary(context);
-        JSONObject root = new JSONObject();
-        root.put("magic", MAGIC);
-        root.put("version", VERSION);
-        root.put("exportedAtEpochMs", System.currentTimeMillis());
-        root.put("values", encoded(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getAll()));
-        root.put("dashboard", encoded(context.getSharedPreferences(DASHBOARD_NAME, Context.MODE_PRIVATE).getAll()));
-        root.put("j10", encoded(context.getSharedPreferences(J10ReviewStore.NAME, Context.MODE_PRIVATE).getAll()));
-        root.put("legacy_gates", encoded(context.getSharedPreferences(LEGACY_GATES, Context.MODE_PRIVATE).getAll()));
-        root.put("free_mem", encoded(context.getSharedPreferences(FREE_MEM_NAME, Context.MODE_PRIVATE).getAll()));
-        return root;
+        // Keep restore and recovery out of the entire five-store snapshot.
+        synchronized(RESTORE_LOCK) {
+            recoverIfNecessary(context);
+            JSONObject root = new JSONObject();
+            root.put("magic", MAGIC);
+            root.put("version", VERSION);
+            root.put("exportedAtEpochMs", System.currentTimeMillis());
+            root.put("values", encoded(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getAll()));
+            root.put("dashboard", encoded(context.getSharedPreferences(DASHBOARD_NAME, Context.MODE_PRIVATE).getAll()));
+            root.put("j10", encoded(context.getSharedPreferences(J10ReviewStore.NAME, Context.MODE_PRIVATE).getAll()));
+            root.put("legacy_gates", encoded(context.getSharedPreferences(LEGACY_GATES, Context.MODE_PRIVATE).getAll()));
+            root.put("free_mem", encoded(context.getSharedPreferences(FREE_MEM_NAME, Context.MODE_PRIVATE).getAll()));
+            return root;
+        }
     }
 
 

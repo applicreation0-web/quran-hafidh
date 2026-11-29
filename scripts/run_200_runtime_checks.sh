@@ -119,6 +119,7 @@ frames=(fragilite-visible fragilite-masquee fragilite-cible fragilite-reprise)
 run_update
 phone_cases=(
     "$package.HaafidhLanguagePersistenceInstrumentedTest"
+    "$package.ProcessDeathPersistenceInstrumentedTest#exportHoldsTheRestoreLockForEveryStore"
     "$fragility"
     "$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsOutstandingAssistedRecall"
     "$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsPausedTimedRecall"
@@ -130,7 +131,7 @@ phone_cases=(
     "$package.FragilityReaderVisualInstrumentedTest#pausedMaintenanceClosesFromReaderWithoutReplacingLaterDeepReceipt"
 )
 phone_tests="$(IFS=,; printf '%s' "${phone_cases[*]}")"
-run_case 720x1600 360 1.0 "$phone_tests" 16 \
+run_case 720x1600 360 1.0 "$phone_tests" 17 \
     "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en \
     calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo consultation-synthetic \
     settings-fr settings-en settings-wo diagnostic-fr diagnostic-en diagnostic-wo

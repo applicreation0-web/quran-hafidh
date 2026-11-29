@@ -38,6 +38,26 @@ public final class ProcessDeathPersistenceInstrumentedTest {
     private static final java.time.LocalDate OLD_COMPLETION = java.time.LocalDate.of(2026,1,4);
 
 
+    @Test public void exportHoldsTheRestoreLockForEveryStore() throws Exception {
+        Context context=ApplicationProvider.getApplicationContext();
+        var lockField=HifzBackup.class.getDeclaredField("RESTORE_LOCK");
+        lockField.setAccessible(true);
+        Object restoreLock=lockField.get(null);
+        var storeNames=java.util.Set.of(HIFZ_PREFS,LEDGER_PREFS,J10ReviewStore.NAME,LEGACY_GATES,FREE_MEM);
+        var accessed=new java.util.HashSet<String>();
+        Context observed=new android.content.ContextWrapper(context) {
+            @Override public SharedPreferences getSharedPreferences(String name,int mode) {
+                if(storeNames.contains(name)) {
+                    assertTrue("Restore could interleave with export of "+name,Thread.holdsLock(restoreLock));
+                    accessed.add(name);
+                }
+                return super.getSharedPreferences(name,mode);
+            }
+        };
+        assertEquals(3,HifzBackup.export(observed).getInt("version"));
+        assertEquals(storeNames,accessed);
+    }
+
     @Test public void a_prepareFixtureForExternalForceStop() {
         Context context = ApplicationProvider.getApplicationContext();
         SharedPreferences raw = context.getSharedPreferences(HIFZ_PREFS, Context.MODE_PRIVATE);
