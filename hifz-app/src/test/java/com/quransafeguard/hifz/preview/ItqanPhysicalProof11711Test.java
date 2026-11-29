@@ -177,4 +177,47 @@ public final class ItqanPhysicalProof11711Test {
             start,end,plan,"2026-11-06"));
         assertEquals(before,d.disk);
     }
+
+    @Test public void declaredJuzRequiresNextCanonicalCursorEvenForSingleVerseDeepUnit() {
+        InMemoryPrefs d = disk();
+        d.disk.put("itqanRanges", "[{\"start\":\"1:1\",\"end\":\"2:141\"}]");
+        d.disk.put("promotedRanges", "[{\"start\":\"1:1\",\"end\":\"1:1\"}]");
+        d.disk.put("itqanRotationStart", "1:1");
+        d.disk.put("itqanCursor", "1:1");
+        HifzPrefs h = new HifzPrefs(d);
+        VerseRef start = new VerseRef(1, 1);
+        AnchoringQueue.Entry e = new AnchoringQueue.Entry("1:1", "1:1",
+            AnchoringQueue.Origin.PROMOTED, AnchoringQueue.ItqanProtocol.FULL, 0);
+        String date = "2026-12-07";
+        HifzClock.setClockForTests(java.time.Clock.fixed(
+            java.time.Instant.parse(date + "T06:00:00Z"), java.time.ZoneOffset.UTC));
+        try {
+            assertTrue(h.setItqanProgress(0, 0, start, start));
+            ItqanRegimeStore.UnitPlan plan = h.itqanUnitPlan(e);
+            assertTrue(h.stampItqanUnitPlan(e, plan));
+            List<StabilizationHalfPagePolicy.Unit> units = StabilizationHalfPagePolicy.planPage(
+                geometry.linesForExactIds(h.ordinaryItqanLineIds(start, start, geometry)));
+            assertEquals(1, units.size());
+            List<String> lines = units.get(0).lineIds;
+            assertTrue(h.ensureItqanBlockProofV7(geometry, lines, start, start, plan, date));
+            String token = h.itqanBlockProofTokenV7();
+            for (int rep = 0; rep < ItqanMaintenancePolicy.totalReps(plan); rep++)
+                assertTrue(h.recordItqanRepV7(token, rep, false, plan));
+            assertTrue(h.itqanBlockProofReadyV7(plan));
+            VerseRef next = h.itqanWorkCorpus().nextAnchored(start, h.repairedItqanRotationStart());
+            assertEquals(new VerseRef(1, 2), next);
+            assertEquals("1:2", ItqanPhysicalProof11711.read(d).optString("cursor"));
+            Map<String, Object> before = new LinkedHashMap<>(d.disk);
+            assertFalse(h.completeStabilizationBlockV6(lines, 1, true, start, start, start,
+                date, "invalid cursor", Collections.emptyList()));
+            assertEquals(before, d.disk);
+            assertTrue(h.completeStabilizationBlockV6(lines, 1, true, start, start, next,
+                date, "canonical cursor", Collections.emptyList()));
+            assertEquals("canonical cursor", h.lastItqanLabel());
+            assertFalse(h.completeStabilizationBlockV6(lines, 1, true, start, start, next,
+                date, "duplicate", Collections.emptyList()));
+        } finally {
+            HifzClock.resetClockForTests();
+        }
+    }
 }

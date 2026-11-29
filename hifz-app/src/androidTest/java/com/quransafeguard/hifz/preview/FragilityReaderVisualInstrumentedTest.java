@@ -340,8 +340,22 @@ public final class FragilityReaderVisualInstrumentedTest {
             String token = prefs.itqanBlockProofTokenV7();
             for (int rep = 0; rep < ItqanMaintenancePolicy.totalReps(plan); rep++)
                 assertTrue(prefs.recordItqanRepV7(token, rep, false, plan));
-            assertTrue(prefs.completeStabilizationBlockV6(lines, 1, true, start, start, start,
-                monday.toString(), "SYNTHETIC DEEP RECEIPT", Collections.emptyList()));
+            assertFalse("Paused Saturday maintenance does not own Monday", store.ownsDate(monday.toString()));
+            assertEquals("The fixture is one physical block", 1, blocks.size());
+            assertTrue("All repetitions were earned", prefs.itqanBlockProofReadyV7(plan));
+            VerseRef next = prefs.itqanWorkCorpus().nextAnchored(start, prefs.repairedItqanRotationStart());
+            assertEquals("Declared juz remains in the work corpus", new VerseRef(1, 2), next);
+            assertEquals("Canonical cursor frozen in V7 proof", next.toString(),
+                new JSONObject(raw.getString(ItqanPhysicalProof11711.KEY, "")).getString("cursor"));
+            java.util.Map<String, ?> beforeInvalid = new java.util.HashMap<>(raw.getAll());
+            assertFalse("The original fixture must be rejected: it supplied 1:1 instead of 1:2",
+                prefs.completeStabilizationBlockV6(lines, 1, true, start, start, start,
+                    monday.toString(), "INVALID SYNTHETIC RECEIPT", Collections.emptyList()));
+            assertEquals("Rejection must not consume evidence or write a receipt", beforeInvalid, raw.getAll());
+            assertTrue("Canonical reader payload must be accepted",
+                prefs.completeStabilizationBlockV6(lines, 1, true, start, start, next,
+                    monday.toString(), "SYNTHETIC DEEP RECEIPT", Collections.emptyList()));
+            int acquiredAfterDeep = prefs.acquiredLineCountV6();
 
             HifzClock.setClockForTests(java.time.Clock.fixed(
                 tuesday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
@@ -365,6 +379,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                 assertFalse(raw.contains("itqanJuzMaintenanceReceiptV1|" + tuesday));
                 assertEquals(monday.toString(), prefs.lastItqanDate());
                 assertEquals("SYNTHETIC DEEP RECEIPT", prefs.lastItqanLabel());
+                assertEquals(acquiredAfterDeep, prefs.acquiredLineCountV6());
             }
         } finally {
             HifzClock.resetClockForTests();
