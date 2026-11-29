@@ -249,7 +249,16 @@ val verifyHifzConvergenceRules by tasks.registering {
         check(!session.contains("À renforcer")) {
             "The canonical schema6 flow must not expose the obsolete reinforcement action."
         }
-        check(session.contains("révélations") && session.contains("Révéler"))
+        val readerLocales = listOf("values", "values-en", "values-wo")
+        check(session.contains("révélations")
+                && session.contains("R.drawable.ic_ui_reveal")
+                && session.contains("R.string.itqan_reader_reveal")
+                && readerLocales.all { locale ->
+                    file("src/main/res/$locale/universal_strings.xml").readText()
+                        .contains("name=\"itqan_reader_reveal\"")
+                }) {
+            "The explicit reveal action must retain its icon and localized label in FR, EN and WO."
+        }
         check(session.contains("prêt à valider") && session.contains("validateSabqi") && session.contains("validateItqan")) {
             "Leçon neuve and Ancrage completion must require explicit persisted validation."
         }
