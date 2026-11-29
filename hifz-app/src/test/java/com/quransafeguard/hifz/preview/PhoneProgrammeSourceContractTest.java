@@ -16,8 +16,10 @@ public final class PhoneProgrammeSourceContractTest {
         assertTrue(main.contains("showTodayWindow(sessions);"));
         assertTrue(main.contains("if(sessions.isEmpty()){"));
         assertFalse(main.contains("if(sessions.size()<=1){ openMode(mode,scheduled); return; }"));
-        assertTrue(main.contains("readableScheduleTitle(chosen.morning"));
-        assertTrue(main.contains("readableScheduleEssentials(chosen.evening)"));
+        assertTrue(main.contains("localizedScheduleTitle(chosen.morning"));
+        assertTrue(main.contains("String title=readableScheduleTitle(raw,postNas);"));
+        assertTrue(main.contains("localizedScheduleEssentials(chosen.evening)"));
+        assertTrue(main.contains("String[] tokens=readableScheduleEssentials(raw).split("));
     }
     @Test public void noFakeAcquiredRangeInFreshProfiles() throws Exception {
         String prefs=source("HifzPrefs.java");

@@ -171,3 +171,8 @@ Les captures de la campagne 46255333827 montraient des titres, horaires et état
 ### Reprise calendrier et Cap Hifdh
 
 CI 46259785974 sur 46dc94f entièrement réussie. CI 46260312758 sur be3cd1e : API26 réussie ; JVM 936 tests, une assertion obsolète de libellé français échouée et un test ignoré. Le contrat de navigation du calendrier pointe maintenant vers son identifiant de ressource. Les contrats BOOX de détails et du Cap Hifdh vérifient les mêmes chemins, flèches, échéances et accès aux acquis via ressources localisées. Le panneau Cap Hifdh utilise les chaînes trilingues pour ses commandes, jalons, historique et messages courants, sans mutation des calculs ni des stores. Les textes du Canvas CapHifzTimelineView, certains résumés et annonces d'accessibilité restent à localiser. Rejouer la CI cumulative avant tout gel.
+
+
+### Qualification cumulative — contrats de calendrier
+
+CI 46259785974 (46dc94f) réussie sur API26 et API35. CI 46262033131 (8af4ed5) : API26 réussie, API35 arrêtée sur 2 contrats source obsolètes sur 306, Haafidh11715VisualSourceContractTest ligne 49 et PhoneProgrammeSourceContractTest ligne 19. Les contrôles conservent le filtrage des lignes vides à partir des données non traduites, les appels de rendu localisé et leur délégation au formateur historique. Aucune règle métier ou condition de crédit modifiée. Rejouer tous les tests, particulièrement l'instrumentation des trois calendriers ; ne pas présumer la réussite.

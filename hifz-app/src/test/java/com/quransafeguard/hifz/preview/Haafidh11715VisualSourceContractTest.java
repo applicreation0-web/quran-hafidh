@@ -46,8 +46,8 @@ public final class Haafidh11715VisualSourceContractTest {
         assertTrue(main.contains("if (bilan.validated > 0 || bilan.dueToday > 0 || bilan.unverifiedDays > 0)"));
         assertTrue(main.contains("if (hasPostFinalRecapContent())"));
         assertTrue(main.contains("postFinalStore.hasBlockedLegacyFamily(PostFinalRecallStore.SABQI)"));
-        assertTrue(main.contains("hasUsefulSchedulePreview(morningPreview.getText().toString())"));
-        assertTrue(main.contains("hasUsefulSchedulePreview(eveningPreview.getText().toString())"));
+        assertTrue(main.contains("hasUsefulSchedulePreview(readableScheduleEssentials(chosen.morning))"));
+        assertTrue(main.contains("hasUsefulSchedulePreview(readableScheduleEssentials(chosen.evening))"));
         assertTrue(main.contains("weekDayPanel.addView(morning);"));
         assertTrue(main.contains("weekDayPanel.addView(evening);"));
         assertTrue(main.contains("showTodayWindow(unfinished);"));
