@@ -95,8 +95,8 @@ public final class BooxPortraitHomeSourceContractTest {
             && home.contains("station.setOnClickListener")
             && home.contains("selectedWeekDate = row.date")
             && home.contains("boolean done = !future && row.state == WeeklyDashboardPlanner.State.VALIDATED"));
-        assertTrue(home.contains("scheduleDetail(chosen.morning)"));
-        assertTrue(home.contains("scheduleDetail(chosen.evening)"));
+        assertTrue(home.contains("localizedScheduleDetail(chosen.morning)"));
+        assertTrue(home.contains("localizedScheduleDetail(chosen.evening)"));
         assertTrue(home.contains("showRevisionSelector()"));
     }
 
@@ -116,8 +116,8 @@ public final class BooxPortraitHomeSourceContractTest {
             home.contains("R.string.path_learn_short")
                 && home.contains("R.string.path_deepen_short"));
         assertTrue("Real verse boundaries must be shown rather than discarded into only modes",
-            home.contains("scheduleDetail(chosen.morning)")
-                && home.contains("scheduleDetail(chosen.evening)")
+            home.contains("localizedScheduleDetail(chosen.morning)")
+                && home.contains("localizedScheduleDetail(chosen.evening)")
                 && home.contains("return raw.replace(\" · \", "));
         assertFalse(home.contains("compactScheduleLine("));
     }
@@ -182,12 +182,12 @@ public final class BooxPortraitHomeSourceContractTest {
             && forecast.contains("SabqiRoute.ROUTE_END.getSurah()")
             && forecast.contains("crossings(geometry, sabqiBoundaries"));
         assertTrue("BOOX YEAR shows its value between its own two arrows",
-            panel.contains("String yearText = \"ANNÉE")
+            panel.contains("String yearText = context.getString(R.string.cap_year)")
             && panel.contains("yearBadge.setText(markedYear)")
             && panel.contains("labelNavigator(previousYear, \"‹\", \"\")")
             && panel.contains("labelNavigator(nextYear, \"›\", \"\")")
-            && panel.contains("labelNavigator(previous, \"‹\", \"JALON\")")
-            && panel.contains("labelNavigator(next, \"›\", \"JALON\")"));
+            && panel.contains("labelNavigator(previous, \"‹\", context.getString(R.string.cap_milestone))")
+            && panel.contains("labelNavigator(next, \"›\", context.getString(R.string.cap_milestone))"));
         assertFalse("Old yearly tick axis must be removed", timeline.contains("yearY"));
         assertTrue("An empty year must never fabricate a finish, a dot or a date",
             timeline.contains("annual.isEmpty()")
@@ -267,7 +267,7 @@ public final class BooxPortraitHomeSourceContractTest {
             panel.contains("new AlertDialog.Builder("));
         assertTrue("Only one fixed 90% target; no choice row and no mutable scenario",
             panel.contains("PROJECTION_ATTENDANCE_PERCENT = 90")
-            && panel.contains("Prévision · 90 % d’assiduité")
+            && panel.contains("line(context.getString(R.string.cap_forecast_attendance), 12)")
             && !panel.contains("new int[]{80, 90, 100}")
             && !panel.contains("private int scenario"));
         assertTrue("Single 90% target always passed to read-only forecast",
@@ -277,8 +277,8 @@ public final class BooxPortraitHomeSourceContractTest {
         assertTrue("Acquired lines are browsed inline using the same controls",
             panel.contains("private List<AcquiredChoice> acquiredChoices()")
             && panel.contains("historyMode = !historyMode")
-            && panel.contains("history.setText(\"Acquis · revenir à la projection")
-            && panel.contains("Ouvrir un acquis dans le Mushaf depuis Cap Hifdh"));
+            && panel.contains("history.setText(context.getString(R.string.cap_exit_history))")
+            && panel.contains("context.getString(R.string.cap_acquired_access,position(choice.verse),date)"));
         assertTrue("Reader entry point must use the actual QCF page and verse",
             panel.contains("geometry.pageForVerse(verse)")
             && panel.contains("new Intent(context, StudyReaderActivity.class)")

@@ -36,7 +36,7 @@ public final class WeeklyDashboardBooxRecoveryTest {
         String main=source("MainActivity.java");
         assertFalse("Heading must open calendar rather than programme picker",
             main.contains("dashboardTitle.setOnClickListener(v -> chooseWeeklyProgram())"));
-        assertTrue(main.contains("Voir le calendrier sur sept jours"));
+        assertTrue(main.contains("dashboardTitle.setContentDescription(getString(R.string.calendar_seven_access))"));
         assertTrue(main.contains("WeeklyDashboardPlanner.window(HifzClock.today())"));
     }
     @Test public void futureSundayCalendarExplainsPendingVersusNotRequiredFinales() {

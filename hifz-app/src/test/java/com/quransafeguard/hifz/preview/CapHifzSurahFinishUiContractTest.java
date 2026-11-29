@@ -33,16 +33,16 @@ public final class CapHifzSurahFinishUiContractTest {
 
     @Test public void selectedCheckpointSaysWhichRouteAndOpensExactLastAyah() throws Exception {
         String panel = java("CapHifzPanel");
-        assertTrue(panel.contains("choice.sabqi ? \"Acquisition\" : \"Maîtrise\""));
+        assertTrue(panel.contains("choice.sabqi ? R.string.cap_acquisition : R.string.cap_mastery"));
         assertTrue(panel.contains("QuranSurahNames.name(choice.verse.getSurah())"));
         assertTrue(panel.contains("choice.verse.getAyah()"));
         assertTrue(panel.contains("CalendarText.date(context,choice.date)"));
         assertTrue(panel.contains("openMushaf(shownCheckpoints.get(checkpointIndex).verse)"));
         assertTrue(panel.contains("labelNavigator(previousYear, \"‹\", \"\")"));
-        assertTrue(panel.contains("labelNavigator(previous, \"‹\", \"JALON\")"));
-        assertTrue(panel.contains("labelNavigator(next, \"›\", \"JALON\")"));
+        assertTrue(panel.contains("labelNavigator(previous, \"‹\", context.getString(R.string.cap_milestone))"));
+        assertTrue(panel.contains("labelNavigator(next, \"›\", context.getString(R.string.cap_milestone))"));
         assertTrue(panel.contains("labelNavigator(nextYear, \"›\", \"\")"));
-        assertTrue(panel.contains("String yearText = \"ANNÉE"));
+        assertTrue(panel.contains("String yearText = context.getString(R.string.cap_year)"));
         assertTrue(panel.contains("yearBadge.setText(markedYear)"));
         assertTrue(panel.contains("showDropdownPreview()"));
         assertTrue(panel.contains("dropdownPreview = enabled"));

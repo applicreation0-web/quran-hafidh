@@ -166,3 +166,8 @@ CI 46255333827 sur f124c7ed intégralement verte (API26 et API35). Le candidat s
 ### Retour visuel utilisateur — calendrier FR/EN/WO
 
 Les captures de la campagne 46255333827 montraient des titres, horaires et états vides français sur EN/WO. Les chaînes de l'en-tête, les horaires, les titres des séances, les prévisions compactes et les états vides sont désormais projetés dans la langue d'activité. Les méthodes historiques de formatage demeurent intactes pour les contrats ; les décisions, dates et reçus ne reçoivent jamais les valeurs localisées. Les détails complexes et anciens libellés de reçus non reconnus ne sont pas prétendus intégralement traduits. L'épreuve instrumentée existante exige désormais les trois états vides, le titre, les horaires et les commandes matin/soir effectivement rendus. Rejouer la CI et inspecter les nouvelles captures avant qualification.
+
+
+### Reprise calendrier et Cap Hifdh
+
+CI 46259785974 sur 46dc94f entièrement réussie. CI 46260312758 sur be3cd1e : API26 réussie ; JVM 936 tests, une assertion obsolète de libellé français échouée et un test ignoré. Le contrat de navigation du calendrier pointe maintenant vers son identifiant de ressource. Les contrats BOOX de détails et du Cap Hifdh vérifient les mêmes chemins, flèches, échéances et accès aux acquis via ressources localisées. Le panneau Cap Hifdh utilise les chaînes trilingues pour ses commandes, jalons, historique et messages courants, sans mutation des calculs ni des stores. Les textes du Canvas CapHifzTimelineView, certains résumés et annonces d'accessibilité restent à localiser. Rejouer la CI cumulative avant tout gel.

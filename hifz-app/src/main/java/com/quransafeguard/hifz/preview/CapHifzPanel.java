@@ -81,11 +81,11 @@ final class CapHifzPanel extends LinearLayout {
         title = Ui.notebookTitle(context, "Cap Hifdh", 19);
         heading.addView(title, new LinearLayout.LayoutParams(0, Ui.dp(context, 48), 1f));
         title.setGravity(Gravity.CENTER_VERTICAL);
-        todayShortcut = Ui.text(context, "↺ Aujourd’hui", 15, false);
+        todayShortcut = Ui.text(context, context.getString(R.string.cap_today), 15, false);
         todayShortcut.setGravity(Gravity.CENTER);
         todayShortcut.setMinHeight(Ui.dp(context, 48));
         todayShortcut.setMinWidth(Ui.dp(context, 100));
-        todayShortcut.setContentDescription("Revenir à la situation réelle d’aujourd’hui dans Cap Hifdh");
+        todayShortcut.setContentDescription(context.getString(R.string.cap_today_access));
         todayShortcut.setOnClickListener(v -> goToday());
         heading.addView(todayShortcut);
         addView(heading);
@@ -95,7 +95,7 @@ final class CapHifzPanel extends LinearLayout {
         if (context.getResources().getConfiguration().smallestScreenWidthDp >= 600)
             addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
         else addView(body);
-        line("Chargement…", 13);
+        line(context.getString(R.string.reading_loading), 13);
     }
 
     private void renderUniversalProgress(GeometryRepository geometry) {
@@ -141,7 +141,7 @@ final class CapHifzPanel extends LinearLayout {
 
     private void unavailable() {
         body.removeAllViews();
-        line("Suivi temporairement indisponible.", 16);
+        line(context.getString(R.string.cap_unavailable), 16);
     }
 
     private void loadEvidence() {
@@ -194,7 +194,7 @@ final class CapHifzPanel extends LinearLayout {
 
     private void renderTrajectory() {
         // One fixed target, never three competing simulations or a mutable UI setting.
-        line("Prévision · 90 % d’assiduité", 12);
+        line(context.getString(R.string.cap_forecast_attendance), 12);
         renderForecast();
     }
 
@@ -340,7 +340,7 @@ final class CapHifzPanel extends LinearLayout {
         labelNavigator(previousYear, "‹", "");
         previousYearNavigator = previousYear;
         TextView yearBadge = Ui.text(context, "", spaciousBoox() ? 18f : 16f, true);
-        String yearText = "ANNÉE\n" + year;
+        String yearText = context.getString(R.string.cap_year)+"\n" + year;
         android.text.SpannableString markedYear = new android.text.SpannableString(yearText);
         markedYear.setSpan(new android.text.style.RelativeSizeSpan(.63f), 0, 5,
             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -348,7 +348,7 @@ final class CapHifzPanel extends LinearLayout {
         yearBadge.setMaxLines(2);
         yearBadge.setIncludeFontPadding(false);
         yearBadge.setGravity(Gravity.CENTER);
-        yearBadge.setContentDescription("Année de prévision " + year);
+        yearBadge.setContentDescription(context.getString(R.string.cap_year_access,year));
         yearGroup.addView(yearBadge, new LinearLayout.LayoutParams(
             Ui.dp(context, spaciousBoox() ? 70 : 60), Ui.dp(context, 58)));
         TextView nextYear = button(yearGroup, "›", v -> moveForecastYear(1));
@@ -363,7 +363,7 @@ final class CapHifzPanel extends LinearLayout {
                     updateCheckpointLabel();
                 } else moveForecastStep(-1);
             });
-            labelNavigator(previous, "‹", "JALON");
+            labelNavigator(previous, "‹", context.getString(R.string.cap_milestone));
             previousNavigator = previous;
         } else previousNavigator = null;
 
@@ -392,7 +392,7 @@ final class CapHifzPanel extends LinearLayout {
                     updateCheckpointLabel();
                 } else moveForecastStep(1);
             });
-            labelNavigator(next, "›", "JALON");
+            labelNavigator(next, "›", context.getString(R.string.cap_milestone));
             nextNavigator = next;
         } else nextNavigator = null;
         body.addView(navigator);
@@ -543,12 +543,12 @@ final class CapHifzPanel extends LinearLayout {
         if (previousYearNavigator != null) {
             previousYearNavigator.setVisibility(historyMode ? View.GONE : View.VISIBLE);
             previousYearNavigator.setEnabled(!historyMode && year > today.getYear());
-            previousYearNavigator.setContentDescription("Prévision : année précédente");
+            previousYearNavigator.setContentDescription(context.getString(R.string.cap_prev_year));
         }
         if (nextYearNavigator != null) {
             nextYearNavigator.setVisibility(historyMode ? View.GONE : View.VISIBLE);
             nextYearNavigator.setEnabled(!historyMode && year < lastForecastYear);
-            nextYearNavigator.setContentDescription("Prévision : année suivante");
+            nextYearNavigator.setContentDescription(context.getString(R.string.cap_next_year));
         }
         CapHifzNavigation.Cursor position = new CapHifzNavigation.Cursor(year, checkpointIndex);
         if (previousNavigator != null) {
@@ -557,7 +557,7 @@ final class CapHifzPanel extends LinearLayout {
                 : !todayMode && CapHifzNavigation.canMove(position, -1, today.getYear(),
                     lastForecastYear, forecastCheckpointCounts()));
             previousNavigator.setContentDescription(historyMode
-                ? "Acquis plus ancien" : "Jalon prévisionnel précédent");
+                ? context.getString(R.string.cap_older_acquired) : context.getString(R.string.cap_prev_milestone));
         }
         if (nextNavigator != null) {
             nextNavigator.setEnabled(historyMode
@@ -565,26 +565,23 @@ final class CapHifzPanel extends LinearLayout {
                 : CapHifzNavigation.canMove(position, 1, today.getYear(),
                     lastForecastYear, forecastCheckpointCounts()));
             nextNavigator.setContentDescription(historyMode
-                ? "Acquis plus récent" : "Jalon prévisionnel suivant");
+                ? context.getString(R.string.cap_newer_acquired) : context.getString(R.string.cap_next_milestone));
         }
         if (historyMode) {
             if (timeline != null) timeline.setSelection(null, true);
             if (acquiredLines.isEmpty()) {
-                checkpointLabel.setText("Aucun acquis enregistré");
+                checkpointLabel.setText(context.getString(R.string.cap_empty_history));
                 checkpointLabel.setContentDescription(
-                    "Aucun acquis enregistré : toucher l'historique pour revenir à la projection");
+                    context.getString(R.string.cap_empty_history_access));
                 return;
             }
             AcquiredChoice choice = acquiredLines.get(acquiredIndex);
             String date = choice.date == null ? context.getString(R.string.calendar_no_date) : CalendarText.dayMonth(context,choice.date);
-            checkpointLabel.setText("Acquis " + (acquiredIndex + 1) + "/"
-                + acquiredLines.size() + " · "
+            checkpointLabel.setText(context.getString(R.string.cap_acquired_label,acquiredIndex+1,acquiredLines.size()) + " · "
                 + QuranSurahNames.name(choice.verse.getSurah()) + " "
                 + choice.verse.getAyah() + " · " + date + "  ›");
             checkpointLabel.setContentDescription(
-                "Ouvrir un acquis dans le Mushaf depuis Cap Hifdh : "
-                + position(choice.verse)
-                + ", " + date + ". Attesté dans la progression V6.");
+                context.getString(R.string.cap_acquired_access,position(choice.verse),date));
             return;
         }
         if (todayMode) {
@@ -597,8 +594,8 @@ final class CapHifzPanel extends LinearLayout {
                     + " v." + currentTailVerse.getAyah();
             boolean nasActuallyFinished = prefs != null && prefs.itqanPostNasMaintenance();
             checkpointLabel.setText(context.getString(R.string.calendar_today)+" · " + CalendarText.date(context,today)
-                + "\nAcq. " + sabqi
-                + (nasActuallyFinished ? "" : " · Maîtr. " + itqan));
+                + "\n"+context.getString(R.string.cap_acquisition_short)+" " + sabqi
+                + (nasActuallyFinished ? "" : " · "+context.getString(R.string.cap_mastery_short)+" " + itqan));
             checkpointLabel.setContentDescription(
                 "Situation réelle au " + CalendarText.date(context,today)
                 + ". Position de travail Acquisition : " + sabqi
@@ -608,16 +605,16 @@ final class CapHifzPanel extends LinearLayout {
             return;
         }
         if (shownCheckpoints.isEmpty()) {
-            checkpointLabel.setText(year + " · Aucun jalon · « » années");
+            checkpointLabel.setText(context.getString(R.string.cap_no_milestone,year));
             checkpointLabel.setContentDescription(
-                "Cap Hifdh " + year + " : aucun jalon prévisionnel, changer d'année");
+                context.getString(R.string.cap_no_milestone_access,year));
             if (timeline != null) timeline.setSelection(null, true);
             return;
         }
         MilestoneChoice choice = shownCheckpoints.get(checkpointIndex);
-        String track = choice.sabqi ? "Acquisition" : "Maîtrise";
+        String track = context.getString(choice.sabqi ? R.string.cap_acquisition : R.string.cap_mastery);
         checkpointLabel.setText(dropdownPreview
-            ? "JALONS ▾  " + track + " · " + (checkpointIndex + 1)
+            ? context.getString(R.string.cap_checkpoints)+"  " + track + " · " + (checkpointIndex + 1)
                 + "/" + shownCheckpoints.size() + "\n"
                 + QuranSurahNames.name(choice.verse.getSurah()) + " · v."
                 + choice.verse.getAyah() + " · " + CalendarText.date(context,choice.date)
@@ -634,11 +631,10 @@ final class CapHifzPanel extends LinearLayout {
 
     /** Compact Quranic landmark: one true sourate and ayah, with forecast date. */
     private CharSequence checkpointDisplay(MilestoneChoice choice) {
-        String lane = choice.sabqi ? "Acquisition" : "Maîtrise";
+        String lane = context.getString(choice.sabqi ? R.string.cap_acquisition : R.string.cap_mastery);
         // Line 1 identifies which frise owns the selected surah finish;
         // line 2 is its actual canonical final ayah and projected date.
-        return lane + " · jalon " + (checkpointIndex + 1) + "/"
-            + shownCheckpoints.size() + " · fin prévue\n"
+        return context.getString(R.string.cap_checkpoint_label,lane,checkpointIndex+1,shownCheckpoints.size())+"\n"
             + QuranSurahNames.name(choice.verse.getSurah()) + " · v."
             + choice.verse.getAyah() + " · " + CalendarText.date(context,choice.date);
     }
@@ -650,7 +646,7 @@ final class CapHifzPanel extends LinearLayout {
                 || checkpointLabel == null) return;
         List<String> titles = new ArrayList<>();
         for (MilestoneChoice choice : shownCheckpoints)
-            titles.add((choice.sabqi ? "Acquisition" : "Maîtrise") + "  ·  "
+            titles.add((context.getString(choice.sabqi ? R.string.cap_acquisition : R.string.cap_mastery)) + "  ·  "
                 + QuranSurahNames.name(choice.verse.getSurah()) + " · v."
                 + choice.verse.getAyah() + "  ·  " + CalendarText.date(context,choice.date));
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(
@@ -735,8 +731,8 @@ final class CapHifzPanel extends LinearLayout {
     private void showHistorySummary() {
         long dated = acquired.stream().filter(id -> finalDates.containsKey(id)
             && finalDates.get(id).acquired != null).count();
-        String summary = "Acquis ›";
-        String spokenSummary = acquired.size() + " lignes acquises, " + dated + " datées";
+        String summary = context.getString(R.string.cap_history);
+        String spokenSummary = context.getString(R.string.cap_history_access,acquired.size(),dated);
         TextView history = line(summary, spaciousBoox() ? 16 : 12);
         // 48dp is the accessible minimum. The weighted BOOX graph needs the
         // freed height to render both full sourah/date rows at font 150%.
@@ -747,18 +743,18 @@ final class CapHifzPanel extends LinearLayout {
         history.setLayoutParams(new LinearLayout.LayoutParams(-1, Ui.dp(context, historyDp)));
         history.setGravity(Gravity.CENTER_VERTICAL);
         history.setPadding(Ui.dp(context, 8), 0, Ui.dp(context, 8), 0);
-        history.setContentDescription("Parcourir les acquis. " + spokenSummary + ". Sans fenêtre");
+        history.setContentDescription(spokenSummary);
         history.setFocusable(true);
         history.setOnClickListener(v -> {
             historyMode = !historyMode;
             if (historyMode) {
                 acquiredLines = acquiredChoices();
                 acquiredIndex = 0;
-                history.setText("Acquis · revenir à la projection  ›");
-                history.setContentDescription("Quitter la consultation des acquis");
+                history.setText(context.getString(R.string.cap_exit_history));
+                history.setContentDescription(context.getString(R.string.cap_exit_history_access));
             } else {
                 history.setText(summary);
-                history.setContentDescription("Parcourir les acquis. " + spokenSummary + ". Sans fenêtre");
+                history.setContentDescription(spokenSummary);
             }
             updateCheckpointLabel();
         });
@@ -769,8 +765,8 @@ final class CapHifzPanel extends LinearLayout {
         return b == null || a.isBefore(b) ? a : b;
     }
 
-    private static String position(VerseRef ref) {
-        return ref == null ? "Position non déterminée" : QuranSurahNames.name(ref.getSurah()) + " " + ref.getAyah()
+    private String position(VerseRef ref) {
+        return ref == null ? context.getString(R.string.cap_position_unknown) : QuranSurahNames.name(ref.getSurah()) + " " + ref.getAyah()
             + " · Juz " + CapHifzForecast.juz(ref) + " · Hizb " + CapHifzForecast.hizb(ref);
     }
 
