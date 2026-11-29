@@ -287,7 +287,16 @@ val verifyHifzConvergenceRules by tasks.registering {
             "Audio control must stay visible and route to Settings until the local pack is installed."
         }
 
-        check(settings.contains("Ajouter") && settings.contains("Début de rotation de stabilisation"))
+        check(settings.contains("getString(R.string.settings_add_range),getString(R.string.settings_new_range),v->chooseStabilizationRange(null,-1)")
+                && settings.contains("chooseVerse(getString(R.string.settings_rotation_picker),prefs.itqanRotationStart(),this::setRotationStart)")
+                && readerLocales.all { locale ->
+                    val labels = file("src/main/res/$locale/settings_strings.xml").readText()
+                    listOf("settings_add_range", "settings_new_range", "settings_rotation_picker").all { key ->
+                        labels.contains("name=\"$key\"")
+                    }
+                }) {
+            "The localized corpus add and rotation controls must retain their original callbacks in all three languages."
+        }
         check(settings.contains("FLAG_GRANT_PERSISTABLE_URI_PERMISSION")) { "Audio picker should retain read permission for a long import." }
         check(prefs.contains("itqanRanges") && prefs.contains("promotedRanges"))
         check(main.contains("todayAction = todayLine()")
@@ -336,7 +345,11 @@ val verifyHifzConvergenceRules by tasks.registering {
         check(mushaf.contains("eink.audio(this, prefs)")) { "Audio highlight must use the dedicated BOOX refresh path." }
         check(eink.contains("REGAL") && eink.contains("GU") && eink.contains("GC")) { "BOOX partial/full refresh preference missing." }
 
-        check(settings.contains("HifzAudioPack.PACK_FILE_NAME") && settings.contains("Choisir le pack")
+        check(settings.contains("HifzAudioPack.PACK_FILE_NAME")
+                && settings.contains("getString(R.string.settings_choose_audio),v->selectAudioZip()")
+                && readerLocales.all { locale ->
+                    file("src/main/res/$locale/settings_strings.xml").readText().contains("name=\"settings_choose_audio\"")
+                }
                 && audioPack.contains("Quran-Hifz-Husary-Muallim.zip") && audioPack.contains("Téléchargements/QuranHifz/")) {
             "The durable local audio import path must remain explicit."
         }
