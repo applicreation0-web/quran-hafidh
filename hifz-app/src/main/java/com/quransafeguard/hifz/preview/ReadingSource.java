@@ -29,6 +29,19 @@ enum ReadingSource {
         return CLEARY;
     }
 
+    /** User-approved 2.0.0 scope. Keep the registry and persisted import IDs
+     * stable for future releases; do not offer a missing English translation. */
+    static ReadingSource[] releaseTranslations() {
+        return new ReadingSource[]{CHIADMI, LOO_NGAABU};
+    }
+
+    static ReadingSource releaseTranslation(String id) {
+        for (ReadingSource source : releaseTranslations()) {
+            if (source.id.equals(id)) return source;
+        }
+        return CHIADMI;
+    }
+
     String languageName() {
         switch (this) {
             case CHIADMI: return "Français";

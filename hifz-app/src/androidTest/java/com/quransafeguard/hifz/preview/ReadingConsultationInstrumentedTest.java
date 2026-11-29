@@ -38,6 +38,17 @@ public final class ReadingConsultationInstrumentedTest {
     private static final String BODY = "SYNTHETIC ë ñ ŋ à — DO NOT READ AS QURAN";
     private static final String ZERO_HASH = String.format(Locale.ROOT, "%064d", 0);
 
+    @Test public void releaseTranslationScopeKeepsDeferredSourceIdentity() {
+        assertArrayEquals(new ReadingSource[]{ReadingSource.CHIADMI, ReadingSource.LOO_NGAABU},
+            ReadingSource.releaseTranslations());
+        assertEquals(ReadingSource.CHIADMI, ReadingSource.releaseTranslation(""));
+        assertEquals(ReadingSource.CHIADMI, ReadingSource.releaseTranslation(ReadingSource.CLEARY.id));
+        assertEquals(ReadingSource.CHIADMI, ReadingSource.releaseTranslation(ReadingSource.CHIADMI.id));
+        assertEquals(ReadingSource.LOO_NGAABU, ReadingSource.releaseTranslation(ReadingSource.LOO_NGAABU.id));
+        assertEquals(ReadingSource.CLEARY, ReadingSource.translation(ReadingSource.CLEARY.id));
+        assertEquals(ReadingSource.Kind.TAFSIR, ReadingSource.JALALAYN.kind);
+    }
+
     @Test public void validatesCanonicalCoverageAndRetainsPreviousPackAfterRejectedImport() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         ReadingSource source = ReadingSource.CLEARY;

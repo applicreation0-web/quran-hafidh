@@ -1133,7 +1133,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     private LinearLayout buildTranslationPanel(VerseRef verse, int first, int last, int request, Runnable closeAction) {
         SharedPreferences prefs = getSharedPreferences(TAFSIR_PREFS, MODE_PRIVATE);
-        ReadingSource chosen = ReadingSource.translation(prefs.getString(TRANSLATION_KEY, ""));
+        ReadingSource chosen = ReadingSource.releaseTranslation(prefs.getString(TRANSLATION_KEY, ""));
         LinearLayout panel = Ui.column(this);
         String selection = getResources().getConfiguration().fontScale >= 1.3f
             ? chosen.languageName() : chosen.menuLabel();
@@ -1141,8 +1141,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         selector.setContentDescription(chosen.menuLabel());
         selector.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, selector);
-            for (ReadingSource source : ReadingSource.values()) {
-                if (source.kind != ReadingSource.Kind.TRANSLATION) continue;
+            for (ReadingSource source : ReadingSource.releaseTranslations()) {
                 menu.getMenu().add(source.menuLabel()).setOnMenuItemClickListener(item -> {
                     if (!canRenderConsultation(request)) return false;
                     prefs.edit().putString(TRANSLATION_KEY, source.id).apply();
