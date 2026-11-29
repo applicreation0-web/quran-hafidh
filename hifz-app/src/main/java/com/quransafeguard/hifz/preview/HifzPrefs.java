@@ -751,8 +751,8 @@ public final class HifzPrefs {
     }
 
     boolean hasUniversalReviewMaterial() {
-        return !itqanRanges().isEmpty() || !consolidatedPromotedRanges().isEmpty()
-            || !v6LineIdSet("v6AcquiredCreditLineIds").isEmpty();
+        List<VerseRange> ranges = baseActiveReviewRanges();
+        return !ranges.isEmpty() || !withAcquiredReviewRanges(ranges, null).isEmpty();
     }
 
     boolean configureNewProfile(List<VerseRange> learning, List<VerseRange> declared,
@@ -1568,9 +1568,7 @@ public final class HifzPrefs {
         int explicit = universalActiveReviewMinutes();
         if (explicit != 0) return explicit;
         java.util.BitSet lines = new java.util.BitSet(geometry.lineCount());
-        if (universalProfile() && !hasUniversalReviewMaterial())
-            return ActiveReviewDurationPolicy.activeMinutes(0, geometry.lineCount());
-        for (VerseRange range : activeMurajaahCorpus().getRanges()) {
+        for (VerseRange range : activeReviewRanges()) {
             int first = geometry.firstLineIndex(range.getStart());
             int last = geometry.lastLineIndex(range.getEndInclusive());
             if (first < 0 || last < first || last >= geometry.lineCount())
@@ -1590,10 +1588,18 @@ public final class HifzPrefs {
     }
 
     public EligibleCorpus activeMurajaahCorpus() {
-        ArrayList<VerseRange> all = new ArrayList<>(itqanRanges());
-        all.addAll(legacyMurajaahPromotedRanges());
-        all.addAll(consolidatedPromotedRanges());
-        return EligibleCorpus.Companion.of(withAcquiredReviewRanges(all, null));
+        return EligibleCorpus.Companion.of(activeReviewRanges());
+    }
+
+    private List<VerseRange> activeReviewRanges() {
+        return withAcquiredReviewRanges(baseActiveReviewRanges(), null);
+    }
+
+    private List<VerseRange> baseActiveReviewRanges() {
+        ArrayList<VerseRange> ranges = new ArrayList<>(itqanRanges());
+        ranges.addAll(legacyMurajaahPromotedRanges());
+        ranges.addAll(consolidatedPromotedRanges());
+        return ranges;
     }
 
     /** Add persisted credit to the review pool without modifying declared ranges or history. */
@@ -4881,7 +4887,9 @@ public final class HifzPrefs {
     }
 
     String activeCoverageSummary(){
-        return ActiveReviewCoverage.summary(p,activeReviewSlots(),activeMurajaahCorpus(),HifzClock.today());
+        List<VerseRange> ranges = activeReviewRanges();
+        if (ranges.isEmpty()) return null;
+        return ActiveReviewCoverage.summary(p,activeReviewSlots(),EligibleCorpus.Companion.of(ranges),HifzClock.today());
     }
 
     ActiveReviewSlots activeReviewSlots() { return new ActiveReviewSlots(p); }

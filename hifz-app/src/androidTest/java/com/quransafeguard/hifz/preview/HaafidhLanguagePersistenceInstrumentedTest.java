@@ -127,9 +127,13 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
     @Test public void settingsDiagnosticShowsInstalledVersionInEachLanguage() throws Exception {
         var instrumentation=InstrumentationRegistry.getInstrumentation();
         Context context=instrumentation.getTargetContext();
+        new HifzPrefs(context);
+        JSONObject original=HifzBackup.export(context);
         int originalLanguage=HaafidhActivity.languageIndex(context);
         String[] tags={"fr","en","wo"};
         try {
+            assertTrue(context.getSharedPreferences("quran_hifz_preview_v1",Context.MODE_PRIVATE)
+                .edit().clear().commit());
             for (int language=0;language<tags.length;language++){
                 assertTrue(HaafidhActivity.setLanguage(context,language));
                 try (ActivityScenario<SettingsActivity> settings=ActivityScenario.launch(SettingsActivity.class)){
@@ -147,6 +151,7 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
                 }
             }
         } finally {
+            HifzBackup.restore(context,original);
             assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
         }
     }

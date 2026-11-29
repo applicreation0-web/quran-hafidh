@@ -54,4 +54,5 @@
     <string name="settings_audio_file">"Tànnal %1$s"</string>
     <string name="settings_audio_importing">"Duggal ak saytu…"</string>
     <string name="settings_audio_installed">"Duggal nañu audio bi."</string>
+    <string name="settings_review_no_passages">"Amul pàcc bu pare ngir nafar gumba."</string>
 </resources>

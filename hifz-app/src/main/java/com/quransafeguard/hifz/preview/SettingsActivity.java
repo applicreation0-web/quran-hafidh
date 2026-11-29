@@ -917,9 +917,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             murajaahStatus.setTextColor(Ui.MUTED);
             return;
         }
-        murajaahStatus.setText("Palier actuel · "+minutes+" min actives + "
-            +ActiveReviewDurationPolicy.fragilityMinutes(minutes)+" min fragilités\n"
-            +"0–15 juz · 40 + 5 min\n>15–25 juz · 60 + 10 min\n>25–30 juz · 70 + 15 min\n"+prefs.activeCoverageSummary());
+        String coverage=prefs.activeCoverageSummary();
+        if(coverage==null){
+            murajaahStatus.setText(R.string.settings_review_no_passages);
+        }else{
+            murajaahStatus.setText("Palier actuel · "+minutes+" min actives + "
+                +ActiveReviewDurationPolicy.fragilityMinutes(minutes)+" min fragilités\n"
+                +"0–15 juz · 40 + 5 min\n>15–25 juz · 60 + 10 min\n>25–30 juz · 70 + 15 min\n"+coverage);
+        }
         murajaahStatus.setTextColor(Ui.MUTED);
     }
 

@@ -630,6 +630,36 @@ public final class UniversalLearningRouteTest {
         assertThrows(org.json.JSONException.class, () -> HifzBackup.validateUniversalProfile(values, geometry));
     }
 
+    @Test public void reviewSettingsHandleAnEmptyOrPartiallyCreditedCorpus() {
+        InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
+        raw.edit().putString("itqanRanges", "[]").putString("legacyMurajaahPromotedRanges", "[]")
+            .putString("promotedRanges", "[]").putString("unconsolidatedPromotedRanges", "[]").commit();
+        HifzPrefs prefs = new HifzPrefs(raw, geometry);
+        assertEquals(40, prefs.activeReviewMinutes(geometry));
+        assertNull(prefs.activeCoverageSummary());
+        assertFalse(prefs.hasUniversalReviewMaterial());
+
+        GeometryRepository.LineMeta partialLine = null;
+        for (int i = 0; i < geometry.lineCount(); i++) {
+            var candidate = geometry.line(i);
+            if (!candidate.verses.isEmpty() && candidate.verses.stream().allMatch(verse ->
+                    geometry.firstLineIndex(verse) != geometry.lastLineIndex(verse))) {
+                partialLine = candidate;
+                break;
+            }
+        }
+        assertNotNull("Fixture needs a physical line with no complete verse", partialLine);
+        raw.edit().putString(HifzPrefs.UNIVERSAL_LEARNING, "[]")
+            .putString("v6AcquiredCreditLineIds", new org.json.JSONArray().put(partialLine.id).toString())
+            .commit();
+        var before = raw.getAll();
+        assertFalse(prefs.hasUniversalReviewMaterial());
+        assertEquals(40, prefs.activeReviewMinutes(geometry));
+        assertNull(prefs.activeCoverageSummary());
+        assertThrows(IllegalArgumentException.class, prefs::activeMurajaahCorpus);
+        assertEquals(before,raw.getAll());
+    }
+
     @Test public void reviewBudgetChangesOnlyFutureSessionsAndKeepsHistoricDefaults() {
         InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
         raw.edit().putString("itqanRanges", "[{\"start\":\"1:1\",\"end\":\"1:7\"}]")
