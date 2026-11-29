@@ -119,8 +119,11 @@ public final class ReadingConsultationInstrumentedTest {
                 assertNotNull(tabs.getLayout());
                 assertEquals("Translations tab must fit without ellipsis", 0, tabs.getLayout().getEllipsisCount(0));
             });
-            if (android.os.Build.VERSION.SDK_INT >= 35)
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(
+                    scenario, "mushaf", "Mushaf alongside the translation panel");
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("consultation-synthetic.png");
+            }
             scenario.onActivity(activity -> {
                 assertEquals(FIRST, field(activity, "consultationVerse"));
                 assertEquals(1, field(activity, "page"));
