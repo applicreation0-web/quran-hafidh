@@ -71,6 +71,17 @@ public final class ReadingConsultationInstrumentedTest {
                 "UPDATE manifest SET value='unnamed author' WHERE key='author'")));
             assertThrows(IOException.class, () -> install(store, source, mutate(context, verified,
                 "UPDATE manifest SET value='other edition' WHERE key='edition_id'")));
+            for (String statement : new String[]{
+                    "CREATE VIEW unexpected AS SELECT body FROM segments",
+                    "CREATE TRIGGER unexpected AFTER INSERT ON notes BEGIN SELECT 1; END",
+                    "CREATE TABLE unexpected (body TEXT)",
+                    "CREATE INDEX unexpected ON segments(body)",
+                    "ALTER TABLE segments ADD COLUMN unexpected TEXT",
+                    "DELETE FROM manifest WHERE key='rights_evidence'"}) {
+                assertThrows(IOException.class, () -> install(store, source, mutate(context, verified, statement)));
+                assertEquals("Each rejected schema preserves the previous active pack", BODY,
+                    store.load(source, SECOND).text);
+            }
             assertEquals(BODY, store.load(source, SECOND).text);
             File dir = new File(context.getNoBackupFilesDir(), "reading_packs");
             File[] installed = dir.listFiles((parent, name) -> name.startsWith(source.id + "-") && name.endsWith(".sqlite"));

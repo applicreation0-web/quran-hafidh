@@ -183,26 +183,90 @@ final class PrivateTranslationStore {
 
     private static void validate(File path, ReadingSource source) throws IOException {
         try (RandomAccessFile header = new RandomAccessFile(path, "r")) {
+            byte[] magic = new byte[16];
+            header.readFully(magic);
+            if (!java.util.Arrays.equals(magic, "SQLite format 3\0".getBytes(StandardCharsets.US_ASCII)))
+                throw new IOException("Invalid SQLite header");
             header.seek(18);
             if (header.read() != 1 || header.read() != 1)
                 throw new IOException("Pack must be a standalone SQLite file without a WAL");
         }
         try (SQLiteDatabase db = open(path)) {
+            validateSchema(db);
             try (Cursor integrity = db.rawQuery("PRAGMA integrity_check(1)", null)) {
                 if (!integrity.moveToFirst() || !"ok".equals(integrity.getString(0)))
                     throw new IOException("SQLite integrity failure");
             }
-            for (String table : new String[]{"manifest", "segments", "notes"}) {
-                try (Cursor schema = db.rawQuery("SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
-                        new String[]{table})) {
-                    if (!schema.moveToFirst() || !schema.getString(0).startsWith("CREATE TABLE"))
-                        throw new IOException("Invalid table");
-                }
-            }
             requireMetadata(db, source);
             validateSegments(db);
             validateNotes(db);
+        } catch (android.database.sqlite.SQLiteException | IllegalStateException malformed) {
+            throw new IOException("Invalid translation database", malformed);
         }
+    }
+
+    /** Only the v1 data tables, their implicit constraint indexes and Android's
+     * optional locale metadata may be present. Never accept views, triggers,
+     * virtual tables or additional user-defined schema objects. */
+    private static void validateSchema(SQLiteDatabase db) throws IOException {
+        java.util.Set<String> tables = new java.util.HashSet<>();
+        try (Cursor row = db.rawQuery("SELECT type,name,tbl_name,sql FROM sqlite_master", null)) {
+            while (row.moveToNext()) {
+                String type = row.getString(0), name = row.getString(1), table = row.getString(2);
+                boolean dataTable = "manifest".equals(table) || "segments".equals(table) || "notes".equals(table);
+                if ("table".equals(type) && name.equals(table)
+                        && (dataTable || "android_metadata".equals(table))
+                        && !row.isNull(3) && row.getString(3).startsWith("CREATE TABLE")) {
+                    if (!tables.add(table)) throw new IOException("Repeated table");
+                } else if ("index".equals(type) && dataTable && row.isNull(3)
+                        && name.startsWith("sqlite_autoindex_" + table + "_")) {
+                    // SQLite-created PRIMARY KEY/UNIQUE indexes are data-only.
+                } else {
+                    throw new IOException("Unexpected SQLite schema object");
+                }
+            }
+        }
+        if (!tables.contains("manifest") || !tables.contains("segments") || !tables.contains("notes"))
+            throw new IOException("Missing translation table");
+        validateColumns(db, "manifest", new String[]{"key", "value"}, new String[]{"TEXT", "TEXT"});
+        validateColumns(db, "segments", new String[]{"surah", "first_ayah", "last_ayah", "body"},
+            new String[]{"INTEGER", "INTEGER", "INTEGER", "TEXT"});
+        validateColumns(db, "notes", new String[]{"surah", "first_ayah", "position", "body"},
+            new String[]{"INTEGER", "INTEGER", "INTEGER", "TEXT"});
+        if (tables.contains("android_metadata"))
+            validateColumns(db, "android_metadata", new String[]{"locale"}, new String[]{"TEXT"});
+    }
+
+    private static void validateColumns(SQLiteDatabase db, String table, String[] names, String[] types)
+            throws IOException {
+        // Names are hard-coded above, never derived from imported SQL.
+        // table_xinfo sees generated/hidden columns. Older SQLite versions
+        // (including API 26) ignore unknown PRAGMAs; use table_info there.
+        try (Cursor columns = db.rawQuery("PRAGMA table_xinfo(" + table + ")", null)) {
+            if (columns.getCount() > 0) {
+                validateColumnRows(columns, table, names, types, true);
+                return;
+            }
+        }
+        try (Cursor columns = db.rawQuery("PRAGMA table_info(" + table + ")", null)) {
+            validateColumnRows(columns, table, names, types, false);
+        }
+    }
+
+    private static void validateColumnRows(Cursor columns, String table, String[] names, String[] types,
+            boolean extended) throws IOException {
+        int index = 0;
+        while (columns.moveToNext()) {
+            if (index >= names.length || !names[index].equals(columns.getString(1))
+                    || !types[index].equalsIgnoreCase(columns.getString(2))
+                    || extended && columns.getInt(6) != 0)
+                throw new IOException("Unexpected translation column");
+            if ("manifest".equals(table) && (index == 0 && columns.getInt(5) != 1
+                    || index == 1 && (columns.getInt(3) != 1 || columns.getInt(5) != 0)))
+                throw new IOException("Invalid manifest constraints");
+            index++;
+        }
+        if (index != names.length) throw new IOException("Missing translation column");
     }
 
     private static String metadata(SQLiteDatabase db, String key) {
