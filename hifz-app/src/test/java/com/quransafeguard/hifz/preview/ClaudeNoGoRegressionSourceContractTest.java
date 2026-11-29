@@ -532,7 +532,7 @@ public final class ClaudeNoGoRegressionSourceContractTest {
     @Test public void freeMemActivityAlsoOffersTheDirectSurahPicker() throws Exception {
         String free = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/FreeMemActivity.java");
         assertTrue("Mémorisation libre must expose a Sourate nav button",
-            free.contains("Ui.iconButton(this,R.drawable.ic_ui_surah_list,\"Sourate\",v->showSurahPicker())"));
+            free.contains("Ui.iconButton(this,R.drawable.ic_ui_surah_list,getString(R.string.reading_go_surah),v->showSurahPicker())"));
         assertTrue("selecting a surah must jump the free-memorization page too",
             free.contains("QuranSurahNames.showPicker(this,geometry,this::setPage)"));
     }

@@ -24,7 +24,7 @@ import com.quransafeguard.hifz.core.VerseRef;
  *
  * Deliberately separate from Révision active (no HifzPrefs or mutable session state).
  */
-public final class AtlasDiscriminantActivity extends Activity {
+public final class AtlasDiscriminantActivity extends HaafidhActivity {
     static final String EXTRA_SURAH="discriminantSurah";
     static final String EXTRA_AYAH="discriminantAyah";
     static final String EXTRA_ORIGIN="discriminantOrigin";
@@ -69,7 +69,7 @@ public final class AtlasDiscriminantActivity extends Activity {
                 AtlasDiscriminantCases.indicesForVerse(getIntent().getIntExtra(EXTRA_SURAH,0),
                     getIntent().getIntExtra(EXTRA_AYAH,0));
             if(caseIndices.isEmpty()){
-                android.widget.Toast.makeText(this,"Aucune comparaison pour ce passage.",
+                android.widget.Toast.makeText(this,getString(R.string.comparison_none),
                     android.widget.Toast.LENGTH_SHORT).show();
                 finish();return;
             }
@@ -90,7 +90,7 @@ public final class AtlasDiscriminantActivity extends Activity {
             build();
             render();
         } catch (Exception unavailable) {
-            Ui.showFatal(this,"Comparaison Atlas indisponible : coordonnées QCF à vérifier.");
+            Ui.showFatal(this,getString(R.string.comparison_geometry_error));
         }
     }
 
@@ -129,17 +129,17 @@ public final class AtlasDiscriminantActivity extends Activity {
         root.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,3));
         root.setBackgroundColor(Ui.PAPER);
         LinearLayout top=Ui.row(this);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(Ui.iconButton(this,R.drawable.ic_ui_back,"Retour",v->finish()));
+        top.addView(Ui.iconButton(this,R.drawable.ic_ui_back,getString(R.string.reading_back),v->finish()));
         title=text("",compact?15:17,true);
         title.setGravity(Gravity.CENTER);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(title,new LinearLayout.LayoutParams(0,Ui.dp(this,48),1f));
         previousCase=new Button(this);previousCase.setText("‹");
-        previousCase.setContentDescription("Comparaison précédente de cette page");
+        previousCase.setContentDescription(getString(R.string.comparison_previous));
         previousCase.setOnClickListener(v->moveCase(-1));
         nextCase=new Button(this);nextCase.setText("›");
-        nextCase.setContentDescription("Comparaison suivante de cette page");
+        nextCase.setContentDescription(getString(R.string.comparison_next));
         nextCase.setOnClickListener(v->moveCase(1));
         top.addView(previousCase,new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48)));
         top.addView(nextCase,new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48)));
@@ -247,7 +247,7 @@ public final class AtlasDiscriminantActivity extends Activity {
         firstTafsirTab=tafsirTab(0);secondTafsirTab=tafsirTab(1);
         tabs.addView(firstTafsirTab,new LinearLayout.LayoutParams(0,Ui.dp(this,48),1));
         tabs.addView(secondTafsirTab,new LinearLayout.LayoutParams(0,Ui.dp(this,48),1));
-        tabs.addView(Ui.iconButton(this,R.drawable.ic_ui_close,"Fermer le Tafsir",v->closeTafsir()),
+        tabs.addView(Ui.iconButton(this,R.drawable.ic_ui_close,getString(R.string.comparison_close_tafsir),v->closeTafsir()),
             new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48)));
         tafsirPanel.addView(tabs);
         tafsirHeading=text("",14,true);
@@ -285,10 +285,10 @@ public final class AtlasDiscriminantActivity extends Activity {
         returnToSource=text("",compact?13:14,false);
         returnToSource.setGravity(Gravity.CENTER_VERTICAL);
         returnToSource.setPadding(Ui.dp(this,13),0,0,0);
-        returnToSource.setContentDescription("Retour à la séance d’origine");
+        returnToSource.setContentDescription(getString(R.string.comparison_return_origin));
         returnToSource.setOnClickListener(v->finish());
         bottom.addView(returnToSource,new LinearLayout.LayoutParams(0,Ui.dp(this,48),1f));
-        Button explanation=Ui.iconButton(this,R.drawable.ic_ui_info,"Indice et référence",v->showExplanation());
+        Button explanation=Ui.iconButton(this,R.drawable.ic_ui_info,getString(R.string.comparison_cue_source),v->showExplanation());
         bottom.addView(explanation,new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48)));
         root.addView(bottom,new LinearLayout.LayoutParams(-1,Ui.dp(this,48)));
 
@@ -308,7 +308,7 @@ public final class AtlasDiscriminantActivity extends Activity {
     private TextView tafsirTab(int side){
         TextView tab=text("",14,true);
         tab.setGravity(Gravity.CENTER);
-        tab.setContentDescription(side==0?"Tafsīr du premier verset":"Tafsīr du second verset");
+        tab.setContentDescription(side==0?getString(R.string.comparison_tafsir_first):getString(R.string.comparison_tafsir_second));
         tab.setOnClickListener(v->selectTafsir(side));
         return tab;
     }
@@ -484,8 +484,8 @@ public final class AtlasDiscriminantActivity extends Activity {
 
     private void loadBothTafsirs(VerseRef first,VerseRef second){
         final int leftToken=++leftTafsirRequest,rightToken=++rightTafsirRequest;
-        leftTafsir.setText("Chargement du Tafsīr al-Jalālayn…");
-        rightTafsir.setText("Chargement du Tafsīr al-Jalālayn…");
+        leftTafsir.setText(getString(R.string.comparison_tafsir_loading));
+        rightTafsir.setText(getString(R.string.comparison_tafsir_loading));
         tafsirIo.execute(()->{
             loadOneTafsir(first,leftTafsir,0,leftToken);
             loadOneTafsir(second,rightTafsir,1,rightToken);
@@ -498,7 +498,7 @@ public final class AtlasDiscriminantActivity extends Activity {
         catch(Exception unavailable){android.util.Log.w("HaafidhAtlasTafsir",
             "Jalalayn unavailable for "+verse,unavailable);}
         final CharSequence result=entry==null
-            ?"Tafsīr al-Jalālayn indisponible pour ce verset."
+            ?getString(R.string.comparison_tafsir_missing)
             :renderPairOnlyJalalayn(entry);
         runOnUiThread(()->{
             if(disposed||isFinishing()
@@ -591,8 +591,8 @@ public final class AtlasDiscriminantActivity extends Activity {
             // The second genuine QCF pivot may sit below the initial BOOX
             // viewport. A single discoverable action jumps to it; the original
             // full QCF pages are never resized, deformed or rewritten.
-            relationLine.append(" · Voir la 2e différence ↓");
-            relationLine.setContentDescription("Voir la deuxième différence de ce couple");
+            relationLine.append(getString(R.string.comparison_second_hint));
+            relationLine.setContentDescription(getString(R.string.comparison_second_description));
             relationLine.setOnClickListener(v->jumpToSecondaryDifference());
         }else{
             relationLine.setOnClickListener(null);
@@ -609,9 +609,10 @@ public final class AtlasDiscriminantActivity extends Activity {
         if(selectedTafsir>=0)showSelectedTafsir(selectedTafsir);
         updateContextualHeaders();
         String origin=getIntent().getStringExtra(EXTRA_ORIGIN);
-        String label="Révision active".equals(origin)?"Révision active":
-            "Révision passive".equals(origin)?"Révision passive":"Lecture";
-        returnToSource.setText("← Retour à "+label);
+        // Legacy intent values are stable routing data, never translated.
+        int returnLabel="Révision active".equals(origin)?R.string.comparison_return_active:
+            "Révision passive".equals(origin)?R.string.comparison_return_passive:R.string.comparison_return_reading;
+        returnToSource.setText(returnLabel);
 
     }
 
@@ -779,9 +780,9 @@ public final class AtlasDiscriminantActivity extends Activity {
             .append("\nSource : ").append(c.source);
         if(!TextUtils.isEmpty(c.sourceUrl))description.append("\n").append(c.sourceUrl);
         new AlertDialog.Builder(this)
-            .setTitle("Similitudes · "+c.first+" / "+c.second)
+            .setTitle(getString(R.string.comparison_similarities,c.first,c.second))
             .setMessage(description.toString())
-            .setPositiveButton("Fermer",null)
+            .setPositiveButton(getString(R.string.ui_close),null)
             .show();
     }
 
@@ -804,8 +805,8 @@ public final class AtlasDiscriminantActivity extends Activity {
             +(first.equals(c.first)&&AtlasDiscriminantOmissions.explicitlyAbsent(c,true)?" · absent":""));
         rightHeader.setText(QuranSurahNames.name(second.getSurah())+" · "+second+" · p."+currentRightPage+" ↗"
             +(second.equals(c.second)&&AtlasDiscriminantOmissions.explicitlyAbsent(c,false)?" · absent":""));
-        leftHeader.setContentDescription("Ouvrir le premier verset en Lecture : "+first);
-        rightHeader.setContentDescription("Ouvrir le second verset en Lecture : "+second);
+        leftHeader.setContentDescription(getString(R.string.comparison_open_first,first));
+        rightHeader.setContentDescription(getString(R.string.comparison_open_second,second));
     }
 
     private void openReader(boolean first,int page){

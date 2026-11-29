@@ -21,7 +21,7 @@ import java.util.concurrent.Executors;
  * renderer and Jalalayn repository as Similitudes. No HifzPrefs/receipts/timers.
  * Admission is documentary; release validation is tracked separately in GitHub.
  */
-public final class CorrespondenceComparisonActivity extends Activity {
+public final class CorrespondenceComparisonActivity extends HaafidhActivity {
     static final String EXTRA_SURAH="correspondenceSurah";
     static final String EXTRA_AYAH="correspondenceAyah";
     static final String EXTRA_ID="correspondenceId";
@@ -40,9 +40,9 @@ public final class CorrespondenceComparisonActivity extends Activity {
             labels[i]=entry.type+" · "+entry.title;
         }
         boolean[] opened={false};
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Correspondances")
+        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(R.string.correspondence_title)
             .setItems(labels,(ignored,index)->opened[0]=open.test(entries.get(index)))
-            .setNegativeButton("Fermer",null).create();
+            .setNegativeButton(R.string.ui_close,null).create();
         dialog.setOnDismissListener(ignored->finished.accept(opened[0]));
         dialog.show();
         return dialog;
@@ -137,16 +137,16 @@ public final class CorrespondenceComparisonActivity extends Activity {
         boolean landscape=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
         root=Ui.column(this);root.setBackgroundColor(Ui.PAPER);
         LinearLayout top=Ui.row(this);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(action(R.drawable.ic_ui_back,"Retour",this::finish),
+        top.addView(action(R.drawable.ic_ui_back,getString(R.string.reading_back),this::finish),
             new LinearLayout.LayoutParams(dp(48),dp(48)));
         ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.ic_ui_correspondances);
-        icon.setContentDescription("Parallèles · Correspondances");
+        icon.setContentDescription(getString(R.string.correspondence_parallel));
         icon.setPadding(dp(3),dp(3),dp(3),dp(3));
         top.addView(icon,new LinearLayout.LayoutParams(dp(30),dp(30)));
-        TextView title=caption("Correspondances",16,true);
+        TextView title=caption(getString(R.string.correspondence_title),16,true);
         title.setGravity(Gravity.CENTER);
         top.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
-        top.addView(action(R.drawable.ic_ui_info,"Sources",this::showSources),
+        top.addView(action(R.drawable.ic_ui_info,getString(R.string.comparison_sources),this::showSources),
             new LinearLayout.LayoutParams(dp(48),dp(48)));
         root.addView(top,new LinearLayout.LayoutParams(-1,dp(48)));
         root.addView(Ui.divider(this));
@@ -160,9 +160,9 @@ public final class CorrespondenceComparisonActivity extends Activity {
         relationLine.setSingleLine(false);relationLine.setMaxLines(2);relationLine.setPadding(dp(8),0,0,0);
         pairHeader.addView(relationLine,new LinearLayout.LayoutParams(0,dp(40),1));
         if(relation.partnerCount(origin)>1&&!isRefrain()){ 
-            pairHeader.addView(action(R.drawable.ic_ui_previous,"Occurrence précédente",()->changePartner(-1)),
+            pairHeader.addView(action(R.drawable.ic_ui_previous,getString(R.string.correspondence_previous),()->changePartner(-1)),
                 new LinearLayout.LayoutParams(dp(44),dp(40)));
-            pairHeader.addView(action(R.drawable.ic_ui_next,"Occurrence suivante",()->changePartner(1)),
+            pairHeader.addView(action(R.drawable.ic_ui_next,getString(R.string.correspondence_next),()->changePartner(1)),
                 new LinearLayout.LayoutParams(dp(44),dp(40)));
         }
         root.addView(pairHeader,new LinearLayout.LayoutParams(-1,dp(40)));
@@ -197,8 +197,8 @@ public final class CorrespondenceComparisonActivity extends Activity {
             column.addView(loc,new LinearLayout.LayoutParams(-1,dp(24)));
             pageLabels[side]=loc;
             Button zoom=booxPortrait
-                ?Ui.smallButton(this,0,"Agrandir "+(side==0?"A":"B"),v->toggleEnlarge(pane))
-                :action(R.drawable.ic_ui_focus,"Agrandir le Mushaf "+(side==0?"A":"B"),()->toggleEnlarge(pane));
+                ?Ui.smallButton(this,0,getString(R.string.comparison_enlarge,side==0?"A":"B"),v->toggleEnlarge(pane))
+                :action(R.drawable.ic_ui_focus,getString(R.string.comparison_enlarge_mushaf,side==0?"A":"B"),()->toggleEnlarge(pane));
             focusActions[side]=zoom;
             bar.addView(zoom,new LinearLayout.LayoutParams(dp(booxPortrait?110:44),dp(44)));
             column.addView(bar,new LinearLayout.LayoutParams(-1,dp(44)));
@@ -226,10 +226,10 @@ public final class CorrespondenceComparisonActivity extends Activity {
         root.addView(middle,new LinearLayout.LayoutParams(-1,0,1));
 
         tafsirHead=Ui.row(this);tafsirHead.setGravity(Gravity.CENTER_VERTICAL);
-        tafsirHeading=caption(tafsirOpen?"Tafsīr al-Jalālayn · ouvert":"Tafsīr al-Jalālayn · replié",14,true);
+        tafsirHeading=caption(tafsirOpen?getString(R.string.comparison_tafsir_open):getString(R.string.comparison_tafsir_closed),14,true);
         tafsirHeading.setPadding(dp(8),0,0,0);
         tafsirHead.addView(tafsirHeading,new LinearLayout.LayoutParams(0,dp(42),1));
-        tafsirHead.addView(action(R.drawable.ic_ui_tafsir,"Afficher ou masquer le Tafsīr",()->setTafsirOpen(!tafsirOpen)),
+        tafsirHead.addView(action(R.drawable.ic_ui_tafsir,getString(R.string.comparison_tafsir_toggle),()->setTafsirOpen(!tafsirOpen)),
             new LinearLayout.LayoutParams(dp(44),dp(42)));
         root.addView(tafsirHead,new LinearLayout.LayoutParams(-1,dp(42)));
         tafsirPanel=Ui.row(this);
@@ -238,8 +238,8 @@ public final class CorrespondenceComparisonActivity extends Activity {
             LinearLayout part=Ui.column(this);
             LinearLayout header=Ui.row(this);header.setGravity(Gravity.CENTER_VERTICAL);
             String sideName=side==0?"A":"B";
-            previousVerses[side]=action(R.drawable.ic_ui_previous,"Verset précédent "+sideName,()->stepVerse(pane,-1));
-            nextVerses[side]=action(R.drawable.ic_ui_next,"Verset suivant "+sideName,()->stepVerse(pane,1));
+            previousVerses[side]=action(R.drawable.ic_ui_previous,getString(R.string.comparison_previous_verse,sideName),()->stepVerse(pane,-1));
+            nextVerses[side]=action(R.drawable.ic_ui_next,getString(R.string.comparison_next_verse,sideName),()->stepVerse(pane,1));
             header.addView(previousVerses[side],new LinearLayout.LayoutParams(dp(44),dp(44)));
             TextView label=caption("",booxPortrait?14:12,true);
             label.setGravity(Gravity.CENTER);label.setMaxLines(2);
@@ -264,7 +264,7 @@ public final class CorrespondenceComparisonActivity extends Activity {
     private void setTafsirOpen(boolean value){
         tafsirOpen=value;
         if(tafsirHeading!=null)tafsirHeading.setText(value?
-            "Tafsīr al-Jalālayn · ouvert":"Tafsīr al-Jalālayn · replié");
+            getString(R.string.comparison_tafsir_open):getString(R.string.comparison_tafsir_closed));
         if(enlarged<0)tafsirPanel.setVisibility(value?View.VISIBLE:View.GONE);
         if(value)for(int i=0;i<2;i++)loadTafsir(i,selectedVerses[i]);
     }
@@ -280,9 +280,9 @@ public final class CorrespondenceComparisonActivity extends Activity {
             String pane=i==0?"A":"B";
             boolean selected=enlarged==i;
             focusActions[i].setContentDescription(selected?
-                "Réduire le Mushaf "+pane+" et revenir à la comparaison":
-                "Agrandir le Mushaf "+pane);
-            if(booxPortrait)focusActions[i].setText(selected?"Réduire "+pane:"Agrandir "+pane);
+                getString(R.string.comparison_reduce_mushaf,pane):
+                getString(R.string.comparison_enlarge_mushaf,pane));
+            if(booxPortrait)focusActions[i].setText(getString(selected?R.string.comparison_reduce:R.string.comparison_enlarge,pane));
         }
         if(tafsirHead!=null)tafsirHead.setVisibility(focus?View.GONE:View.VISIBLE);
         if(tafsirPanel!=null)tafsirPanel.setVisibility(focus?View.GONE:tafsirOpen?View.VISIBLE:View.GONE);
@@ -364,7 +364,7 @@ public final class CorrespondenceComparisonActivity extends Activity {
         String name=side==0?"A":"B";
         pageLabels[side].setText(name+" · "+verse+" · p."+shownPages[side]);
         tafsirLabels[side].setText(name+" · Tafsīr\n"+verse);
-        tafsirLabels[side].setContentDescription("Lire le verset "+verse+" · "+name);
+        tafsirLabels[side].setContentDescription(getString(R.string.comparison_read_verse,verse,name));
         java.util.List<VerseRef> allowed=navigationVerses(side);
         int index=allowed.indexOf(verse);
         previousVerses[side].setEnabled(index>0);
@@ -435,7 +435,7 @@ public final class CorrespondenceComparisonActivity extends Activity {
         if(disposed||tafsir==null)return;
         final int request=++tafsirTokens[side];
         if(verse==null){
-            commentaries[side].setText("Touchez un verset du folio.");
+            commentaries[side].setText(getString(R.string.comparison_tap_verse));
             return;
         }
         commentaries[side].setText("…");
@@ -443,13 +443,13 @@ public final class CorrespondenceComparisonActivity extends Activity {
             String content;
             try{
                 TafsirRepository.Entry entry=tafsir.load(verse);
-                if(entry==null)content="Commentaire indisponible.";
+                if(entry==null)content=getString(R.string.comparison_commentary_missing);
                 else{
                     StringBuilder text=new StringBuilder();
                     for(TafsirRepository.Run run:entry.commentaryRuns)text.append(run.text);
                     content=text.toString().trim();
                 }
-            }catch(Exception unavailable){content="Commentaire indisponible.";}
+            }catch(Exception unavailable){content=getString(R.string.comparison_commentary_missing);}
             final String result=content;
             runOnUiThread(()->{
                 if(!disposed&&request==tafsirTokens[side])
@@ -506,7 +506,7 @@ public final class CorrespondenceComparisonActivity extends Activity {
             LinearLayout complete=Ui.column(this);
             complete.setVisibility(View.GONE);
             sourceSection(complete,"Bibliographie complète",relation.source);
-            Button expand=Ui.smallButton(this,R.drawable.ic_ui_info,"Toutes les références",v->
+            Button expand=Ui.smallButton(this,R.drawable.ic_ui_info,getString(R.string.comparison_all_sources),v->
                 complete.setVisibility(complete.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
             column.addView(expand);
             column.addView(complete);
@@ -523,7 +523,7 @@ public final class CorrespondenceComparisonActivity extends Activity {
         if(sourcesDialog!=null&&sourcesDialog.isShowing())return;
         sourcesOpen=true;
         sourcesDialog=new AlertDialog.Builder(this).setTitle(relation.title+" · "+relation.id)
-            .setView(scroll).setPositiveButton("Fermer",null).create();
+            .setView(scroll).setPositiveButton(R.string.ui_close,null).create();
         sourcesDialog.setOnDismissListener(dialog->sourcesOpen=false);
         sourcesDialog.show();
     }
@@ -539,7 +539,7 @@ public final class CorrespondenceComparisonActivity extends Activity {
         if(!tafsirOpen)return true;
         for(TextView commentary:commentaries){
             String text=commentary.getText().toString();
-            if(text.isEmpty()||"…".equals(text)||"Commentaire indisponible.".equals(text))return false;
+            if(text.isEmpty()||"…".equals(text)||getString(R.string.comparison_commentary_missing).equals(text))return false;
         }
         return true;
     }

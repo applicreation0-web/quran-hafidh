@@ -62,11 +62,11 @@ final class HifzAudioDialog {
     void attachInline(LinearLayout target, boolean targetedVerse) {
         if (target == null) return;
         if (!pack.installed()) {
-            Toast.makeText(activity, "Pack audio non installé · Paramètres › Audio", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, activity.getString(R.string.fragility_audio_missing), Toast.LENGTH_LONG).show();
             return;
         }
         if (queue.isEmpty()) {
-            Toast.makeText(activity, "Sélectionnez un verset.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, activity.getString(R.string.audio_select_verse), Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -88,13 +88,13 @@ final class HifzAudioDialog {
         panel.addView(title);
 
         if (!targetedVerse)
-            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_previous, "Verset précédent", v -> previous()));
-        playPause = Ui.iconButton(activity, R.drawable.ic_ui_play, "Lire / pause", v -> toggle());
-        Button repeat = Ui.iconButton(activity, R.drawable.ic_ui_repeat, "Répéter le verset", v -> playCurrent(false));
-        Button close = Ui.iconButton(activity, R.drawable.ic_ui_close, "Fermer", v -> detachInline());
+            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_previous, activity.getString(R.string.reading_previous), v -> previous()));
+        playPause = Ui.iconButton(activity, R.drawable.ic_ui_play, activity.getString(R.string.audio_play_pause), v -> toggle());
+        Button repeat = Ui.iconButton(activity, R.drawable.ic_ui_repeat, activity.getString(R.string.audio_repeat_verse), v -> playCurrent(false));
+        Button close = Ui.iconButton(activity, R.drawable.ic_ui_close, activity.getString(R.string.ui_close), v -> detachInline());
         panel.addView(playPause);
         if (!targetedVerse)
-            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_next, "Verset suivant", v -> next()));
+            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_next, activity.getString(R.string.reading_next), v -> next()));
         panel.addView(repeat);
         panel.addView(close);
         host.addView(panel, new LinearLayout.LayoutParams(
@@ -163,7 +163,7 @@ final class HifzAudioDialog {
         VerseRef verse = queue.get(index);
         if (!pack.hasVerse(verse)) {
             mushaf.setAudioVerse(null);
-            Toast.makeText(activity, "Audio manquant · " + verse, Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, activity.getString(R.string.audio_missing_verse,verse), Toast.LENGTH_LONG).show();
             return;
         }
         try {
@@ -184,7 +184,7 @@ final class HifzAudioDialog {
                 } catch (Throwable error) {
                     releasePlayerOnly();
                     mushaf.setAudioVerse(null);
-                    Toast.makeText(activity, "Lecture audio impossible", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, activity.getString(R.string.audio_playback_error), Toast.LENGTH_LONG).show();
                 }
             });
             candidate.setOnCompletionListener(done -> {
@@ -202,7 +202,7 @@ final class HifzAudioDialog {
                 if (player == candidate) {
                     releasePlayerOnly();
                     mushaf.setAudioVerse(null);
-                    Toast.makeText(activity, "Lecture audio impossible", Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity, activity.getString(R.string.audio_playback_error), Toast.LENGTH_LONG).show();
                 }
                 return true;
             });
@@ -210,7 +210,7 @@ final class HifzAudioDialog {
         } catch (Throwable error) {
             releasePlayerOnly();
             mushaf.setAudioVerse(null);
-            Toast.makeText(activity, "Lecture audio impossible", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, activity.getString(R.string.audio_playback_error), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -225,7 +225,7 @@ final class HifzAudioDialog {
     private void setPlayIcon(boolean playing) {
         if (playPause == null) return;
         Ui.setButtonIcon(playPause, playing ? R.drawable.ic_ui_pause : R.drawable.ic_ui_play);
-        playPause.setContentDescription(playing ? "Pause" : "Lire");
+        playPause.setContentDescription(playing ? activity.getString(R.string.session_pause_action) : activity.getString(R.string.audio_play));
         if (host != null) eink.local(host, prefs);
     }
 
