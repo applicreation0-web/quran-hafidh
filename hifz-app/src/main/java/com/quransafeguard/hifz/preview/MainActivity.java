@@ -198,6 +198,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // the pictogram or alter the six destination icons.
         TextView maintienCue = Ui.bookText(this, getString(R.string.path_maintain_secondary), 19f, true);
         maintienCue.setGravity(Gravity.CENTER);
+        if(!wideBoox())maintienCue.setTextSize(16f);
         maintienCue.setPadding(0,Ui.dp(this,1),0,0);
         itqanCard.addView(maintienCue, 1);
         LinearLayout itqan = itqanCard;
@@ -563,7 +564,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
     private TextView pathSectionTitle(String caption) {
         TextView heading = Ui.notebookTitle(this, caption, 16f);
         if (wideBoox()) heading.setTextSize(18f);
-        heading.setPadding(Ui.dp(this, 4), Ui.dp(this, wideBoox() ? 1 : 9), 0, Ui.dp(this, 2));
+        heading.setPadding(Ui.dp(this, 4), Ui.dp(this, wideBoox() ? 1 : 5), 0, Ui.dp(this, 2));
         return heading;
     }
 
@@ -640,16 +641,16 @@ public final class MainActivity extends HaafidhNavigationActivity {
     private LinearLayout pathTile(LinearLayout parent, PathDestination destination, String state,
                                  View.OnClickListener listener) {
         LinearLayout tile = Ui.column(this);
-        tile.setPadding(Ui.dp(this, 2), Ui.dp(this, wideBoox() ? 4 : 8), Ui.dp(this, 2), Ui.dp(this, wideBoox() ? 4 : 8));
+        tile.setPadding(Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4));
         tile.setGravity(Gravity.CENTER);
-        int sideDp = wideBoox()?booxPathIconDp():booxIconDp(2, 124);
+        int sideDp = wideBoox()?booxPathIconDp():Math.min(80,booxIconDp(2, 124));
         if(wideBoox()){
             // Keep the original sober six-icon layout, without individual cards.
             // The weighted row still owns the fixed viewport height.
             tile.setBackgroundColor(Ui.PAPER);
             tile.setMinimumHeight(0);
-        } else tile.setMinimumHeight(Ui.dp(this,sideDp+52));
-        TextView name = Ui.bookText(this, getString(destination.title), 19f, true);
+        } else tile.setMinimumHeight(Ui.dp(this,sideDp+36));
+        TextView name = Ui.bookText(this, getString(destination.title), wideBoox()?19f:16f, true);
         if (wideBoox()) name.setTextSize(19f);
         name.setGravity(Gravity.CENTER);
         name.setMaxLines(2);
@@ -664,7 +665,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         LinearLayout.LayoutParams iconLayout = wideBoox()
             ?new LinearLayout.LayoutParams(Ui.dp(this,sideDp),0,1f)
             :new LinearLayout.LayoutParams(Ui.dp(this,sideDp),Ui.dp(this,sideDp));
-        iconLayout.topMargin=Ui.dp(this,wideBoox()?1:6);
+        iconLayout.topMargin=Ui.dp(this,wideBoox()?1:3);
         tile.addView(iconView, iconLayout);
         // The real target/verse range is on the selected day, not crammed into a 1/3-width cell.
         TextView cue = Ui.text(this, state, 15f, false);
@@ -1798,15 +1799,14 @@ public final class MainActivity extends HaafidhNavigationActivity {
             date->WeeklyProgramPolicy.lessonActionFor(prefs,date,effectiveLearningDaysPerWeek()),
             (date,mode)->ledger.find(date,mode)!=null,
             date->prefs.activeReviewSlots().scheduled(date,ActiveReviewSlots.Slot.EVENING));
-        String balancePreview = "BILAN · "+bilan.validated+"/"+bilan.planned+" contrôlées · "+bilan.dueToday+" à faire"
-            +(bilan.unverifiedDays>0 ? "\n"+bilan.unverifiedDays+" jour(s) non vérifiable(s)" : "");
+        String balancePreview = localizedBilanPreview(bilan);
         TextView weeklyBalance=Ui.text(this,balancePreview,16f,false);
         weeklyBalance.setPadding(Ui.dp(this,6),Ui.dp(this,9),Ui.dp(this,6),Ui.dp(this,10));
-        weeklyBalance.setContentDescription(bilan.display());
+        weeklyBalance.setContentDescription(localizedBilanDetail(bilan));
         weeklyBalance.setClickable(true);
         weeklyBalance.setFocusable(true);
         weeklyBalance.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-            .setTitle("Bilan de la semaine").setMessage(bilan.display())
+            .setTitle(R.string.calendar_bilan_title).setMessage(localizedBilanDetail(bilan))
             .setPositiveButton("Fermer",null).show());
         // A blank 0/N accounting line is noise, not an actionable control.
         // Existing verified totals and diagnostic days remain inspectable.
@@ -1829,10 +1829,22 @@ public final class MainActivity extends HaafidhNavigationActivity {
         }
     }
 
+    /** Read-only formatting; WeeklyBilan.calculate and all historic receipts stay unchanged. */
+    String localizedBilanPreview(WeeklyBilan.Summary bilan) {
+        return getString(R.string.calendar_bilan_preview,bilan.validated,bilan.planned,bilan.dueToday)
+            +(bilan.unverifiedDays>0?"\n"+getString(R.string.calendar_bilan_unverified,bilan.unverifiedDays):"");
+    }
+
+    String localizedBilanDetail(WeeklyBilan.Summary bilan) {
+        return getString(R.string.calendar_bilan_detail,bilan.validated,bilan.planned,bilan.dueToday)
+            +(bilan.unverifiedDays>0?"\n"+getString(R.string.calendar_bilan_unverified,bilan.unverifiedDays):"")
+            +"\n"+getString(R.string.calendar_bilan_exclusion);
+    }
+
     /** All details still available on BOOX, but not stacked below the viewport. */
     private void showBooxExtras(){
-        new android.app.AlertDialog.Builder(this).setTitle("Parcours Hifz · détails")
-            .setItems(new String[]{"Bilan de la semaine","Lectures cumulatives"},(d,choice)->{
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.calendar_bilan_menu)
+            .setItems(new String[]{getString(R.string.calendar_bilan_title),getString(R.string.calendar_bilan_cumulative)},(d,choice)->{
                 if(choice==1){showPostFinalRecap();return;}
                 WeeklyBilan.Summary bilan=WeeklyBilan.calculate(HifzClock.today(),
                     prefs.programStartDate(),ledger.coverageStartDate(),prefs.activeReviewSlots().programmeStart(),
@@ -1840,7 +1852,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
                     (date,mode)->ledger.find(date,mode)!=null,
                     date->prefs.activeReviewSlots().scheduled(date,ActiveReviewSlots.Slot.EVENING));
                 new android.app.AlertDialog.Builder(this)
-                    .setTitle("Bilan de la semaine").setMessage(bilan.display())
+                    .setTitle(R.string.calendar_bilan_title).setMessage(localizedBilanDetail(bilan))
                     .setPositiveButton("Fermer",null).show();
             }).setNegativeButton("Fermer",null).show();
     }

@@ -71,4 +71,11 @@
   <string name="calendar_preview_done">Jeex na</string>
   <string name="calendar_preview_details">Leeral yi jàppandi nañu</string>
   <string name="calendar_preview_weak_minutes">Pàcc yu jafe %1$d min</string>
+  <string name="calendar_bilan_preview">TOLLUWAAY · %1$d/%2$d dëggal nañu · %3$d des</string>
+  <string name="calendar_bilan_unverified">Fan yu mëneesul dëggal : %1$d</string>
+  <string name="calendar_bilan_title">Tolluwaayu ayubés bi</string>
+  <string name="calendar_bilan_detail">TOLLUWAAY · ALTINE BA TEY\n%1$d/%2$d dëggal nañu (Mokkal, Dëgëral, Nafar) · %3$d jotaay des na tey</string>
+  <string name="calendar_bilan_exclusion">Ndëgëral ak Dëgëralig boole bokkuñu ci lim bii.</string>
+  <string name="calendar_bilan_cumulative">Njàng bu boole</string>
+  <string name="calendar_bilan_menu">Yoonu mokkal · leeral yi</string>
 </resources>

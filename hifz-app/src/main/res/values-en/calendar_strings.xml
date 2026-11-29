@@ -71,4 +71,11 @@
   <string name="calendar_preview_done">Completed</string>
   <string name="calendar_preview_details">Details available</string>
   <string name="calendar_preview_weak_minutes">Weak spots %1$d min</string>
+  <string name="calendar_bilan_preview">SUMMARY · %1$d/%2$d verified · %3$d due</string>
+  <string name="calendar_bilan_unverified">Days outside verifiable history: %1$d</string>
+  <string name="calendar_bilan_title">Weekly summary</string>
+  <string name="calendar_bilan_detail">SUMMARY · MONDAY TO TODAY\n%1$d/%2$d verified completions (Learning, Stabilization, Reviews) · %3$d session(s) due today</string>
+  <string name="calendar_bilan_exclusion">Reinforcement and cumulative consolidation are excluded from this count.</string>
+  <string name="calendar_bilan_cumulative">Cumulative readings</string>
+  <string name="calendar_bilan_menu">Hifz programme · details</string>
 </resources>

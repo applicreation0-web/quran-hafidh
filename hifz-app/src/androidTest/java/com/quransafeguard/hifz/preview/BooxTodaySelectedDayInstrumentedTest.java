@@ -147,6 +147,26 @@ public final class BooxTodaySelectedDayInstrumentedTest {
                         assertEquals(tag,activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
                         call(activity,"showParcours");
                         View root=(View)field(activity,"parcoursScroll");
+                        if(activity.getResources().getConfiguration().smallestScreenWidthDp<600){
+                            LinearLayout tile=(LinearLayout)field(activity,"sabqiQuickAccess");
+                            View icon=tile.getChildAt(1);
+                            assertTrue("Phone Hifz pictogram must be capped at 80dp",
+                                icon.getLayoutParams().width<=Ui.dp(activity,80));
+                            assertTrue("Compact tile retains its accessible touch height",
+                                tile.getMinimumHeight()>=Ui.dp(activity,48));
+                            assertTrue(tile.isClickable());
+                        }
+                        WeeklyBilan.Summary evidence=new WeeklyBilan.Summary(7,3,1,1,2,1);
+                        String preview=activity.localizedBilanPreview(evidence);
+                        String detail=activity.localizedBilanDetail(evidence);
+                        String prefix=tag.equals("fr")?"BILAN":tag.equals("en")?"SUMMARY":"TOLLUWAAY";
+                        assertTrue(preview.startsWith(prefix+" · 3/7"));
+                        assertTrue(detail.startsWith(prefix));
+                        assertTrue(detail.contains("3/7"));
+                        assertTrue(detail.contains(activity.getString(R.string.calendar_bilan_unverified,1)));
+                        assertTrue(detail.contains(activity.getString(R.string.calendar_bilan_exclusion)));
+                        assertEquals(3,evidence.validated);
+                        assertEquals(7,evidence.planned);
                         for (int title : new int[]{R.string.path_group_learning,R.string.path_group_mastery,R.string.path_group_review})
                             assertTrue(containsText(root,activity.getString(title)));
                         if (!tag.equals("fr"))

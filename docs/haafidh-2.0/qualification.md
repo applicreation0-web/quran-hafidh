@@ -176,3 +176,8 @@ CI 46259785974 sur 46dc94f entièrement réussie. CI 46260312758 sur be3cd1e : A
 ### Qualification cumulative — contrats de calendrier
 
 CI 46259785974 (46dc94f) réussie sur API26 et API35. CI 46262033131 (8af4ed5) : API26 réussie, API35 arrêtée sur 2 contrats source obsolètes sur 306, Haafidh11715VisualSourceContractTest ligne 49 et PhoneProgrammeSourceContractTest ligne 19. Les contrôles conservent le filtrage des lignes vides à partir des données non traduites, les appels de rendu localisé et leur délégation au formateur historique. Aucune règle métier ou condition de crédit modifiée. Rejouer tous les tests, particulièrement l'instrumentation des trois calendriers ; ne pas présumer la réussite.
+
+
+### Audit visuel — 29 novembre
+
+Les 30 captures de la CI 46259785974 ont été récupérées (artefact 15310345685). Rapports XML : 306 contrats source, zéro échec ; 936 tests unitaires, zéro échec, un ignoré. Les captures téléphone confirment une occupation excessive des six pictogrammes et un bilan FR dans les vues EN et WO. Correctif : plafond téléphone 80dp, marges réduites et titre 16sp, pas de changement BOOX ni du dessin d'origine, aucun déplacement des actions. Bilan localisé sur les mêmes compteurs calculés, historique non traduit conservé ; test des trois langues et du plafond de taille ajouté au scénario instrumenté. CI 46268114167 avait franchi JVM/contrats au moment de cette écriture, instrumentation encore en cours. Nouvelle campagne à vérifier avant de qualifier le candidat. Les traductions WO restent à relire humainement.
