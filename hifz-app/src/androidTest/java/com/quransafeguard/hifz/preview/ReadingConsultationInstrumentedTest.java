@@ -149,6 +149,7 @@ public final class ReadingConsultationInstrumentedTest {
         File file = temporary(context);
         try {
             try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(file, null)) {
+                db.disableWriteAheadLogging();
                 db.execSQL("CREATE TABLE manifest (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
                 db.execSQL("CREATE TABLE segments (surah INTEGER, first_ayah INTEGER, last_ayah INTEGER, body TEXT, "
                     + "PRIMARY KEY(surah,first_ayah))");
@@ -187,6 +188,7 @@ public final class ReadingConsultationInstrumentedTest {
         try {
             Files.write(file.toPath(), baseline);
             try (SQLiteDatabase db = SQLiteDatabase.openOrCreateDatabase(file, null)) {
+                db.disableWriteAheadLogging();
                 db.execSQL(statement);
             }
             return Files.readAllBytes(file.toPath());

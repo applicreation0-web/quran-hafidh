@@ -11,19 +11,17 @@ device_dir="/sdcard/Android/data/$target/files"
 runner="$target.test/androidx.test.runner.AndroidJUnitRunner"
 fragility="$package.FragilityReaderVisualInstrumentedTest#standaloneVisibleMaskedAndDeferredPreserveAllAcquisitionAndActiveEvidence"
 
-reference="${1:?Expected the pinned 1.17.24 checkout}"
-test "$(git -C "$reference" rev-parse HEAD)" = fe271ca6c3dff7b9e31ca5b0a2801c9fece3be0c
-test ! -d "$reference/hifz-app/src/private114/assets"
-gradle --no-daemon -p "$reference" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+reference="${1:?Expected the pinned 1.17.24 checkout or --min-sdk}"
+if [[ "$reference" != --min-sdk ]]; then
+    test "$(git -C "$reference" rev-parse HEAD)" = fe271ca6c3dff7b9e31ca5b0a2801c9fece3be0c
+    test ! -d "$reference/hifz-app/src/private114/assets"
+    gradle --no-daemon -p "$reference" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+fi
 gradle --no-daemon :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
-mapfile -t old_app < <(find "$reference/hifz-app/build/outputs/apk/debug" -name '*.apk' -type f)
-mapfile -t old_test < <(find "$reference/hifz-app/build/outputs/apk/androidTest/debug" -name '*.apk' -type f)
 mapfile -t app_apk < <(find hifz-app/build/outputs/apk/debug -name '*.apk' -type f)
 mapfile -t test_apk < <(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -type f)
 test "${#app_apk[@]}" -eq 1
 test "${#test_apk[@]}" -eq 1
-test "${#old_app[@]}" -eq 1
-test "${#old_test[@]}" -eq 1
 
 instrument() {
     local tests="$1" count="$2" output="$3"
@@ -34,6 +32,11 @@ instrument() {
 }
 
 run_update() {
+    local -a old_app old_test
+    mapfile -t old_app < <(find "$reference/hifz-app/build/outputs/apk/debug" -name '*.apk' -type f)
+    mapfile -t old_test < <(find "$reference/hifz-app/build/outputs/apk/androidTest/debug" -name '*.apk' -type f)
+    test "${#old_app[@]}" -eq 1
+    test "${#old_test[@]}" -eq 1
     local destroy="$package.ProcessDeathPersistenceInstrumentedTest"
     local dest="$evidence/debug-update-62-to-63"
     mkdir -p "$dest"
@@ -79,6 +82,16 @@ run_case() {
     fi
     return "$status"
 }
+
+if [[ "$reference" == --min-sdk ]]; then
+    test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 26
+    mkdir -p "$evidence/api26"
+    adb install -r "${app_apk[0]}"
+    adb install -r "${test_apk[0]}"
+    instrument "$package.ReadingConsultationInstrumentedTest,$package.HaafidhLanguagePersistenceInstrumentedTest" \
+        4 "$evidence/api26/result.txt"
+    exit 0
+fi
 
 # The disposable Google APIs image may show an ANR from its idle home app
 # during a density change. Keep application ANR reporting enabled.

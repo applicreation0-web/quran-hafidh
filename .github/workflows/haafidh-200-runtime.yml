@@ -67,3 +67,44 @@ jobs:
             hifz-app/build/outputs/androidTest-results/
             haafidh-runtime-evidence/
           if-no-files-found: warn
+
+
+  minimum-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Install compile SDK and prepare hardware acceleration
+        run: |
+          set -euo pipefail
+          sdk_manager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdk_manager" --licenses >/dev/null || true
+          "$sdk_manager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          test -c /dev/kvm
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          test ! -d hifz-app/src/private114/assets
+      - name: Run locale and private SQLite tests on API 26
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          arch: x86
+          target: default
+          profile: pixel
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: bash scripts/run_200_runtime_checks.sh --min-sdk
+      - name: Retain minimum Android test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: haafidh-200-api26-evidence
+          path: haafidh-runtime-evidence/api26/
+          if-no-files-found: warn
