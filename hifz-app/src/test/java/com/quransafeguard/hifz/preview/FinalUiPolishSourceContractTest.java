@@ -73,7 +73,7 @@ public final class FinalUiPolishSourceContractTest {
         assertTrue(session.contains("return \"Consolidation\""));
         assertTrue(session.contains("return \"Révision\""));
         assertTrue(settings.contains("subScreen(null, R.string.settings_about, 0)"));
-        assertTrue(settings.contains("Apprentissage → Appris → Stabilisation → Stabilisé → Consolidation → Acquis → Révision"));
+        assertTrue(settings.contains("getString(R.string.settings_progress_schema)"));
         assertTrue(settings.contains("consolidationSchemaNote.setText(\"Consolidation · soir \"+stabilizationDays);"));
         assertFalse(settings.contains("section(root,\"Repères\")"));
         assertFalse(settings.contains("addRepere(root"));
@@ -83,7 +83,7 @@ public final class FinalUiPolishSourceContractTest {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         String speed = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSpeedStore.java");
         assertFalse(settings.contains("\"Vitesse · Révision passive\""));
-        assertTrue(settings.contains("\"Vitesse · Consolidation\""));
+        assertTrue(settings.contains("getString(R.string.settings_consolidation_speed)"));
         assertTrue(settings.contains("speedStore.maintenanceSummary()"));
         assertTrue(settings.contains("speedStore.consolidationSummary()"));
         assertTrue(speed.contains("s/ligne"));

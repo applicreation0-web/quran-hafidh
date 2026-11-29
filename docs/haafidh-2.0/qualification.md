@@ -196,3 +196,8 @@ La campagne 46274458930, sur 5863fd6193da2df5970d5023e33059526b56da0a, a réussi
 ### Reprise — dialogues du parcours et créneau du soir
 
 Ce candidat localise les dialogues Fragilités (file, pages, erreur), le refus d’une séance hors créneau et les annonces d’accessibilité Accueil. Les gardes de date et de discipline, la sélection de la page, les appels de navigation et les stores restent inchangés. Les dix références wolof au créneau du soir passent de Ngoon à Guddi, choix provisoire cohérent avec l’horaire habituel de 20 h et le panneau Cap Hifdh ; la compréhension de ce terme pour des horaires personnalisés reste à confirmer par relecture humaine. L’épreuve instrumentée du calendrier impose Soir/Evening/Guddi et vérifie la présence des nouveaux textes. Aucun GO linguistique ou release déduit de ces modifications.
+
+
+### Reprise — rubriques principales des paramètres
+
+CI 46279864493 intégralement verte sur b82fa254. Le candidat localise 40 libellés et explications des réglages (120 entrées FR/EN/WO) : plages, acquis, rotation, audio, E-Ink, lexique et schéma pédagogique. Les contrats d’affichage suivent les identifiants de ressources sans supprimer les contrôles de lecture seule ni les appels historiques. Aucun changement des stores, du calcul de cadence ou des protocoles. Les résumés dynamiques, certains dialogues et diagnostics restent à contrôler ; la relecture wolof demeure obligatoire.

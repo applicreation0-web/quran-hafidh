@@ -60,7 +60,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         try {
             geometry = GeometryRepository.get(this);
         } catch (Throwable error) {
-            Ui.showFatal(this, "La géométrie du Mushaf est indisponible. Fermez puis rouvrez l’application.");
+            Ui.showFatal(this, getString(R.string.settings_geometry_error));
             return;
         }
 
@@ -80,11 +80,11 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         protocol=Ui.text(this,weeklyCadenceSummary(),16f,false);
         protocol.setTextColor(Ui.MUTED);protocol.setPadding(Ui.dp(this,4),Ui.dp(this,4),Ui.dp(this,4),Ui.dp(this,4));parcours.addView(protocol);
         LinearLayout roadmapModeRow=Ui.row(this);roadmapModeRow.setPadding(Ui.dp(this,2),Ui.dp(this,3),Ui.dp(this,2),Ui.dp(this,3));roadmapModeRow.setMinimumHeight(Ui.dp(this,48));
-        TextView roadmapModeLabel=Ui.text(this,"Cadence pré-Al-Baqara · 3/3",16f,false);Ui.weight(roadmapModeLabel,1);roadmapModeRow.addView(roadmapModeLabel);
-        Switch roadmapModeSwitch=new Switch(this);roadmapModeSwitch.setChecked(prefs.roadmapMode()==HifzPrefs.RoadmapMode.AUTO);roadmapModeSwitch.setContentDescription("Cadence 3/3 avant la fin d’Al-Baqara");
+        TextView roadmapModeLabel=Ui.text(this,getString(R.string.settings_roadmap_label),16f,false);Ui.weight(roadmapModeLabel,1);roadmapModeRow.addView(roadmapModeLabel);
+        Switch roadmapModeSwitch=new Switch(this);roadmapModeSwitch.setChecked(prefs.roadmapMode()==HifzPrefs.RoadmapMode.AUTO);roadmapModeSwitch.setContentDescription(getString(R.string.settings_roadmap_access));
         roadmapModeRow.addView(roadmapModeSwitch);parcours.addView(roadmapModeRow);parcours.addView(Ui.divider(this));
         TextView roadmapLimit=Ui.text(this,
-            "Cadence évolutive après Al-Baqara indisponible.",
+            getString(R.string.settings_roadmap_limit),
             13f,false);
         roadmapLimit.setTextColor(Ui.MUTED);
         parcours.addView(roadmapLimit);
@@ -107,7 +107,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         }
         parcours.addView(Ui.divider(this));
         learningDaysSetting=Ui.settingRow(this,
-            prefs.universalProfile() ? getString(R.string.setup_learning_days) : "Apprentissage / semaine",
+            prefs.universalProfile() ? getString(R.string.setup_learning_days) : getString(R.string.settings_learning_week),
             learningDaysSummary(),v->chooseLearningDaysPerWeek());
         learningDaysSetting.setEnabled(prefs.universalProfile()
             || prefs.roadmapMode()==HifzPrefs.RoadmapMode.MANUAL
@@ -129,9 +129,9 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         parcours.addView(noLock);
 
 
-        sabqiStartRow=Ui.settingRow(this,"Début Apprentissage",prefs.sabqiStart().toString(),v->chooseVerse("Début de la plage d’Apprentissage",prefs.sabqiStart(),verse->setSabqiBound(true,verse)));
+        sabqiStartRow=Ui.settingRow(this,getString(R.string.settings_learning_start),prefs.sabqiStart().toString(),v->chooseVerse(getString(R.string.settings_learning_start_picker),prefs.sabqiStart(),verse->setSabqiBound(true,verse)));
         parcours.addView(sabqiStartRow);parcours.addView(Ui.divider(this));
-        sabqiEndRow=Ui.settingRow(this,"Fin Apprentissage",prefs.sabqiEnd().toString(),v->chooseVerse("Fin de la plage d’Apprentissage",prefs.sabqiEnd(),verse->setSabqiBound(false,verse)));
+        sabqiEndRow=Ui.settingRow(this,getString(R.string.settings_learning_end),prefs.sabqiEnd().toString(),v->chooseVerse(getString(R.string.settings_learning_end_picker),prefs.sabqiEnd(),verse->setSabqiBound(false,verse)));
         parcours.addView(sabqiEndRow);
         if (prefs.universalProfile()) {
             sabqiStartRow.setVisibility(View.GONE);
@@ -150,10 +150,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         }
         sabqiStatus=Ui.text(this,"",16f,false);sabqiStatus.setTextColor(Ui.MUTED);sabqiStatus.setPadding(Ui.dp(this,4),0,0,Ui.dp(this,4));parcours.addView(sabqiStatus);
 
-        section(corpus,"Plages à stabiliser");
+        section(corpus,getString(R.string.settings_stabilize_ranges));
         stabilizationRangesBox=Ui.column(this);stabilizationRangesBox.setPadding(0,0,0,0);corpus.addView(stabilizationRangesBox);
         corpus.addView(Ui.divider(this));
-        corpus.addView(Ui.settingRow(this,"Ajouter","Nouvelle plage",v->chooseStabilizationRange(null,-1)));
+        corpus.addView(Ui.settingRow(this,getString(R.string.settings_add_range),getString(R.string.settings_new_range),v->chooseStabilizationRange(null,-1)));
 
         if (prefs.universalProfile()) {
             corpus.addView(Ui.settingRow(this, getString(R.string.setup_declared_ranges),
@@ -164,26 +164,26 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 maintenanceSelectionSummary(), view -> chooseMaintenanceJuz((LinearLayout) view)));
         }
 
-        section(corpus,"Acquis");
+        section(corpus,getString(R.string.settings_confirmed));
         acquiredRangesBox=Ui.column(this); // read-only; do not edit physical credits
         TextView acquiredNote=Ui.menuSubline(this,
-            "Acquis déterminés par les validations réelles ou une sauvegarde restaurée. Aucune plage présumée.");
+            getString(R.string.settings_confirmed_note));
         acquiredNote.setPadding(Ui.dp(this,4),Ui.dp(this,5),Ui.dp(this,4),Ui.dp(this,8));
         corpus.addView(acquiredNote);
         acquiredStatus=Ui.bookText(this,"",16f,true);
         acquiredStatus.setPadding(Ui.dp(this,4),Ui.dp(this,7),Ui.dp(this,4),Ui.dp(this,11));
         corpus.addView(acquiredStatus);
 
-        section(corpus,"Rotation");
+        section(corpus,getString(R.string.settings_rotation));
         itqanStatus=Ui.text(this,"",16f,false);itqanStatus.setTextColor(Ui.MUTED);itqanStatus.setPadding(Ui.dp(this,4),Ui.dp(this,4),0,Ui.dp(this,2));corpus.addView(itqanStatus);
-        rotationSetting=Ui.settingRow(this,"Début rotation Itqān",prefs.itqanRotationStart().toString(),
-            v->chooseVerse("Début de rotation de stabilisation",prefs.itqanRotationStart(),this::setRotationStart));
+        rotationSetting=Ui.settingRow(this,getString(R.string.settings_rotation_start),prefs.itqanRotationStart().toString(),
+            v->chooseVerse(getString(R.string.settings_rotation_picker),prefs.itqanRotationStart(),this::setRotationStart));
         corpus.addView(rotationSetting);
         corpus.addView(Ui.divider(this));
-        hardAnchoringSetting=Ui.settingRow(this,"Sourates difficiles","0 sourate",v->showHardAnchoringSelector());
+        hardAnchoringSetting=Ui.settingRow(this,getString(R.string.settings_difficult_surahs),getString(R.string.settings_surah_zero),v->showHardAnchoringSelector());
         corpus.addView(hardAnchoringSetting);
 
-        section(corpus,"Corpus effectif");
+        section(corpus,getString(R.string.settings_effective_corpus));
         effectiveCorpusStatus=Ui.text(this,"",16f,false);
         effectiveCorpusStatus.setTextColor(Ui.MUTED);
         effectiveCorpusStatus.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,2));
@@ -195,15 +195,15 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 getString(R.string.settings_review_budget_help), view -> chooseReviewBudget()));
         }
         revision.addView(Ui.divider(this));
-        revision.addView(Ui.settingRow(this,"Rotation active · objectif","10 jours · référence 8 s/ligne",null));
+        revision.addView(Ui.settingRow(this,getString(R.string.settings_active_target),getString(R.string.settings_active_target_value),null));
         revision.addView(Ui.divider(this));
-        revision.addView(Ui.settingRow(this,"Vitesse · Consolidation",speedStore.consolidationSummary(),null));
+        revision.addView(Ui.settingRow(this,getString(R.string.settings_consolidation_speed),speedStore.consolidationSummary(),null));
 
-        audioSetting=Ui.settingRow(this,"Al-Husary Muʿallim","Choisir le pack",v->selectAudioZip());
+        audioSetting=Ui.settingRow(this,"Al-Husary Muʿallim",getString(R.string.settings_choose_audio),v->selectAudioZip());
         audioStatus=Ui.settingValue(audioSetting);audioDisplay.addView(audioSetting);audioDisplay.addView(Ui.divider(this));
         LinearLayout einkRow=Ui.row(this);einkRow.setPadding(Ui.dp(this,2),Ui.dp(this,3),Ui.dp(this,2),Ui.dp(this,3));einkRow.setMinimumHeight(Ui.dp(this,48));
-        TextView einkLabel=Ui.text(this,"Optimisation E‑Ink / BOOX",16f,false);Ui.weight(einkLabel,1);einkRow.addView(einkLabel);
-        Switch eink=new Switch(this);eink.setChecked(prefs.forceEink());eink.setContentDescription("Optimisation E‑Ink / BOOX");eink.setOnCheckedChangeListener((button,checked)->prefs.setForceEink(checked));einkRow.addView(eink);audioDisplay.addView(einkRow);
+        TextView einkLabel=Ui.text(this,getString(R.string.settings_eink),16f,false);Ui.weight(einkLabel,1);einkRow.addView(einkLabel);
+        Switch eink=new Switch(this);eink.setChecked(prefs.forceEink());eink.setContentDescription(getString(R.string.settings_eink));eink.setOnCheckedChangeListener((button,checked)->prefs.setForceEink(checked));einkRow.addView(eink);audioDisplay.addView(einkRow);
 
         backup.addView(Ui.settingRow(this,getString(R.string.backup_export),getString(R.string.backup_export_location),v->exportBackup()));backup.addView(Ui.divider(this));
         backup.addView(Ui.settingRow(this,getString(R.string.backup_import),getString(R.string.backup_import_location),v->confirmImportBackup()));backup.addView(Ui.divider(this));
@@ -224,34 +224,34 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         advanced.addView(Ui.divider(this));
         advanced.addView(Ui.settingRow(this,getString(R.string.settings_diagnostic),getString(R.string.settings_diagnostic_hint),v->showDiagnostic()));advanced.addView(Ui.divider(this));
         parents.put(about,advanced);
-        advanced.addView(Ui.settingRow(this,"À propos du parcours","",v->showScreen(about)));advanced.addView(Ui.divider(this));
+        advanced.addView(Ui.settingRow(this,getString(R.string.settings_about),"",v->showScreen(about)));advanced.addView(Ui.divider(this));
         advanced.addView(Ui.settingRow(this,getString(R.string.settings_reset_action),getString(R.string.settings_reset_hint),v->confirmReset()));
 
         // Read-only technical definitions: no new mode, scheduler, Hifz event or credit.
-        section(about,"Lexique du Hifz");
-        addGlossaryTerm(about,"Sabaq (سبق) · nouvelle leçon",
-            "Première mémorisation de nouvelles lignes. Dans Haafidh : Apprendre.");
-        addGlossaryTerm(about,"Sabqi (سبقي) · révision récente",
-            "Reprise rapprochée des passages récemment mémorisés. Dans Haafidh : Renforcement ; distinct de la nouvelle leçon.");
-        addGlossaryTerm(about,"Itqān (إتقان) · maîtrise",
-            "Précision et fluidité de la récitation. Dans Haafidh : Consolidation, puis Maintien de la maîtrise après l’arrivée à An-Nās.");
-        addGlossaryTerm(about,"Murājaʿah (مراجعة) · révision",
-            "Maintien des passages déjà mémorisés. Révision active en masqué, puis relecture visible et restitution masquée des fragilités. Lecture libre hors programme.");
-        addGlossaryTerm(about,"Manzil · révision ancienne",
-            "Nom donné dans certaines traditions au corpus ancien révisé régulièrement ; ce n’est pas un nouveau mode dans Haafidh.");
+        section(about,getString(R.string.settings_glossary));
+        addGlossaryTerm(about,getString(R.string.settings_glossary_sabaq),
+            getString(R.string.settings_glossary_sabaq_desc));
+        addGlossaryTerm(about,getString(R.string.settings_glossary_sabqi),
+            getString(R.string.settings_glossary_sabqi_desc));
+        addGlossaryTerm(about,getString(R.string.settings_glossary_itqan),
+            getString(R.string.settings_glossary_itqan_desc));
+        addGlossaryTerm(about,getString(R.string.settings_glossary_murajaah),
+            getString(R.string.settings_glossary_murajaah_desc));
+        addGlossaryTerm(about,getString(R.string.settings_glossary_manzil),
+            getString(R.string.settings_glossary_manzil_desc));
         TextView glossaryNote=Ui.text(this,
-            "Ces définitions n’ajoutent aucune répétition et ne modifient ni les acquis ni les validations.",15f,false);
+            getString(R.string.settings_glossary_note),15f,false);
         glossaryNote.setTextColor(Ui.MUTED);
         glossaryNote.setPadding(Ui.dp(this,4),Ui.dp(this,8),Ui.dp(this,4),Ui.dp(this,12));
         about.addView(glossaryNote);
 
-        TextView schema=Ui.bookText(this,"Apprentissage → Appris → Stabilisation → Stabilisé → Consolidation → Acquis → Révision",16f,true);
+        TextView schema=Ui.bookText(this,getString(R.string.settings_progress_schema),16f,true);
         schema.setPadding(Ui.dp(this,4),Ui.dp(this,8),Ui.dp(this,4),Ui.dp(this,5));about.addView(schema);
         consolidationSchemaNote=Ui.text(this,"",16f,false);
         consolidationSchemaNote.setTextColor(Ui.MUTED);consolidationSchemaNote.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,3));about.addView(consolidationSchemaNote);
         renforcementSchemaNote=Ui.text(this,"",16f,false);
         renforcementSchemaNote.setTextColor(Ui.MUTED);renforcementSchemaNote.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,3));about.addView(renforcementSchemaNote);
-        TextView carryoverSchemaNote=Ui.text(this,"Report souple · une séance manquée reste due au prochain créneau du même type — aucun jour n’est perdu.",16f,false);
+        TextView carryoverSchemaNote=Ui.text(this,getString(R.string.settings_carryover_note),16f,false);
         carryoverSchemaNote.setTextColor(Ui.MUTED);carryoverSchemaNote.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,5));about.addView(carryoverSchemaNote);
 
         showScreen(root);
@@ -279,7 +279,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Ui.PAPER);
         LinearLayout page=Ui.column(this);scroll.addView(page);
         LinearLayout top=Ui.row(this);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(Ui.iconButton(this,R.drawable.ic_ui_back,"Retour",v->goBack()));
+        top.addView(Ui.iconButton(this,R.drawable.ic_ui_back,getString(R.string.settings_back),v->goBack()));
         TextView heading=Ui.bookText(this,title,18,true);
         if(getResources().getConfiguration().smallestScreenWidthDp>=600)heading.setTextSize(22f);
         Ui.weight(heading,1);heading.setGravity(Gravity.CENTER);top.addView(heading);
@@ -946,7 +946,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void refreshAudio(){
         HifzAudioPack pack=new HifzAudioPack(this);
         if(pack.installed()) audioStatus.setText("✓ prêt · 6 236 versets");
-        else audioStatus.setText("Choisir le pack");
+        else audioStatus.setText(getString(R.string.settings_choose_audio));
     }
 
     private void selectAudioZip(){

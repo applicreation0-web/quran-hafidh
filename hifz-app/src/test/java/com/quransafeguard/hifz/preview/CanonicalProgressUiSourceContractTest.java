@@ -49,9 +49,9 @@ public final class CanonicalProgressUiSourceContractTest {
     @Test public void stabilizationIsEditableButAcquiredCreditsStayReadOnly() throws Exception {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         String prefs = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzPrefs.java");
-        assertTrue(settings.contains("section(corpus,\"Plages à stabiliser\")"));
-        assertTrue(settings.contains("section(corpus,\"Acquis\")"));
-        assertTrue(settings.contains("Acquis déterminés par les validations réelles ou une sauvegarde restaurée."));
+        assertTrue(settings.contains("section(corpus,getString(R.string.settings_stabilize_ranges))"));
+        assertTrue(settings.contains("section(corpus,getString(R.string.settings_confirmed))"));
+        assertTrue(settings.contains("getString(R.string.settings_confirmed_note)"));
         assertFalse("No manual Acquis add control", settings.contains("v->chooseAcquiredRange(null,-1)"));
         assertFalse("No editable Acquis list attached", settings.contains("corpus.addView(acquiredRangesBox)"));
         assertTrue(settings.contains("chooseStabilizationRange"));
@@ -66,8 +66,8 @@ public final class CanonicalProgressUiSourceContractTest {
 
     @Test public void structuredLearningRangeUsesCanonicalVocabulary() throws Exception {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
-        assertTrue(settings.contains("Début de la plage d’Apprentissage"));
-        assertTrue(settings.contains("Fin de la plage d’Apprentissage"));
+        assertTrue(settings.contains("getString(R.string.settings_learning_start_picker)"));
+        assertTrue(settings.contains("getString(R.string.settings_learning_end_picker)"));
         assertFalse(settings.contains("plage à mémoriser"));
         assertFalse(settings.contains("Position de la leçon hors de la plage"));
     }
@@ -75,7 +75,7 @@ public final class CanonicalProgressUiSourceContractTest {
     @Test public void settingsShowCanonicalSchemaInsteadOfLexiconDefinitions() throws Exception {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         assertTrue(settings.contains("subScreen(null, R.string.settings_about, 0)"));
-        assertTrue(settings.contains("Apprentissage → Appris → Stabilisation → Stabilisé → Consolidation → Acquis → Révision"));
+        assertTrue(settings.contains("getString(R.string.settings_progress_schema)"));
         assertTrue(settings.contains("consolidationSchemaNote.setText(\"Consolidation · soir \"+stabilizationDays);"));
         assertFalse(settings.contains("section(root,\"Repères\")"));
         assertFalse(settings.contains("addRepere(root"));
@@ -126,7 +126,7 @@ public final class CanonicalProgressUiSourceContractTest {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         String pack = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzAudioPack.java");
         assertTrue(settings.contains("Al-Husary Muʿallim"));
-        assertTrue(settings.contains("Choisir le pack"));
+        assertTrue(settings.contains("getString(R.string.settings_choose_audio)"));
         assertTrue(pack.contains("Quran-Hifz-Husary-Muallim.zip"));
         assertTrue(pack.contains("sha256.txt"));
     }

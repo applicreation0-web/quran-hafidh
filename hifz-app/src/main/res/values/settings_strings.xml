@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_geometry_error">"La géométrie du Mushaf est indisponible. Fermez puis rouvrez l’application."</string>
+    <string name="settings_roadmap_label">"Cadence pré-Al-Baqara · 3/3"</string>
+    <string name="settings_roadmap_access">"Cadence 3/3 avant la fin d’Al-Baqara"</string>
+    <string name="settings_roadmap_limit">"Cadence évolutive après Al-Baqara indisponible."</string>
+    <string name="settings_learning_week">"Apprentissage / semaine"</string>
+    <string name="settings_learning_start">"Début Apprentissage"</string>
+    <string name="settings_learning_end">"Fin Apprentissage"</string>
+    <string name="settings_learning_start_picker">"Début de la plage d’Apprentissage"</string>
+    <string name="settings_learning_end_picker">"Fin de la plage d’Apprentissage"</string>
+    <string name="settings_stabilize_ranges">"Plages à stabiliser"</string>
+    <string name="settings_add_range">"Ajouter"</string>
+    <string name="settings_new_range">"Nouvelle plage"</string>
+    <string name="settings_confirmed">"Acquis"</string>
+    <string name="settings_confirmed_note">"Acquis déterminés par les validations réelles ou une sauvegarde restaurée. Aucune plage présumée."</string>
+    <string name="settings_rotation">"Rotation"</string>
+    <string name="settings_rotation_start">"Début rotation Itqān"</string>
+    <string name="settings_rotation_picker">"Début de rotation de stabilisation"</string>
+    <string name="settings_difficult_surahs">"Sourates difficiles"</string>
+    <string name="settings_surah_zero">"0 sourate"</string>
+    <string name="settings_effective_corpus">"Corpus effectif"</string>
+    <string name="settings_active_target">"Rotation active · objectif"</string>
+    <string name="settings_active_target_value">"10 jours · référence 8 s/ligne"</string>
+    <string name="settings_consolidation_speed">"Vitesse · Consolidation"</string>
+    <string name="settings_choose_audio">"Choisir le pack"</string>
+    <string name="settings_eink">"Optimisation E‑Ink / BOOX"</string>
+    <string name="settings_glossary">"Lexique du Hifz"</string>
+    <string name="settings_glossary_sabaq">"Sabaq (سبق) · nouvelle leçon"</string>
+    <string name="settings_glossary_sabaq_desc">"Première mémorisation de nouvelles lignes. Dans Haafidh : Apprendre."</string>
+    <string name="settings_glossary_sabqi">"Sabqi (سبقي) · révision récente"</string>
+    <string name="settings_glossary_sabqi_desc">"Reprise rapprochée des passages récemment mémorisés. Dans Haafidh : Renforcement ; distinct de la nouvelle leçon."</string>
+    <string name="settings_glossary_itqan">"Itqān (إتقان) · maîtrise"</string>
+    <string name="settings_glossary_itqan_desc">"Précision et fluidité de la récitation. Dans Haafidh : Consolidation, puis Maintien de la maîtrise après l’arrivée à An-Nās."</string>
+    <string name="settings_glossary_murajaah">"Murājaʿah (مراجعة) · révision"</string>
+    <string name="settings_glossary_murajaah_desc">"Maintien des passages déjà mémorisés. Révision active en masqué, puis relecture visible et restitution masquée des fragilités. Lecture libre hors programme."</string>
+    <string name="settings_glossary_manzil">"Manzil · révision ancienne"</string>
+    <string name="settings_glossary_manzil_desc">"Nom donné dans certaines traditions au corpus ancien révisé régulièrement ; ce n’est pas un nouveau mode dans Haafidh."</string>
+    <string name="settings_glossary_note">"Ces définitions n’ajoutent aucune répétition et ne modifient ni les acquis ni les validations."</string>
+    <string name="settings_progress_schema">"Apprentissage → Appris → Stabilisation → Stabilisé → Consolidation → Acquis → Révision"</string>
+    <string name="settings_carryover_note">"Report souple · une séance manquée reste due au prochain créneau du même type — aucun jour n’est perdu."</string>
+    <string name="settings_back">"Retour"</string>
+</resources>

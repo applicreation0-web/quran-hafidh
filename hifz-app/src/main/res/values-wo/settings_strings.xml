@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_geometry_error">"Nattu Mus-haaf bi jàppandiwul. Tëjal te ubbiwaat appli bi."</string>
+    <string name="settings_roadmap_label">"Tëralin laata Al-Baqara · 3/3"</string>
+    <string name="settings_roadmap_access">"Tëralin 3/3 laata jeexitalu Al-Baqara"</string>
+    <string name="settings_roadmap_limit">"Tëralin bu soppeeku gannaaw Al-Baqara jàppandiwul."</string>
+    <string name="settings_learning_week">"Mokkal / ayu-bés"</string>
+    <string name="settings_learning_start">"Tambali mokkal"</string>
+    <string name="settings_learning_end">"Jeexitalu mokkal"</string>
+    <string name="settings_learning_start_picker">"Tambali xaaju mokkal"</string>
+    <string name="settings_learning_end_picker">"Jeexitalu xaaju mokkal"</string>
+    <string name="settings_stabilize_ranges">"Xaaj yi war a dëgëral"</string>
+    <string name="settings_add_range">"Yokk"</string>
+    <string name="settings_new_range">"Xaaj bu bees"</string>
+    <string name="settings_confirmed">"Li nga mokkal"</string>
+    <string name="settings_confirmed_note">"Li nga mokkal aju na ci nangu yi am walla dencukaay bu ñu delloo. Amul xaaj bu ñu jàpp ni mokkal nga ko."</string>
+    <string name="settings_rotation">"Wërandoo"</string>
+    <string name="settings_rotation_start">"Tambali wërandoo Itqān"</string>
+    <string name="settings_rotation_picker">"Tambali wërandoo dëgëral"</string>
+    <string name="settings_difficult_surahs">"Saar yu jafe"</string>
+    <string name="settings_surah_zero">"0 saar"</string>
+    <string name="settings_effective_corpus">"Xaaj yi ngay liggéey"</string>
+    <string name="settings_active_target">"Wërandoo seetlaat · jubluwaay"</string>
+    <string name="settings_active_target_value">"10 fan · 8 saa ci rëdd"</string>
+    <string name="settings_consolidation_speed">"Gaawaay · Ndëgëral"</string>
+    <string name="settings_choose_audio">"Tànnal pak bi"</string>
+    <string name="settings_eink">"Teg E‑Ink / BOOX"</string>
+    <string name="settings_glossary">"Baatu Hifz yi"</string>
+    <string name="settings_glossary_sabaq">"Sabaq (سبق) · njàng mu bees"</string>
+    <string name="settings_glossary_sabaq_desc">"Mokkal rëdd yu bees. Ci Haafidh : Mokkal."</string>
+    <string name="settings_glossary_sabqi">"Sabqi (سبقي) · seetlaat bu bees"</string>
+    <string name="settings_glossary_sabqi_desc">"Seetlaat ay xaaj yu nga mokkal bu yàggul. Ci Haafidh : Ndëgëral ; du njàng mu bees."</string>
+    <string name="settings_glossary_itqan">"Itqān (إتقان) · dëgëral"</string>
+    <string name="settings_glossary_itqan_desc">"Jàng bu jub te yomb. Ci Haafidh : Ndëgëral, ba noppi sàmm li nga mokkal gannaaw An-Nās."</string>
+    <string name="settings_glossary_murajaah">"Murājaʿah (مراجعة) · seetlaat"</string>
+    <string name="settings_glossary_murajaah_desc">"Sàmm xaaj yi nga mokkal. Seetlaat ci nëbb, ba noppi jàng ci wone ak jàngaat barab yu néew doole ci nëbb. Jàng bu amul tëralin."</string>
+    <string name="settings_glossary_manzil">"Manzil · seetlaat bu yàgg"</string>
+    <string name="settings_glossary_manzil_desc">"Ci yenn aada, mooy turu xaaj yu yàgg yi ñuy seetlaat saa su nekk ; du anam bu bees ci Haafidh."</string>
+    <string name="settings_glossary_note">"Leeral yii yokkuñu baamtu te soppiwuñu li nga mokkal walla nangu yi."</string>
+    <string name="settings_progress_schema">"Mokkal → Jàng na → Dëgëral → Dëgër na → Ndëgëral → Mokkal na → Seetlaat"</string>
+    <string name="settings_carryover_note">"Jàllale · jotaay bu nga weesu dina des ci waxtu jotaay bu ni mel bi topp — benn fan du ñàkk."</string>
+    <string name="settings_back">"Dellusi"</string>
+</resources>
