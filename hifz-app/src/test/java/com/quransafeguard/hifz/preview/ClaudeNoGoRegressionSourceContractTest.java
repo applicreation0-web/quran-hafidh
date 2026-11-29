@@ -508,7 +508,8 @@ public final class ClaudeNoGoRegressionSourceContractTest {
         assertTrue("the action must be withheld while a page other than the last is showing",
             helper.contains("if (currentPage != unitLastPage) {"));
         assertTrue("the Répétition action itself must only be added once on the last page",
-            helper.contains("addRoundAction(R.drawable.ic_ui_repeat, \"Répétition\", v -> completeGroupedCycleRep());"));
+            helper.contains("addRoundAction(R.drawable.ic_ui_repeat, getString(R.string.sabqi_repeat), v -> completeGroupedCycleRep());")
+            && helper.indexOf("if (currentPage != unitLastPage) {") < helper.indexOf("addRoundAction(R.drawable.ic_ui_repeat"));
         String goPage = method(session, "private void goPage(int delta) {", "private void addRoundAction(");
         assertTrue("goPage must refresh the gated action after every swipe, not just at render time",
             goPage.contains("updateGroupedCycleRepAction();"));

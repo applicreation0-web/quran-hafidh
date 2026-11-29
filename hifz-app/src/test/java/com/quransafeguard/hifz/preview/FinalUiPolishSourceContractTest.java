@@ -144,9 +144,19 @@ public final class FinalUiPolishSourceContractTest {
         assertTrue(free.contains("Remettre à zéro"));
         assertTrue(free.contains("Page suivante"));
         assertTrue(free.contains("Page précédente"));
-        assertTrue(session.contains("\"Répétition\""));
-        assertTrue(session.contains("\"Révéler\""));
-        assertTrue(session.contains("\"Valider\""));
+        // The actions must remain bound to their original icons and resource IDs,
+        // not to the literal French strings that used to label those actions.
+        assertTrue(session.contains("R.drawable.ic_ui_repeat,getString(R.string.sabqi_repeat)"));
+        assertTrue(session.contains("R.drawable.ic_ui_reveal,getString(R.string.itqan_reader_reveal)"));
+        assertTrue(session.contains("R.drawable.ic_ui_validate,getString(R.string.itqan_reader_validate)"));
+        for (String locale : new String[]{"values", "values-en", "values-wo"}) {
+            String strings = read("hifz-app/src/main/res/" + locale + "/universal_strings.xml");
+            for (String key : new String[]{"sabqi_repeat", "itqan_reader_reveal", "itqan_reader_validate"}) {
+                assertTrue(locale + " must supply a nonempty label for " + key,
+                    java.util.regex.Pattern.compile("<string name=\"" + key + "\">[^<]+</string>")
+                        .matcher(strings).find());
+            }
+        }
         assertTrue(session.contains("\"Écouter\""));
     }
 

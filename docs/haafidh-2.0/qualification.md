@@ -146,3 +146,8 @@ Le job Android 35 de la [campagne 46244111322](https://github.com/applicreation0
 ### CI 46245171583 — scénario maintien suspendu
 
 Le job API 26 a réussi ; le job API 35 a échoué sur 1 des 14 tests de la suite principale, avant la reprise du maintien. Le test fournissait 1:1 comme curseur suivant alors que le corpus de travail fusionne le juz déclaré et la plage approfondie : le calcul canonique de `EligibleCorpus.nextAnchored` donne 1:2. La preuve V7 fige ce curseur et refuse une clôture incohérente. Le scénario Android conserve la tentative invalide comme contre-épreuve, compare les préférences avant/après, puis utilise le calcul du lecteur et conserve les assertions de reçus. Une régression JVM cible le même contrat. Aucune garde du moteur n'est modifiée. Résultats du nouveau candidat à vérifier en CI ; aucune qualification finale revendiquée.
+
+
+### CI 46251637097 — contrats linguistiques historiques
+
+Le job minimum Android API 26 (141310945290) a compilé et exécuté six tests avec succès, y compris les mutations SQLite sur les imports. Le job API 35 (141310945579) s'est arrêté avant l'instrumentation sur deux échecs parmi 306 contrats source : `ClaudeNoGoRegressionSourceContractTest.groupedCycleRepetitionActionOnlyAppearsOnTheUnitsLastPage` (510) et `FinalUiPolishSourceContractTest.legacyCoreActionsStillExist` (147). Les assertions attendaient encore les chaînes françaises littérales. La correction conserve le lien exact entre l'action de répétition et le contrôle de dernière page, les icônes des actions historiques, et exige les trois ressources non vides en FR/EN/WO. Aucun changement moteur, aucune assertion supprimée sans remplacement. Le nouveau candidat doit rejouer toute la campagne avant qualification.
