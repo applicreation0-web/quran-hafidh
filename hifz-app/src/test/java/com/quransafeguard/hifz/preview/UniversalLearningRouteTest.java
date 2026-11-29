@@ -411,6 +411,43 @@ public final class UniversalLearningRouteTest {
         assertTrue(prefs.progressionSnapshotV6().acquired.isEmpty());
     }
 
+    @Test public void maskedDeepItqanRevealSurvivesRecreationAndCannotEarnCleanCredit() {
+        LocalDate date = LocalDate.of(2026, 12, 7);
+        HifzClock.setClockForTests(Clock.fixed(date.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
+        InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
+        raw.edit().putString("programStartDate", date.toString())
+            .putBoolean(HifzPrefs.UNIVERSAL_SETUP, true).commit();
+        HifzPrefs prefs = new HifzPrefs(raw, geometry);
+        var range = UniversalLearningRoute.parse("1:1-1:1");
+        assertTrue(prefs.configureNewProfile(Collections.emptyList(), range, range, true, false, 0, geometry));
+        VerseRef verse = new VerseRef(1, 1);
+        AnchoringQueue.Entry entry = new AnchoringQueue.Entry(verse.toString(), verse.toString(),
+            AnchoringQueue.Origin.PROMOTED, AnchoringQueue.ItqanProtocol.FULL, 0);
+        var plan = prefs.itqanUnitPlan(entry);
+        assertTrue(ItqanThirtyRecoveryPolicy.eligible(plan));
+        assertTrue(prefs.stampItqanUnitPlan(entry, plan));
+        var blocks = StabilizationHalfPagePolicy.planPage(geometry.linesForExactIds(
+            prefs.ordinaryItqanLineIds(verse, verse, geometry)));
+        assertTrue(prefs.ensureItqanBlockProofV7(geometry, blocks.get(0).lineIds, verse, verse, plan, date.toString()));
+        String token = prefs.itqanBlockProofTokenV7();
+        assertFalse(prefs.markUniversalItqanReveal(token, 0, plan));
+        for (int rep = 0; rep < 29; rep++) assertTrue(prefs.recordItqanRepV7(token, rep, false, plan));
+        assertFalse(prefs.markUniversalItqanReveal("obsolete", 29, plan));
+        assertTrue(prefs.markUniversalItqanReveal(token, 29, plan));
+        String pending = raw.getString(ItqanPhysicalProof11711.KEY, "");
+        assertTrue(prefs.markUniversalItqanReveal(token, 29, plan));
+        assertEquals(pending, raw.getString(ItqanPhysicalProof11711.KEY, ""));
+        HifzPrefs reopened = new HifzPrefs(raw, geometry);
+        assertTrue(reopened.recordItqanRepV7(token, 29, false, plan));
+        assertFalse(reopened.recordItqanRepV7(token, 29, true, plan));
+        assertEquals(1, reopened.itqanAssisted());
+        assertEquals(40, reopened.itqanBlockProofTargetV7(plan));
+        assertFalse(reopened.itqanBlockProofReadyV7(plan));
+        assertTrue(reopened.progressionSnapshotV6().acquired.isEmpty());
+        assertTrue(reopened.recordItqanRepV7(token, 30, false, plan));
+        assertEquals(1, reopened.itqanAssisted());
+    }
+
     @Test public void suspendedMaintenanceFinishesAfterNewerDeepCreditAndRetainsWeeklyProof() {
         LocalDate saturday = LocalDate.of(2026, 12, 5);
         LocalDate monday = saturday.plusDays(2);

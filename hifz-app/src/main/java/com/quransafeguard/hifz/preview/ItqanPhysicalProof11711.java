@@ -157,9 +157,8 @@ final class ItqanPhysicalProof11711 {
         }catch(Exception invalid){return false;}
     }
 
-    /** This is the ONLY repetition writer for a V7 physical session. */
-    static boolean record(SharedPreferences p,String token,int expectedRep,
-            boolean revealed,ItqanRegimeStore.UnitPlan plan) {
+    private static JSONObject currentRepetition(SharedPreferences p, String token, int expectedRep,
+            ItqanRegimeStore.UnitPlan plan) {
         JSONObject proof=read(p);
         if(proof==null||plan==null||token==null
                 ||!token.equals(proof.optString("token",""))
@@ -170,11 +169,33 @@ final class ItqanPhysicalProof11711 {
                 ||!proof.optString("regime").equals(plan.regime.name())
                 ||!proof.optString("protocol").equals(plan.protocol.name())
                 ||!proof.optString("mask").equals(plan.maskProfile.name()))
-            return false;
+            return null;
         String currentStart=p.getString("itqanUnitStart","");
         String currentEnd=p.getString("itqanUnitEnd","");
-        if(!currentStart.isEmpty()&&!currentStart.equals(proof.optString("start")))return false;
-        if(!currentEnd.isEmpty()&&!currentEnd.equals(proof.optString("end")))return false;
+        if(!currentStart.isEmpty()&&!currentStart.equals(proof.optString("start")))return null;
+        if(!currentEnd.isEmpty()&&!currentEnd.equals(proof.optString("end")))return null;
+        return proof;
+    }
+
+    static boolean markReveal(SharedPreferences p, String token, int expectedRep, ItqanRegimeStore.UnitPlan plan) {
+        JSONObject proof = currentRepetition(p, token, expectedRep, plan);
+        if (proof == null || ItqanBalancedMaskSchedule.maskForNextRep(plan, expectedRep) <= 0) return false;
+        if (proof.optBoolean("pendingReveal")) return true;
+        try {
+            proof.put("pendingReveal", true);
+            return p.edit().putString(KEY, proof.toString()).commit();
+        } catch (org.json.JSONException invalid) {
+            return false;
+        }
+    }
+
+    /** This is the ONLY repetition writer for a V7 physical session. */
+    static boolean record(SharedPreferences p,String token,int expectedRep,
+            boolean revealed,ItqanRegimeStore.UnitPlan plan) {
+        JSONObject proof = currentRepetition(p, token, expectedRep, plan);
+        if (proof == null) return false;
+        revealed = revealed || proof.optBoolean("pendingReveal");
+        proof.remove("pendingReveal");
         int next=expectedRep+1;
         int assisted=p.getInt("itqanAssisted",0)+(revealed?1:0);
         boolean newProtocol=ItqanThirtyRecoveryPolicy.eligible(plan);

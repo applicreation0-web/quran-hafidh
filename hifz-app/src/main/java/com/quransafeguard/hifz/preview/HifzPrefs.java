@@ -2661,6 +2661,12 @@ public final class HifzPrefs {
     boolean beginItqanBlockRecoveryV7(String token,ItqanRegimeStore.UnitPlan plan){
         synchronized(V6_STATE_LOCK) {return ItqanPhysicalProof11711.beginRecovery(p,token,plan);}
     }
+    boolean markUniversalItqanReveal(String token, int expectedRep, ItqanRegimeStore.UnitPlan plan) {
+        synchronized (V6_STATE_LOCK) {
+            return universalProfile() && ItqanPhysicalProof11711.markReveal(p, token, expectedRep, plan);
+        }
+    }
+
     boolean recordItqanRepV7(String token,int expectedRep,boolean revealed,
                              ItqanRegimeStore.UnitPlan plan){
         synchronized(V6_STATE_LOCK){

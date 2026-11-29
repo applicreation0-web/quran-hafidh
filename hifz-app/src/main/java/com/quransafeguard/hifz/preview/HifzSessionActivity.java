@@ -346,7 +346,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         program.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
         program.setMaxLines(2);
         top.addView(program);
-        if (MURAJAAH_ACTIVE.equals(mode) || universalSession && SABQI.equals(mode))
+        if (MURAJAAH_ACTIVE.equals(mode) || universalSession && (SABQI.equals(mode) || ITQAN.equals(mode)))
             top.addView(Ui.iconButton(this, R.drawable.ic_ui_language, getString(R.string.app_language),
                 view -> {
                     if (audioHost.getVisibility() == View.VISIBLE
@@ -1901,9 +1901,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             return;
         }
         int rep=prefs.itqanRep();if(rep>=itqanTargetReps)return;
-        int oldMask=currentMask;rep++;int reveals=prefs.itqanAssisted()+(revealed?1:0);
-        int finalReveals = prefs.itqanFinalReveals()
-            + (revealed && ItqanMaintenancePolicy.isValidationRep(itqanUnitPlan, rep - 1) ? 1 : 0);
+        int oldMask=currentMask;rep++;
         if(!prefs.recordItqanRepV7(itqanProofToken,rep-1,revealed,itqanUnitPlan)){
             onError("Séance modifiée ou périmée : aucune répétition créditée.");return;
         }
@@ -1923,7 +1921,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             applyItqanAnchors();
         if(currentMask!=oldMask)mushaf.setMask(displayedMask());
         updateRevealButton();if(currentPage!=itqanBlockPage){currentPage=itqanBlockPage;showCurrent();}
-        updateItqanProgress(rep,reveals);
+        updateItqanProgress(rep,prefs.itqanAssisted());
     }
 
     private String anchoringInstrumentation() {
@@ -3184,6 +3182,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(action==android.view.MotionEvent.ACTION_DOWN){
                 if(currentMask<=0)return false;
                 if (universalSession && SABQI.equals(mode) && !prefs.markSabqiReveal(sabqiLessonToken,prefs.sabqiRep())) {
+                    onError(getString(R.string.sabqi_reveal_save_error));
+                    return true;
+                }
+                if (universalSession && ITQAN.equals(mode) && maintenanceDraft == null && frozenItqan == null
+                        && !prefs.markUniversalItqanReveal(itqanProofToken, prefs.itqanRep(), itqanUnitPlan)) {
                     onError(getString(R.string.sabqi_reveal_save_error));
                     return true;
                 }

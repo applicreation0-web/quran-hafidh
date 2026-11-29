@@ -47,7 +47,9 @@ public final class ItqanFullOnlyPostNasSourceContractTest {
             session.contains("ItqanRegimeStore.UnitPlan plan = prefs.itqanUnitPlan(anchoringEntry);"));
         assertFalse(session.contains("PreviewConfig.itqanMaskForNextRep("));
         assertFalse(session.contains("PreviewConfig.isItqanValidationRep("));
-        assertTrue(session.contains("ItqanMaintenancePolicy.isValidationRep(itqanUnitPlan, rep - 1)"));
+        String proof = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/ItqanPhysicalProof11711.java");
+        assertTrue(session.contains("prefs.recordItqanRepV7(itqanProofToken,rep-1,revealed,itqanUnitPlan)"));
+        assertTrue(proof.contains("ItqanMaintenancePolicy.isValidationRep(plan,expectedRep)"));
         assertTrue("maintenance is one whole hizb unit, never 8/7/7 sub-blocks",
             session.contains("? Collections.singletonList(new StabilizationHalfPagePolicy.Unit("));
         assertTrue(session.contains("? prefs.completeItqanMaintenanceUnitV6(currentLineIds, itqanUnit.start, itqanUnit.end, next,"));
