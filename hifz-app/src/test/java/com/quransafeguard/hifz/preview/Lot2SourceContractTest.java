@@ -53,12 +53,20 @@ public final class Lot2SourceContractTest {
     @Test public void stabilizationIsEditableButAcquiredCreditsStayReadOnly() throws Exception {
         String prefs = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzPrefs.java");
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
-        assertTrue(settings.contains("section(corpus,\"Plages à stabiliser\")"));
-        assertTrue(settings.contains("section(corpus,\"Acquis\")"));
-        assertTrue(settings.contains("Acquis déterminés par les validations réelles ou une sauvegarde restaurée."));
+        assertTrue(settings.contains("section(corpus,getString(R.string.settings_stabilize_ranges))"));
+        assertTrue(settings.contains("section(corpus,getString(R.string.settings_confirmed))"));
+        assertTrue(settings.contains("getString(R.string.settings_confirmed_note)"));
         assertFalse("No manual Acquis add control", settings.contains("v->chooseAcquiredRange(null,-1)"));
         assertFalse("No editable Acquis list attached", settings.contains("corpus.addView(acquiredRangesBox)"));
-        assertTrue(settings.contains("chooseStabilizationRange"));
+        assertTrue(settings.contains("v->chooseStabilizationRange(null,-1)"));
+        for (String locale : new String[]{"values","values-en","values-wo"}) {
+            String labels = read("hifz-app/src/main/res/"+locale+"/settings_strings.xml");
+            assertTrue(labels.contains("name=\"settings_stabilize_ranges\""));
+            assertTrue(labels.contains("name=\"settings_confirmed\""));
+            assertTrue(labels.contains("name=\"settings_confirmed_note\""));
+        }
+        assertTrue(read("hifz-app/src/main/res/values/settings_strings.xml").contains(
+            "Acquis déterminés par les validations réelles ou une sauvegarde restaurée. Aucune plage présumée."));
         assertTrue(settings.contains("chooseAcquiredRange"));
         assertTrue(settings.contains("removeStabilizationRange"));
         assertTrue(settings.contains("removeAcquiredRange"));

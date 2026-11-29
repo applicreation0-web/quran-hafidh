@@ -36,7 +36,8 @@ public final class BackNavigationSourceContractTest {
             assertTrue(name + " must offer an explicit \"Retour\" control — the system back "
                     + "gesture/button alone is not a reliable enough affordance on this app's "
                     + "target e-ink devices",
-                source.contains("\"Retour\"") || source.contains("R.string.reading_back"));
+                source.contains("\"Retour\"") || source.contains("R.string.reading_back")
+                    || ("SettingsActivity".equals(name) && source.contains("R.drawable.ic_ui_back,getString(R.string.settings_back),v->goBack()")));
             if ("StudyReaderActivity".equals(name)) {
                 assertTrue(source.contains("R.drawable.ic_ui_back, getString(R.string.reading_back)"));
                 assertTrue(source.contains("handleSystemBack(this::onInAppBack)"));

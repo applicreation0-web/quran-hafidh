@@ -206,3 +206,8 @@ CI 46279864493 intégralement verte sur b82fa254. Le candidat localise 40 libell
 ### Reprise — états dynamiques des paramètres
 
 CI 46282739145 arrêtée sur deux contrôles Gradle de convergence qui exigeaient des chaînes françaises désormais externalisées. Le commit 5072597c contrôle les mêmes callbacks et ressources FR/EN/WO, sans retrait des gardes. Sa CI 46290365984 est en cours. Ce candidat localise 14 états et messages dynamiques (42 entrées) : acquis, lignes restantes, positions de travail, corpus, compte de sourates et état d’import audio. Les compteurs, positions, validation du pack, droits de lecture SAF et appels de navigation restent identiques. Le cycle instrumenté de 120 changements de langue vérifie également le formatage des lignes restantes et la conservation des références canoniques. Le wolof reste provisoire ; les dialogues historiques, les textes d’erreur internes et le diagnostic nécessitent encore un audit. Pas de GO release.
+
+
+### Reprise — trois contrats de source après localisation
+
+CI 46290599222 : API26 verte ; API35 arrêtée sur 3/306 contrats de source (BackNavigation, Lot2, PhoneProgramme). Les trois attendus cherchaient des littéraux FR désormais remplacés par ressources. Vérification du code : bouton Retour, callback goBack, ajout des plages de stabilisation et absence de contrôle d’édition des acquis restent identiques ; la note FR est conservée exactement. Le candidat corrige les assertions pour couvrir les vrais callbacks et ressources, sans retirer les contrôles de non-crédit et de non-édition. Aucune modification du code de production. Nouvelle CI exigée avant GO.

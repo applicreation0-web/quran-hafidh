@@ -27,8 +27,10 @@ public final class PhoneProgrammeSourceContractTest {
         assertTrue(prefs.contains("return parseRangesAllowEmpty(\"itqanRanges\");"));
         assertTrue(prefs.contains("p.edit().putBoolean(\"v6AcquiredBootstrapSeeded\", true).commit()"));
         String settings=source("SettingsActivity.java");
-        assertTrue(settings.contains("Acquis déterminés par les validations réelles"));
+        assertTrue(settings.contains("getString(R.string.settings_confirmed_note)"));
         assertFalse(settings.contains("corpus.addView(acquiredRangesBox)"));
+        assertTrue(Files.readString(Paths.get("src/main/res/values/settings_strings.xml"),StandardCharsets.UTF_8)
+            .contains("Acquis déterminés par les validations réelles ou une sauvegarde restaurée."));
     }
     @Test public void programmeChoiceMustBeForwardDatedWithoutAlteredOpenPlan() throws Exception {
         String prefs=source("HifzPrefs.java"),regime=source("ItqanRegimeStore.java");
