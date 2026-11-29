@@ -101,11 +101,12 @@ public final class ReadingConsultationInstrumentedTest {
             await(scenario, activity -> FIRST.equals(field(activity, "selected")));
             String storesBefore = hifzStores(context);
             scenario.onActivity(activity -> ((Button) field(activity, "tafsirButton")).performClick());
-            await(scenario, activity -> text(host(activity), BODY) != null);
+            await(scenario, activity -> bodyLineVisible(host(activity)));
             scenario.onActivity(activity -> {
-                android.graphics.Rect visible = new android.graphics.Rect();
-                assertTrue("Synthetic content has a visible viewport", text(host(activity), BODY).getGlobalVisibleRect(visible));
-                assertTrue(visible.height() > 0);
+                TextView tabs = text(host(activity), activity.getString(R.string.reading_translations));
+                assertNotNull(tabs);
+                assertNotNull(tabs.getLayout());
+                assertEquals("Translations tab must fit without ellipsis", 0, tabs.getLayout().getEllipsisCount(0));
             });
             if (android.os.Build.VERSION.SDK_INT >= 35)
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("consultation-synthetic.png");
@@ -318,6 +319,19 @@ public final class ReadingConsultationInstrumentedTest {
             }
         }
         return null;
+    }
+
+    private static boolean bodyLineVisible(View host) {
+        TextView body = text(host, BODY);
+        if (body == null || body.getLayout() == null) return false;
+        android.graphics.Rect visible = new android.graphics.Rect();
+        if (!body.getGlobalVisibleRect(visible)) return false;
+        int[] origin = new int[2];
+        body.getLocationOnScreen(origin);
+        int offset = body.getText().toString().indexOf(BODY);
+        int line = body.getLayout().getLineForOffset(offset);
+        int baseline = origin[1] + body.getTotalPaddingTop() + body.getLayout().getLineBaseline(line);
+        return visible.top <= baseline && baseline < visible.bottom;
     }
 
     private static View byDescription(View view, String label) {

@@ -29,13 +29,15 @@ enum ReadingSource {
         return CLEARY;
     }
 
-    String menuLabel() {
-        String languageName;
+    String languageName() {
         switch (this) {
-            case CHIADMI: languageName = "Français"; break;
-            case LOO_NGAABU: languageName = "Wolof"; break;
-            default: languageName = "English"; break;
+            case CHIADMI: return "Français";
+            case LOO_NGAABU: return "Wolof";
+            default: return "English";
         }
-        return languageName + " — " + author;
+    }
+
+    String menuLabel() {
+        return languageName() + " — " + author;
     }
 }
