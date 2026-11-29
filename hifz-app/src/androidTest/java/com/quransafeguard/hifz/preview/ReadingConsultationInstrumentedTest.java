@@ -371,11 +371,18 @@ public final class ReadingConsultationInstrumentedTest {
     private static void await(ActivityScenario<StudyReaderActivity> scenario, Check check) throws InterruptedException {
         long timeout = android.os.SystemClock.uptimeMillis() + 15000;
         AtomicBoolean ready = new AtomicBoolean();
+        java.util.concurrent.atomic.AtomicReference<String> lastState = new java.util.concurrent.atomic.AtomicReference<>();
         while (android.os.SystemClock.uptimeMillis() < timeout) {
-            scenario.onActivity(activity -> ready.set(check.ready(activity)));
+            scenario.onActivity(activity -> {
+                ready.set(check.ready(activity));
+                lastState.set("locale=" + activity.getResources().getConfiguration().getLocales().get(0)
+                    + ", readerVerse=" + field(activity, "selected")
+                    + ", consultationVerse=" + field(activity, "consultationVerse")
+                    + ", panelChildren=" + host(activity).getChildCount());
+            });
             if (ready.get()) return;
             Thread.sleep(100);
         }
-        fail("Reading panel did not reach the requested state");
+        fail("Reading panel did not reach the requested state: " + lastState.get());
     }
 }

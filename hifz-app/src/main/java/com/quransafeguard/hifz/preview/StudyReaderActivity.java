@@ -1546,6 +1546,12 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             if(freeActiveMask)showFreeActiveMaskPage();
             else if(!showMap114Focus())mushaf.show(page, Collections.emptyList(), Collections.emptyList(), 0);
         }
+        if (restoreAtlasTafsir) {
+            restoreAtlasTafsir = false;
+            boolean keepControlsHidden = !controlsVisible;
+            if (selected != null) openTafsir();
+            if (keepControlsHidden) hideControls();
+        }
         updateDiscriminantButton();
     }
     @Override public void onError(String message) { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); }
@@ -1571,9 +1577,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         applySemanticCues();
         updateAtlasCueFooter();
         updateAtlasPassageButtons();
-        boolean keepControlsHidden=!controlsVisible;
-        if(restoreAtlasTafsir){restoreAtlasTafsir=false;if(selected!=null)openTafsir();}
-        if(keepControlsHidden)hideControls();
         if(mapUnitPreview){
             // Lecture Atlas has no study/debug side-beads or ornamental parallel bars.
             // Rubʿ/Hizb badge and every original QCF glyph remain untouched.
