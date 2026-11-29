@@ -411,6 +411,43 @@ public final class UniversalLearningRouteTest {
         assertTrue(prefs.progressionSnapshotV6().acquired.isEmpty());
     }
 
+    @Test public void maintenanceSelectionUsesOnlyCompleteJuzAndNeverDiscardsAnOpenDraft() throws Exception {
+        LocalDate saturday = LocalDate.of(2026, 12, 5);
+        HifzClock.setClockForTests(Clock.fixed(saturday.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));
+        InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
+        raw.edit().putString("programStartDate", saturday.toString())
+            .putBoolean(HifzPrefs.UNIVERSAL_SETUP, true).commit();
+        HifzPrefs prefs = new HifzPrefs(raw, geometry);
+        var acquired = UniversalLearningRoute.parse("j1,j3,5:1-5:2", geometry);
+        assertTrue(prefs.configureNewProfile(Collections.emptyList(), acquired, Collections.emptyList(),
+            false, true, 0, geometry));
+        JuzMaintenanceStore store = prefs.juzMaintenance();
+        assertEquals(0, store.selection());
+        assertFalse(store.setSelection(1 << 1, geometry, prefs.activeMurajaahCorpus()));
+        assertFalse(store.setSelection(-1, geometry, prefs.activeMurajaahCorpus()));
+        assertTrue(store.setSelection(1 << 2, geometry, prefs.activeMurajaahCorpus()));
+        var draft = store.open(saturday, geometry, prefs.activeMurajaahCorpus());
+        assertNotNull(draft);
+        assertEquals(3, draft.juz);
+        assertFalse(store.setSelection(1, geometry, prefs.activeMurajaahCorpus()));
+        assertEquals(draft.raw, store.read().raw);
+        assertEquals(1 << 2, store.selection());
+
+        org.json.JSONObject values = new org.json.JSONObject();
+        for (java.util.Map.Entry<String, ?> setting : raw.getAll().entrySet()) {
+            Object value = setting.getValue();
+            if (value instanceof String || value instanceof Integer || value instanceof Boolean)
+                values.put(setting.getKey(), new org.json.JSONObject().put("v", value)
+                    .put("t", value instanceof String ? "s" : value instanceof Integer ? "i" : "b"));
+        }
+        HifzBackup.validateUniversalProfile(values, geometry);
+        values.getJSONObject(JuzMaintenanceStore.SELECTION).put("v", 1);
+        assertThrows(org.json.JSONException.class, () -> HifzBackup.validateUniversalProfile(values, geometry));
+        assertTrue(store.setSelection(0, geometry, prefs.activeMurajaahCorpus()));
+        assertEquals(draft.raw, store.read().raw);
+        assertTrue(prefs.progressionSnapshotV6().acquired.isEmpty());
+    }
+
     @Test public void maskedDeepItqanRevealSurvivesRecreationAndCannotEarnCleanCredit() {
         LocalDate date = LocalDate.of(2026, 12, 7);
         HifzClock.setClockForTests(Clock.fixed(date.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC));

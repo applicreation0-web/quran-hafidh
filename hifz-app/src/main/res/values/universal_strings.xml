@@ -233,4 +233,9 @@
   <string name="itqan_reader_validate">Valider</string>
   <string name="itqan_reader_reveal">Révéler</string>
   <string name="itqan_reader_retry_action">Reprise · 5 visibles + 5 masquées</string>
+  <string name="settings_maintenance_juz">Juz à maintenir</string>
+  <string name="settings_maintenance_all">Tous les juz admissibles</string>
+  <string name="settings_maintenance_count">Juz sélectionnés · %1$d</string>
+  <string name="settings_maintenance_juz_number">Juz %1$d</string>
+  <string name="settings_maintenance_protected">Sélectionnez au moins un juz admissible et conservez le juz de la séance ouverte.</string>
 </resources>

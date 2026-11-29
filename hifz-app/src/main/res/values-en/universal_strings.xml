@@ -233,4 +233,9 @@
   <string name="itqan_reader_validate">Confirm</string>
   <string name="itqan_reader_reveal">Reveal</string>
   <string name="itqan_reader_retry_action">Recovery · 5 visible + 5 masked</string>
+  <string name="settings_maintenance_juz">Juz for maintenance</string>
+  <string name="settings_maintenance_all">All eligible juz</string>
+  <string name="settings_maintenance_count">Selected juz · %1$d</string>
+  <string name="settings_maintenance_juz_number">Juz %1$d</string>
+  <string name="settings_maintenance_protected">Select at least one eligible juz and keep the juz in any open session.</string>
 </resources>

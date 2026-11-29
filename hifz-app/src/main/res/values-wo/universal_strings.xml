@@ -233,4 +233,9 @@
   <string name="itqan_reader_validate">Dëggal</string>
   <string name="itqan_reader_reveal">Ubbi</string>
   <string name="itqan_reader_retry_action">Dellu · 5 yu feeñ + 5 yu nëbbu</string>
+  <string name="settings_maintenance_juz">Juz yi ngay wéyal</string>
+  <string name="settings_maintenance_all">Juz yi nga mën a wéyal yépp</string>
+  <string name="settings_maintenance_count">Juz yi nga tànn · %1$d</string>
+  <string name="settings_maintenance_juz_number">Juz %1$d</string>
+  <string name="settings_maintenance_protected">Tànnal lu tollu ak benn juz, te bàyyi juz bi ci jotaay bi nga tàmbali.</string>
 </resources>

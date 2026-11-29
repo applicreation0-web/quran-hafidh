@@ -160,6 +160,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 getString(R.string.settings_declared_help), view -> editUniversalRanges(
                     R.string.setup_declared_ranges, prefs.itqanRanges(),
                     ranges -> prefs.setV6AcquiredRanges(ranges, geometry), this::refreshAll)));
+            corpus.addView(Ui.settingRow(this, getString(R.string.settings_maintenance_juz),
+                maintenanceSelectionSummary(), view -> chooseMaintenanceJuz((LinearLayout) view)));
         }
 
         section(corpus,"Acquis");
@@ -469,6 +471,55 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 days.add(labels[i]);
         }
         return days;
+    }
+
+    private String maintenanceSelectionSummary() {
+        int selection = prefs.juzMaintenance().selection();
+        return selection == 0 ? getString(R.string.settings_maintenance_all)
+            : getString(R.string.settings_maintenance_count, Integer.bitCount(selection));
+    }
+
+    private void chooseMaintenanceJuz(LinearLayout row) {
+        JuzMaintenanceStore store = prefs.juzMaintenance();
+        com.quransafeguard.hifz.core.EligibleCorpus acquired =
+            prefs.hasUniversalReviewMaterial() ? prefs.activeMurajaahCorpus() : null;
+        List<Integer> candidates = new ArrayList<>();
+        if (acquired != null) {
+            for (int juz = 1; juz <= 30; juz++)
+                if (JuzMaintenanceStore.plan(juz, geometry, acquired) != null) candidates.add(juz);
+        }
+        int current = store.selection();
+        String[] labels = new String[candidates.size()];
+        boolean[] selected = new boolean[candidates.size()];
+        for (int i = 0; i < candidates.size(); i++) {
+            int juz = candidates.get(i);
+            labels[i] = getString(R.string.settings_maintenance_juz_number, juz);
+            selected[i] = JuzMaintenanceStore.includesJuz(current, juz);
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(R.string.settings_maintenance_juz)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(R.string.settings_maintenance_all, (dialog, which) -> {
+                if (store.setSelection(0, geometry, acquired))
+                    Ui.settingValue(row).setText(maintenanceSelectionSummary());
+            });
+        if (candidates.isEmpty()) {
+            builder.setMessage(R.string.maintenance_no_material).show();
+            return;
+        }
+        AlertDialog dialog = builder.setMultiChoiceItems(labels, selected, (view, i, checked) -> selected[i] = checked)
+            .setPositiveButton(R.string.setup_save, null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            int mask = 0;
+            for (int i = 0; i < selected.length; i++)
+                if (selected[i]) mask |= 1 << (candidates.get(i) - 1);
+            if (mask == 0 || !store.setSelection(mask, geometry, acquired)) {
+                Toast.makeText(this, R.string.settings_maintenance_protected, Toast.LENGTH_LONG).show();
+                return;
+            }
+            Ui.settingValue(row).setText(maintenanceSelectionSummary());
+            dialog.dismiss();
+        });
     }
 
     private void chooseUniversalLearningWeekdays() {

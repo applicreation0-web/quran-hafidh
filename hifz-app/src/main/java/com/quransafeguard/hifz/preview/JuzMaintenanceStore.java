@@ -23,6 +23,8 @@ import java.util.Set;
 final class JuzMaintenanceStore {
     static final String DRAFT = "itqanJuzMaintenanceDraftV1";
     static final String NEXT = "itqanJuzMaintenanceNextV1";
+    static final String SELECTION = "universalMaintenanceJuzSelectionV1";
+    static final int MAX_SELECTION = (1 << 30) - 1;
     static final String RECEIPT = "itqanJuzMaintenanceReceiptV1|";
     static final String REVIEW_PENDING = "universalJuzReviewPendingV1|";
     static final String CUE = "1 juz visible, puis le même juz masqué. Pages dévoilées à corriger à la fin.";
@@ -91,11 +93,35 @@ final class JuzMaintenanceStore {
 
     static boolean hasDraft(SharedPreferences prefs) { return prefs.contains(DRAFT); }
 
+    int selection() {
+        return prefs.contains(HifzPrefs.UNIVERSAL_LEARNING) ? prefs.getInt(SELECTION, 0) : 0;
+    }
+
+    static boolean includesJuz(int selection, int juz) {
+        return selection == 0 || (selection & (1 << (juz - 1))) != 0;
+    }
+
+    boolean setSelection(int selection, GeometryRepository geometry, EligibleCorpus acquired) {
+        synchronized (prefs) {
+            if (!prefs.contains(HifzPrefs.UNIVERSAL_LEARNING) || selection < 0 || selection > MAX_SELECTION)
+                return false;
+            Draft draft = read();
+            if (draft != null && !includesJuz(selection, draft.juz)) return false;
+            if (selection == 0) return prefs.edit().remove(SELECTION).commit();
+            if (acquired == null) return false;
+            for (int juz = 1; juz <= 30; juz++) {
+                if (includesJuz(selection, juz) && plan(juz, geometry, acquired) == null) return false;
+            }
+            return prefs.edit().putInt(SELECTION, selection).commit();
+        }
+    }
+
     boolean hasEligibleJuz(GeometryRepository geometry, EligibleCorpus acquired) {
         Draft draft = read();
         if (draft != null) return plan(draft.juz, geometry, acquired) != null;
+        int selected = selection();
         for (int juz = 1; juz <= 30; juz++)
-            if (plan(juz, geometry, acquired) != null) return true;
+            if (includesJuz(selected, juz) && plan(juz, geometry, acquired) != null) return true;
         return false;
     }
 
@@ -111,9 +137,10 @@ final class JuzMaintenanceStore {
             if (saved != null) return saved;
             int start = prefs.getInt(NEXT, 1);
             if (start < 1 || start > 30) throw new IllegalStateException("Invalid maintenance position");
+            int selected = selection();
             for (int offset = 0; offset < 30; offset++) {
                 int juz = (start + offset - 1) % 30 + 1;
-                if (plan(juz, geometry, acquired) != null) {
+                if (includesJuz(selected, juz) && plan(juz, geometry, acquired) != null) {
                     if (!save(juz, today, Phase.READ, 0, Collections.emptyList(), false))
                         throw new IllegalStateException("Unable to open maintenance");
                     return read();

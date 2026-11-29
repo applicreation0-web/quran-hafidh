@@ -249,11 +249,17 @@ final class HifzBackup {
             var promoted = HifzPrefs.decodeRanges((String) typedUniversalValue(values, "promotedRanges", "s", String.class, "[]"));
             var outstanding = HifzPrefs.decodeRanges((String) typedUniversalValue(values, "unconsolidatedPromotedRanges", "s", String.class, "[]"));
             validateMaintenanceReviewRefs(values, geometry);
+            int maintenanceSelection = (Integer) typedUniversalValue(values, JuzMaintenanceStore.SELECTION,
+                "i", Integer.class, 0);
+            if (maintenanceSelection < 0 || maintenanceSelection > JuzMaintenanceStore.MAX_SELECTION)
+                throw new IllegalArgumentException("Invalid maintenance selection");
             int nextJuz = (Integer) typedUniversalValue(values, JuzMaintenanceStore.NEXT, "i", Integer.class, 1);
             if (nextJuz < 1 || nextJuz > 30) throw new IllegalArgumentException("Invalid next maintenance juz");
             String rawDraft = (String) typedUniversalValue(values, JuzMaintenanceStore.DRAFT, "s", String.class, null);
             if (rawDraft != null) {
                 var draft = JuzMaintenanceStore.decodeDraft(rawDraft);
+                if (!JuzMaintenanceStore.includesJuz(maintenanceSelection, draft.juz))
+                    throw new IllegalArgumentException("Maintenance draft is outside its selection");
                 acquired.addAll(legacy);
                 acquired.addAll(HifzPrefs.consolidatedPromotedRanges(promoted, outstanding));
                 JSONArray credited = new JSONArray((String) typedUniversalValue(values,
