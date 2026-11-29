@@ -38,6 +38,8 @@ jobs:
           test -c /dev/kvm
           sudo chown "$(id -u):$(id -g)" /dev/kvm
           test ! -d hifz-app/src/private114/assets
+      - name: Test offline translation pack compiler using synthetic data only
+        run: python3 scripts/private_translation_pack.py --self-test
       - name: Re-run historical and new JVM tests
         run: |
           gradle --no-daemon --init-script scripts/no_apk.init.gradle --init-script scripts/synthetic_reading.init.gradle \
