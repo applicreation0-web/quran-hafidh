@@ -709,7 +709,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted=false;clock.pause();
             program.setText("Apprentissage · séance à reprendre");
             progress.setText("La séance ancienne ne permet pas de vérifier sa date. Reprenez ce bloc.");
-            addRoundAction(R.drawable.ic_ui_resume,"Reprendre",v->restartSabqiAfterAssistance());
+            addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartSabqiAfterAssistance());
             return;
         }
         today=sessionDate.toString();
@@ -736,8 +736,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ? target+"/"+target+" · prêt à valider · révélations " + prefs.sabqiAssisted()
                 : target+"/"+target+" · à renforcer · révélations " + prefs.sabqiAssisted());
             showCurrent();
-            if (assistancePassed) addRoundAction(R.drawable.ic_ui_validate,"Valider",v->runValidationSafely(this::validateSabqi));
-            else addRoundAction(R.drawable.ic_ui_resume,"Reprendre",v->restartSabqiAfterAssistance());
+            if (assistancePassed) addRoundAction(R.drawable.ic_ui_validate,getString(R.string.itqan_reader_validate),v->runValidationSafely(this::validateSabqi));
+            else addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartSabqiAfterAssistance());
             if(prefs.usesSabqiRecoveryPass())
                 addRoundAction(R.drawable.ic_ui_repeat,"Échec · +5 visibles + 5 masquées",v->beginSabqiFortyFiveRecovery());
             return;
@@ -749,7 +749,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         updateSabqiProgress(rep, prefs.sabqiAssisted());
         showCurrent();
         addRoundAction(R.drawable.ic_ui_repeat,getString(R.string.sabqi_repeat),v->completeSabqiRep());
-        LinearLayout revealAction = Ui.roundAction(this,R.drawable.ic_ui_reveal,"Révéler",null);
+        LinearLayout revealAction = Ui.roundAction(this,R.drawable.ic_ui_reveal,getString(R.string.itqan_reader_reveal),null);
         revealButton = (Button) revealAction.getChildAt(0);
         configureRevealButton(revealButton);
         actions.addView(revealAction);
@@ -870,7 +870,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         program.setText("Apprentissage · " + block.verseLabel() + " · " + block.lineIds.size() + " lignes");
         progress.setText(timedSessionLimitReached ? "30 min atteintes" : "Répétez les mêmes lignes.");
         showCurrent();
-        if (!timedSessionLimitReached) addRoundAction(R.drawable.ic_ui_repeat, "Répétition", v -> renderMode());
+        if (!timedSessionLimitReached) addRoundAction(R.drawable.ic_ui_repeat, getString(R.string.sabqi_repeat), v -> renderMode());
     }
 
     /**
@@ -922,7 +922,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted = true;
             program.setText(displayName + " · prêt à valider");
             progress.setText("Toutes les répétitions du groupe sont terminées.");
-            addRoundAction(R.drawable.ic_ui_validate, "Valider", v -> runValidationSafely(onValidate));
+            addRoundAction(R.drawable.ic_ui_validate, getString(R.string.itqan_reader_validate), v -> runValidationSafely(onValidate));
             return;
         }
         int position = consolidationSession.nextUnitIndex();
@@ -992,7 +992,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         progress.setText("Répétition " + consolidationSession.donePerStage() + "/" + target
             + (isSundayFinalPageRepetition() ? currentMask == 100 ? " · masquée 100 %" : " · visible" : ""));
-        addRoundAction(R.drawable.ic_ui_repeat, "Répétition", v -> completeGroupedCycleRep());
+        addRoundAction(R.drawable.ic_ui_repeat, getString(R.string.sabqi_repeat), v -> completeGroupedCycleRep());
     }
 
     private void completeGroupedCycleRep() {
@@ -1189,7 +1189,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             progress.setText("Les lignes sont Apprises. Reprendre le Renforcement du "
                 +overdue+" avant la finale ; aucun apprentissage à recommencer.");
             actions.removeAllViews();
-            addRoundAction(R.drawable.ic_ui_resume,"Reprendre",
+            addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),
                 v -> {
                     Intent intent=new Intent(this,HifzSessionActivity.class)
                         .putExtra(EXTRA_MODE,LEARNING_CONSOLIDATION)
@@ -1594,7 +1594,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted=true;clock.pause();
             program.setText("Stabilisation · reprise nécessaire");
             progress.setText("Anciennes répétitions conservées, mais lot physique non authentifiable. Reprendre explicitement le bloc.");
-            addRoundAction(R.drawable.ic_ui_resume,"Reprendre",v->restartItqanAfterAssistance());
+            addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartItqanAfterAssistance());
             return;
         }
         itqanProofToken=prefs.itqanBlockProofTokenV7();
@@ -1621,8 +1621,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ? itqanTargetReps+"/"+itqanTargetReps+" · prêt à valider · révélations "+prefs.itqanAssisted()
                 : itqanTargetReps+"/"+itqanTargetReps+" · à renforcer · révélations "+prefs.itqanAssisted()+" · maximum 2");
             showCurrent();
-            if (assistancePassed) addRoundAction(R.drawable.ic_ui_validate, universalSession ? getString(R.string.itqan_reader_validate) : "Valider",v->runValidationSafely(this::validateItqan));
-            else addRoundAction(R.drawable.ic_ui_resume,"Reprendre",v->restartItqanAfterAssistance());
+            if (assistancePassed) addRoundAction(R.drawable.ic_ui_validate, getString(R.string.itqan_reader_validate),v->runValidationSafely(this::validateItqan));
+            else addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartItqanAfterAssistance());
             if (ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan))
                 addRoundAction(R.drawable.ic_ui_repeat, universalSession ? getString(R.string.itqan_reader_retry_action) : "Échec · 5 visibles + 5 masquées",
                     v->beginItqanThirtyRecovery());
@@ -1632,8 +1632,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         currentMask=ItqanBalancedMaskSchedule.maskForNextRep(itqanUnitPlan, rep);
         program.setText(itqanProgramLabel());
         updateItqanProgress(rep,prefs.itqanAssisted());showCurrent();
-        addRoundAction(R.drawable.ic_ui_repeat, universalSession ? getString(R.string.sabqi_repeat) : "Répétition",v->completeItqanRep());
-        LinearLayout revealAction = Ui.roundAction(this,R.drawable.ic_ui_reveal, universalSession ? getString(R.string.itqan_reader_reveal) : "Révéler",null);
+        addRoundAction(R.drawable.ic_ui_repeat, getString(R.string.sabqi_repeat),v->completeItqanRep());
+        LinearLayout revealAction = Ui.roundAction(this,R.drawable.ic_ui_reveal, getString(R.string.itqan_reader_reveal),null);
         revealButton=(Button)revealAction.getChildAt(0);
         configureRevealButton(revealButton);
         actions.addView(revealAction);
@@ -1700,7 +1700,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         maintenancePageAction.setEnabled(false);
         actions.addView(maintenancePageAction);
         if (phase.masked()) {
-            LinearLayout reveal = Ui.roundAction(this, R.drawable.ic_ui_reveal, "Révéler", null);
+            LinearLayout reveal = Ui.roundAction(this, R.drawable.ic_ui_reveal, getString(R.string.itqan_reader_reveal), null);
             revealButton = (Button) reveal.getChildAt(0);
             configureRevealButton(revealButton);
             revealButton.setEnabled(false);
@@ -1758,8 +1758,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             progress.setText(count+(assistancePassed?" · prêt à valider"
                 :" · révélations excessives : reprendre ce bloc"));
             showCurrent();
-            if(assistancePassed)addRoundAction(R.drawable.ic_ui_validate,"Valider",v->runValidationSafely(this::validateItqan));
-            else addRoundAction(R.drawable.ic_ui_resume,"Reprendre",v->restartItqanAfterAssistance());
+            if(assistancePassed)addRoundAction(R.drawable.ic_ui_validate,getString(R.string.itqan_reader_validate),v->runValidationSafely(this::validateItqan));
+            else addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartItqanAfterAssistance());
             if(frozenItqan.usesRecovery()) addRoundAction(R.drawable.ic_ui_repeat,"Échec · 5 visibles + 5 masquées",
                 v->restartItqanAfterAssistance());
             return;
@@ -1769,8 +1769,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         program.setText(itqanProgramLabel());
         updateItqanProgress(frozenItqan.reps,prefs.itqanAssisted());
         showCurrent();
-        addRoundAction(R.drawable.ic_ui_repeat,"Répétition",v->completeItqanRep());
-        LinearLayout revealAction=Ui.roundAction(this,R.drawable.ic_ui_reveal,"Révéler",null);
+        addRoundAction(R.drawable.ic_ui_repeat,getString(R.string.sabqi_repeat),v->completeItqanRep());
+        LinearLayout revealAction=Ui.roundAction(this,R.drawable.ic_ui_reveal,getString(R.string.itqan_reader_reveal),null);
         revealButton=(Button)revealAction.getChildAt(0);
         configureRevealButton(revealButton);
         actions.addView(revealAction);
@@ -2106,7 +2106,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(standaloneFragility){
             if(correctionState==null){
                 sessionCompleted=true;
-                program.setText("Fragilités");
+                program.setText(R.string.fragility_title);
                 progress.setText("Séance terminée");
                 updateActiveClockAction();
             }else{
@@ -2349,7 +2349,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         murajaahFinishButton.setEnabled(activeSlot == null || timedSessionLimitReached);
         actions.addView(validateAction);
         if (active) {
-            LinearLayout revealAction = Ui.roundAction(this, R.drawable.ic_ui_reveal, "Révéler", null);
+            LinearLayout revealAction = Ui.roundAction(this, R.drawable.ic_ui_reveal, getString(R.string.itqan_reader_reveal), null);
             revealButton = (Button) revealAction.getChildAt(0);
             configureRevealButton(revealButton);
             actions.addView(revealAction);
@@ -3456,7 +3456,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         boolean show = !sessionCompleted && correctionState == null && !timedSessionLimitReached;
         activeClockAction.setVisibility(show ? View.VISIBLE : View.GONE);
         activeClockAction.setEnabled(activeReaderReady);
-        Ui.setIconDescription(activeClockAction, activeClockPaused ? "Reprendre" : "Pause");
+        Ui.setIconDescription(activeClockAction, getString(activeClockPaused ? R.string.session_resume_action : R.string.session_pause_action));
         Ui.setButtonIcon(activeClockAction, activeClockPaused
             ? android.R.drawable.ic_media_play : android.R.drawable.ic_media_pause);
         timerText.setText(SessionTimerPolicy.label(mode,

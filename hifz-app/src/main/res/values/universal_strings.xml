@@ -238,4 +238,6 @@
   <string name="settings_maintenance_count">Juz sélectionnés · %1$d</string>
   <string name="settings_maintenance_juz_number">Juz %1$d</string>
   <string name="settings_maintenance_protected">Sélectionnez au moins un juz admissible et conservez le juz de la séance ouverte.</string>
+  <string name="session_resume_action">Reprendre</string>
+  <string name="session_pause_action">Pause</string>
 </resources>

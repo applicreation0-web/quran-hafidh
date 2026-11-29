@@ -238,4 +238,6 @@
   <string name="settings_maintenance_count">Selected juz · %1$d</string>
   <string name="settings_maintenance_juz_number">Juz %1$d</string>
   <string name="settings_maintenance_protected">Select at least one eligible juz and keep the juz in any open session.</string>
+  <string name="session_resume_action">Resume</string>
+  <string name="session_pause_action">Pause</string>
 </resources>

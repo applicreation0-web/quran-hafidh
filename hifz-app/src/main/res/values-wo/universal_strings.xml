@@ -238,4 +238,6 @@
   <string name="settings_maintenance_count">Juz yi nga tànn · %1$d</string>
   <string name="settings_maintenance_juz_number">Juz %1$d</string>
   <string name="settings_maintenance_protected">Tànnal lu tollu ak benn juz, te bàyyi juz bi ci jotaay bi nga tàmbali.</string>
+  <string name="session_resume_action">Wéyal</string>
+  <string name="session_pause_action">Taxaw tuuti</string>
 </resources>

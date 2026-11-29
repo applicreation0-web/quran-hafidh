@@ -208,6 +208,9 @@ public final class FragilityReaderVisualInstrumentedTest {
                     activity.onActivity(a -> {
                         assertEquals(tags[language],a.getResources().getConfiguration().getLocales().get(0).getLanguage());
                         assertEquals(100,field(a,"currentMask"));
+                        assertEquals(a.getString(R.string.itqan_reader_reveal),
+                            ((View)field(a,"revealButton")).getContentDescription());
+                        assertNotNull(control((View)field(a,"actions"),a.getString(R.string.sabqi_repeat)));
                         assertEquals(9,prefs.sabqiRep());
                         assertEquals(0,prefs.sabqiAssisted());
                         assertEquals(checkpoint,raw.getString(HifzPrefs.SABQI_LESSON_SNAPSHOT,""));
@@ -279,6 +282,9 @@ public final class FragilityReaderVisualInstrumentedTest {
                     activity.onActivity(a -> {
                         assertEquals(tags[language], a.getResources().getConfiguration().getLocales().get(0).getLanguage());
                         assertEquals(100, field(a, "currentMask"));
+                        assertEquals(a.getString(R.string.itqan_reader_reveal),
+                            ((View)field(a,"revealButton")).getContentDescription());
+                        assertNotNull(control((View)field(a,"actions"),a.getString(R.string.sabqi_repeat)));
                         assertEquals(29, prefs.itqanRep());
                         assertEquals(checkpoint, raw.getString(ItqanPhysicalProof11711.KEY, ""));
                     });
