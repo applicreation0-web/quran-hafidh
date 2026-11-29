@@ -296,6 +296,83 @@ public final class FragilityReaderVisualInstrumentedTest {
         }
     }
 
+    @Test public void pausedMaintenanceClosesFromReaderWithoutReplacingLaterDeepReceipt() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        new HifzPrefs(context);
+        JSONObject original = HifzBackup.export(context);
+        int originalLanguage = HaafidhActivity.languageIndex(context);
+        SharedPreferences raw = context.getSharedPreferences("quran_hifz_preview_v1", 0);
+        LocalDate saturday = LocalDate.of(2026, 12, 5);
+        LocalDate monday = saturday.plusDays(2);
+        LocalDate tuesday = monday.plusDays(1);
+        try {
+            HifzClock.setClockForTests(java.time.Clock.fixed(
+                saturday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
+            assertTrue(raw.edit().clear().commit());
+            assertTrue(HaafidhActivity.setLanguage(context, 0));
+            HifzPrefs prefs = new HifzPrefs(context, true);
+            GeometryRepository geometry = GeometryRepository.get(context);
+            List<VerseRange> declared = UniversalLearningRoute.parse("j1", geometry);
+            List<VerseRange> deep = UniversalLearningRoute.parse("1:1-1:1");
+            assertTrue(prefs.configureNewProfile(Collections.emptyList(), declared, deep, true, true, 0, geometry));
+            JuzMaintenanceStore store = prefs.juzMaintenance();
+            JuzMaintenanceStore.Draft opened = store.open(saturday, geometry, prefs.activeMurajaahCorpus());
+            assertNotNull(opened);
+            JuzMaintenanceStore.Plan maintenance = JuzMaintenanceStore.plan(opened.juz, geometry, prefs.activeMurajaahCorpus());
+            for (int page = 0; page < 2 * maintenance.pages.size() - 1; page++)
+                assertTrue(store.advance(store.read(), maintenance, saturday));
+            JuzMaintenanceStore.Draft last = store.read();
+            assertTrue(last.phase.masked());
+            assertTrue(prefs.setUniversalItqanDisciplines(true, false));
+
+            HifzClock.setClockForTests(java.time.Clock.fixed(
+                monday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
+            VerseRef start = new VerseRef(1, 1);
+            AnchoringQueue.Entry entry = prefs.currentAnchoringEntry(geometry);
+            assertNotNull(entry);
+            ItqanRegimeStore.UnitPlan plan = prefs.itqanUnitPlan(entry);
+            assertTrue(prefs.setItqanProgress(0, 0, start, start));
+            assertTrue(prefs.stampItqanUnitPlan(entry, plan));
+            List<StabilizationHalfPagePolicy.Unit> blocks = StabilizationHalfPagePolicy.planPage(geometry.linesForExactIds(
+                prefs.ordinaryItqanLineIds(start, start, geometry)));
+            List<String> lines = blocks.get(0).lineIds;
+            assertTrue(prefs.ensureItqanBlockProofV7(geometry, lines, start, start, plan, monday.toString()));
+            String token = prefs.itqanBlockProofTokenV7();
+            for (int rep = 0; rep < ItqanMaintenancePolicy.totalReps(plan); rep++)
+                assertTrue(prefs.recordItqanRepV7(token, rep, false, plan));
+            assertTrue(prefs.completeStabilizationBlockV6(lines, 1, true, start, start, start,
+                monday.toString(), "SYNTHETIC DEEP RECEIPT", Collections.emptyList()));
+
+            HifzClock.setClockForTests(java.time.Clock.fixed(
+                tuesday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
+            assertTrue(prefs.setUniversalItqanDisciplines(true, true));
+            Intent intent = new Intent(context, HifzSessionActivity.class)
+                .putExtra(HifzSessionActivity.EXTRA_MODE, HifzSessionActivity.ITQAN);
+            try (ActivityScenario<HifzSessionActivity> activity = ActivityScenario.launch(intent)) {
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity, "mushaf", "Resumed maintenance");
+                activity.onActivity(a -> chooseLanguage(a, 2));
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity, "mushaf", "Resumed maintenance in Wolof");
+                activity.onActivity(a -> {
+                    assertEquals(last.raw, store.read().raw);
+                    assertEquals(100, field(a, "currentMask"));
+                    assertEquals(last.page(maintenance), field(a, "currentPage"));
+                    View confirm = (View) field(a, "maintenancePageAction");
+                    assertTrue(confirm.isEnabled());
+                    assertTrue(confirm.performClick());
+                });
+                assertNull(store.read());
+                assertTrue(raw.contains("itqanJuzMaintenanceReceiptV1|" + saturday));
+                assertFalse(raw.contains("itqanJuzMaintenanceReceiptV1|" + tuesday));
+                assertEquals(monday.toString(), prefs.lastItqanDate());
+                assertEquals("SYNTHETIC DEEP RECEIPT", prefs.lastItqanLabel());
+            }
+        } finally {
+            HifzClock.resetClockForTests();
+            HifzBackup.restore(context, original);
+            assertTrue(HaafidhActivity.setLanguage(context, originalLanguage));
+        }
+    }
+
     private static void chooseLanguage(HifzSessionActivity activity,int language) {
         View languageButton=control(activity.getWindow().getDecorView(),activity.getString(R.string.app_language));
         assertNotNull(languageButton);

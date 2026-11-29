@@ -127,9 +127,10 @@ phone_cases=(
     "$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted"
     "$package.ReadingConsultationInstrumentedTest"
     "$package.FragilityReaderVisualInstrumentedTest#deepItqanRevealSurvivesAllLanguageTransitions"
+    "$package.FragilityReaderVisualInstrumentedTest#pausedMaintenanceClosesFromReaderWithoutReplacingLaterDeepReceipt"
 )
 phone_tests="$(IFS=,; printf '%s' "${phone_cases[*]}")"
-run_case 720x1600 360 1.0 "$phone_tests" 13 \
+run_case 720x1600 360 1.0 "$phone_tests" 14 \
     "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en \
     calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo consultation-synthetic
 run_case 1080x2400 440 1.0 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
