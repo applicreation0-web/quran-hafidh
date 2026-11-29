@@ -58,3 +58,10 @@ Le socle `f08e1a56` est vert en CI 46300617006. Le compilateur lit désormais le
 ## Périmètre 2.0.0 révisé sur décision explicite de l’utilisateur
 
 Thomas Cleary est reporté ; son absence n’est plus une porte bloquante pour la 2.0.0. Le sélecteur Traduction propose uniquement Mohammed Chiadmi et Sëriñ Seexunaa Lóo Ngaabu. Le choix initial est Chiadmi ; si une ancienne préférence pointe vers Cleary, l’interface affiche Chiadmi explicitement sans réécrire la préférence existante. Le registre et la restauration d’un import en cours gardent l’identifiant Cleary pour compatibilité future. Al-Jalalayn reste le commentaire anglais dans l’onglet Tafsir, sans changement de texte ni de données. Le contrôle instrumenté vérifie le périmètre et les identifiants. Aucun nouveau pack réel n’a été construit ni installé. La qualification des textes FR/WO et les autres portes GO demeurent obligatoires.
+
+
+## Choix éditorial wolof révisé — base 2020, contrôle 2014
+
+Sur décision de l’utilisateur, la base candidate devient la révision de mai 2020 (Sëriñ Muntaqaa Mbàkke), disponible à https://khassaidepdf.com/pdfs/Alxuran%20wolof.pdf. Le filigrane Draft et les annotations de travail interdisent de considérer cette édition comme déjà validée. Confronter les 6236 clés aux deux PDF 2014 précédemment contrôlés. Préserver les améliorations vérifiées de 2020 ; documenter chaque correction depuis 2014 avec référence, page et motif, sans reformulation automatique. Contrôler notamment 2:17, 68:47–48 et l’en-tête de la sourate 114. En cas de divergence de sens non résolue, consulter la fondation et suspendre la validation du pack. Le registre existant `latin-2014` ne doit pas servir à étiqueter une édition consolidée 2020 : adapter ensemble le compilateur, le registre Android et les tests avant import du nouveau pack, après établissement de sa provenance. Aucun corpus n’a été téléchargé ou validé dans ce jalon.
+
+CI 46308234633 : tests JVM et compilateur réussis ; instrumentation API26 OK (9 tests), API35 téléphone OK (18 tests), mais le script exigeait encore respectivement 8 et 17. Correction des nombres exacts, maintien des gardes et relance des autres formats.
