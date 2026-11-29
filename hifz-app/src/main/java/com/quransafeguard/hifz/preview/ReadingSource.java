@@ -8,6 +8,13 @@ enum ReadingSource {
     LOO_NGAABU("wo.loo_ngaabu", Kind.TRANSLATION, "wo", "Sëriñ Seexunaa Lóo Ngaabu",
         "Alxuraan — Ci pirim aw dégginam ci wolof", "latin-2014");
 
+    static final String WOLOF_CONSOLIDATED_EDITION = "latin-2020-consolidated";
+
+    boolean acceptsEdition(String candidate) {
+        return editionId.equals(candidate) || (this == LOO_NGAABU
+            && WOLOF_CONSOLIDATED_EDITION.equals(candidate));
+    }
+
     enum Kind { TAFSIR, TRANSLATION }
 
     final String id, language, author, title, editionId;

@@ -281,7 +281,7 @@ final class PrivateTranslationStore {
     private static void requireMetadata(SQLiteDatabase db, ReadingSource source) throws IOException {
         if (!source.id.equals(metadata(db, "source_id")) || !source.language.equals(metadata(db, "language"))
                 || !source.author.equals(metadata(db, "author")) || !source.title.equals(metadata(db, "work_title"))
-                || !source.editionId.equals(metadata(db, "edition_id"))
+                || !source.acceptsEdition(metadata(db, "edition_id"))
                 || !"translation".equals(metadata(db, "kind")) || !"hafs-6236".equals(metadata(db, "canon"))
                 || !"1".equals(metadata(db, "schema_version"))
                 || !"6236".equals(metadata(db, "expected_keys")) || !"6236".equals(metadata(db, "actual_keys"))
@@ -290,6 +290,10 @@ final class PrivateTranslationStore {
             throw new IOException("Manifest does not match this source");
         for (String key : new String[]{"editor", "edition", "source_url",
                 "retrieval_date", "provenance", "rights_evidence"}) metadata(db, key);
+        if (ReadingSource.WOLOF_CONSOLIDATED_EDITION.equals(metadata(db, "edition_id"))) {
+            for (String key : new String[]{"base_pdf_sha256", "comparison_pdf_sha256", "correction_log_sha256"})
+                if (!isHash(metadata(db, key))) throw new IOException("Invalid consolidation provenance");
+        }
     }
 
     private static void validateSegments(SQLiteDatabase db) throws IOException {

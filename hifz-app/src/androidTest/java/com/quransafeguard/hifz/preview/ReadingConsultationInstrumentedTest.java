@@ -38,7 +38,7 @@ public final class ReadingConsultationInstrumentedTest {
     private static final String BODY = "SYNTHETIC ë ñ ŋ à — DO NOT READ AS QURAN";
     private static final String ZERO_HASH = String.format(Locale.ROOT, "%064d", 0);
 
-    @Test public void releaseTranslationScopeKeepsDeferredSourceIdentity() {
+    @Test public void releaseTranslationScopeKeepsDeferredSourceIdentity() throws Exception {
         assertArrayEquals(new ReadingSource[]{ReadingSource.CHIADMI, ReadingSource.LOO_NGAABU},
             ReadingSource.releaseTranslations());
         assertEquals(ReadingSource.CHIADMI, ReadingSource.releaseTranslation(""));
@@ -47,6 +47,29 @@ public final class ReadingConsultationInstrumentedTest {
         assertEquals(ReadingSource.LOO_NGAABU, ReadingSource.releaseTranslation(ReadingSource.LOO_NGAABU.id));
         assertEquals(ReadingSource.CLEARY, ReadingSource.translation(ReadingSource.CLEARY.id));
         assertEquals(ReadingSource.Kind.TAFSIR, ReadingSource.JALALAYN.kind);
+        Context context = ApplicationProvider.getApplicationContext();
+        ReadingSource wolof = ReadingSource.LOO_NGAABU;
+        PrivateTranslationStore store = new PrivateTranslationStore(context);
+        removePack(context, wolof);
+        try {
+            byte[] original = fixture(context, wolof);
+            install(store, wolof, original);
+            byte[] missing = mutate(context, original,
+                "UPDATE manifest SET value='latin-2020-consolidated' WHERE key='edition_id'");
+            assertThrows(IOException.class, () -> install(store, wolof, missing));
+            assertEquals(BODY, store.load(wolof, FIRST).text);
+            byte[] consolidated = missing;
+            for (String key : new String[]{"base_pdf_sha256","comparison_pdf_sha256","correction_log_sha256"})
+                consolidated = mutate(context, consolidated, "INSERT INTO manifest VALUES('" + key + "','" + ZERO_HASH + "')");
+            install(store, wolof, consolidated);
+            assertEquals(BODY, new PrivateTranslationStore(context).load(wolof, FIRST).text);
+            final byte[] approvedFixture = consolidated;
+            assertThrows(IOException.class, () -> install(store, wolof, mutate(context, approvedFixture,
+                "UPDATE manifest SET value='bad' WHERE key='correction_log_sha256'")));
+            assertEquals(BODY, store.load(wolof, FIRST).text);
+        } finally {
+            removePack(context, wolof);
+        }
     }
 
     @Test public void validatesCanonicalCoverageAndRetainsPreviousPackAfterRejectedImport() throws Exception {

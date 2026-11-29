@@ -28,6 +28,11 @@ SOURCES = {
                     "Alxuraan — Ci pirim aw dégginam ci wolof","latin-2014")
 }
 MAX_TEXT = 65536
+WOLOF_CONSOLIDATED_EDITION = "latin-2020-consolidated"
+CONSOLIDATION_HASHES = ("base_pdf_sha256", "comparison_pdf_sha256", "correction_log_sha256")
+
+def is_hash(value):
+    return isinstance(value, str) and len(value)==64 and all(c in "0123456789abcdef" for c in value)
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -108,7 +113,11 @@ def build(path, source, digest, segments, review, report):
         raise ValueError("incomplete or ambiguous coverage")
     if path.exists():
         raise FileExistsError("refusing to replace existing pack")
-    lang,author,title,edition_id = SOURCES[source]
+    lang,author,title,default_edition = SOURCES[source]
+    edition_id = review.get("edition_id", default_edition)
+    consolidated = source == "wo.loo_ngaabu" and edition_id == WOLOF_CONSOLIDATED_EDITION
+    if edition_id != default_edition and not consolidated:
+        raise ValueError("unsupported edition for source")
     metadata = dict(source_id=source,language=lang,author=author,work_title=title,
                     edition_id=edition_id,kind="translation",canon="hafs-6236",
                     schema_version="1",expected_keys="6236",actual_keys="6236",
@@ -120,6 +129,12 @@ def build(path, source, digest, segments, review, report):
         if not valid_text(v,4096):
             raise ValueError("missing reviewed metadata: "+key)
         metadata[key] = v
+    if consolidated:
+        for key in CONSOLIDATION_HASHES:
+            value = review.get(key)
+            if not is_hash(value):
+                raise ValueError("missing or invalid consolidation hash: "+key)
+            metadata[key] = value
     with tempfile.TemporaryDirectory(dir=path.parent) as temp:
         stage = pathlib.Path(temp)/"pack.sqlite"
         db = sqlite3.connect(stage)
@@ -187,7 +202,22 @@ def self_test():
             assert sha(p)==output_hash
         else:
             raise AssertionError("existing pack overwritten")
-    print("PASS: synthetic coverage, overlap, missing keys, bounds, grouped segments, source identity, SQLite, immutable input snapshot and atomic no-overwrite guard")
+        wo_review = dict(review,source_id="wo.loo_ngaabu",edition_id=WOLOF_CONSOLIDATED_EDITION)
+        wo_report,wo_segments = inspect(rows,"wo.loo_ngaabu")
+        target = pathlib.Path(temp)/"wo.sqlite"
+        try:
+            build(target,"wo.loo_ngaabu","a"*64,wo_segments,wo_review,wo_report)
+        except ValueError:
+            assert not target.exists()
+        else:
+            raise AssertionError("missing consolidation provenance accepted")
+        wo_review.update({k:"b"*64 for k in CONSOLIDATION_HASHES})
+        build(target,"wo.loo_ngaabu","a"*64,wo_segments,wo_review,wo_report)
+        with sqlite3.connect(target) as db:
+            meta=dict(db.execute("SELECT key,value FROM manifest"))
+            assert meta["edition_id"]==WOLOF_CONSOLIDATED_EDITION
+            assert all(meta[k]=="b"*64 for k in CONSOLIDATION_HASHES)
+    print("PASS: synthetic coverage, overlap, missing keys, bounds, grouped segments, source identity, SQLite, immutable input snapshot, atomic no-overwrite and consolidation provenance guards")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -213,6 +243,8 @@ def main():
     reasons=review.get("exclusion_reasons",{})
     if excluded and (not isinstance(reasons,dict) or any(not valid_text(reasons.get(str(i)),4096) for i in excluded)):
         p.error("every excluded row requires an explicit reviewed reason")
+    if review.get("edition_id") == WOLOF_CONSOLIDATED_EDITION and args.input.suffix.lower() != ".json":
+        p.error("consolidated Wolof edition requires reviewed explicit JSON segments, not raw Parquet")
     report,segments=inspect(read_rows(raw,args.input.suffix,args.source),args.source,excluded)
     report.update(source_id=args.source,source_sha256=digest)
     print(json.dumps(report,ensure_ascii=False,indent=2))
