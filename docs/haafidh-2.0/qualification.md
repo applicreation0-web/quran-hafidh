@@ -161,3 +161,8 @@ CI 46252142841 entièrement verte. CI 46254167976 : API26 réussie (7 tests, don
 ### Reprise du 29 novembre — progression, PDF et refus critiques
 
 CI 46255333827 sur f124c7ed intégralement verte (API26 et API35). Le candidat suivant localise la carte Progression, le lecteur PDF Maududi, plusieurs messages de refus de crédit et de reprise, et le dialogue de réinitialisation. Les conditions de crédit, le calcul des jauges, les motifs graphiques, les callbacks et les clés persistantes ne changent pas. L'assertion d'erreur de Progression vérifie désormais le même Toast avec la ressource localisée. Les libellés WO sont des propositions de travail, non une validation humaine. Les notices de contenu, le Cap Hifdh (CapHifzPanel), les réglages restants et la couverture visuelle restent ouverts. Rejouer intégralement la CI.
+
+
+### Retour visuel utilisateur — calendrier FR/EN/WO
+
+Les captures de la campagne 46255333827 montraient des titres, horaires et états vides français sur EN/WO. Les chaînes de l'en-tête, les horaires, les titres des séances, les prévisions compactes et les états vides sont désormais projetés dans la langue d'activité. Les méthodes historiques de formatage demeurent intactes pour les contrats ; les décisions, dates et reçus ne reçoivent jamais les valeurs localisées. Les détails complexes et anciens libellés de reçus non reconnus ne sont pas prétendus intégralement traduits. L'épreuve instrumentée existante exige désormais les trois états vides, le titre, les horaires et les commandes matin/soir effectivement rendus. Rejouer la CI et inspecter les nouvelles captures avant qualification.

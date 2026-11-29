@@ -54,4 +54,21 @@
   <string name="calendar_program_manual">Manual · %1$d Sabqi days · final reviews on Sunday</string>
   <string name="calendar_program_legacy">Historical · 6 days, switches on Monday</string>
   <string name="calendar_choose_manual">Manual · number of Sabqi days</string>
+  <string name="calendar_cycle_seven">HIFZ CYCLE · 7 DAYS  ›</string>
+  <string name="calendar_next_seven">Next 7 days  ⌄</string>
+  <string name="calendar_seven_access">View the seven-day calendar</string>
+  <string name="calendar_hours">Morning %1$s · Evening %2$s</string>
+  <string name="calendar_empty_session">No session</string>
+  <string name="calendar_no_available">No session available.</string>
+  <string name="calendar_title_sabqi">Learning · Sabaq</string>
+  <string name="calendar_title_maintain">Itqān · Retention maintenance</string>
+  <string name="calendar_title_strengthen">Reinforcement · Sabqi</string>
+  <string name="calendar_title_consolidate">Consolidation · Itqān</string>
+  <string name="calendar_title_passive">Reading review</string>
+  <string name="calendar_verify_details">Check details</string>
+  <string name="calendar_bilan_extras">Summary · Cumulative readings ›</string>
+  <string name="calendar_bilan_access">Open summary and cumulative readings</string>
+  <string name="calendar_preview_done">Completed</string>
+  <string name="calendar_preview_details">Details available</string>
+  <string name="calendar_preview_weak_minutes">Weak spots %1$d min</string>
 </resources>

@@ -168,7 +168,21 @@ public final class BooxTodaySelectedDayInstrumentedTest {
                             assertTrue(cell.isClickable());
                         }
                         View scroll=(View)field(activity,"parcoursScroll");
-                        View heading=(View)field(activity,"dashboardTitle");
+                        View panel=(View)field(activity,"weekDayPanel");
+                        TextView heading=(TextView)field(activity,"dashboardTitle");
+                        assertTrue("Calendar title must be localized",heading.getText().toString().equals(
+                            activity.getString(R.string.calendar_next_seven))||heading.getText().toString().equals(
+                            activity.getString(R.string.calendar_cycle_seven)));
+                        String[] noSession={"Aucune séance","No session","Amul jotaay"};
+                        int locale=tag.equals("fr")?0:tag.equals("en")?1:2;
+                        assertTrue(containsText(panel,noSession[locale]));
+                        assertTrue(containsText(panel,activity.getString(R.string.calendar_morning_detail)+" ›"));
+                        assertTrue(containsText(panel,activity.getString(R.string.calendar_evening_detail)+" ›"));
+                        if(!tag.equals("fr"))assertFalse(containsText(panel,"Aucune séance"));
+                        View dashboard=(View)field(activity,"dashboard");
+                        HifzPrefs calendarPrefs=new HifzPrefs(activity);
+                        assertTrue("Hours must use the activity language",containsText(dashboard,
+                            activity.getString(R.string.calendar_hours,calendarPrefs.suggestedMorningTime(),calendarPrefs.suggestedEveningTime())));
                         scroll.post(() -> scroll.scrollTo(0,heading.getTop()));
                     });
                     androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();

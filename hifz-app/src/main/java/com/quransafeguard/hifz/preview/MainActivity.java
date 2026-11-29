@@ -237,7 +237,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             if(wideBoox())showBooxDayDetails();
             else parcoursScroll.post(() -> ((ScrollView)parcoursScroll).smoothScrollTo(0,dashboardTitle.getTop()));
         });
-        dashboardTitle.setContentDescription("Voir le calendrier sur sept jours");
+        dashboardTitle.setContentDescription(getString(R.string.calendar_seven_access));
         path.addView(dashboardTitle);
         dashboard = Ui.column(this);
         dashboard.setPadding(0, 0, 0, 0);
@@ -1249,8 +1249,8 @@ public final class MainActivity extends HaafidhNavigationActivity {
             try { completed=todaySessions(current,null,null); }
             catch(RuntimeException error){ completed=new ArrayList<>(); }
             if(completed.isEmpty()){
-                new android.app.AlertDialog.Builder(this).setTitle("Aujourd’hui")
-                    .setMessage("Aucune séance programmée.").setPositiveButton("Fermer",null).show();
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.calendar_today)
+                    .setMessage(R.string.calendar_no_session).setPositiveButton(R.string.ui_close,null).show();
             }else showTodayWindow(completed);
             return;
         }
@@ -1260,8 +1260,8 @@ public final class MainActivity extends HaafidhNavigationActivity {
         catch(RuntimeException error){ sessions=new ArrayList<>(); }
         // Always show the destination before navigating, even for a single session.
         if(sessions.isEmpty()){
-            new android.app.AlertDialog.Builder(this).setTitle("Aujourd’hui")
-                .setMessage("Aucune séance disponible.").setPositiveButton("Fermer",null).show();
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.calendar_today)
+                .setMessage(R.string.calendar_no_available).setPositiveButton(R.string.ui_close,null).show();
             return;
         }
         showTodayWindow(sessions);
@@ -1744,7 +1744,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         if (dashboard == null || geometry == null) return;
         dashboard.removeAllViews();
         if (dashboardTitle != null) dashboardTitle.setText(
-            wideBoox()?"CYCLE HIFZ · 7 JOURS  ›":"7 prochains jours  ⌄");
+            wideBoox()?R.string.calendar_cycle_seven:R.string.calendar_next_seven);
         List<WeeklyDashboardPlanner.Row> rows;
         try {
             rows = new WeeklyDashboardPlanner(prefs, geometry, ledger, speedStore).week(HifzClock.today());
@@ -1770,8 +1770,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         for (WeeklyDashboardPlanner.Row row : rows)
             if (row.date.equals(selectedWeekDate)) found = true;
         if (!found) selectedWeekDate = todayDate;
-        TextView hours = Ui.text(this, "Matin "+prefs.suggestedMorningTime()+
-            "  ·  Soir "+prefs.suggestedEveningTime(), 17f, false);
+        TextView hours = Ui.text(this, getString(R.string.calendar_hours,prefs.suggestedMorningTime(),prefs.suggestedEveningTime()), 17f, false);
         if (wideBoox()) hours.setTextSize(20f);
         hours.setTextColor(Ui.MUTED);
         dashboard.addView(hours);
@@ -1781,11 +1780,11 @@ public final class MainActivity extends HaafidhNavigationActivity {
         if(wideBoox()){
             // Full recap/bilan is one tap away rather than taking the space of
             // the seven-day frieze and forcing a vertical swipe on E-Ink.
-            TextView details=Ui.text(this,"Bilan · Lectures cumulatives ›",14f,true);
+            TextView details=Ui.text(this,getString(R.string.calendar_bilan_extras),14f,true);
             details.setTextColor(Ui.INK);
             details.setGravity(Gravity.CENTER);
             details.setPadding(0,Ui.dp(this,2),0,0);
-            details.setContentDescription("Ouvrir le bilan et les lectures cumulatives");
+            details.setContentDescription(getString(R.string.calendar_bilan_access));
             details.setClickable(true);
             details.setFocusable(true);
             details.setOnClickListener(v->showBooxExtras());
@@ -2059,19 +2058,19 @@ public final class MainActivity extends HaafidhNavigationActivity {
             summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
             weekDayPanel.addView(summary);
             TextView morning=Ui.text(this,
-                getString(R.string.calendar_morning)+"  "+readableScheduleTitle(chosen.morning,prefs.itqanEntretienActive())+"  ›",
+                getString(R.string.calendar_morning)+"  "+localizedScheduleTitle(chosen.morning,prefs.itqanEntretienActive())+"  ›",
                 15f,false);
             morning.setSingleLine(true);
             morning.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            morning.setContentDescription(scheduleDetail(chosen.morning));
+            morning.setContentDescription(localizedScheduleDetail(chosen.morning));
             morning.setOnClickListener(v->showScheduleDetail(getString(R.string.calendar_morning),selected.morning));
             weekDayPanel.addView(morning);
             TextView evening=Ui.text(this,
-                getString(R.string.calendar_evening)+"  "+readableScheduleTitle(chosen.evening,prefs.itqanEntretienActive())+"  ›",
+                getString(R.string.calendar_evening)+"  "+localizedScheduleTitle(chosen.evening,prefs.itqanEntretienActive())+"  ›",
                 15f,false);
             evening.setSingleLine(true);
             evening.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            evening.setContentDescription(scheduleDetail(chosen.evening));
+            evening.setContentDescription(localizedScheduleDetail(chosen.evening));
             evening.setOnClickListener(v->showScheduleDetail(getString(R.string.calendar_evening),selected.evening));
             weekDayPanel.addView(evening);
             return;
@@ -2087,18 +2086,18 @@ public final class MainActivity extends HaafidhNavigationActivity {
         final String fullMorning = chosen.morning;
         morning.setOnClickListener(v -> showScheduleDetail(getString(R.string.calendar_morning), fullMorning));
         weekDayPanel.addView(morning);
-        TextView morningTitle=Ui.bookText(this,readableScheduleTitle(chosen.morning,prefs.itqanEntretienActive()),19f,true);
+        TextView morningTitle=Ui.bookText(this,localizedScheduleTitle(chosen.morning,prefs.itqanEntretienActive()),19f,true);
         morningTitle.setPadding(0,Ui.dp(this,5),0,0);
         weekDayPanel.addView(morningTitle);
-        TextView morningPreview = Ui.text(this, readableScheduleEssentials(chosen.morning), 16f, false);
+        TextView morningPreview = Ui.text(this, localizedScheduleEssentials(chosen.morning), 16f, false);
         if (wideBoox()) morningPreview.setTextSize(20f);
         morningPreview.setMaxLines(2);
         morningPreview.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        morningPreview.setContentDescription(scheduleDetail(chosen.morning));
+        morningPreview.setContentDescription(localizedScheduleDetail(chosen.morning));
         morningPreview.setClickable(true);
         morningPreview.setFocusable(true);
         morningPreview.setOnClickListener(v -> showScheduleDetail(getString(R.string.calendar_morning), fullMorning));
-        if (hasUsefulSchedulePreview(morningPreview.getText().toString()))
+        if (hasUsefulSchedulePreview(readableScheduleEssentials(chosen.morning)))
             weekDayPanel.addView(morningPreview);
         String completedFinale=completedFinaleFromPreview(chosen.morning);
         if(!completedFinale.isEmpty()){
@@ -2115,18 +2114,18 @@ public final class MainActivity extends HaafidhNavigationActivity {
         final String fullEvening = chosen.evening;
         evening.setOnClickListener(v -> showScheduleDetail(getString(R.string.calendar_evening), fullEvening));
         weekDayPanel.addView(evening);
-        TextView eveningTitle=Ui.bookText(this,readableScheduleTitle(chosen.evening,prefs.itqanEntretienActive()),19f,true);
+        TextView eveningTitle=Ui.bookText(this,localizedScheduleTitle(chosen.evening,prefs.itqanEntretienActive()),19f,true);
         eveningTitle.setPadding(0,Ui.dp(this,5),0,0);
         weekDayPanel.addView(eveningTitle);
-        TextView eveningPreview = Ui.text(this, readableScheduleEssentials(chosen.evening), 16f, false);
+        TextView eveningPreview = Ui.text(this, localizedScheduleEssentials(chosen.evening), 16f, false);
         if (wideBoox()) eveningPreview.setTextSize(20f);
         eveningPreview.setMaxLines(2);
         eveningPreview.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        eveningPreview.setContentDescription(scheduleDetail(chosen.evening));
+        eveningPreview.setContentDescription(localizedScheduleDetail(chosen.evening));
         eveningPreview.setClickable(true);
         eveningPreview.setFocusable(true);
         eveningPreview.setOnClickListener(v -> showScheduleDetail(getString(R.string.calendar_evening), fullEvening));
-        if (hasUsefulSchedulePreview(eveningPreview.getText().toString()))
+        if (hasUsefulSchedulePreview(readableScheduleEssentials(chosen.evening)))
             weekDayPanel.addView(eveningPreview);
     }
 
@@ -2189,6 +2188,58 @@ public final class MainActivity extends HaafidhNavigationActivity {
         return value.split(" · ",2)[0];
     }
 
+    /** Only the display layer is localized. Historical planner text and receipt
+     * identities stay intact. Never feed translated text back into a decision. */
+    private String localizedScheduleTitle(String raw, boolean postNas) {
+        String title=readableScheduleTitle(raw,postNas);
+        return localizedScheduleLabel(title);
+    }
+
+    private String localizedScheduleLabel(String title) {
+        if(title.startsWith("Révision active + "))
+            return getString(R.string.path_active_review)+" + "+localizedScheduleLabel(title.substring("Révision active + ".length()));
+        switch(title) {
+            case "Aucune séance":
+            case "Aucune séance prévue": return getString(R.string.calendar_empty_session);
+            case "Apprentissage · Sabaq": return getString(R.string.calendar_title_sabqi);
+            case "Itqān · Maintien de la maîtrise": return getString(R.string.calendar_title_maintain);
+            case "Itqān · Consolidation": return getString(R.string.today_itqan_deep);
+            case "Renforcement · Sabqi": return getString(R.string.calendar_title_strengthen);
+            case "Consolidation · Itqān": return getString(R.string.calendar_title_consolidate);
+            case "Finale · Sabqi": return getString(R.string.today_sabqi_final);
+            case "Finale · Itqān": return getString(R.string.today_itqan_final);
+            case "Révision active": return getString(R.string.path_active_review);
+            case "Révision passive": return getString(R.string.calendar_title_passive);
+            case "Maintien": return getString(R.string.path_maintain);
+            case "Matin": return getString(R.string.calendar_morning);
+            case "Soir": return getString(R.string.calendar_evening);
+            case "Détails disponibles": return getString(R.string.calendar_preview_details);
+            case "Terminée": return getString(R.string.calendar_preview_done);
+            case "détails à vérifier": return getString(R.string.calendar_verify_details);
+            case "à prévoir selon les acquis": return getString(R.string.today_final_forecast);
+            case "aucun passage admissible": return getString(R.string.today_no_passage);
+            case "par page ×3": return getString(R.string.today_per_page);
+            default: return title;
+        }
+    }
+
+    private String localizedScheduleEssentials(String raw) {
+        String[] tokens=readableScheduleEssentials(raw).split(" · ");
+        for(int i=0;i<tokens.length;i++){
+            String token=tokens[i];
+            if(token.matches("\\d+ lignes?") || token.matches("\\d+ pages?")){
+                int n=Integer.parseInt(token.substring(0,token.indexOf(' ')));
+                tokens[i]=getResources().getQuantityString(token.contains("ligne")?R.plurals.today_lines:R.plurals.today_pages,n,n);
+            }else if(token.matches("séance \\d+/\\d+")){
+                tokens[i]=getString(R.string.today_session_number,token.substring("séance ".length()));
+            }else if(token.matches("Fragilités \\d+ min")){
+                int n=Integer.parseInt(token.substring("Fragilités ".length(),token.lastIndexOf(' ')));
+                tokens[i]=getString(R.string.calendar_preview_weak_minutes,n);
+            }else tokens[i]=localizedScheduleLabel(token);
+        }
+        return String.join(" · ",tokens);
+    }
+
     /** Avoid a wall of blocks/pages/Arabic coordinates in the main phone rail. */
     static String readableScheduleEssentials(String raw) {
         if(raw==null||raw.trim().isEmpty())return "Aucune séance";
@@ -2243,13 +2294,21 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     private void showScheduleDetail(String title, String raw) {
         new android.app.AlertDialog.Builder(this)
-            .setTitle(title).setMessage(scheduleDetail(raw))
-            .setPositiveButton("Fermer", null).show();
+            .setTitle(title).setMessage(localizedScheduleDetail(raw))
+            .setPositiveButton(R.string.ui_close, null).show();
     }
 
     /** Show *real* verse boundaries from WeeklyDashboardPlanner instead of discarding
      * them into a generic label. Projections remain read-only and may change on validation.
      * The delimiter becomes a line break to avoid dense walls of text on E-Ink. */
+    private String localizedScheduleDetail(String raw) {
+        if(raw==null||raw.trim().isEmpty()||"—".equals(raw.trim())||"Aucune séance prévue".equals(raw.trim()))
+            return getString(R.string.calendar_empty_session);
+        String[] lines=scheduleDetail(raw).split("\\n",-1);
+        for(int i=0;i<lines.length;i++)lines[i]=localizedScheduleLabel(lines[i]);
+        return String.join("\n",lines);
+    }
+
     private static String scheduleDetail(String raw) {
         if (raw == null || raw.trim().isEmpty()) return "—";
         return raw.replace(" · ", "\n");

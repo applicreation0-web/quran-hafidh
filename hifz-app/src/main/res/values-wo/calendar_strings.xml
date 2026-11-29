@@ -54,4 +54,21 @@
   <string name="calendar_program_manual">Ci sa tànneef · %1$d bési Sabqi · nafar bu mujj Dibéer</string>
   <string name="calendar_program_legacy">Nasu bu yàgg · 6 bés, dafay soppi Altine</string>
   <string name="calendar_choose_manual">Tànnal limu bési Sabqi</string>
+  <string name="calendar_cycle_seven">NASU HIFZ · 7 FAN  ›</string>
+  <string name="calendar_next_seven">7 fan yi ñëw  ⌄</string>
+  <string name="calendar_seven_access">Xoolal arminatu 7 fan</string>
+  <string name="calendar_hours">Suba %1$s · Ngoon %2$s</string>
+  <string name="calendar_empty_session">Amul jotaay</string>
+  <string name="calendar_no_available">Amul jotaay bu jàppandi.</string>
+  <string name="calendar_title_sabqi">Mokkal · Sabaq</string>
+  <string name="calendar_title_maintain">Itqān · Sàmm li nga mokkal</string>
+  <string name="calendar_title_strengthen">Ndëgëral · Sabqi</string>
+  <string name="calendar_title_consolidate">Dëgëralig boole · Itqān</string>
+  <string name="calendar_title_passive">Nafar ak xool</string>
+  <string name="calendar_verify_details">Seetal leeral yi</string>
+  <string name="calendar_bilan_extras">Tolluwaay · Njàng bu boole ›</string>
+  <string name="calendar_bilan_access">Ubbil tolluwaay ak njàng bu boole</string>
+  <string name="calendar_preview_done">Jeex na</string>
+  <string name="calendar_preview_details">Leeral yi jàppandi nañu</string>
+  <string name="calendar_preview_weak_minutes">Pàcc yu jafe %1$d min</string>
 </resources>
