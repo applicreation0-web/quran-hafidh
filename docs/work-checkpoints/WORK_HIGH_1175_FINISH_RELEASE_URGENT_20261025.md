@@ -30,15 +30,11 @@ L'utilisateur demande de **terminer au plus vite les corrections afin de dispose
 - Conserver lecture, restauration et clôture des snapshots V1 `ItqanFourSessionSnapshot` ainsi que `sourceSnapshot`. **Pas de nouvelle fenêtre Itqan4 créée pour les nouveaux cycles**.
 - Matrice ciblée : 522:0, transitions intra-verset/intra-page, page/sourate, duplications, lignes déjà Acquises, OPEN à répétition n, redémarrage, interruption entre validations, fin de régime à An-Nās. Test initial obligatoire PASS et tests adversariaux ajoutés. Si impossible sans modification profonde du moteur : STOP, NO-GO, donner diagnostic et patch non destructeur proposé.
 
-### 3. SAUVEGARDE UTILISATEUR DE RÉFÉRENCE — 25 OCTOBRE, 08:02:41 UTC
-Fichier privé : `quran-hifz-sauvegarde-2026-10-25.json` disponible dans les fichiers de la conversation/Library ; utiliser **seulement une copie** isolée dans Work, **jamais dans GitHub ni dans un artifact public**.
-Vérifié directement sur les données : backup V3, **309 Acquis, 1 098 Appris, 21 Stabilisés**, programme en vigueur dans le JSON `RECOMMENDED` depuis 2026-10-23.
-- `v6ConsolidationStabilizationState` contient **OPEN** `stabilization-final-2026-10-25` (ancien slot, migration sûre vers `FinalV1` si le code existant le prévoit), **4 unités, 0 répétition**, `SNOWBALL_EXTENDED`. Dernière finale Itqān validée `2026-10-18`.
-- `v6ConsolidationLearningState` contient **OPEN** `learning-2026-10-24`, **4 unités, 0 répétition**. Finale Sabqi précédente `2026-10-18`.
-- Dernière validation ordinaire Itqān enregistrée dans l'export : `2026-10-24`, `Aṭ-Ṭūr 52:1–33`, `itqanBlockIndex=2`, `itqanRep=0`. **Ne PAS en déduire que la semaine était inachevée** : l'utilisateur confirme avoir réalisé ses séances Itqān ordinaires de la semaine. Ces compteurs sont un instantané technique à interpréter selon le protocole, pas une injonction de recommencer un bloc.
-- **ABSENTS** : `itqanFourDatePlanV1` et `itqanFourNextPhysicalLineIdV1` ; le test 522:0 est donc **une exigence de compatibilité générale**, pas une fenêtre directement présente dans la sauvegarde personnelle.
-- Ce JSON est un **instantané à 08:02**, pas une preuve de l'état du BOOX après cette heure. **Rectification utilisateur : le travail Itqān ordinaire de la semaine était accompli ; seule la séance du dimanche n'avait pas été effectuée et la finale Itqān était OPEN.** Ne PAS assimiler cette absence dominicale à une dette de travail ordinaire ni conclure que l'utilisateur a oublié une séance de semaine. Avant mise à jour physique, valider un nouvel export et tester sa restauration sur copie, sans toucher à l'original.
-- **Cas de transition dimanche 25** : final Itqān OPEN doit être reprenable et achevable même si le nouveau calendrier réserve dimanche aux finales ; ancienne boule de neige Sabqi du samedi OPEN doit être préservée avant sa finale ; aucun Itqān ordinaire fictif de dimanche ne doit être créé comme nouvelle dette bloquant lundi 26 ; ne pas requalifier rétroactivement des justificatifs existants.
+### 3. CONTRÔLE DE LA SAUVEGARDE UTILISATEUR
+
+Restaurer une copie isolée du V3. Comparer les acquis, reçus et deux séances ouvertes au fichier privé. Garder le rôle distinct de l’ancienne finale Itqān et du travail Itqān ordinaire. Vérifier la reprise de la boule de neige Sabqi et la finale Itqān après migration du slot, sans créer de dette dominicale pour le travail ordinaire.
+
+Le test de compatibilité au pointeur 522:0 demeure un scénario général. Pour la mise à jour, créer un export de l’installation concernée et tester sa restauration sur copie. Le rapport contenant la progression personnelle doit rester hors du dépôt et des artefacts CI.
 
 ### 4. TRAVAUX RESTANTS, UNIQUEMENT APRÈS LE BLOQUEUR
 1. Conserver le brouillon local `WeeklyProgramPolicy / HifzPrefs` préférences datées et ratio `6-S` ; corriger toutes les dates, backlog, présélections, accès directs, `MainActivity` (`recommendedSunday`, `cadenceComplete`, `computeNextMode`, `todaySessions`), `WeeklyDashboardPlanner`, `WeeklyBilan`, `SettingsActivity`, sans conversion silencieuse des historiques `CLASSIC, RECOMMENDED, MANUAL_SEVEN`.

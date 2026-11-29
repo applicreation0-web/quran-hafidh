@@ -8,7 +8,7 @@ import java.nio.file.*;
 import java.util.*;
 import static org.junit.Assert.*;
 
-/** Local-only runner: args = external backup path, canonical geometry path.
+/** Local-only runner: args = local backup, canonical geometry and local expectations paths.
  * Never copy a personal fixture or its values into CI, Git or the output log.
  * Uses production restore/export, session codecs and QCF geometry; only the
  * Android preferences storage boundary is replaced by InMemoryPrefs.
@@ -38,7 +38,10 @@ public final class PrivateBackupReplay {
         assertTrue("Unexpected change in full typed backup", a.similar(b));
     }
     public static void main(String[] args) throws Exception {
+        if (args.length != 3)
+            throw new IllegalArgumentException("Expected local backup, QCF geometry and expectations paths");
         JSONObject original = new JSONObject(Files.readString(Path.of(args[0])));
+        JSONObject expectations = new JSONObject(Files.readString(Path.of(args[2])));
         assertEquals(3, original.getInt("version"));
         assertEquals(6, original.getJSONObject("values").getJSONObject("schema").getInt("v"));
         JSONObject expected = new JSONObject(original.toString()); expected.remove("exportedAtEpochMs");
@@ -49,8 +52,9 @@ public final class PrivateBackupReplay {
         InMemoryPrefs db = c.stores.get("quran_hifz_preview_v1");
         HifzPrefs prefs = new HifzPrefs(db);
         HifzPrefs.ProgressionSnapshot snapshot = prefs.progressionSnapshotV6();
-        assertEquals(309, snapshot.acquired.size()); assertEquals(1098, snapshot.learned.size());
-        assertEquals(21, snapshot.stabilized.size());
+        assertTrue("Acquired count changed", expectations.getInt("acquiredCount") == snapshot.acquired.size());
+        assertTrue("Learned count changed", expectations.getInt("learnedCount") == snapshot.learned.size());
+        assertTrue("Stabilized count changed", expectations.getInt("stabilizedCount") == snapshot.stabilized.size());
         assertTrue(Collections.disjoint(snapshot.acquired, snapshot.learned));
         assertTrue(Collections.disjoint(snapshot.acquired, snapshot.stabilized));
         assertTrue(Collections.disjoint(snapshot.learned, snapshot.stabilized));
@@ -59,10 +63,10 @@ public final class PrivateBackupReplay {
         String finalRaw = db.getString("v6ConsolidationStabilizationState", null);
         assertNotNull(learningRaw); assertNotNull(finalRaw);
         JSONObject learning = new JSONObject(learningRaw), finale = new JSONObject(finalRaw);
-        assertEquals("2026-10-24", prefs.unfinishedConsolidationSessionDate(
-            ConsolidationCycleEngine.Family.LEARNING, "learning-"));
-        assertEquals("2026-10-25", prefs.unfinishedConsolidationSessionDate(
-            ConsolidationCycleEngine.Family.STABILIZATION, "stabilization-final-"));
+        assertTrue("Learning cycle date changed", expectations.getString("learningCycleDate").equals(
+            prefs.unfinishedConsolidationSessionDate(ConsolidationCycleEngine.Family.LEARNING, "learning-")));
+        assertTrue("Stabilization finale date changed", expectations.getString("stabilizationFinaleDate").equals(
+            prefs.unfinishedConsolidationSessionDate(ConsolidationCycleEngine.Family.STABILIZATION, "stabilization-final-")));
         assertEquals(learningRaw, db.getString("v6ConsolidationLearningState", null));
         assertFalse(db.contains("v6ConsolidationStabilizationState"));
         assertEquals(finalRaw, db.getString("v6ConsolidationStabilizationStateFinalV1", null));
@@ -87,8 +91,9 @@ public final class PrivateBackupReplay {
         System.out.println("PASS legacy OPEN migration: only existing finale slot moved; SNOWBALL/SNOWBALL_EXTENDED and sourceSnapshot exact");
         GeometryRepository g = GeometryRepository.fromJson(Files.readString(Path.of(args[1])));
         Map<String, ?> beforeRead = db.getAll();
-        prefs.learningSnowballFinalUnits(java.time.LocalDate.of(2026,10,25), g);
-        prefs.stabilizationSnowballFinalUnits(java.time.LocalDate.of(2026,10,25), g);
+        java.time.LocalDate finaleDate = java.time.LocalDate.parse(expectations.getString("stabilizationFinaleDate"));
+        prefs.learningSnowballFinalUnits(finaleDate, g);
+        prefs.stabilizationSnowballFinalUnits(finaleDate, g);
         assertEquals("Final projections must be read-only", beforeRead, db.getAll());
         for (String store : new String[]{"MAIN", "LEDGER", "J10", "GATES", "FREE_MEM"}) {
             JSONObject before = stableExport(c);
@@ -104,6 +109,6 @@ public final class PrivateBackupReplay {
             same(before, stableExport(c));
         }
         System.out.println("PASS five interruption boundaries: complete rollback without loss or invented credit");
-        System.out.println("PASS private fixture: acquired=309 learned=1098 stabilized=21, no overlap");
+        System.out.println("PASS private fixture: validated category counts and no overlap");
     }
 }

@@ -139,3 +139,7 @@ Pour l’unité « minute », **simili** est attesté par le MEN et par les donn
 ### Consultation du texte
 
 L’onglet wolof « Tekki yi » utilise une racine attestée dans des ressources pédagogiques pour la traduction. « Nëbb » suit l’usage de masquer ou cacher. Le sens des formulations de l’interface, notamment les termes utilisés pour les ancres et les étapes d’Itqān, doit être vérifié en contexte par la revue wolof prévue. [Péncum Wolof](https://pencumwolof.com/tekki/) · [Manuel du Peace Corps, exercice de traduction](https://yojik.eu/languages/PeaceCorps/Wolof/ED226616.pdf)
+
+### Créneaux de 05 h 30 et 20 h
+
+Le repérage de l’usage soutient **Suba** à 05 h 30 et **Guddi** à 20 h. Le premier terme désigne aussi demain selon le contexte, tandis que le créneau horodaté correspond au matin. **Ngoon** couvre notamment l’après-midi jusqu’au crépuscule. Les libellés et les nouvelles formulations du diagnostic ou des réglages attendent la revue humaine prévue. [Péncum Wolof](https://pencumwolof.com/waat-yi/theme/temps/) · [Munro et Gaye, *Ay Baati Wolof*](https://linguistics.ucla.edu/publications/opl_19.pdf) · [Journal officiel du Sénégal, décret 2005-992](https://www.vie-publique.sn/documents/14178/JO-6280-du-27-mai-2006)
