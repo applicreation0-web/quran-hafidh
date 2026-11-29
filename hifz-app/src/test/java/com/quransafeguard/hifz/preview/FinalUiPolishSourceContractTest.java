@@ -136,14 +136,14 @@ public final class FinalUiPolishSourceContractTest {
         assertFalse("Libre must no longer compete with Lecture on Home",
             main.contains("secondaryTile(secondary, \"Mémorisation libre\""));
         assertTrue("Free memorisation remains reachable as a preserved advanced tool",
-            advanced.contains("Ui.settingRow(this,\"Mémorisation ponctuelle\"")
+            advanced.contains("Ui.settingRow(this,getString(R.string.free_mem_entry)")
             && advanced.contains("new Intent(this,FreeMemActivity.class)"));
         assertTrue(main.contains("getString(R.string.nav_settings)"));
-        assertTrue(free.contains("Retirer une répétition"));
-        assertTrue(free.contains("Ajouter une répétition"));
-        assertTrue(free.contains("Remettre à zéro"));
-        assertTrue(free.contains("Page suivante"));
-        assertTrue(free.contains("Page précédente"));
+        assertTrue(free.contains("R.string.free_mem_remove_rep"));
+        assertTrue(free.contains("R.string.free_mem_add_rep"));
+        assertTrue(free.contains("R.string.free_mem_reset"));
+        assertTrue(free.contains("R.string.fragility_next"));
+        assertTrue(free.contains("R.string.fragility_previous"));
         // The actions must remain bound to their original icons and resource IDs,
         // not to the literal French strings that used to label those actions.
         assertTrue(session.contains("R.drawable.ic_ui_repeat,getString(R.string.sabqi_repeat)"));

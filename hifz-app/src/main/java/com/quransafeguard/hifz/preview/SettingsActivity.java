@@ -218,8 +218,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
         // Keep episodic, manually scoped memorisation available without adding a
         // competing Home tile or touching saved FreeMem state and Hifz engines.
-        advanced.addView(Ui.settingRow(this,"Mémorisation ponctuelle",
-            "Passage · répétitions · masque",
+        advanced.addView(Ui.settingRow(this,getString(R.string.free_mem_entry),
+            getString(R.string.free_mem_entry_hint),
             v->startActivity(new Intent(this,FreeMemActivity.class))));
         advanced.addView(Ui.divider(this));
         advanced.addView(Ui.settingRow(this,"Diagnostic","État Hifz",v->showDiagnostic()));advanced.addView(Ui.divider(this));

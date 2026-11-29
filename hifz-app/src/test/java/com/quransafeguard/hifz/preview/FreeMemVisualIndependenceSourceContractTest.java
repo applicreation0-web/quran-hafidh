@@ -49,9 +49,9 @@ public final class FreeMemVisualIndependenceSourceContractTest {
     @Test public void selectionCounterAudioNavigationAndResumeRemainPresent() throws Exception {
         String free = source();
         for (String required : new String[]{
-                "onVerseTap(VerseRef verse)", "Retirer une répétition",
-                "Ajouter une répétition", "Remettre à zéro", "HifzAudioDialog",
-                "Page suivante", "Page précédente", "Sourate", "Hizb",
+                "onVerseTap(VerseRef verse)", "R.string.free_mem_remove_rep",
+                "R.string.free_mem_add_rep", "R.string.free_mem_reset", "HifzAudioDialog",
+                "R.string.fragility_next", "R.string.fragility_previous", "R.string.reading_go_surah", "R.string.reading_go_hizb",
                 "mushaf.show(page,refs,lines,mask)", "updateMaskButtons()", "save()"})
             assertTrue("Missing free memorisation contract: " + required,
                 free.contains(required));

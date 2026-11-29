@@ -112,4 +112,51 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
             assertTrue(HaafidhActivity.setLanguage(context, originalLanguage));
         }
     }
+
+    @Test public void freeMemoryKeepsCounterMaskAndSelectionThroughAllLanguagePairs() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        new HifzPrefs(context);
+        JSONObject original = HifzBackup.export(context);
+        int originalLanguage = HaafidhActivity.languageIndex(context);
+        android.content.SharedPreferences free = context.getSharedPreferences("free_mem_preview",Context.MODE_PRIVATE);
+        try {
+            assertTrue(free.edit().putInt("page",1).putInt("count",12).putInt("mask",50)
+                .putString("start","1:1").putString("end","1:7").commit());
+            assertTrue(HaafidhActivity.setLanguage(context,0));
+            try (ActivityScenario<FreeMemActivity> scenario = ActivityScenario.launch(FreeMemActivity.class)) {
+                JSONObject before = HifzBackup.export(context);
+                before.remove("exportedAtEpochMs");
+                int[] cycle = {0,1,2,0,2,1,0};
+                String[] tags = {"fr","en","wo"};
+                String[] labels = {"Répétitions","Repetitions","Baamtu"};
+                for (int language : cycle) {
+                    assertTrue(HaafidhActivity.setLanguage(context,language));
+                    scenario.recreate();
+                    scenario.onActivity(activity -> {
+                        assertEquals(tags[language],activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                        android.widget.TextView counter = (android.widget.TextView)
+                            HifzAndMapRuntimeSmokeInstrumentedTest.reflect(activity,"counter");
+                        assertEquals("12",counter.getText().toString());
+                        assertEquals(labels[language],counter.getContentDescription().toString());
+                        android.widget.TextView selection = (android.widget.TextView)
+                            HifzAndMapRuntimeSmokeInstrumentedTest.reflect(activity,"selection");
+                        assertEquals(activity.getString(R.string.free_mem_selection,
+                            QuranSurahNames.range(GeometryRepository.parseVerse("1:1"),GeometryRepository.parseVerse("1:7")),50),
+                            selection.getText().toString());
+                        assertEquals(1,free.getInt("page",-1));
+                        assertEquals(12,free.getInt("count",-1));
+                        assertEquals(50,free.getInt("mask",-1));
+                        assertEquals("1:1",free.getString("start",""));
+                        assertEquals("1:7",free.getString("end",""));
+                    });
+                    JSONObject after = HifzBackup.export(context);
+                    after.remove("exportedAtEpochMs");
+                    assertEquals("Free memory language recreation changed Hifz data",before.toString(),after.toString());
+                }
+            }
+        } finally {
+            HifzBackup.restore(context,original);
+            assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
+        }
+    }
 }

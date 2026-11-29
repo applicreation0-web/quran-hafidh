@@ -240,4 +240,19 @@
   <string name="settings_maintenance_protected">Sélectionnez au moins un juz admissible et conservez le juz de la séance ouverte.</string>
   <string name="session_resume_action">Reprendre</string>
   <string name="session_pause_action">Pause</string>
+  <string name="free_mem_title">Mémorisation libre</string>
+  <string name="free_mem_entry">Mémorisation ponctuelle</string>
+  <string name="free_mem_entry_hint">Passage · répétitions · masque</string>
+  <string name="free_mem_geometry_error">La géométrie du Mushaf est indisponible. Fermez puis rouvrez l’application.</string>
+  <string name="free_mem_remove_rep">Retirer une répétition</string>
+  <string name="free_mem_add_rep">Ajouter une répétition</string>
+  <string name="free_mem_reset">Remettre à zéro</string>
+  <string name="free_mem_repetitions">Répétitions</string>
+  <string name="free_mem_mask">Masque %1$d %%</string>
+  <string name="free_mem_select">Touchez un verset pour choisir le passage.</string>
+  <string name="free_mem_selection">Passage %1$s · masque %2$d %%</string>
+  <string name="free_mem_audio">Audio</string>
+  <string name="picker_choose_surah">Choisir une sourate</string>
+  <string name="picker_hizb_start">Début du Hizb</string>
+  <string name="picker_hizb_quarter">Hizb %1$d · quel repère ?</string>
 </resources>

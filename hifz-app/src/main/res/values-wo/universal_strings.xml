@@ -240,4 +240,19 @@
   <string name="settings_maintenance_protected">Tànnal lu tollu ak benn juz, te bàyyi juz bi ci jotaay bi nga tàmbali.</string>
   <string name="session_resume_action">Wéyal</string>
   <string name="session_pause_action">Taxaw tuuti</string>
+  <string name="free_mem_title">Mokkal bu amul tëralin</string>
+  <string name="free_mem_entry">Mokkal bu amul tëralin</string>
+  <string name="free_mem_entry_hint">Pàcc · baamtu · nëbb</string>
+  <string name="free_mem_geometry_error">Fi rëdd yi nekk ci Mus-haaf bi jàppandiwul. Tëjal appli bi, nga ubbi ko.</string>
+  <string name="free_mem_remove_rep">Wàññi benn yoon</string>
+  <string name="free_mem_add_rep">Yokk benn yoon</string>
+  <string name="free_mem_reset">Delloo ci tus</string>
+  <string name="free_mem_repetitions">Baamtu</string>
+  <string name="free_mem_mask">Nëbb %1$d %%</string>
+  <string name="free_mem_select">Laalal ab aaya ngir tànn pàcc bi.</string>
+  <string name="free_mem_selection">Pàcc %1$s · nëbb %2$d %%</string>
+  <string name="free_mem_audio">Déglu</string>
+  <string name="picker_choose_surah">Tànn ab saar</string>
+  <string name="picker_hizb_start">Ndorteelu hizb bi</string>
+  <string name="picker_hizb_quarter">Hizb %1$d · ban màndarga?</string>
 </resources>

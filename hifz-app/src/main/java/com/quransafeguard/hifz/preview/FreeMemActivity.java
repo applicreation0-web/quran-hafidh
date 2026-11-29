@@ -17,7 +17,7 @@ import java.util.Collections;
 import java.util.List;
 
 /** Free, punctual memorization. It never touches structured Hifz cursors. */
-public final class FreeMemActivity extends android.app.Activity implements MushafView.Listener {
+public final class FreeMemActivity extends HaafidhActivity implements MushafView.Listener {
     private MushafView mushaf;
     private GeometryRepository geometry;
     private VerseRef start, end;
@@ -36,7 +36,7 @@ public final class FreeMemActivity extends android.app.Activity implements Musha
         try {
             geometry = GeometryRepository.get(this);
         } catch (Throwable error) {
-            Ui.showFatal(this, "La géométrie du Mushaf est indisponible. Fermez puis rouvrez l’application.");
+            Ui.showFatal(this, getString(R.string.free_mem_geometry_error));
             return;
         }
         state = getSharedPreferences("free_mem_preview", MODE_PRIVATE);
@@ -47,10 +47,10 @@ public final class FreeMemActivity extends android.app.Activity implements Musha
         LinearLayout root = Ui.column(this); root.setPadding(0,0,0,0);
         LinearLayout top = Ui.row(this); top.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(Ui.iconButton(this,R.drawable.ic_ui_back,"Retour",v->finish()));
+        top.addView(Ui.iconButton(this,R.drawable.ic_ui_back,getString(R.string.reading_back),v->finish()));
         // Two-line header (spec 23.8): title, then "Passage … · masque X %".
         LinearLayout titles=Ui.column(this);titles.setPadding(0,0,0,0);titles.setGravity(Gravity.CENTER);Ui.weight(titles,1f);
-        TextView title=Ui.bookText(this,"Mémorisation libre",15f,true);title.setGravity(Gravity.CENTER);titles.addView(title);
+        TextView title=Ui.bookText(this,getString(R.string.free_mem_title),15f,true);title.setGravity(Gravity.CENTER);titles.addView(title);
         selection = Ui.text(this,"",11.5f,false); selection.setTextColor(Ui.MUTED); selection.setGravity(Gravity.CENTER); selection.setMaxLines(2); titles.addView(selection);
         top.addView(titles);
         top.addView(new View(this),new LinearLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48)));
@@ -63,13 +63,13 @@ public final class FreeMemActivity extends android.app.Activity implements Musha
 
         // "−  12  +" with reset only once there is something to reset (spec 12).
         LinearLayout reps=Ui.row(this);reps.setGravity(Gravity.CENTER);
-        Button decrement=Ui.iconButton(this,R.drawable.ic_ui_delete,"Retirer une répétition",v->{if(count==0)return;count--;save();updateCounter();mushaf.localCounterChanged();});
+        Button decrement=Ui.iconButton(this,R.drawable.ic_ui_delete,getString(R.string.free_mem_remove_rep),v->{if(count==0)return;count--;save();updateCounter();mushaf.localCounterChanged();});
         Ui.setButtonIcon(decrement,R.drawable.ic_ui_remove);reps.addView(decrement);
-        counter = Ui.bookText(this,"0",17,true); counter.setGravity(Gravity.CENTER); counter.setContentDescription("Répétitions");
+        counter = Ui.bookText(this,"0",17,true); counter.setGravity(Gravity.CENTER); counter.setContentDescription(getString(R.string.free_mem_repetitions));
         reps.addView(counter,new LinearLayout.LayoutParams(Ui.dp(this,56),Ui.dp(this,48)));
-        Button increment=Ui.iconButton(this,R.drawable.ic_ui_add,"Ajouter une répétition",v->{count++;save();updateCounter();mushaf.localCounterChanged();});
+        Button increment=Ui.iconButton(this,R.drawable.ic_ui_add,getString(R.string.free_mem_add_rep),v->{count++;save();updateCounter();mushaf.localCounterChanged();});
         Ui.setButtonIcon(increment,R.drawable.ic_ui_add);reps.addView(increment);
-        resetButton=Ui.iconButton(this,R.drawable.ic_ui_reset,"Remettre à zéro",v->{count=0;save();updateCounter();mushaf.localCounterChanged();});
+        resetButton=Ui.iconButton(this,R.drawable.ic_ui_reset,getString(R.string.free_mem_reset),v->{count=0;save();updateCounter();mushaf.localCounterChanged();});
         reps.addView(resetButton);
         root.addView(reps);
 
@@ -82,7 +82,7 @@ public final class FreeMemActivity extends android.app.Activity implements Musha
             Button b=new Button(this);b.setAllCaps(false);b.setText(String.valueOf(value));b.setTextSize(14f);
             b.setBackgroundColor(android.graphics.Color.TRANSPARENT);b.setStateListAnimator(null);b.setElevation(0f);
             b.setMinWidth(Ui.dp(this,48));b.setMinimumWidth(Ui.dp(this,48));b.setMinHeight(Ui.dp(this,48));b.setMinimumHeight(Ui.dp(this,48));
-            b.setPadding(Ui.dp(this,6),0,Ui.dp(this,6),0);b.setContentDescription("Masque "+value+" %");
+            b.setPadding(Ui.dp(this,6),0,Ui.dp(this,6),0);b.setContentDescription(getString(R.string.free_mem_mask,value));
             b.setOnClickListener(v->{mask=value;save();mushaf.setMask(mask);updateSelectionLabel();updateMaskButtons();});
             b.setTag(value);maskButtons.add(b);masks.addView(b,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,Ui.dp(this,48)));
         }
@@ -90,11 +90,11 @@ public final class FreeMemActivity extends android.app.Activity implements Musha
 
         // Explicit RTL navigation grammar, matching the main reader.
         LinearLayout nav=Ui.row(this);nav.setGravity(Gravity.CENTER);nav.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_next,"Page suivante",v->go(1)));
-        if (new HifzAudioGate(this).installed()) nav.addView(Ui.iconButton(this,R.drawable.ic_ui_play,"Audio",v->openAudio()));
-        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_previous,"Page précédente",v->go(-1)));
-        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_surah_list,"Sourate",v->showSurahPicker()));
-        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_hizb,"Hizb",v->showRubPicker()));
+        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_next,getString(R.string.fragility_next),v->go(1)));
+        if (new HifzAudioGate(this).installed()) nav.addView(Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio()));
+        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.fragility_previous),v->go(-1)));
+        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_surah_list,getString(R.string.reading_go_surah),v->showSurahPicker()));
+        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_hizb,getString(R.string.reading_go_hizb),v->showRubPicker()));
         root.addView(nav);
         setContentView(root);
         Ui.respectSystemBars(this, root, 0, 0, 0, 0);
@@ -146,8 +146,8 @@ public final class FreeMemActivity extends android.app.Activity implements Musha
     }
 
     private void updateSelectionLabel(){
-        if(start==null||end==null) selection.setText("Touchez un verset pour choisir le passage.");
-        else selection.setText("Passage "+QuranSurahNames.range(start,end)+" · masque "+mask+" %");
+        if(start==null||end==null) selection.setText(getString(R.string.free_mem_select));
+        else selection.setText(getString(R.string.free_mem_selection,QuranSurahNames.range(start,end),mask));
     }
 
     private void updateMaskButtons() {

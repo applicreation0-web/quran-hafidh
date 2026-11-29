@@ -35,7 +35,7 @@ public final class FreeMemRehomeRegressionTest {
 
     @Test public void standaloneMemorisationStaysDiscoverableAsAnAdvancedTool() throws Exception {
         String settings = source("SettingsActivity.java");
-        assertTrue(settings.contains("Ui.settingRow(this,\"Mémorisation ponctuelle\""));
+        assertTrue(settings.contains("Ui.settingRow(this,getString(R.string.free_mem_entry)"));
         assertTrue(settings.contains("startActivity(new Intent(this,FreeMemActivity.class))"));
         String standalone = source("FreeMemActivity.java");
         assertTrue(standalone.contains("getSharedPreferences(\"free_mem_preview\""));

@@ -240,4 +240,19 @@
   <string name="settings_maintenance_protected">Select at least one eligible juz and keep the juz in any open session.</string>
   <string name="session_resume_action">Resume</string>
   <string name="session_pause_action">Pause</string>
+  <string name="free_mem_title">Free memorization</string>
+  <string name="free_mem_entry">Free memorization</string>
+  <string name="free_mem_entry_hint">Passage · repetitions · mask</string>
+  <string name="free_mem_geometry_error">Mushaf geometry is unavailable. Close and reopen the app.</string>
+  <string name="free_mem_remove_rep">Remove one repetition</string>
+  <string name="free_mem_add_rep">Add one repetition</string>
+  <string name="free_mem_reset">Reset to zero</string>
+  <string name="free_mem_repetitions">Repetitions</string>
+  <string name="free_mem_mask">Mask %1$d%%</string>
+  <string name="free_mem_select">Tap a verse to choose the passage.</string>
+  <string name="free_mem_selection">Passage %1$s · mask %2$d%%</string>
+  <string name="free_mem_audio">Audio</string>
+  <string name="picker_choose_surah">Choose a surah</string>
+  <string name="picker_hizb_start">Start of the hizb</string>
+  <string name="picker_hizb_quarter">Hizb %1$d · which quarter?</string>
 </resources>

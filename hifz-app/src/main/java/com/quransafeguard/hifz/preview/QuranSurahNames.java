@@ -131,7 +131,7 @@ final class QuranSurahNames {
     static void showSurahPicker(android.app.Activity activity,
                                 java.util.function.IntConsumer onSurahChosen) {
         new android.app.AlertDialog.Builder(activity)
-            .setTitle("Choisir une sourate")
+            .setTitle(R.string.picker_choose_surah)
             .setItems(pickerItems(), (dialog, which) -> onSurahChosen.accept(which + 1))
             .show();
     }
@@ -139,7 +139,7 @@ final class QuranSurahNames {
     /** Shared "jump to a surah" dialog for every screen that navigates the Mushaf by page. */
     static void showPicker(android.app.Activity activity, GeometryRepository geometry, java.util.function.IntConsumer onPageChosen) {
         new android.app.AlertDialog.Builder(activity)
-            .setTitle("Aller à une sourate")
+            .setTitle(R.string.reading_go_surah)
             .setItems(pickerItems(), (dialog, which) -> onPageChosen.accept(geometry.pageForVerse(new com.quransafeguard.hifz.core.VerseRef(which + 1, 1))))
             .show();
     }

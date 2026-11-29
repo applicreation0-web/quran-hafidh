@@ -40,8 +40,8 @@ public final class QuranRubNavigationSourceContractTest {
     @Test public void freeMemorizationOffersTheSameHizbPickerNextToItsOwnSurahPicker() throws Exception {
         String freeMem = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/FreeMemActivity.java");
         assertTrue("must sit right beside the existing surah nav button",
-            freeMem.contains("nav.addView(Ui.iconButton(this,R.drawable.ic_ui_surah_list,\"Sourate\",v->showSurahPicker()));\n"
-                + "        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_hizb,\"Hizb\",v->showRubPicker()));"));
+            freeMem.contains("nav.addView(Ui.iconButton(this,R.drawable.ic_ui_surah_list,getString(R.string.reading_go_surah),v->showSurahPicker()));\n"
+                + "        nav.addView(Ui.iconButton(this,R.drawable.ic_ui_hizb,getString(R.string.reading_go_hizb),v->showRubPicker()));"));
         assertTrue("must reuse the same shared picker helper as Lecture, not a second implementation",
             freeMem.contains("private void showRubPicker(){ QuranRubNames.showPicker(this,this::setPage); }"));
     }
@@ -49,7 +49,7 @@ public final class QuranRubNavigationSourceContractTest {
     @Test public void hizbIconIsResolvedFromPlainGeometryLikeEveryOtherReaderMark() throws Exception {
         String freeMem = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/FreeMemActivity.java");
         assertTrue("the Hizb button explicitly uses the approved vector",
-            freeMem.contains("R.drawable.ic_ui_hizb,\"Hizb\""));
+            freeMem.contains("R.drawable.ic_ui_hizb,getString(R.string.reading_go_hizb)"));
         String icon = read("hifz-app/src/main/res/drawable/ic_ui_hizb.xml");
         assertTrue("the rub'-al-hizb 8-point star must stay two overlaid squares — the same generic "
                 + "construction as the reader's other star, never a path lifted from licensed Mushaf art",

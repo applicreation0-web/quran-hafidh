@@ -16,7 +16,7 @@ import java.util.function.IntConsumer;
 final class QuranRubNames {
     private QuranRubNames() {}
 
-    private static final String[] POSITION_LABEL = {"Début du Hizb", "¼", "½", "¾"};
+    private static final String[] POSITION_LABEL = {"", "¼", "½", "¾"};
 
     /** Selector caption only ("Hizb 12"): the ¼/½/¾ boundary itself lives in the gutter écusson. */
     static String compactLabel(int page) {
@@ -30,7 +30,7 @@ final class QuranRubNames {
             items[hizb - 1] = "Hizb " + hizb + " · " + QuranSurahNames.name(row[1]) + " " + row[1] + ":" + row[2];
         }
         new AlertDialog.Builder(activity)
-            .setTitle("Aller à un Hizb")
+            .setTitle(R.string.reading_go_hizb)
             .setItems(items, (dialog, which) -> showQuarterPicker(activity, which + 1, onPageChosen))
             .show();
     }
@@ -39,10 +39,10 @@ final class QuranRubNames {
         String[] items = new String[4];
         for (int position = 0; position < 4; position++) {
             int[] row = QuranRubBoundaries.rowForIndex((hizb - 1) * 4 + position + 1);
-            items[position] = POSITION_LABEL[position] + " · " + row[1] + ":" + row[2];
+            items[position] = (position == 0 ? activity.getString(R.string.picker_hizb_start) : POSITION_LABEL[position]) + " · " + row[1] + ":" + row[2];
         }
         new AlertDialog.Builder(activity)
-            .setTitle("Hizb " + hizb + " · quel repère ?")
+            .setTitle(activity.getString(R.string.picker_hizb_quarter,hizb))
             .setItems(items, (dialog, which) -> onPageChosen.accept(QuranRubBoundaries.pageForRub(hizb, which)))
             .show();
     }
