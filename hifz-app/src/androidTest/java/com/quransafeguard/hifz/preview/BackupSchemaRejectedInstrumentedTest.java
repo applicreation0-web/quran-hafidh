@@ -25,6 +25,11 @@ public final class BackupSchemaRejectedInstrumentedTest {
    assertThrows(JSONException.class,()->HifzBackup.restore(context,corrupt));
    for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
   }
+  for(Object badVersion:new Object[]{"3",3.9,2.5,0,4,true,JSONObject.NULL}){
+    JSONObject malformed=new JSONObject(backup.toString()).put("version",badVersion);
+    assertThrows(JSONException.class,()->HifzBackup.restore(context,malformed));
+    for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
+  }
   for(String badKey:new String[]{"unexpected","mask"}){
     JSONObject malformed=new JSONObject(backup.toString());
     if("mask".equals(badKey))malformed.getJSONObject("free_mem")
@@ -42,5 +47,11 @@ public final class BackupSchemaRejectedInstrumentedTest {
   assertEquals(exact.length,SettingsActivity.readBoundedBackup(new java.io.ByteArrayInputStream(exact)).length);
   assertThrows(java.io.IOException.class,()->SettingsActivity.readBoundedBackup(new java.io.ByteArrayInputStream(oversized)));
   assertThrows(java.io.IOException.class,()->SettingsActivity.readBoundedBackup(null));
+  java.nio.charset.Charset utf8=java.nio.charset.StandardCharsets.UTF_8;
+  assertEquals("ë ñ ŋ à",SettingsActivity.decodeBackup("{\"note\":\"ë ñ ŋ à\"}".getBytes(utf8)).getString("note"));
+  byte[] corrupt=new byte[]{123,34,120,34,58,34,(byte)0xc3,34,125};
+  assertThrows(java.io.IOException.class,()->SettingsActivity.decodeBackup(corrupt));
+  assertThrows(JSONException.class,()->SettingsActivity.decodeBackup("{} {}".getBytes(utf8)));
+  assertThrows(JSONException.class,()->SettingsActivity.decodeBackup("[]".getBytes(utf8)));
  }
 }

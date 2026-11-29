@@ -1007,9 +1007,16 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     }
 
     private void writeBackupTo(Uri uri){
-        try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){
-            if(out==null)throw new java.io.IOException("Impossible d’ouvrir le fichier.");
-            out.write(HifzBackup.export(this).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try{
+            // Build the full snapshot before opening the destination. Some SAF
+            // providers report write errors only on close; never announce success early.
+            byte[] bytes=HifzBackup.export(this).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if(bytes.length>MAX_BACKUP_IMPORT_BYTES)
+                throw new java.io.IOException("Sauvegarde trop volumineuse (limite 16 Mo).");
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){
+                if(out==null)throw new java.io.IOException("Impossible d’ouvrir le fichier.");
+                out.write(bytes);
+            }
             Toast.makeText(this,R.string.backup_exported,Toast.LENGTH_LONG).show();
         }catch(Exception error){
             Toast.makeText(this,getString(R.string.backup_export_error, error.getMessage()),Toast.LENGTH_LONG).show();
@@ -1043,6 +1050,19 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         return buffer.toByteArray();
     }
 
+    static org.json.JSONObject decodeBackup(byte[] bytes) throws java.io.IOException, org.json.JSONException {
+        // A replacement character would silently change annotations or receipts.
+        String decoded=java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+        org.json.JSONTokener parser=new org.json.JSONTokener(decoded);
+        Object root=parser.nextValue();
+        if(!(root instanceof org.json.JSONObject) || parser.nextClean()!=0)
+            throw new org.json.JSONException("Fichier de sauvegarde non reconnu.");
+        return (org.json.JSONObject)root;
+    }
+
     private void readBackupFrom(Uri uri){
         // Modal guard prevents user changes while the independent restore worker
         // transactionally rewrites the Hifz and free-memory stores.
@@ -1055,8 +1075,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             int restored=-1;String error=null;
             try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
                 byte[] bytes=readBoundedBackup(in);
-                org.json.JSONObject root=new org.json.JSONObject(
-                    new String(bytes,java.nio.charset.StandardCharsets.UTF_8));
+                org.json.JSONObject root=decodeBackup(bytes);
                 restored=HifzBackup.restore(getApplicationContext(),root);
             }catch(Exception failed){
                 error=failed.getMessage()==null?failed.getClass().getSimpleName():failed.getMessage();

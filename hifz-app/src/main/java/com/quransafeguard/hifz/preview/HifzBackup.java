@@ -132,7 +132,11 @@ final class HifzBackup {
             recoverIfNecessary(context);
             if(!MAGIC.equals(root.optString("magic")))
                 throw new JSONException("Fichier de sauvegarde non reconnu.");
-            int version=root.optInt("version",-1);
+            // Reject coercion (e.g. "3" or 3.9) before any store replacement.
+            Object rawVersion=root.opt("version");
+            if(!(rawVersion instanceof Integer))
+                throw new JSONException("Version de sauvegarde non valide.");
+            int version=(Integer)rawVersion;
             if(version!=1 && version!=PREVIOUS_VERSION && version!=VERSION)
                 throw new JSONException("Version de sauvegarde non prise en charge.");
             JSONObject values=root.getJSONObject("values");
