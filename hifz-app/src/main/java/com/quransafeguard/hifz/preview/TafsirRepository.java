@@ -24,6 +24,9 @@ public final class TafsirRepository {
     public static final String SOURCE_TITLE = "Tafsir al-Jalalayn (English translation)";
     private static final String DB_NAME = "al_jalalayn_en.sqlite";
     private static final int EXPECTED_VERSES = 6236;
+    // Source PDF identity verified in the 18 October Atlas/Correspondances checkpoint.
+    private static final String HAMZA_2008_SOURCE_SHA =
+        "bcd2abf8d86ff7ce9e10077a6a0268bf3aea8b6c6ef75153f577be542adc8b8a";
 
     public enum RunStyle {
         REGULAR,
@@ -104,7 +107,11 @@ public final class TafsirRepository {
                     notes.add(new Note(c.getInt(0), runs));
                 }
             }
-            return new Entry(EDITION_NAME, SOURCE_TITLE, "", "", "English", commentary, notes);
+            boolean hamza2008 = HAMZA_2008_SOURCE_SHA.equals(metadata(db, "source_file_sha256"));
+            return new Entry(EDITION_NAME,
+                hamza2008 ? SOURCE_TITLE + " · Fons Vitae, 2008 · ISBN 9781891785160" : SOURCE_TITLE,
+                hamza2008 ? "Jalāl al-Dīn al-Maḥallī / Jalāl al-Dīn al-Suyūṭī" : "",
+                hamza2008 ? "Feras Hamza" : "", "English", commentary, notes);
         } finally {
             db.close();
         }
