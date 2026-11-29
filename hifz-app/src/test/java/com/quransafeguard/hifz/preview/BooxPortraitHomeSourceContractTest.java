@@ -191,7 +191,7 @@ public final class BooxPortraitHomeSourceContractTest {
         assertFalse("Old yearly tick axis must be removed", timeline.contains("yearY"));
         assertTrue("An empty year must never fabricate a finish, a dot or a date",
             timeline.contains("annual.isEmpty()")
-            && timeline.contains("Aucune fin de sourate prévue en ")
+            && timeline.contains("label(R.string.timeline_empty_year, selectedYear)")
             && timeline.contains("for (int i = 0; i < annual.size(); i++)"));
         assertTrue("After An-Nās, only the solo Acquisition frise is present",
             panel.contains("boolean showEntretien = false")
@@ -252,7 +252,7 @@ public final class BooxPortraitHomeSourceContractTest {
             || panel.contains("new android.text.style.ImageSpan(icon"));
         assertTrue("Post-Nas maintenance does not invent an ongoing Juz session",
             timeline.contains("maintenanceVerse == null")
-            && timeline.contains("séance en cours")
+            && timeline.contains("label(R.string.timeline_maintenance_session, QuranSurahNames.rawName(maintenanceVerse.getSurah()), maintenanceVerse.getAyah())")
             && panel.contains("prefs.juzMaintenance().read()"));
         assertTrue("Touch must open a canonical Juz or Hizb milestone",
             timeline.contains("openMilestone.accept(true, hit)")

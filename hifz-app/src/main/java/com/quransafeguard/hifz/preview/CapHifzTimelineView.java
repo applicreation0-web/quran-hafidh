@@ -88,30 +88,26 @@ final class CapHifzTimelineView extends View {
         this.actualSabqiVerse = actualSabqiVerse;
         this.actualTailVerse = actualTailVerse;
         setBackgroundColor(Ui.PAPER);
-        StringBuilder spoken = new StringBuilder("Feuille de route prévisionnelle interactive ")
-            .append(selectedYear).append(". Projection à 90 pour cent, pas des acquis. ");
+        StringBuilder spoken = new StringBuilder(label(R.string.timeline_intro, selectedYear));
         if (showSabqi) appendSpoken(spoken, true);
         if (showTail) appendSpoken(spoken, false);
         if (showMaintenance) {
-            spoken.append("Entretien : cycle sans échéance après An-Nās, verset 6. ");
+            spoken.append(label(R.string.timeline_maintenance_access));
             if (projectedMaintenance)
-                spoken.append("Phase prévue, sans séance de Juz anticipée. ");
+                spoken.append(label(R.string.timeline_maintenance_projected_access));
             else if (maintenanceVerse != null)
-                spoken.append("Séance de Juz ").append(maintenanceJuz)
-                    .append(" ouverte à ").append(spokenVerse(maintenanceVerse)).append(". ");
-            else spoken.append("Aucune nouvelle séance de Juz ouverte à cet instant. ");
+                spoken.append(label(R.string.timeline_maintenance_open_access, maintenanceJuz, spokenVerse(maintenanceVerse)));
+            else spoken.append(label(R.string.timeline_maintenance_empty_access));
         }
-        spoken.append("Un point noir représente une fin de sourate dans son parcours. ")
-            .append("Le cercle extérieur indique la fin sélectionnée; ")
-            .append("touchez un point pour le sélectionner. ")
-            .append("Ouvrez ensuite sa référence en dessous pour accéder au Mushaf. ")
-            .append("Touchez un espace libre pour parcourir les jalons.");
+        spoken.append(label(R.string.timeline_instructions_access));
         forecastAccessibilityDescription = spoken.toString();
         setContentDescription(forecastAccessibilityDescription);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         setClickable(true);
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
     }
+
+    private String label(int id, Object... args) { return getContext().getString(id, args); }
 
     private float dp(float n) { return n * getResources().getDisplayMetrics().density; }
     private float sp(float n) { return n * getResources().getDisplayMetrics().scaledDensity; }
@@ -195,15 +191,14 @@ final class CapHifzTimelineView extends View {
     private void updateAccessibility() {
         if (todayMode) {
             setContentDescription(forecastAccessibilityDescription
-                + " Mode aujourd’hui : position de travail réelle, avant la prochaine "
-                + "ligne de QCF. Acquisition " + spokenVerse(actualSabqiVerse)
-                + (showTail ? ", Maîtrise " + spokenVerse(actualTailVerse) : "")
-                + ". Les fins de sourates futures restent des prévisions, non des acquis.");
+                + label(R.string.timeline_today_access, spokenVerse(actualSabqiVerse))
+                + (showTail ? label(R.string.timeline_today_mastery_access, spokenVerse(actualTailVerse)) : "")
+                + label(R.string.timeline_today_warning_access));
         } else if (selectedDate != null && selectedVerse != null) {
             setContentDescription(forecastAccessibilityDescription
-                + " Jalon sélectionné sur la progression " + (selectedSabqi ? "Acquisition" : "Maîtrise")
-                + " : " + spokenVerse(selectedVerse) + ", fin estimée le "
-                + CalendarText.date(getContext(),selectedDate) + ".");
+                + label(R.string.timeline_selected_access,
+                    label(selectedSabqi ? R.string.cap_acquisition : R.string.cap_mastery),
+                    spokenVerse(selectedVerse), CalendarText.date(getContext(),selectedDate)));
         } else {
             setContentDescription(forecastAccessibilityDescription);
         }
@@ -308,9 +303,9 @@ final class CapHifzTimelineView extends View {
         return CapHifzForecast.visibleMilestones(upcoming);
     }
 
-    private static String spokenVerse(VerseRef verse) {
-        return verse == null ? "non déterminée"
-            : QuranSurahNames.name(verse.getSurah()) + ", verset " + verse.getAyah();
+    private String spokenVerse(VerseRef verse) {
+        return verse == null ? label(R.string.cap_position_unknown)
+            : label(R.string.timeline_verse, QuranSurahNames.name(verse.getSurah()), verse.getAyah());
     }
 
     private LocalDate finish(boolean sabqi) {
@@ -322,20 +317,17 @@ final class CapHifzTimelineView extends View {
     }
 
     private void appendSpoken(StringBuilder spoken, boolean sabqi) {
-        spoken.append(sabqi ? "Acquisition" : "Maîtrise")
-            .append(", ").append(yearSurahFinishes(sabqi).size())
-            .append(" fins de sourates projetées dans l'année. Position fin d'année estimée ")
-            .append(spokenVerse(projectedPositionAtYear(sabqi)))
-            .append(". Position réelle de travail ")
-            .append(spokenVerse(sabqi ? actualSabqiVerse : actualTailVerse)).append(". ");
+        spoken.append(label(R.string.timeline_lane_access,
+            label(sabqi ? R.string.cap_acquisition : R.string.cap_mastery), yearSurahFinishes(sabqi).size(),
+            spokenVerse(projectedPositionAtYear(sabqi)), spokenVerse(sabqi ? actualSabqiVerse : actualTailVerse)));
         List<CapHifzForecast.Milestone> upcoming = nextMilestones(sabqi);
         for (CapHifzForecast.Milestone point : upcoming)
-            spoken.append("Jalon ").append(spokenVerse(point.verse)).append(" le ")
-                .append(CalendarText.date(getContext(),point.date)).append(". ");
-        spoken.append("Objectif final ").append(sabqi ? "Al-Fatḥ" : "An-Nās");
+            spoken.append(label(R.string.timeline_milestone_access, spokenVerse(point.verse),
+                CalendarText.date(getContext(),point.date)));
+        spoken.append(label(R.string.timeline_final_goal_access, sabqi ? "Al-Fatḥ" : "An-Nās"));
         LocalDate end = finish(sabqi);
-        if (end != null) spoken.append(" vers ").append(CalendarText.monthYear(getContext(),end));
-        else spoken.append(", date indéterminée");
+        if (end != null) spoken.append(label(R.string.timeline_around_access, CalendarText.monthYear(getContext(),end)));
+        else spoken.append(label(R.string.timeline_unknown_date_access));
         spoken.append(". ");
     }
 
@@ -426,7 +418,7 @@ final class CapHifzTimelineView extends View {
         VerseRef yearEnd = projectedPositionAtYear(sabqi);
         VerseRef terminal = sabqi ? SabqiRoute.ROUTE_END : ItqanRotationPolicy.TAIL_END;
         LocalDate terminalDate = finish(sabqi);
-        String track = sabqi ? "ACQUISITION" : "MAÎTRISE";
+        String track = label(sabqi ? R.string.timeline_track_learning : R.string.timeline_track_mastery);
         String terminalText = QuranSurahNames.rawName(terminal.getSurah())
             + " · v." + terminal.getAyah();
         String yearEndText = yearEnd == null ? "—"
@@ -436,19 +428,19 @@ final class CapHifzTimelineView extends View {
         // for an acquired lesson, or show today's cursor as the year 2032.
         drawFitted(canvas, track, left, top + dp(titleBaseline()),
             soloAcquisition() ? 20f : 15f, INK, Paint.Align.LEFT, true, width * .43f);
-        drawFitted(canvas, todayMode ? "Aujourd’hui · position de travail"
-                : "Fin " + selectedYear + " : " + yearEndText,
+        drawFitted(canvas, todayMode ? label(R.string.timeline_today_position)
+                : label(R.string.timeline_year_end, selectedYear, yearEndText),
             left + width, top + dp(titleBaseline()),
             soloAcquisition() ? 14.5f : 12f, MID, Paint.Align.RIGHT, false, width * .57f);
 
         // Helpful micro-labels in the extra post-Nās height, keeping the
         // graphic light enough for e-ink and distinguishing both scales.
         if (soloAcquisition()) {
-            drawFitted(canvas, "Parcours global", left,
+            drawFitted(canvas, label(R.string.timeline_global), left,
                 top + dp(globalTrackBaseline() - 20f), 14f, MID,
                 Paint.Align.LEFT, false, width * .44f);
             if (annualTrackBaseline() - globalTrackBaseline() >= 73f)
-                drawFitted(canvas, "Fins de sourates en " + selectedYear,
+                drawFitted(canvas, label(R.string.timeline_surah_ends, selectedYear),
                     left, top + dp(annualTrackBaseline() - 22f), 14f,
                     MID, Paint.Align.LEFT, false, width * .70f);
         }
@@ -476,10 +468,10 @@ final class CapHifzTimelineView extends View {
                 filled(canvas, markerX, globalY, 3.8f);
             }
         }
-        String goalDate = terminalDate == null ? "date —" : CalendarText.date(getContext(),terminalDate);
+        String goalDate = terminalDate == null ? label(R.string.timeline_unknown_date) : CalendarText.date(getContext(),terminalDate);
         // Leave a real gap below/left of the final diamond: the last
         // digit of a four-digit year must never sit underneath the symbol.
-        drawFitted(canvas, "Objectif · " + terminalText + " · " + goalDate,
+        drawFitted(canvas, label(R.string.timeline_goal, terminalText, goalDate),
             x[3] - dp(16), globalY + dp(labelScale() > 1f ? 31f : 28f),
             soloAcquisition() ? 14f : 11f,
             MID, Paint.Align.RIGHT, false, width * .86f);
@@ -510,13 +502,12 @@ final class CapHifzTimelineView extends View {
         // the inline navigator under the frise. A one-line prompt links the
         // three-ring selected point to the sole date detail below.
         String annualCaption = todayMode
-            ? "Aujourd’hui · repère réel · prévisions disponibles →"
+            ? label(R.string.timeline_today_caption)
             : annual.isEmpty()
-                ? "Aucune fin de sourate prévue en " + selectedYear
+                ? label(R.string.timeline_empty_year, selectedYear)
                 : selectedIndex >= 0
-                    ? "Jalon " + (selectedIndex + 1) + "/" + annual.size()
-                        + " sélectionné · détail sous la frise"
-                    : annual.size() + " fins de sourates en " + selectedYear;
+                    ? label(R.string.timeline_selected, selectedIndex + 1, annual.size())
+                    : label(R.string.timeline_count, annual.size(), selectedYear);
         drawFitted(canvas, annualCaption, left, top + dp(captionBaseline()),
             soloAcquisition() ? 15f : 12f, MID,
             Paint.Align.LEFT, false, width * .95f);
@@ -528,12 +519,11 @@ final class CapHifzTimelineView extends View {
      * has opened one; neither this view nor a tap creates a credit. */
     private void drawMaintenanceLane(Canvas canvas, float row, float left, float width) {
         float top = dp(row);
-        drawFitted(canvas, "ENTRETIEN", left, top + dp(titleBaseline()),
+        drawFitted(canvas, label(R.string.timeline_maintenance), left, top + dp(titleBaseline()),
             13f, INK, Paint.Align.LEFT, true, width * .46f);
-        String description = projectedMaintenance ? "Après الناس · v.6 (prévision)"
-            : maintenanceVerse == null ? "Cycle continu après الناس · v.6"
-            : QuranSurahNames.rawName(maintenanceVerse.getSurah())
-                + " · v." + maintenanceVerse.getAyah() + " · séance en cours";
+        String description = projectedMaintenance ? label(R.string.timeline_maintenance_forecast)
+            : maintenanceVerse == null ? label(R.string.timeline_maintenance_continuous)
+            : label(R.string.timeline_maintenance_session, QuranSurahNames.rawName(maintenanceVerse.getSurah()), maintenanceVerse.getAyah());
         drawFitted(canvas, description, left, top + dp(captionBaseline()),
             14f, INK, Paint.Align.LEFT, false, width - dp(16));
         // No future finish date, false milestone, empty diamonds or

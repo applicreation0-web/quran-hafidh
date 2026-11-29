@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timeline_track_learning">"ACQUISITION"</string>
+    <string name="timeline_track_mastery">"MAÎTRISE"</string>
+    <string name="timeline_today_position">"Aujourd’hui · position de travail"</string>
+    <string name="timeline_year_end">"Fin %1$d : %2$s"</string>
+    <string name="timeline_global">"Parcours global"</string>
+    <string name="timeline_surah_ends">"Fins de sourates en %1$d"</string>
+    <string name="timeline_unknown_date">"date —"</string>
+    <string name="timeline_goal">"Objectif · %1$s · %2$s"</string>
+    <string name="timeline_today_caption">"Aujourd’hui · repère réel · prévisions disponibles →"</string>
+    <string name="timeline_empty_year">"Aucune fin de sourate prévue en %1$d"</string>
+    <string name="timeline_selected">"Jalon %1$d/%2$d sélectionné · détail sous la frise"</string>
+    <string name="timeline_count">"%1$d fins de sourates en %2$d"</string>
+    <string name="timeline_maintenance">"ENTRETIEN"</string>
+    <string name="timeline_maintenance_forecast">"Après الناس · v.6 (prévision)"</string>
+    <string name="timeline_maintenance_continuous">"Cycle continu après الناس · v.6"</string>
+    <string name="timeline_maintenance_session">"%1$s · v.%2$d · séance en cours"</string>
+    <string name="timeline_intro">"Feuille de route prévisionnelle interactive %1$d. Projection à 90 pour cent, pas des acquis. "</string>
+    <string name="timeline_maintenance_access">"Entretien : cycle sans échéance après An-Nās, verset 6. "</string>
+    <string name="timeline_maintenance_projected_access">"Phase prévue, sans séance de Juz anticipée. "</string>
+    <string name="timeline_maintenance_open_access">"Séance de Juz %1$d ouverte à %2$s. "</string>
+    <string name="timeline_maintenance_empty_access">"Aucune nouvelle séance de Juz ouverte à cet instant. "</string>
+    <string name="timeline_instructions_access">"Un point noir représente une fin de sourate dans son parcours. Le cercle extérieur indique la fin sélectionnée; touchez un point pour le sélectionner. Ouvrez ensuite sa référence en dessous pour accéder au Mushaf. Touchez un espace libre pour parcourir les jalons."</string>
+    <string name="timeline_today_access">" Mode aujourd’hui : position de travail réelle, avant la prochaine ligne de QCF. Acquisition %1$s"</string>
+    <string name="timeline_today_mastery_access">", Maîtrise %1$s"</string>
+    <string name="timeline_today_warning_access">". Les fins de sourates futures restent des prévisions, non des acquis."</string>
+    <string name="timeline_selected_access">" Jalon sélectionné sur la progression %1$s : %2$s, fin estimée le %3$s."</string>
+    <string name="timeline_verse">"%1$s, verset %2$d"</string>
+    <string name="timeline_lane_access">"%1$s, %2$d fins de sourates projetées dans l’année. Position fin d’année estimée %3$s. Position réelle de travail %4$s. "</string>
+    <string name="timeline_milestone_access">"Jalon %1$s le %2$s. "</string>
+    <string name="timeline_final_goal_access">"Objectif final %1$s"</string>
+    <string name="timeline_around_access">" vers %1$s"</string>
+    <string name="timeline_unknown_date_access">", date indéterminée"</string>
+</resources>

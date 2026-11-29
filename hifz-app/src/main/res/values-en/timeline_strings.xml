@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timeline_track_learning">"LEARNING"</string>
+    <string name="timeline_track_mastery">"MASTERY"</string>
+    <string name="timeline_today_position">"Today · working position"</string>
+    <string name="timeline_year_end">"End of %1$d: %2$s"</string>
+    <string name="timeline_global">"Overall route"</string>
+    <string name="timeline_surah_ends">"Surah endings in %1$d"</string>
+    <string name="timeline_unknown_date">"date —"</string>
+    <string name="timeline_goal">"Goal · %1$s · %2$s"</string>
+    <string name="timeline_today_caption">"Today · actual position · forecasts available →"</string>
+    <string name="timeline_empty_year">"No surah ending forecast in %1$d"</string>
+    <string name="timeline_selected">"Milestone %1$d/%2$d selected · details below"</string>
+    <string name="timeline_count">"%1$d surah endings in %2$d"</string>
+    <string name="timeline_maintenance">"MAINTENANCE"</string>
+    <string name="timeline_maintenance_forecast">"After الناس · v.6 (forecast)"</string>
+    <string name="timeline_maintenance_continuous">"Continuous cycle after الناس · v.6"</string>
+    <string name="timeline_maintenance_session">"%1$s · v.%2$d · session in progress"</string>
+    <string name="timeline_intro">"Interactive forecast roadmap %1$d. Projection at 90 percent attendance, not confirmed progress. "</string>
+    <string name="timeline_maintenance_access">"Maintenance: ongoing cycle after An-Nās, verse 6. "</string>
+    <string name="timeline_maintenance_projected_access">"Forecast phase; no Juz session opened early. "</string>
+    <string name="timeline_maintenance_open_access">"Juz %1$d session opened at %2$s. "</string>
+    <string name="timeline_maintenance_empty_access">"No new Juz session opened at this time. "</string>
+    <string name="timeline_instructions_access">"A black dot marks a surah ending on its route. The outer ring marks the selected ending; tap a dot to select it. Then open its reference below to access the Mushaf. Tap an empty area to browse milestones."</string>
+    <string name="timeline_today_access">" Today mode: actual working position, before the next QCF line. Learning %1$s"</string>
+    <string name="timeline_today_mastery_access">", Mastery %1$s"</string>
+    <string name="timeline_today_warning_access">". Future surah endings are forecasts, not confirmed progress."</string>
+    <string name="timeline_selected_access">" Selected milestone on the %1$s route: %2$s, estimated finish %3$s."</string>
+    <string name="timeline_verse">"%1$s, verse %2$d"</string>
+    <string name="timeline_lane_access">"%1$s, %2$d surah endings forecast in the year. Estimated year-end position %3$s. Actual working position %4$s. "</string>
+    <string name="timeline_milestone_access">"Milestone %1$s on %2$s. "</string>
+    <string name="timeline_final_goal_access">"Final goal %1$s"</string>
+    <string name="timeline_around_access">" around %1$s"</string>
+    <string name="timeline_unknown_date_access">", date unknown"</string>
+</resources>
