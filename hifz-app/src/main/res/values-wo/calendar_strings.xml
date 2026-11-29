@@ -34,18 +34,18 @@
   </string-array>
   <string name="calendar_today">Tey</string>
   <string name="calendar_morning">Suba</string>
-  <string name="calendar_evening">Ngoon</string>
+  <string name="calendar_evening">Guddi</string>
   <string name="calendar_selected">Tànneef bi</string>
-  <string name="calendar_open_details">Ubbil leeralu suba ak ngoon</string>
+  <string name="calendar_open_details">Ubbil leeralu suba ak guddi</string>
   <string name="calendar_no_date">Amul bés</string>
   <string name="calendar_morning_detail">Leeralu suba</string>
-  <string name="calendar_evening_detail">Leeralu ngoon</string>
+  <string name="calendar_evening_detail">Leeralu guddi</string>
   <string name="calendar_date">%1$d %2$s %3$d</string>
   <string name="calendar_day_month">%1$d %2$s</string>
   <string name="calendar_date_weekday">%1$s %2$s</string>
   <string name="calendar_month_year">%1$s %2$d</string>
   <string name="calendar_time_morning">Waxtu suba</string>
-  <string name="calendar_time_evening">Waxtu ngoon</string>
+  <string name="calendar_time_evening">Waxtu guddi</string>
   <string name="calendar_time_hint">Waxtu yii ay tegtal lañu. Mën nga yokk waxtu ci subas Dibéer.</string>
   <string name="calendar_sunday_extended">(mën nga yokk waxtu Dibéer)</string>
   <string name="calendar_program">Nasu ayubés bi</string>
@@ -57,7 +57,7 @@
   <string name="calendar_cycle_seven">NASU HIFZ · 7 FAN  ›</string>
   <string name="calendar_next_seven">7 fan yi ñëw  ⌄</string>
   <string name="calendar_seven_access">Xoolal arminatu 7 fan</string>
-  <string name="calendar_hours">Suba %1$s · Ngoon %2$s</string>
+  <string name="calendar_hours">Suba %1$s · Guddi %2$s</string>
   <string name="calendar_empty_session">Amul jotaay</string>
   <string name="calendar_no_available">Amul jotaay bu jàppandi.</string>
   <string name="calendar_title_sabqi">Mokkal · Sabaq</string>

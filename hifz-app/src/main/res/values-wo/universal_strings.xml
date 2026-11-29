@@ -145,7 +145,7 @@
   <string name="maintenance_retry">Tambaliwaat xët wi</string>
   <string name="maintenance_page_save_error">Mëneesul denc xët wi.</string>
   <string name="recall_review_am">Nafar gumba · suba</string>
-  <string name="recall_review_pm">Nafar gumba · ngoon</string>
+  <string name="recall_review_pm">Nafar gumba · guddi</string>
   <string name="session_completed">%1$s · jotaay bi dëgg na</string>
   <string name="session_pending">%1$s · dafay xaar</string>
   <string name="session_check_draft">%1$s · seetal jotaay bi nga dencoon</string>
@@ -175,7 +175,7 @@
   <string name="calendar_none">—</string>
   <string name="calendar_due">Li war a def</string>
   <string name="calendar_done">Jeex na</string>
-  <string name="calendar_evening_due">Jotaayu ngoon bi des na</string>
+  <string name="calendar_evening_due">Jotaayu guddi bi des na</string>
   <string name="calendar_no_session">Amul jotaay</string>
   <string name="calendar_planned">Waajal nañu ko</string>
   <string name="calendar_forecast">Li ñu séentu</string>
@@ -194,7 +194,7 @@
   <string name="today_cumulative_read">Jàng pàcc yi boole</string>
   <string name="today_optional_review">Nafar bu la warul</string>
   <string name="today_waiting">Jotaay biy xaar</string>
-  <string name="today_waiting_details">Jeexal jotaayu bés bi ngir ubbi nafaru ngoon bi.</string>
+  <string name="today_waiting_details">Jeexal jotaayu bés bi ngir ubbi nafaru guddi bi.</string>
   <string name="today_optional">Warul</string>
   <string name="today_review_minutes">%1$d simili · %2$d ci pàcc yu jafe yi</string>
   <string name="today_reported_session_date">Jotaay bi ñu toxal woon ci %1$s</string>
@@ -324,8 +324,8 @@
   <string name="session_itqan_final_retry">Tari bu mujj bi dëgguwul: dellu 5+5 war na.</string>
   <string name="session_itqan_date_proof">Firndey Itqān bi méngowul ak bésu jotaay bii.</string>
   <string name="session_mask_not_ready">Nëbb bi parewul: baamtu bu nëbbu bi dëgguwul.</string>
-  <string name="session_sabqi_final_guard">Nafar bu mujj bi nanguwul: Ndëgëral ×10 ngoon bi des na. Dencuñu benn rëdd.</string>
-  <string name="session_itqan_final_guard">Nafar bu mujj bi nanguwul: Dëgëral ×7 ngoon bi des na. Dencuñu benn rëdd.</string>
+  <string name="session_sabqi_final_guard">Nafar bu mujj bi nanguwul: Ndëgëral ×10 guddi bi des na. Dencuñu benn rëdd.</string>
+  <string name="session_itqan_final_guard">Nafar bu mujj bi nanguwul: Dëgëral ×7 guddi bi des na. Dencuñu benn rëdd.</string>
   <string name="settings_reset_title">Ndax dangay delloo tolluwaayu Hifz ci tus?</string>
   <string name="settings_reset_warning">Dina far tolluwaayu Hifz ci jumtukaay bii (Mokkal, Dëgëral, Nafar, fi nga toll ak waxtu yi). Du soppi Mus-haaf bi, Tafsir yi walla déglu bi nga dugal.</string>
   <string name="settings_reset_action">Delloo ci tus</string>

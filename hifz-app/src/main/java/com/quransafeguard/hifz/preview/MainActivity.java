@@ -515,7 +515,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         action.setGravity(Gravity.END);
         line.addView(action);
         line.setMinimumHeight(Ui.dp(this, 120));
-        line.setContentDescription("Ouvrir la séance du jour");
+        line.setContentDescription(getString(R.string.home_open_today_access));
         line.setClickable(true);
         line.setFocusable(true);
         line.setOnClickListener(v -> openToday());
@@ -696,7 +696,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         if (todayObjective != null) {
             // One read-only preview of actual schedule objectives, never a credit or cursor advance.
             todayObjective.setText(overdue ? R.string.today_overdue : R.string.today_details);
-            todayObjective.setContentDescription(todayRow==null ? "Programme détaillé dans Parcours" : scheduleDetail(todayRow.morning));
+            todayObjective.setContentDescription(todayRow==null ? getString(R.string.home_program_details_access) : scheduleDetail(todayRow.morning));
         }
         if (todayAction != null && todayAction.getChildCount() >= 4
                 && todayAction.getChildAt(3) instanceof TextView) {
@@ -920,18 +920,18 @@ public final class MainActivity extends HaafidhNavigationActivity {
                 slots.correction(date, ActiveReviewSlots.Slot.MORNING).queuedPages(),
                 prefs.weakVersePages(geometry));
             android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this)
-                .setTitle("Fragilités · "+pages.size()+" page(s) en attente").setNegativeButton("Fermer",null);
-            if(pages.isEmpty())dialog.setMessage("Aucune page en attente.");
+                .setTitle(getString(R.string.home_fragility_queue,pages.size())).setNegativeButton(R.string.ui_close,null);
+            if(pages.isEmpty())dialog.setMessage(R.string.home_fragility_queue_empty);
             else{
                 String[] labels=new String[pages.size()];
-                for(int i=0;i<pages.size();i++)labels[i]="Page "+pages.get(i);
+                for(int i=0;i<pages.size();i++)labels[i]=getString(R.string.home_fragility_page,pages.get(i));
                 dialog.setItems(labels,(d,i)->openManualFragility(pages.get(i)));
             }
             dialog.show();
         }catch(RuntimeException invalid){
-            new android.app.AlertDialog.Builder(this).setTitle("Fragilités")
-                .setMessage("File à vérifier. Les données sont conservées.")
-                .setPositiveButton("Fermer",null).show();
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.fragility_title)
+                .setMessage(R.string.home_fragility_queue_error)
+                .setPositiveButton(R.string.ui_close,null).show();
         }
     }
 
@@ -963,10 +963,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
             HifzBacklog.Due slot=HifzBacklog.onDate(slots,today);
             if(slot==null || !slot.mode.equals(mode)
                     || !today.equals(scheduledDate)) {
-                new android.app.AlertDialog.Builder(this).setTitle("Séance non prévue")
-                    .setMessage("La prochaine leçon est proposée au créneau normal "
-                        +"Sabqi ou Itqān. Aucune ancienne séance ne sera créditée.")
-                    .setPositiveButton("Fermer",null).show();
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.home_unscheduled_title)
+                    .setMessage(R.string.home_unscheduled_body)
+                    .setPositiveButton(R.string.ui_close,null).show();
                 return;
             }
         }
@@ -1645,7 +1644,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         if(todayObjective!=null){
             String description=homePreviewForMode(mode,todayRow,prefs.itqanEntretienActive());
             todayObjective.setText(description);
-            todayObjective.setContentDescription("Séance prévue : "+description);
+            todayObjective.setContentDescription(getString(R.string.home_planned_session_access,description));
         }
     }
 

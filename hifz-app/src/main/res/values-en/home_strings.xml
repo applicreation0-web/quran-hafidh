@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_open_today_access">"Open today’s session"</string>
+    <string name="home_program_details_access">"See detailed schedule in Route"</string>
+    <string name="home_planned_session_access">"Scheduled session: %1$s"</string>
+    <string name="home_fragility_queue">"Weak spots · %1$d pending page(s)"</string>
+    <string name="home_fragility_queue_empty">"No pending pages."</string>
+    <string name="home_fragility_queue_error">"Queue needs checking. Data is preserved."</string>
+    <string name="home_fragility_page">"Page %1$d"</string>
+    <string name="home_unscheduled_title">"Session not scheduled"</string>
+    <string name="home_unscheduled_body">"The next lesson is offered in the regular Sabqi or Itqān slot. No past session will be credited."</string>
+</resources>

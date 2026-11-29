@@ -191,3 +191,8 @@ Artefact 15313132975 relu : 936 tests unitaires recensés (0 échec, 1 ignoré),
 ### Reprise — validation CI et libellés résiduels Cap Hifdh
 
 La campagne 46274458930, sur 5863fd6193da2df5970d5023e33059526b56da0a, a réussi après rejeu du job API26 (tentative 2). Le premier échec était la résolution du plugin Kotlin Compose 2.3.21, avant compilation. Le job API35 et les contrats étaient déjà verts. Le candidat suivant localise dix ressources du panneau Cap Hifdh (30 entrées FR/EN/WO), y compris les annonces de jalons, l’état réel du jour, les reprises et la synthèse hebdomadaire non affichée. Les mêmes données physiques et appels de lecture sont conservés ; aucun changement de moteur ou de crédits. Validation WO et inspection instrumentée restent nécessaires.
+
+
+### Reprise — dialogues du parcours et créneau du soir
+
+Ce candidat localise les dialogues Fragilités (file, pages, erreur), le refus d’une séance hors créneau et les annonces d’accessibilité Accueil. Les gardes de date et de discipline, la sélection de la page, les appels de navigation et les stores restent inchangés. Les dix références wolof au créneau du soir passent de Ngoon à Guddi, choix provisoire cohérent avec l’horaire habituel de 20 h et le panneau Cap Hifdh ; la compréhension de ce terme pour des horaires personnalisés reste à confirmer par relecture humaine. L’épreuve instrumentée du calendrier impose Soir/Evening/Guddi et vérifie la présence des nouveaux textes. Aucun GO linguistique ou release déduit de ces modifications.

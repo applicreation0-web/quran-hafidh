@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_open_today_access">"Ubbi jotaayu tey"</string>
+    <string name="home_program_details_access">"Xool leeralu yoon wi"</string>
+    <string name="home_planned_session_access">"Jotaay bu ñu tëral : %1$s"</string>
+    <string name="home_fragility_queue">"Barab yu néew doole · %1$d xët yu des"</string>
+    <string name="home_fragility_queue_empty">"Amul xët wu des."</string>
+    <string name="home_fragility_queue_error">"War nañu seet lim bi. Denc nañu xibaar yi."</string>
+    <string name="home_fragility_page">"Xët %1$d"</string>
+    <string name="home_unscheduled_title">"Jotaay bu ñu tëralul"</string>
+    <string name="home_unscheduled_body">"Jàng bi topp dina ñëw ci waxtu Sabqi walla Itqān. Duñu jagleel dara ci jotaay yu weesu."</string>
+</resources>

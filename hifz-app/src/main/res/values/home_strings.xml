@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_open_today_access">"Ouvrir la séance du jour"</string>
+    <string name="home_program_details_access">"Programme détaillé dans Parcours"</string>
+    <string name="home_planned_session_access">"Séance prévue : %1$s"</string>
+    <string name="home_fragility_queue">"Fragilités · %1$d page(s) en attente"</string>
+    <string name="home_fragility_queue_empty">"Aucune page en attente."</string>
+    <string name="home_fragility_queue_error">"File à vérifier. Les données sont conservées."</string>
+    <string name="home_fragility_page">"Page %1$d"</string>
+    <string name="home_unscheduled_title">"Séance non prévue"</string>
+    <string name="home_unscheduled_body">"La prochaine leçon est proposée au créneau normal Sabqi ou Itqān. Aucune ancienne séance ne sera créditée."</string>
+</resources>

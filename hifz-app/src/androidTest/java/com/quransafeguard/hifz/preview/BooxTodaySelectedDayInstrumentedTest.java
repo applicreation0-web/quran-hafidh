@@ -145,6 +145,11 @@ public final class BooxTodaySelectedDayInstrumentedTest {
                 try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
                     scenario.onActivity(activity -> {
                         assertEquals(tag,activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                        String[] eveningLabels={"Soir","Evening","Guddi"};
+                        int localeIndex=tag.equals("fr")?0:tag.equals("en")?1:2;
+                        assertEquals(eveningLabels[localeIndex],activity.getString(R.string.calendar_evening));
+                        assertTrue(activity.getString(R.string.home_fragility_page,604).contains("604"));
+                        assertFalse(activity.getString(R.string.home_unscheduled_body).trim().isEmpty());
                         call(activity,"showParcours");
                         View root=(View)field(activity,"parcoursScroll");
                         if(activity.getResources().getConfiguration().smallestScreenWidthDp<600){
