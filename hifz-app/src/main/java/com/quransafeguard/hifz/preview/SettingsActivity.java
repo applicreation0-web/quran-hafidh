@@ -34,6 +34,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private static final int REQUEST_AUDIO_ZIP = 4103;
     private static final int REQUEST_BACKUP_EXPORT = 4104;
     private static final int REQUEST_BACKUP_IMPORT = 4105;
+    private static final String BACKUP_IMPORT_REVISION = "backupImportRevision";
+    private String backupImportRevision;
     private HifzPrefs prefs;
     private HifzSpeedStore speedStore;
     private GeometryRepository geometry;
@@ -48,6 +50,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if(savedInstanceState!=null)backupImportRevision=savedInstanceState.getString(BACKUP_IMPORT_REVISION);
         handleSystemBack(this::onInAppBack);
         prefs = new HifzPrefs(this);
         if (getIntent().getBooleanExtra(EXTRA_INITIAL_RESTORE, false) && prefs.universalSetupPending()) {
@@ -976,8 +979,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             return;
         }
         if(requestCode==REQUEST_BACKUP_IMPORT){
+            String revision=backupImportRevision;
+            backupImportRevision=null;
             if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
-            readBackupFrom(data.getData());
+            if(revision==null){
+                Toast.makeText(this,R.string.backup_import_changed,Toast.LENGTH_LONG).show();
+                return;
+            }
+            readBackupFrom(data.getData(),revision);
             return;
         }
         if(requestCode!=REQUEST_AUDIO_ZIP||resultCode!=RESULT_OK||data==null)return;
@@ -1028,11 +1037,22 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             .setMessage(R.string.backup_import_warning)
             .setNegativeButton(R.string.ui_close,null)
             .setPositiveButton(R.string.backup_choose_file,(d,w)->{
+                try {
+                    backupImportRevision=HifzBackup.restoreRevision(getApplicationContext());
+                }catch(Exception failure){
+                    Toast.makeText(this,getString(R.string.backup_import_error,failure.getMessage()),Toast.LENGTH_LONG).show();
+                    return;
+                }
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("application/json");
                 startActivityForResult(Intent.createChooser(intent,getString(R.string.backup_chooser_title)),REQUEST_BACKUP_IMPORT);
             }).show();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        state.putString(BACKUP_IMPORT_REVISION,backupImportRevision);
     }
 
     /** Stream upper bound: never allocate an untrusted JSON document of arbitrary size. */
@@ -1063,7 +1083,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         return (org.json.JSONObject)root;
     }
 
-    private void readBackupFrom(Uri uri){
+    private void readBackupFrom(Uri uri,String expectedRevision){
         // Modal guard prevents user changes while the independent restore worker
         // transactionally rewrites the Hifz and free-memory stores.
         final AlertDialog pending=new AlertDialog.Builder(this)
@@ -1073,10 +1093,15 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         pending.show();
         new Thread(()->{
             int restored=-1;String error=null;
-            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
-                byte[] bytes=readBoundedBackup(in);
+            try {
+                byte[] bytes;
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                    bytes=readBoundedBackup(in);
+                }
                 org.json.JSONObject root=decodeBackup(bytes);
-                restored=HifzBackup.restore(getApplicationContext(),root);
+                restored=HifzBackup.restore(getApplicationContext(),root,expectedRevision);
+            }catch(HifzBackup.RestoreConflict changed){
+                error=getString(R.string.backup_import_changed);
             }catch(Exception failed){
                 error=failed.getMessage()==null?failed.getClass().getSimpleName():failed.getMessage();
             }

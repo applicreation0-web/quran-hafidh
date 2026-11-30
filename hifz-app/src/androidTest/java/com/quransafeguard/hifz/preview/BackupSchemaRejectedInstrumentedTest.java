@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 /** Isolated Android test installation only. */
 public final class BackupSchemaRejectedInstrumentedTest {
  @Test public void malformedSchemasPreserveAllStoresAndJournal() throws Exception {
-  Context context=ApplicationProvider.getApplicationContext();new HifzPrefs(context);
+  Context context=ApplicationProvider.getApplicationContext();new HifzPrefs(context);new DashboardLedger(context);
   JSONObject backup=HifzBackup.export(context);
   String[] names={"quran_hifz_preview_v1","quran_hifz_dashboard_ledger_v1","quran_hifz_j10_v1",
     "hifz_preview_session_gates","free_mem_preview","quran_hifz_restore_journal_v1"};
@@ -30,6 +30,16 @@ public final class BackupSchemaRejectedInstrumentedTest {
     assertThrows(JSONException.class,()->HifzBackup.restore(context,malformed));
     for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
   }
+  for(Object[] invalid:new Object[][]{
+    {"b","true"},{"i","12"},{"i",12.5},{"i",2147483648L},{"l",12.5},{"l","12"},
+    {"f","1.5"},{"f",1e39},{"s",123},{"s",JSONObject.NULL},
+    {"set",new org.json.JSONArray().put(1)},{"set",new org.json.JSONArray().put("x").put("x")}}){
+   JSONObject malformed=new JSONObject(backup.toString());
+   malformed.getJSONObject("values").put("sabqiLineCursor",
+     new JSONObject().put("t",invalid[0]).put("v",invalid[1]));
+   assertThrows(JSONException.class,()->HifzBackup.restore(context,malformed));
+   for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
+  }
   for(String badKey:new String[]{"unexpected","mask"}){
     JSONObject malformed=new JSONObject(backup.toString());
     if("mask".equals(badKey))malformed.getJSONObject("free_mem")
@@ -40,6 +50,19 @@ public final class BackupSchemaRejectedInstrumentedTest {
     for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
   }
   assertEquals(PreviewConfig.SCHEMA_VERSION,context.getSharedPreferences(names[0],0).getInt("schema",0));
+  String revision=HifzBackup.restoreRevision(context);
+  assertEquals(revision,HifzBackup.restoreRevision(context));
+  try {
+   android.content.SharedPreferences freeMemory=context.getSharedPreferences(names[4],0);
+   assertTrue(freeMemory.edit().putInt("page",freeMemory.getInt("page",1)==604?1:604).commit());
+   Map<String,?> localProgress=freeMemory.getAll();
+   assertThrows(HifzBackup.RestoreConflict.class,()->HifzBackup.restore(context,backup,revision));
+   assertEquals(localProgress,context.getSharedPreferences(names[4],0).getAll());
+   assertEquals(before.get(names[5]),context.getSharedPreferences(names[5],0).getAll());
+  } finally {
+   HifzBackup.restore(context,backup,HifzBackup.restoreRevision(context));
+  }
+  for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
  }
  @Test public void backupImportLimitsRejectOversizedInputWithoutChangingProgress() throws Exception {
   byte[] exact=new byte[16*1024*1024];

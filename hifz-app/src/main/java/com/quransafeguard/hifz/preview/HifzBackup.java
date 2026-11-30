@@ -12,6 +12,8 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Personal, offline Hifz export/import.
@@ -37,22 +39,34 @@ final class HifzBackup {
     private HifzBackup() {}
 
     static JSONObject export(Context context) throws JSONException {
-        // Keep restore and recovery out of the entire five-store snapshot.
         synchronized(RESTORE_LOCK) {
-            recoverIfNecessary(context);
-            JSONObject root = new JSONObject();
-            root.put("magic", MAGIC);
-            root.put("version", VERSION);
-            root.put("exportedAtEpochMs", System.currentTimeMillis());
-            root.put("values", encoded(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getAll()));
-            root.put("dashboard", encoded(context.getSharedPreferences(DASHBOARD_NAME, Context.MODE_PRIVATE).getAll()));
-            root.put("j10", encoded(context.getSharedPreferences(J10ReviewStore.NAME, Context.MODE_PRIVATE).getAll()));
-            root.put("legacy_gates", encoded(context.getSharedPreferences(LEGACY_GATES, Context.MODE_PRIVATE).getAll()));
-            root.put("free_mem", encoded(context.getSharedPreferences(FREE_MEM_NAME, Context.MODE_PRIVATE).getAll()));
-            return root;
+            synchronized(J10ReviewStore.LEGACY_STORE_LOCK) {
+                recoverIfNecessary(context);
+                return snapshot(context).put("magic", MAGIC).put("version", VERSION)
+                    .put("exportedAtEpochMs", System.currentTimeMillis());
+            }
         }
     }
 
+    private static JSONObject snapshot(Context context) throws JSONException {
+        return new JSONObject()
+            .put("values", encoded(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getAll()))
+            .put("dashboard", encoded(context.getSharedPreferences(DASHBOARD_NAME, Context.MODE_PRIVATE).getAll()))
+            .put("j10", encoded(context.getSharedPreferences(J10ReviewStore.NAME, Context.MODE_PRIVATE).getAll()))
+            .put("legacy_gates", encoded(context.getSharedPreferences(LEGACY_GATES, Context.MODE_PRIVATE).getAll()))
+            .put("free_mem", encoded(context.getSharedPreferences(FREE_MEM_NAME, Context.MODE_PRIVATE).getAll()));
+    }
+
+    static String restoreRevision(Context context) throws JSONException {
+        synchronized(RESTORE_LOCK) {
+            synchronized(J10ReviewStore.LEGACY_STORE_LOCK) {
+                recoverIfNecessary(context);
+                return sha256(snapshot(context).toString());
+            }
+        }
+    }
+
+    static final class RestoreConflict extends IllegalStateException {}
 
     private static JSONObject typed(String value) throws JSONException {
         return new JSONObject().put("t","s").put("v",value);
@@ -128,6 +142,10 @@ final class HifzBackup {
 
     /** All-old or all-new after process death; four SharedPreferences are not atomic. */
     static int restore(Context context,JSONObject root) throws JSONException {
+        return restore(context,root,null);
+    }
+
+    static int restore(Context context,JSONObject root,String expectedRevision) throws JSONException {
         synchronized(RESTORE_LOCK) {
             recoverIfNecessary(context);
             if(!MAGIC.equals(root.optString("magic")))
@@ -168,15 +186,11 @@ final class HifzBackup {
                 SharedPreferences legacy=context.getSharedPreferences(J10ReviewStore.NAME,Context.MODE_PRIVATE);
                 SharedPreferences gate=context.getSharedPreferences(LEGACY_GATES,Context.MODE_PRIVATE);
                 SharedPreferences journal=context.getSharedPreferences(JOURNAL_NAME,Context.MODE_PRIVATE);
-                JSONObject before=new JSONObject()
-                    .put("values",encoded(main.getAll()))
-                    .put("dashboard",encoded(ledger.getAll()))
-                    .put("j10",encoded(legacy.getAll()))
-                    .put("legacy_gates",encoded(gate.getAll()))
-                    .put("free_mem",encoded(context.getSharedPreferences(FREE_MEM_NAME,Context.MODE_PRIVATE).getAll()));
-                String beforeJson=before.toString();
+                String beforeJson=snapshot(context).toString();
+                String beforeHash=sha256(beforeJson);
+                if(expectedRevision!=null && !beforeHash.equals(expectedRevision))throw new RestoreConflict();
                 JSONObject entry=new JSONObject().put("before",beforeJson)
-                    .put("sha256",sha256(beforeJson));
+                    .put("sha256",beforeHash);
                 if(!journal.edit().putString(JOURNAL_KEY,entry.toString()).commit())
                     throw new JSONException("Unable to prepare restore journal.");
                 try {
@@ -385,7 +399,7 @@ final class HifzBackup {
 
     private static JSONObject encoded(Map<String,?> all) throws JSONException {
         JSONObject out=new JSONObject();
-        for(Map.Entry<String,?> e:all.entrySet())out.put(e.getKey(),encode(e.getValue()));
+        for(Map.Entry<String,?> e:new TreeMap<>(all).entrySet())out.put(e.getKey(),encode(e.getValue()));
         return out;
     }
 
@@ -473,24 +487,29 @@ final class HifzBackup {
             if(key.isEmpty())throw new JSONException("Clé de sauvegarde vide.");
             JSONObject entry=values.getJSONObject(key);
             String type=entry.getString("t");
+            Object value=entry.get("v");
+            boolean valid;
             switch(type){
-                case "b":entry.getBoolean("v");break;
-                case "i":entry.getInt("v");break;
-                case "l":entry.getLong("v");break;
-                case "f": {
-                    double n=entry.getDouble("v");
-                    if(Double.isNaN(n)||Double.isInfinite(n))throw new JSONException("Vitesse invalide.");
-                    break;
-                }
-                case "s":entry.getString("v");break;
-                case "set": {
-                    JSONArray a=entry.getJSONArray("v");
-                    for(int i=0;i<a.length();i++)a.getString(i);
-                    break;
-                }
-                default:throw new JSONException("Type de sauvegarde inconnu : "+type);
+                case "b": valid=value instanceof Boolean; break;
+                case "i": valid=value instanceof Integer; break;
+                // A serialized long within int range is parsed as an Integer by Android.
+                case "l": valid=value instanceof Integer || value instanceof Long; break;
+                case "f": valid=value instanceof Number && Float.isFinite(((Number)value).floatValue()); break;
+                case "s": valid=value instanceof String; break;
+                case "set": valid=value instanceof JSONArray && isStringSet((JSONArray)value); break;
+                default: valid=false; break;
             }
+            if(!valid)throw new JSONException("Valeur de sauvegarde invalide : "+key);
         }
+    }
+
+    private static boolean isStringSet(JSONArray array) {
+        Set<String> seen=new LinkedHashSet<>();
+        for(int i=0;i<array.length();i++){
+            Object value=array.opt(i);
+            if(!(value instanceof String) || !seen.add((String)value))return false;
+        }
+        return true;
     }
 
     private static void replace(SharedPreferences store, JSONObject values) throws JSONException {
@@ -517,7 +536,9 @@ final class HifzBackup {
             entry.put("t", "s").put("v", value);
         } else if (value instanceof Set) {
             JSONArray array = new JSONArray();
-            for (Object item : (Set<?>)value) array.put(item.toString());
+            Set<String> sorted = new TreeSet<>();
+            for (Object item : (Set<?>)value) sorted.add((String)item);
+            for (String item : sorted) array.put(item);
             entry.put("t", "set").put("v", array);
         } else {
             throw new JSONException("Type de préférence non pris en charge : "+value.getClass());

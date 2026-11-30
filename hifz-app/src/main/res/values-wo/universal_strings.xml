@@ -131,6 +131,7 @@
   <string name="backup_restoring_title">Jëlaat li nga denc</string>
   <string name="backup_restoring_message">Seet ak jëlaat li nga denc…</string>
   <string name="backup_import_error">Dugal dencukaay bi antuwul: %1$s</string>
+  <string name="backup_import_changed">Li nga jàng soppeeku na. Tambaliwaat dugal dencukaay bi.</string>
   <string name="backup_restored">Dencukaay bi dellu na (%1$d mbir).</string>
   <string name="maintenance_completed">Sàmm li nga mokkal · jotaay bi jeex na</string>
   <string name="maintenance_no_material">Sàmm li nga mokkal · amul juz bu mat</string>

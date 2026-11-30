@@ -131,6 +131,7 @@
   <string name="backup_restoring_title">Restoring</string>
   <string name="backup_restoring_message">Checking and restoring the backup…</string>
   <string name="backup_import_error">Import failed: %1$s</string>
+  <string name="backup_import_changed">Progress has changed. Restart the import to confirm the restore.</string>
   <string name="backup_restored">Backup restored (%1$d entries).</string>
   <string name="maintenance_completed">Retention · session complete</string>
   <string name="maintenance_no_material">Retention · no complete memorized juz</string>

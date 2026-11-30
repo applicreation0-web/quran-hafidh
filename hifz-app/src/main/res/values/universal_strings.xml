@@ -131,6 +131,7 @@
   <string name="backup_restoring_title">Restauration</string>
   <string name="backup_restoring_message">Vérification et restauration de la sauvegarde…</string>
   <string name="backup_import_error">Échec de l’import : %1$s</string>
+  <string name="backup_import_changed">La progression a changé. Relancez l’import pour confirmer la restauration.</string>
   <string name="backup_restored">Sauvegarde restaurée (%1$d entrées).</string>
   <string name="maintenance_completed">Maintien · séance terminée</string>
   <string name="maintenance_no_material">Maintien · aucun juz acquis en entier</string>
