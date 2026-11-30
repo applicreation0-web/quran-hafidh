@@ -48,7 +48,8 @@ public final class FreeMemRehomeRegressionTest {
     @Test public void backupsPreserveFreeMemoryAndGuidedHifzNeverSharesItsCounter() throws Exception {
         String backup = source("HifzBackup.java");
         String standalone = source("FreeMemActivity.java");
-        assertTrue(backup.contains("root.put(\"free_mem\", encoded("));
+        assertTrue(backup.contains("return snapshot(context).put(\"magic\", MAGIC)"));
+        assertTrue(backup.contains(".put(\"free_mem\", encoded(context.getSharedPreferences(FREE_MEM_NAME"));
         assertTrue(backup.contains("validateFreeMemory(freeMem)"));
         assertFalse(standalone.contains("completeSabqiBlockV6("));
         assertFalse(standalone.contains("completeStabilizationBlockV6("));
