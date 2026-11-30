@@ -108,6 +108,11 @@ public final class ReadingConsultationInstrumentedTest {
                 "UPDATE manifest SET value='unnamed author' WHERE key='author'")));
             assertThrows(IOException.class, () -> install(store, source, mutate(context, verified,
                 "UPDATE manifest SET value='other edition' WHERE key='edition_id'")));
+            byte[] replacement = mutate(context, verified, "UPDATE segments SET body='VALID REPLACEMENT' WHERE surah=1");
+            assertThrows(IOException.class, () -> store.install(source, new ByteArrayInputStream(replacement) {
+                @Override public void close() throws IOException { throw new IOException("Provider close failed"); }
+            }, sha256(replacement)));
+            assertEquals(BODY, store.load(source, SECOND).text);
             for (String statement : new String[]{
                     "CREATE VIEW unexpected AS SELECT body FROM segments",
                     "CREATE TRIGGER unexpected AFTER INSERT ON notes BEGIN SELECT 1; END",
@@ -342,10 +347,14 @@ public final class ReadingConsultationInstrumentedTest {
     }
 
     private static void install(PrivateTranslationStore store, ReadingSource source, byte[] data) throws Exception {
+        store.install(source, new ByteArrayInputStream(data), sha256(data));
+    }
+
+    private static String sha256(byte[] data) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(data);
         StringBuilder hex = new StringBuilder();
         for (byte value : digest) hex.append(String.format(Locale.ROOT, "%02x", value & 255));
-        store.install(source, new ByteArrayInputStream(data), hex.toString());
+        return hex.toString();
     }
 
     private static void removePack(Context context, ReadingSource source) throws IOException {

@@ -74,24 +74,30 @@ final class PrivateTranslationStore {
         return new File(directory, source.id + "-" + hash + ".sqlite");
     }
 
+    /** Owns the input stream and activates a pack only after the provider has closed it successfully. */
     void install(ReadingSource source, InputStream input, String expectedHash) throws IOException {
         File selection = selectionFile(source);
-        if (!isHash(expectedHash)) throw new IOException("Invalid detached SHA-256");
-        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
-            throw new IOException("Private storage unavailable");
-        String hash = expectedHash.toLowerCase(Locale.ROOT);
-        File staging = File.createTempFile("reading-", ".sqlite", directory);
+        File staging = null;
         try {
+            String hash;
             MessageDigest digest = sha256();
-            try (FileOutputStream output = new FileOutputStream(staging)) {
-                byte[] buffer = new byte[32768];
-                int total = 0;
-                for (int size; (size = input.read(buffer)) != -1;) {
-                    if ((total += size) > MAX_BYTES) throw new IOException("Pack exceeds size limit");
-                    digest.update(buffer, 0, size);
-                    output.write(buffer, 0, size);
+            try (InputStream selected = input) {
+                if (selected == null) throw new IOException("No readable selection");
+                if (!isHash(expectedHash)) throw new IOException("Invalid detached SHA-256");
+                hash = expectedHash.toLowerCase(Locale.ROOT);
+                if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
+                    throw new IOException("Private storage unavailable");
+                staging = File.createTempFile("reading-", ".sqlite", directory);
+                try (FileOutputStream output = new FileOutputStream(staging)) {
+                    byte[] buffer = new byte[32768];
+                    int total = 0;
+                    for (int size; (size = selected.read(buffer)) != -1;) {
+                        if ((total += size) > MAX_BYTES) throw new IOException("Pack exceeds size limit");
+                        digest.update(buffer, 0, size);
+                        output.write(buffer, 0, size);
+                    }
+                    output.getFD().sync();
                 }
-                output.getFD().sync();
             }
             if (!MessageDigest.isEqual(digest.digest(), decodeHash(hash)))
                 throw new IOException("Pack checksum mismatch");
@@ -115,7 +121,7 @@ final class PrivateTranslationStore {
                 }
             }
         } finally {
-            staging.delete();
+            if (staging != null) staging.delete();
         }
     }
 

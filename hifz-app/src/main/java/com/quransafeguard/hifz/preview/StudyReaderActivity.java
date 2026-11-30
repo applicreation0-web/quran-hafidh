@@ -33,7 +33,6 @@ import android.widget.Toast;
 import com.quransafeguard.hifz.core.QuranCanon;
 import com.quransafeguard.hifz.core.VerseRef;
 
-import java.io.InputStream;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1281,9 +1280,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void importTranslation(ReadingSource source, Uri uri, String checksum) {
         io.execute(() -> {
             boolean success;
-            try (InputStream input = getContentResolver().openInputStream(uri)) {
-                if (input == null) throw new java.io.IOException("No readable selection");
-                translationStore.install(source, input, checksum);
+            try {
+                translationStore.install(source, getContentResolver().openInputStream(uri), checksum);
                 success = true;
             } catch (java.io.IOException | RuntimeException failure) {
                 success = false;
