@@ -204,7 +204,7 @@ public final class ReadingConsultationInstrumentedTest {
                         && text(host(activity), BODY) != null
                         && host(activity).getHeight() > 0
                         && host(activity).getHeight() <= Math.round(
-                            ((View) field(activity, "rootRow")).getHeight() * .65f));
+                            ((View) field(activity, "readerPane")).getHeight() * .65f));
                     scenario.onActivity(activity -> activity.setRequestedOrientation(
                         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
                     await(scenario, activity -> activity.getResources().getConfiguration().orientation
@@ -489,7 +489,10 @@ public final class ReadingConsultationInstrumentedTest {
                 lastState.set("locale=" + activity.getResources().getConfiguration().getLocales().get(0)
                     + ", readerVerse=" + field(activity, "selected")
                     + ", consultationVerse=" + field(activity, "consultationVerse")
-                    + ", panelChildren=" + host(activity).getChildCount());
+                    + ", panelChildren=" + host(activity).getChildCount()
+                    + ", orientation=" + activity.getResources().getConfiguration().orientation
+                    + ", panelHeight=" + host(activity).getHeight()
+                    + ", readerHeight=" + ((View) field(activity, "readerPane")).getHeight());
             });
             if (ready.get()) return;
             Thread.sleep(100);

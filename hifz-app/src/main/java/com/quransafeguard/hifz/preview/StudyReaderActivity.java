@@ -353,7 +353,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 readerPane.addView(bottomTafsir,new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,panelHeight,Gravity.BOTTOM));
             }
-            rootRow.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            readerPane.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                 int height = bottom - top;
                 if (height <= 0 || height == oldBottom - oldTop) return;
                 ViewGroup.LayoutParams params = bottomTafsir.getLayoutParams();
