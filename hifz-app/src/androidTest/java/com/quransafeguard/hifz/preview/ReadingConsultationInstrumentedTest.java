@@ -1,6 +1,7 @@
 package com.quransafeguard.hifz.preview;
 
 import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -13,6 +14,7 @@ import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.quransafeguard.hifz.core.QuranCanon;
 import com.quransafeguard.hifz.core.VerseRef;
@@ -251,33 +253,46 @@ public final class ReadingConsultationInstrumentedTest {
         }
     }
 
-    @Test public void acceptedDocumentAndChecksumDraftStayDuringRotation() {
+    @Test public void acceptedDocumentAndChecksumDraftStayDuringRotation() throws InterruptedException {
         Context context = ApplicationProvider.getApplicationContext();
         Intent request = new Intent(context, StudyReaderActivity.class)
             .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1)
             .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE, FIRST.toString());
         Uri synthetic = Uri.parse("content://example.invalid/synthetic-reading-pack");
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Instrumentation.ActivityMonitor picker = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction())) return null;
+                assertTrue(intent.hasCategory(Intent.CATEGORY_OPENABLE));
+                assertEquals("*/*", intent.getType());
+                assertFalse("Provider MIME types must not hide valid SQLite packs",
+                    intent.hasExtra(Intent.EXTRA_MIME_TYPES));
+                return new Instrumentation.ActivityResult(Activity.RESULT_OK, new Intent().setData(synthetic));
+            }
+        };
+        instrumentation.addMonitor(picker);
         try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(request)) {
             scenario.onActivity(activity -> {
                 try {
-                    Field source = StudyReaderActivity.class.getDeclaredField("pendingImportSource");
-                    source.setAccessible(true);
-                    source.set(activity, ReadingSource.CLEARY);
-                    Field requestCode = StudyReaderActivity.class.getDeclaredField("IMPORT_TRANSLATION");
-                    requestCode.setAccessible(true);
-                    activity.onActivityResult(requestCode.getInt(null), Activity.RESULT_OK, new Intent().setData(synthetic));
-                    ((android.widget.EditText) field(activity, "pendingChecksum")).setText("123abc");
+                    Method select = StudyReaderActivity.class.getDeclaredMethod("selectTranslationFile", ReadingSource.class);
+                    select.setAccessible(true);
+                    select.invoke(activity, ReadingSource.CHIADMI);
                 } catch (ReflectiveOperationException e) {
                     throw new AssertionError(e);
                 }
             });
+            await(scenario, activity -> synthetic.equals(field(activity, "pendingImportUri")));
+            scenario.onActivity(activity ->
+                ((android.widget.EditText) field(activity, "pendingChecksum")).setText("123abc"));
             scenario.recreate();
             scenario.onActivity(activity -> {
-                assertEquals(ReadingSource.CLEARY, field(activity, "pendingImportSource"));
+                assertEquals(ReadingSource.CHIADMI, field(activity, "pendingImportSource"));
                 assertEquals(synthetic, field(activity, "pendingImportUri"));
                 assertEquals("123abc", ((android.widget.EditText) field(activity, "pendingChecksum")).getText().toString());
                 assertTrue(((android.app.AlertDialog) field(activity, "importDialog")).isShowing());
             });
+        } finally {
+            instrumentation.removeMonitor(picker);
         }
     }
 

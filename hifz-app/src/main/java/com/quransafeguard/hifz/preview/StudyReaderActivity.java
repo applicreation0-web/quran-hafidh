@@ -1230,10 +1230,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void selectTranslationFile(ReadingSource source) {
         if (freeActiveMask) return;
         pendingImportSource = source;
+        // Document providers can report SQLite packs with different MIME types.
+        // The importer verifies the checksum and SQLite contents after selection.
         Intent choose = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*")
-            .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/vnd.sqlite3",
-                "application/x-sqlite3", "application/octet-stream"});
+            .setType("*/*");
         try { startActivityForResult(choose, IMPORT_TRANSLATION); }
         catch (android.content.ActivityNotFoundException unavailable) {
             pendingImportSource = null;
