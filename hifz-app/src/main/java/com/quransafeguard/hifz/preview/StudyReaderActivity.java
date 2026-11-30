@@ -1138,7 +1138,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     private LinearLayout buildTranslationPanel(VerseRef verse, int first, int last, int request, Runnable closeAction) {
         SharedPreferences prefs = getSharedPreferences(TAFSIR_PREFS, MODE_PRIVATE);
-        ReadingSource chosen = ReadingSource.releaseTranslation(prefs.getString(TRANSLATION_KEY, ""));
+        // Respect an explicit source choice; otherwise match the UI language when available.
+        String defaultSource = "wo".equals(getResources().getConfiguration().getLocales().get(0).getLanguage())
+            ? ReadingSource.LOO_NGAABU.id : ReadingSource.CHIADMI.id;
+        ReadingSource chosen = ReadingSource.releaseTranslation(prefs.getString(TRANSLATION_KEY, defaultSource));
         LinearLayout panel = Ui.column(this);
         String selection = getResources().getConfiguration().fontScale >= 1.3f
             ? chosen.languageName() : chosen.menuLabel();
