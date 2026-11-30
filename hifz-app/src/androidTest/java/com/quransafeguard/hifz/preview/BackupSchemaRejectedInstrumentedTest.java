@@ -25,6 +25,16 @@ public final class BackupSchemaRejectedInstrumentedTest {
    assertThrows(JSONException.class,()->HifzBackup.restore(context,corrupt));
    for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
   }
+  for (String key : new String[]{"programStartDate", "itqanCursor", "v6AcquiredCreditLineIds"}) {
+   JSONObject partial = new JSONObject(backup.toString());
+   partial.getJSONObject("values").remove(key);
+   assertThrows(JSONException.class, () -> HifzBackup.restore(context, partial));
+   for (String name : names) assertEquals(name, before.get(name), context.getSharedPreferences(name,0).getAll());
+  }
+  JSONObject incomplete = new JSONObject(backup.toString());
+  incomplete.put("values", new JSONObject().put("schema", backup.getJSONObject("values").getJSONObject("schema")));
+  assertThrows(JSONException.class, () -> HifzBackup.restore(context, incomplete));
+  for (String name : names) assertEquals(name, before.get(name), context.getSharedPreferences(name,0).getAll());
   for(Object badVersion:new Object[]{"3",3.9,2.5,0,4,true,JSONObject.NULL}){
     JSONObject malformed=new JSONObject(backup.toString()).put("version",badVersion);
     assertThrows(JSONException.class,()->HifzBackup.restore(context,malformed));

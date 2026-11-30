@@ -342,11 +342,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             bottomTafsir.setVisibility(View.GONE);
             bottomTafsir.setClickable(true);
             bottomTafsir.setFocusable(true);
-            int panelHeight = mapPreview
-                ? Math.max(Ui.dp(this, 150),Math.min(Ui.dp(this, 320),
-                    Math.round(getResources().getDisplayMetrics().heightPixels * .35f)))
-                : Math.max(Ui.dp(this, 220),
-                    Math.round(getResources().getDisplayMetrics().heightPixels * .42f));
+            int panelHeight = consultationPanelHeight(getResources().getDisplayMetrics().heightPixels);
             if(mapPreview) {
                 // Atlas: a real sibling, never an overlay hiding part of the Mushaf.
                 // The weighted QCF pane shrinks, and recovers its full height on close.
@@ -357,6 +353,16 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 readerPane.addView(bottomTafsir,new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,panelHeight,Gravity.BOTTOM));
             }
+            rootRow.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                int height = bottom - top;
+                if (height <= 0 || height == oldBottom - oldTop) return;
+                ViewGroup.LayoutParams params = bottomTafsir.getLayoutParams();
+                int resized = consultationPanelHeight(height);
+                if (params.height != resized) {
+                    params.height = resized;
+                    bottomTafsir.setLayoutParams(params);
+                }
+            });
         }
         scheduleAutoHide();
         loadGeometryForSurahPicker();
@@ -1225,6 +1231,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private float consultationFont(SharedPreferences prefs) {
         return Math.max(TAFSIR_MIN_SP, Math.min(TAFSIR_MAX_SP,
             prefs.getFloat(TAFSIR_FONT_KEY, TAFSIR_DEFAULT_SP)));
+    }
+
+    private int consultationPanelHeight(int availableHeight) {
+        int preferred = mapPreview
+            ? Math.max(Ui.dp(this, 150), Math.min(Ui.dp(this, 320), Math.round(availableHeight * .35f)))
+            : Math.max(Ui.dp(this, 220), Math.round(availableHeight * .42f));
+        return Math.min(preferred, Math.round(availableHeight * .65f));
     }
 
     private void selectTranslationFile(ReadingSource source) {

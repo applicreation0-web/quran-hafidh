@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed LOCAL/OFFLINE private 1.17.23 signed candidate builder.
+"""Fail-closed LOCAL/OFFLINE signed candidate builder for Haafidh.
 
 Run on a trusted machine with the original seven rights-scoped files, the
 historical signing key, and a signed reference APK. NEVER run on public GitHub
@@ -77,7 +77,7 @@ def assert_outside_public_checkout(source: Path, output: Path) -> None:
         nogo("sortie ou attestation existante : aucun écrasement autorisé")
 
 
-def check_source(source: Path, expected_sha: str) -> None:
+def check_source(source: Path, expected_sha: str, version: str = VERSION, code: int = VERSION_CODE) -> None:
     if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
         nogo("SHA du commit certifié invalide")
     if command(["git", "-C", str(source), "rev-parse", "HEAD"]).strip() != expected_sha:
@@ -86,7 +86,7 @@ def check_source(source: Path, expected_sha: str) -> None:
         nogo("checkout modifié ou fichiers non versionnés : refus de signer")
     build = (source / "hifz-app/build.gradle.kts").read_text(encoding="utf-8")
     if ('applicationId = "' + PACKAGE + '"') not in build or (
-        "versionCode = 61" not in build or 'versionName = "1.17.23"' not in build
+        f"versionCode = {code}" not in build or f'versionName = "{version}"' not in build
     ):
         nogo("package ou version Android non conformes")
 
@@ -131,11 +131,12 @@ def package_certificate(apksigner: Path, apk: Path) -> str:
     return signer.group(1).replace(":", "").lower()
 
 
-def check_reference(aapt: Path, apksigner: Path, reference: Path) -> dict:
+def check_reference(aapt: Path, apksigner: Path, reference: Path, *,
+                    allowed: set[tuple[int, str]] = ALLOWED_INSTALLED) -> dict:
     if not reference.is_file() or not zipfile.is_zipfile(reference):
         nogo("un APK historique réellement signé est obligatoire")
     app, version_code, version = package_identity(aapt, reference)
-    if app != PACKAGE or version_code >= VERSION_CODE or (version_code, version) not in ALLOWED_INSTALLED:
+    if app != PACKAGE or (version_code, version) not in allowed:
         nogo("APK historique : version exacte antérieure inconnue ou signature non certifiée")
     if package_certificate(apksigner, reference) != HISTORICAL_CERT:
         nogo("signature de l'APK historique différente")
@@ -143,9 +144,10 @@ def check_reference(aapt: Path, apksigner: Path, reference: Path) -> dict:
             "reference_apk_sha256": digest(reference.read_bytes())}
 
 
-def check_candidate(aapt: Path, apksigner: Path, apk: Path) -> None:
-    if package_identity(aapt, apk) != (PACKAGE, VERSION_CODE, VERSION):
-        nogo("l'APK construit n'est pas 1.17.23/code61, package officiel")
+def check_candidate(aapt: Path, apksigner: Path, apk: Path,
+                    version: str = VERSION, code: int = VERSION_CODE) -> None:
+    if package_identity(aapt, apk) != (PACKAGE, code, version):
+        nogo(f"l'APK construit n'est pas {version}/code{code}, package officiel")
     if package_certificate(apksigner, apk) != HISTORICAL_CERT:
         nogo("l'APK construit utilise un autre certificat")
     if not zipfile.is_zipfile(apk):
@@ -174,8 +176,12 @@ def main() -> None:
                    help="répertoire Android SDK build-tools/36.0.0")
     p.add_argument("--output", type=Path, required=True,
                    help="chemin local PRIVÉ hors du dépôt public")
+    p.add_argument("--target", choices=(VERSION, "2.0.0"), default=VERSION)
     a = p.parse_args()
     os.umask(0o077)
+    version = a.target
+    code = 63 if version == "2.0.0" else VERSION_CODE
+    allowed_reference = {(62, "1.17.24")} if code == 63 else ALLOWED_INSTALLED
 
     if os.environ.get("GITHUB_ACTIONS", "").lower() == "true" or os.environ.get("CI", "").lower() == "true":
         nogo("assemblage/signature interdits sur CI et sur dépôt public")
@@ -185,7 +191,7 @@ def main() -> None:
             nogo("variable de signature historique absente : " + var)
     source = a.source.resolve()
     assert_outside_public_checkout(source, a.output)
-    check_source(source, a.expected_sha)
+    check_source(source, a.expected_sha, version, code)
     check_assets(source)
     qcf_folder = source / "app/src/main/assets/mushaf/hafs/kfqc/svg-br"
     if not all((qcf_folder / (f"{i:03d}.svg.br")).is_file() for i in range(1, 605)):
@@ -193,7 +199,7 @@ def main() -> None:
     tools = {name: a.build_tools / name for name in ("aapt", "apksigner")}
     if not all(t.is_file() for t in tools.values()):
         nogo("Android build-tools 36.0.0 incomplets")
-    previous = check_reference(tools["aapt"], tools["apksigner"], a.historical_apk)
+    previous = check_reference(tools["aapt"], tools["apksigner"], a.historical_apk, allowed=allowed_reference)
     keystore = Path(os.environ["HIFZ_KEYSTORE_PATH"])
     if not keystore.is_file():
         nogo("keystore historique absent")
@@ -208,15 +214,16 @@ def main() -> None:
     built = [x for x in output_folder.glob("*-release.apk") if x.is_file()]
     if len(built) != 1:
         nogo("un unique APK release signé n'a pas été construit")
-    check_candidate(tools["aapt"], tools["apksigner"], built[0])
+    check_candidate(tools["aapt"], tools["apksigner"], built[0], version, code)
     a.output.parent.mkdir(parents=True, exist_ok=True)
     if a.output.exists():
         nogo("interdiction d'écraser un APK")
     shutil.copyfile(built[0], a.output)
     a.output.chmod(0o600)
-    result = {"status": "PRIVATE_SIGNED_11723_CANDIDATE__PHYSICAL_UPGRADE_PENDING",
+    result = {"status": ("PRIVATE_SIGNED_200_CANDIDATE__UPGRADE_PENDING" if code == 63
+                         else "PRIVATE_SIGNED_11723_CANDIDATE__PHYSICAL_UPGRADE_PENDING"),
               "source_sha": a.expected_sha, "package": PACKAGE,
-              "versionName": VERSION, "versionCode": VERSION_CODE,
+              "versionName": version, "versionCode": code,
               "signer_sha256": HISTORICAL_CERT,
               "candidate_sha256": digest(a.output.read_bytes()),
               "historical_reference": previous,

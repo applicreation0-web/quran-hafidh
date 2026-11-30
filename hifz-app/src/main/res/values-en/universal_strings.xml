@@ -364,4 +364,11 @@
   <string name="cap_acquired_label">Confirmed %1$d/%2$d</string>
   <string name="cap_checkpoint_label">%1$s · milestone %2$d/%3$d · expected finish</string>
   <string name="cap_checkpoints">MILESTONES ▾</string>
+  <string name="settings_learning_position_title">Learning position outside the range</string>
+  <string name="settings_learning_position_warning">Move to the start of the range (%1$s)? This resets the counters and timer for the current Sabqi session.</string>
+  <string name="settings_keep_position">Keep position</string>
+  <string name="settings_move_to_start">Move to start</string>
+  <string name="settings_corpus_position_title">Check the position</string>
+  <string name="settings_corpus_position_warning">A position is outside the new corpus. Correct it to resume repetition and review sessions.</string>
+  <string name="settings_positions_moved">Positions moved to the start of the new corpus.</string>
 </resources>

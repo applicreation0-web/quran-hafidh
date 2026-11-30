@@ -1,3 +1,4 @@
+import java.nio.file.Files
 import java.security.KeyStore
 import java.security.MessageDigest
 plugins {
@@ -446,7 +447,22 @@ val privateReleaseAssets = mapOf(
 )
 val verifyPrivateReleaseInputs by tasks.registering {
     doLast {
+        check(!hasReleaseSigning || privateReleaseUpgrade) {
+            "NO-GO: signed Haafidh release requires explicit private upgrade mode"
+        }
         if (!privateReleaseUpgrade) return@doLast
+        val assetRoot = file("src/private114/assets")
+        val stagedAssets = assetRoot.walkTopDown().onEnter { directory ->
+            check(!Files.isSymbolicLink(directory.toPath())) {
+                "NO-GO: symbolic link in private assets"
+            }
+            true
+        }.filter { asset ->
+            check(!Files.isSymbolicLink(asset.toPath())) {
+                "NO-GO: symbolic link in private assets"
+            }
+            asset.isFile
+        }.map { it.relativeTo(assetRoot).invariantSeparatorsPath }.toSet()
         // Evaluate at execution time, not the potentially cached Gradle
         // configuration time: this opt-in exists only on the staging branch.
         if (System.getenv("HIFZ_UNSIGNED_PRIVATE_STAGING") == "1") {
@@ -455,13 +471,16 @@ val verifyPrivateReleaseInputs by tasks.registering {
                 "NO-GO: unsigned staging is allowed only in GitHub CI"
             }
             check(!hasReleaseSigning) { "NO-GO: staging must NEVER have a signing key" }
-            check(privateReleaseAssets.keys.none { file("src/private114/assets/$it").exists() }) {
+            check(stagedAssets.isEmpty()) {
                 "NO-GO: private resources must NEVER enter the public staging build"
             }
             println("UNSIGNED STAGING ONLY: real package/BuildConfig, 0 private assets, no signer")
             return@doLast
         }
         check(hasReleaseSigning) { "NO-GO: official upgrade requires the official release signing keystore (never the private debug key)." }
+        check(stagedAssets == privateReleaseAssets.keys) {
+            "NO-GO: private release assets must match the seven-file allowlist"
+        }
         val storePath = file(System.getenv("HIFZ_KEYSTORE_PATH"))
         val storePassword = System.getenv("HIFZ_KEYSTORE_PASSWORD") ?: error("NO-GO: missing release keystore password")
         val alias = System.getenv("HIFZ_KEY_ALIAS") ?: error("NO-GO: missing release signing alias")

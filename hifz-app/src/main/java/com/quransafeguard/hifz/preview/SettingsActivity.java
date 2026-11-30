@@ -698,14 +698,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     private void setSabqiBound(boolean isStart,VerseRef verse){
         VerseRef newStart=isStart?verse:prefs.sabqiStart(),newEnd=isStart?prefs.sabqiEnd():verse;
-        if(GeometryRepository.ordinal(newStart)>GeometryRepository.ordinal(newEnd)){Toast.makeText(this,"Le début doit précéder la fin de la plage d’Apprentissage.",Toast.LENGTH_LONG).show();return;}
+        if(GeometryRepository.ordinal(newStart)>GeometryRepository.ordinal(newEnd)){Toast.makeText(this,R.string.setup_range_order_error,Toast.LENGTH_LONG).show();return;}
         if(isStart)prefs.setSabqiStart(verse);else prefs.setSabqiEnd(verse);
         int low=geometry.firstLineIndex(newStart),high=geometry.lastLineIndex(newEnd),cursor=prefs.sabqiLineCursor();
         if(cursor>=0&&(cursor<low||cursor>high)){
-            new AlertDialog.Builder(this).setTitle("Position de l’Apprentissage hors de la plage")
-                .setMessage("Repositionner l’Apprentissage au début "+newStart+" ?")
-                .setNegativeButton("Garder",(d,w)->refreshSabqi())
-                .setPositiveButton("Repositionner",(d,w)->{prefs.setSabqiLineCursor(low);prefs.setSabqiProgress(0,0);prefs.setElapsedFor(HifzSessionActivity.SABQI,0L);refreshSabqi();}).show();
+            new AlertDialog.Builder(this).setTitle(R.string.settings_learning_position_title)
+                .setMessage(getString(R.string.settings_learning_position_warning, newStart.toString()))
+                .setNegativeButton(R.string.settings_keep_position,(d,w)->refreshSabqi())
+                .setPositiveButton(R.string.settings_move_to_start,(d,w)->{prefs.setSabqiLineCursor(low);prefs.setSabqiProgress(0,0);prefs.setElapsedFor(HifzSessionActivity.SABQI,0L);refreshSabqi();}).show();
         }else refreshSabqi();
     }
 
@@ -787,10 +787,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         boolean itqanInvalid=!prefs.isItqanCursorValid();
         boolean murajaahInvalid=!prefs.isMurajaahCursorValid();
         if(!prefs.effectiveItqanRanges().isEmpty() && (rotationInvalid||itqanInvalid||murajaahInvalid)){
-            new AlertDialog.Builder(this).setTitle("Position à vérifier")
-                .setMessage("Une borne est hors du nouveau corpus. Aucun déplacement automatique n’a été effectué : Répétition et Révision resteront bloquées tant que la position n’est pas corrigée.")
-                .setNegativeButton("Garder",null)
-                .setPositiveButton("Repositionner au début",(d,w)->{
+            new AlertDialog.Builder(this).setTitle(R.string.settings_corpus_position_title)
+                .setMessage(R.string.settings_corpus_position_warning)
+                .setNegativeButton(R.string.settings_keep_position,null)
+                .setPositiveButton(R.string.settings_move_to_start,(d,w)->{
                     if(rotationInvalid){
                         VerseRef start=prefs.itqanWorkCorpus().getRanges().get(0).getStart();
                         prefs.setItqanRotationStart(start);
@@ -804,7 +804,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                         prefs.setMurajaahCursor(start);
                     }
                     refreshItqan();
-                    Toast.makeText(this,"Positions repositionnées au début du nouveau corpus.",Toast.LENGTH_LONG).show();
+                    Toast.makeText(this,R.string.settings_positions_moved,Toast.LENGTH_LONG).show();
                 }).show();
         }
     }
@@ -1045,7 +1045,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 }
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/json");
+                // A document provider can label an exported JSON backup as generic data.
+                intent.setType("*/*");
                 startActivityForResult(Intent.createChooser(intent,getString(R.string.backup_chooser_title)),REQUEST_BACKUP_IMPORT);
             }).show();
     }

@@ -189,6 +189,28 @@ public final class ReadingConsultationInstrumentedTest {
             }
             await(scenario, activity -> SECOND.equals(field(activity, "consultationVerse"))
                 && text(host(activity), BODY) != null);
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                AtomicBoolean rotatedPhone = new AtomicBoolean();
+                scenario.onActivity(activity -> {
+                    if (!(Boolean) field(activity, "largeScreen")) {
+                        rotatedPhone.set(true);
+                        activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+                    }
+                });
+                if (rotatedPhone.get()) {
+                    await(scenario, activity -> activity.getResources().getConfiguration().orientation
+                        == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                        && SECOND.equals(field(activity, "consultationVerse"))
+                        && text(host(activity), BODY) != null
+                        && host(activity).getHeight() > 0
+                        && host(activity).getHeight() <= Math.round(
+                            ((View) field(activity, "rootRow")).getHeight() * .65f));
+                    scenario.onActivity(activity -> activity.setRequestedOrientation(
+                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+                    await(scenario, activity -> activity.getResources().getConfiguration().orientation
+                        == android.content.res.Configuration.ORIENTATION_PORTRAIT);
+                }
+            }
             scenario.onActivity(activity -> {
                 assertEquals(FIRST, field(activity, "selected"));
                 assertEquals(1, field(activity, "page"));

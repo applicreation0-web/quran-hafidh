@@ -364,4 +364,11 @@
   <string name="cap_acquired_label">Acquis %1$d/%2$d</string>
   <string name="cap_checkpoint_label">%1$s · jalon %2$d/%3$d · fin prévue</string>
   <string name="cap_checkpoints">JALONS ▾</string>
+  <string name="settings_learning_position_title">Position d’apprentissage hors de la plage</string>
+  <string name="settings_learning_position_warning">Repartir au début de la plage (%1$s) ? Les compteurs et le temps de la séance Sabqi en cours seront remis à zéro.</string>
+  <string name="settings_keep_position">Garder la position</string>
+  <string name="settings_move_to_start">Replacer au début</string>
+  <string name="settings_corpus_position_title">Position à vérifier</string>
+  <string name="settings_corpus_position_warning">Une position est hors du nouveau corpus. La corriger pour reprendre les séances de répétition et de révision.</string>
+  <string name="settings_positions_moved">Positions replacées au début du nouveau corpus.</string>
 </resources>

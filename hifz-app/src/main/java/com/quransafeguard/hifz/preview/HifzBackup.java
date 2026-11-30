@@ -169,6 +169,7 @@ final class HifzBackup {
             JSONObject freeMem=version==VERSION?root.getJSONObject("free_mem"):null;
             checkValues(values);checkValues(dashboard);
             checkValues(j10);checkValues(gates);
+            validateProgression(values);
             if(freeMem!=null){checkValues(freeMem);validateFreeMemory(freeMem);}
             validateReceipts(dashboard);
             validateActiveReview(values);
@@ -501,6 +502,37 @@ final class HifzBackup {
             }
             if(!valid)throw new JSONException("Valeur de sauvegarde invalide : "+key);
         }
+    }
+
+    private static void validateProgression(JSONObject values) throws JSONException {
+        int schema = values.getJSONObject("schema").getInt("v");
+        try {
+            LocalDate.parse(requireProgressString(values, "programStartDate"));
+            for (String key : new String[]{"itqanCursor", "murajaahCursor"}) {
+                GeometryRepository.parseVerse(requireProgressString(values, key));
+            }
+            // Schema 1 migrations fill these fields when absent.
+            if (schema >= 2) {
+                for (String key : new String[]{"sabqiStart", "sabqiEnd", "itqanRotationStart"}) {
+                    GeometryRepository.parseVerse(requireProgressString(values, key));
+                }
+            }
+        } catch (RuntimeException invalid) {
+            throw new JSONException("Date ou position coranique invalide dans la sauvegarde.");
+        }
+        if (schema < 6) return;
+        for (String key : new String[]{"v6LearnedLineIds", "v6StabilizedLineIds", "v6AcquiredCreditLineIds"}) {
+            JSONArray ids = new JSONArray(requireProgressString(values, key));
+            if (!isStringSet(ids))
+                throw new JSONException("Liste de progression invalide : " + key);
+        }
+    }
+
+    private static String requireProgressString(JSONObject values, String key) throws JSONException {
+        JSONObject entry = values.getJSONObject(key);
+        if (!"s".equals(entry.getString("t")))
+            throw new JSONException("Type de progression invalide : " + key);
+        return entry.getString("v");
     }
 
     private static boolean isStringSet(JSONArray array) {

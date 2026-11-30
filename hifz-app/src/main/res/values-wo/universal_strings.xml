@@ -364,4 +364,11 @@
   <string name="cap_acquired_label">Li nga mokkal %1$d/%2$d</string>
   <string name="cap_checkpoint_label">%1$s · màndarga %2$d/%3$d · jeexital bu ñëw</string>
   <string name="cap_checkpoints">MÀNDARGA YI ▾</string>
+  <string name="settings_learning_position_title">Fi nga toll ci mokkal bi nekkul ci pàcc bi</string>
+  <string name="settings_learning_position_warning">Delloo ci ndorteelu pàcc bi (%1$s)? Dina def baamtu yi ak waxtu jotaayu Sabqi bi ci tus.</string>
+  <string name="settings_keep_position">Bàyyi fi nga toll</string>
+  <string name="settings_move_to_start">Delloo ci ndorteel</string>
+  <string name="settings_corpus_position_title">Seetal fi nga toll</string>
+  <string name="settings_corpus_position_warning">Benn bérab nekkul ci pàcc yu bees yi. Jubantal ko ngir mën a dellu ci baamtu ak nafar.</string>
+  <string name="settings_positions_moved">Bérab yi dellu nañu ci ndorteelu pàcc yu bees yi.</string>
 </resources>
