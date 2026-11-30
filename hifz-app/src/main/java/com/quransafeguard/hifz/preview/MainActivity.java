@@ -1642,7 +1642,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // marker on Home: attendance dates are not learned-unit ordinals.
         setToday(prefix+todaySummary(mode),true,R.string.today_continue,overdue);
         if(todayObjective!=null){
-            String description=homePreviewForMode(mode,todayRow,prefs.itqanEntretienActive());
+            String description=ActiveReviewSlots.Slot.fromMode(mode)!=null
+                ? getString(R.string.study_masked_text)
+                : homePreviewForMode(mode,todayRow,prefs.itqanEntretienActive());
             todayObjective.setText(description);
             todayObjective.setContentDescription(getString(R.string.home_planned_session_access,description));
         }
@@ -1654,7 +1656,8 @@ public final class MainActivity extends HaafidhNavigationActivity {
             ? "Itqān · Maintien de la maîtrise" : "Itqān · Consolidation";
         if(HifzSessionActivity.SABQI_TODAY_REVIEW.equals(mode))return "Revue apprentissage";
         ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.fromMode(mode);
-        if(slot!=null)return slot.title();
+        if(slot!=null)return getString(R.string.path_active_review)+" · "+getString(
+            slot==ActiveReviewSlots.Slot.MORNING?R.string.calendar_morning:R.string.calendar_evening);
         if(HifzSessionActivity.MURAJAAH.equals(mode))return "Révision passive";
         if(HifzSessionActivity.LEARNING_CONSOLIDATION.equals(mode)
             ||HifzSessionActivity.LEARNING_FINAL.equals(mode))return "Renforcement";
