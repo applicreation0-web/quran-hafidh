@@ -39,7 +39,9 @@ public abstract class HaafidhActivity extends Activity {
     }
 
     static Context localizedContext(Context base, int language) {
-        Configuration config = new Configuration(base.getResources().getConfiguration());
+        // Override the locale alone so Android can still update orientation,
+        // dimensions and accessibility settings on the existing activity.
+        Configuration config = new Configuration();
         config.setLocale(Locale.forLanguageTag(LANGUAGE_TAGS[language]));
         return base.createConfigurationContext(config);
     }
