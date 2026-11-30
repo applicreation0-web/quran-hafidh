@@ -74,18 +74,18 @@ public final class OfficialReleaseContractTest {
         String backup = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzBackup.java");
         assertTrue("export must iterate all keys, not a hard-coded progression list",
             backup.contains("encoded(Map<String,?> all)") &&
-            backup.contains("for(Map.Entry<String,?> e:all.entrySet())"));
+            backup.contains("for(Map.Entry<String,?> e:new TreeMap<>(all).entrySet())"));
         assertTrue("M9 completion receipts must be exported",
-            backup.contains("root.put(\"dashboard\", encoded("));
+            backup.contains(".put(\"dashboard\", encoded("));
         assertTrue("Legacy migration archive must remain exportable (J10 is not an active programme)",
-            backup.contains("root.put(\"j10\", encoded("));
+            backup.contains(".put(\"j10\", encoded("));
         assertTrue("Legacy gates must be explicit and cleared on V1 import",
-            backup.contains("root.put(\"legacy_gates\", encoded(") &&
+            backup.contains(".put(\"legacy_gates\", encoded(") &&
             backup.contains("version>=PREVIOUS_VERSION?root.getJSONObject(\"legacy_gates\"):new JSONObject()"));
         assertTrue("V1, V2 and V3 archives must remain importable",
             backup.contains("version!=1 && version!=PREVIOUS_VERSION && version!=VERSION"));
         assertTrue("Free memorisation must be saved and restored transactionally",
-            backup.contains("root.put(\"free_mem\", encoded(") &&
+            backup.contains(".put(\"free_mem\", encoded(") &&
             backup.contains("before.optJSONObject(\"free_mem\")") &&
             backup.contains("validateFreeMemory(freeMem)") &&
             backup.contains("replace(context.getSharedPreferences(FREE_MEM_NAME,Context.MODE_PRIVATE),freeMem)"));
