@@ -1076,11 +1076,46 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
             .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
             .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
-        org.json.JSONTokener parser=new org.json.JSONTokener(decoded);
-        Object root=parser.nextValue();
-        if(!(root instanceof org.json.JSONObject) || parser.nextClean()!=0)
+        if (decoded.indexOf('\0') >= 0)
             throw new org.json.JSONException("Fichier de sauvegarde non reconnu.");
-        return (org.json.JSONObject)root;
+        // Android's JSONObject parser silently keeps the last value of a repeated key.
+        // Validate the entire document before a corrupt file can replace any store.
+        try (android.util.JsonReader reader = new android.util.JsonReader(new java.io.StringReader(decoded))) {
+            if (reader.peek() != android.util.JsonToken.BEGIN_OBJECT)
+                throw new org.json.JSONException("Fichier de sauvegarde non reconnu.");
+            validateBackupJson(reader, 0);
+            if (reader.peek() != android.util.JsonToken.END_DOCUMENT)
+                throw new org.json.JSONException("Fichier de sauvegarde non reconnu.");
+        } catch (java.io.IOException malformed) {
+            throw new org.json.JSONException("Fichier de sauvegarde non reconnu.");
+        }
+        return new org.json.JSONObject(decoded);
+    }
+
+    private static void validateBackupJson(android.util.JsonReader reader, int depth)
+            throws java.io.IOException, org.json.JSONException {
+        // Exported V1–V3 backups use at most four nested containers. Their
+        // structured session values are strings containing serialized JSON.
+        if (depth > 16) throw new org.json.JSONException("Fichier de sauvegarde non reconnu.");
+        switch (reader.peek()) {
+            case BEGIN_OBJECT:
+                java.util.Set<String> keys = new java.util.HashSet<>();
+                reader.beginObject();
+                while (reader.hasNext()) {
+                    if (!keys.add(reader.nextName()))
+                        throw new org.json.JSONException("Clé dupliquée dans la sauvegarde.");
+                    validateBackupJson(reader, depth + 1);
+                }
+                reader.endObject();
+                break;
+            case BEGIN_ARRAY:
+                reader.beginArray();
+                while (reader.hasNext()) validateBackupJson(reader, depth + 1);
+                reader.endArray();
+                break;
+            default:
+                reader.skipValue();
+        }
     }
 
     private void readBackupFrom(Uri uri,String expectedRevision){

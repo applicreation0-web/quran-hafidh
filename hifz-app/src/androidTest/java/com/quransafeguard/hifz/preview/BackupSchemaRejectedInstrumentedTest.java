@@ -76,5 +76,10 @@ public final class BackupSchemaRejectedInstrumentedTest {
   assertThrows(java.io.IOException.class,()->SettingsActivity.decodeBackup(corrupt));
   assertThrows(JSONException.class,()->SettingsActivity.decodeBackup("{} {}".getBytes(utf8)));
   assertThrows(JSONException.class,()->SettingsActivity.decodeBackup("[]".getBytes(utf8)));
+  assertThrows(JSONException.class,()->SettingsActivity.decodeBackup(
+      "{\"values\":{},\"values\":{\"schema\":6}}".getBytes(utf8)));
+  assertThrows(JSONException.class,()->SettingsActivity.decodeBackup(
+      "{\"values\":{\"schema\":6,\"\\u0073chema\":7}}".getBytes(utf8)));
+  assertThrows(JSONException.class,()->SettingsActivity.decodeBackup(("{}" + (char) 0 + "{}").getBytes(utf8)));
  }
 }
