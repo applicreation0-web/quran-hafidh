@@ -12,16 +12,20 @@ runner="$target.test/androidx.test.runner.AndroidJUnitRunner"
 fragility="$package.FragilityReaderVisualInstrumentedTest#standaloneVisibleMaskedAndDeferredPreserveAllAcquisitionAndActiveEvidence"
 
 synthetic_init="$PWD/scripts/synthetic_reading.init.gradle"
-reference="${1:?Expected the pinned 1.17.24 checkout or --min-sdk}"
+reference="${1:?Expected the pinned 1.17.24 and 2.0.0 checkouts, or --min-sdk}"
 if [[ "$reference" == --min-sdk ]]; then
     test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 26
     mkdir -p "$evidence/api26"
     adb shell dumpsys webviewupdate > "$evidence/api26/webview.txt"
     grep -Eq 'Current WebView package.*com\.' "$evidence/api26/webview.txt"
 else
+    previous_candidate="${2:?Expected the pinned 2.0.0 candidate checkout}"
     test "$(git -C "$reference" rev-parse HEAD)" = fe271ca6c3dff7b9e31ca5b0a2801c9fece3be0c
-    test ! -d "$reference/hifz-app/src/private114/assets"
-    gradle --no-daemon --init-script "$synthetic_init" -p "$reference" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+    test "$(git -C "$previous_candidate" rev-parse HEAD)" = 80cf1458948baf621bf0d7d725530b1535c68fd0
+    for checkout in "$reference" "$previous_candidate"; do
+        test ! -d "$checkout/hifz-app/src/private114/assets"
+        gradle --no-daemon --init-script "$synthetic_init" -p "$checkout" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+    done
 fi
 gradle --no-daemon --init-script "$synthetic_init" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
 mapfile -t app_apk < <(find hifz-app/build/outputs/apk/debug -name '*.apk' -type f)
@@ -31,8 +35,8 @@ test "${#test_apk[@]}" -eq 1
 check_synthetic_apk() {
     local asset_index
     asset_index="$(zipinfo -1 "$1")" || return 1
-    if grep -q '^assets/tafsir/' <<< "$asset_index"; then
-        echo "Unexpected Tafsir asset in synthetic APK"
+    if grep -Eq '^assets/(tafsir/|reading_packs/|atlas_private/|ayah_themes_private/|atlas/atlas_display_catalog_v1.json$)' <<< "$asset_index"; then
+        echo "Unexpected private corpus in synthetic APK"
         return 1
     fi
 }
@@ -47,19 +51,20 @@ instrument() {
 }
 
 run_update() {
+    local checkout="$1" previous_code="$2"
     local -a old_app old_test
-    mapfile -t old_app < <(find "$reference/hifz-app/build/outputs/apk/debug" -name '*.apk' -type f)
-    mapfile -t old_test < <(find "$reference/hifz-app/build/outputs/apk/androidTest/debug" -name '*.apk' -type f)
+    mapfile -t old_app < <(find "$checkout/hifz-app/build/outputs/apk/debug" -name '*.apk' -type f)
+    mapfile -t old_test < <(find "$checkout/hifz-app/build/outputs/apk/androidTest/debug" -name '*.apk' -type f)
     test "${#old_app[@]}" -eq 1
     test "${#old_test[@]}" -eq 1
     check_synthetic_apk "${old_app[0]}"
     local destroy="$package.ProcessDeathPersistenceInstrumentedTest"
-    local dest="$evidence/debug-update-62-to-63"
+    local dest="$evidence/debug-update-$previous_code-to-64"
     mkdir -p "$dest"
     adb install -r "${old_app[0]}"
     adb install -r "${old_test[0]}"
     adb shell dumpsys package "$target" > "$dest/before.txt"
-    grep -Eq '^ *versionCode=62( |$)' "$dest/before.txt"
+    grep -Eq "^ *versionCode=$previous_code( |$)" "$dest/before.txt"
     local first_install
     first_install="$(awk -F= '/firstInstallTime=/{print $2; exit}' "$dest/before.txt")"
     test -n "$first_install"
@@ -68,7 +73,7 @@ run_update() {
     adb install -r "${app_apk[0]}"
     adb install -r "${test_apk[0]}"
     adb shell dumpsys package "$target" > "$dest/after.txt"
-    grep -Eq '^ *versionCode=63( |$)' "$dest/after.txt"
+    grep -Eq '^ *versionCode=64( |$)' "$dest/after.txt"
     test "$first_install" = "$(awk -F= '/firstInstallTime=/{print $2; exit}' "$dest/after.txt")"
     instrument "$destroy#b_verifyFixtureAfterExternalForceStop" 1 "$dest/verify.txt" -e strictAndroidUpdate true
 }
@@ -87,7 +92,11 @@ run_case() {
         adb shell rm -f "$device_dir/$screenshot.png"
     done
     local status=0
-    instrument "$tests" "$count" "$dest/result.txt" || status=1
+    local -a profile_args=()
+    if [[ -n "${HAAFIDH_DISPLAY_MATRIX_PROFILE:-}" ]]; then
+        profile_args=(-e displayMatrixProfile "$HAAFIDH_DISPLAY_MATRIX_PROFILE")
+    fi
+    instrument "$tests" "$count" "$dest/result.txt" "${profile_args[@]}" || status=1
     for screenshot in "$@"; do
         adb pull "$device_dir/$screenshot.png" "$dest/" || status=1
         test -s "$dest/$screenshot.png" || status=1
@@ -116,7 +125,11 @@ fi
 
 consultation="$package.ReadingConsultationInstrumentedTest#offlinePanelKeepsVerseAndFontOnRecreationAndClosesOnMask"
 frames=(fragilite-visible fragilite-masquee fragilite-cible fragilite-reprise)
-run_update
+run_update "$reference" 62
+# Only disposable synthetic emulator packages with the debug suffix are uninstalled.
+adb uninstall "$target.test"
+adb uninstall "$target"
+run_update "$previous_candidate" 63
 phone_cases=(
     "$package.HaafidhLanguagePersistenceInstrumentedTest"
     "$package.ProcessDeathPersistenceInstrumentedTest#exportHoldsTheRestoreLockForEveryStore"
@@ -127,16 +140,24 @@ phone_cases=(
     "$package.BooxTodaySelectedDayInstrumentedTest#localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary"
     "$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted"
     "$package.ReadingConsultationInstrumentedTest"
+    "$package.CorrespondenceContextInstrumentedTest#relationTitleAndHeaderFollowTheLocaleWithoutChangingVersePartners"
     "$package.BackupSchemaRejectedInstrumentedTest"
     "$package.FragilityReaderVisualInstrumentedTest#deepItqanRevealSurvivesAllLanguageTransitions"
     "$package.FragilityReaderVisualInstrumentedTest#pausedMaintenanceClosesFromReaderWithoutReplacingLaterDeepReceipt"
 )
 phone_tests="$(IFS=,; printf '%s' "${phone_cases[*]}")"
-run_case 720x1600 360 1.0 "$phone_tests" 20 \
+run_case 720x1600 360 1.0 "$phone_tests" 21 \
     "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en \
     calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo consultation-synthetic \
     settings-fr settings-en settings-wo diagnostic-fr diagnostic-en diagnostic-wo
 run_case 1080x2400 440 1.0 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
 run_case 900x1200 220 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
 run_case 1404x1872 240 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
+display_matrix="$package.DisplayProfileInstrumentedTest#localizedPickerPersistsProfileWithoutChangingHifz"
+reader_rotation="$package.DisplayProfileInstrumentedTest#readerConsultationKeepsItsActionsAfterRotation"
+display_shots=(display-profile-fr display-profile-en display-profile-wo)
+HAAFIDH_DISPLAY_MATRIX_PROFILE=SMARTPHONE run_case 720x1280 360 1.35 "$display_matrix,$reader_rotation" 2 \
+    "${display_shots[@]}" consultation-landscape
+HAAFIDH_DISPLAY_MATRIX_PROFILE=BOOX run_case 960x1280 240 1.5 "$display_matrix" 1 "${display_shots[@]}"
+HAAFIDH_DISPLAY_MATRIX_PROFILE=TABLET run_case 1280x1920 240 1.5 "$display_matrix" 1 "${display_shots[@]}"
 adb shell dumpsys activity exit-info "$target" > "$evidence/activity-exits.txt"

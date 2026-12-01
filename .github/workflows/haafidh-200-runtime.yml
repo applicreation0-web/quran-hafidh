@@ -2,7 +2,7 @@ name: Haafidh 2.0 development checks
 
 on:
   push:
-    branches: [work/haafidh-200-universal]
+    branches: [work/haafidh-200-universal, fix/haafidh-200-localization-responsive]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,6 +62,12 @@ jobs:
           ref: fe271ca6c3dff7b9e31ca5b0a2801c9fece3be0c
           path: haafidh-11724-reference
           persist-credentials: false
+      - name: Check out the pinned 2.0.0 code 63 candidate for the synthetic update
+        uses: actions/checkout@v4
+        with:
+          ref: 80cf1458948baf621bf0d7d725530b1535c68fd0
+          path: haafidh-200-reference
+          persist-credentials: false
       - name: Instrument Android locale and Fragilités
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -70,7 +76,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: bash scripts/run_200_runtime_checks.sh haafidh-11724-reference
+          script: bash scripts/run_200_runtime_checks.sh haafidh-11724-reference haafidh-200-reference
       - name: Retain synthetic test evidence
         if: always()
         uses: actions/upload-artifact@v4
