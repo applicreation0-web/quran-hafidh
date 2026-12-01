@@ -33,7 +33,8 @@ public final class HifzBacklogScreenContractTest {
     }
     @Test public void noRetroactiveSundayPromotion()throws Exception {
         String home=file("MainActivity.java");
-        assertTrue(home.contains("aucun crédit anticipé"));
+        assertTrue(home.contains("R.string.programme_feedback_advisory_today"));
+        assertTrue(home.contains("R.string.programme_feedback_advisory_sunday"));
         assertTrue(home.contains("learningSnowballFinalUnits(HifzClock.today())"));
         assertTrue(home.contains("stabilizationSnowballFinalUnits(HifzClock.today())"));
     }

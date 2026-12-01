@@ -144,11 +144,12 @@ public final class ConsolidationSevenAndSundayFinalTest {
         String session=read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         assertTrue(session.contains("protocol == ConsolidationCycleEngine.Protocol.SNOWBALL_ALL_PARTS_FIVE;"));
         assertTrue("The whole-page Itqan header must be concise but frozen ×5 remains in the counter",
-            session.contains("genuineCumul ? displayName + \" · Cumul\" : displayName")
+            session.contains("genuineCumul ? getString(R.string.session_feedback_cumulative, displayName) : displayName")
                 && !session.contains("\"passage final ×5\""));
         assertTrue("The visible repetition counter must read the frozen physical cycle quota",
             session.contains("consolidationSession.stageVectorAt(position)")
-                && session.contains("consolidationSession.donePerStage() + \"/\" + target"));
+                && session.contains("getString(R.string.session_feedback_repetition_counter,")
+                && session.contains("consolidationSession.donePerStage(), target)"));
         assertTrue("Older OPEN cycles still display their historical final pass",
             session.contains("protocol == ConsolidationCycleEngine.Protocol.SNOWBALL_ALL_PARTS"));
     }

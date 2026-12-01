@@ -61,4 +61,5 @@
   <string name="programme_feedback_block_number">Xaaj %1$s</string>
   <string name="programme_feedback_page_number">Xët %1$s</string>
   <string name="programme_feedback_then_range">Ba noppi %1$s</string>
+  <string name="programme_feedback_current_review_tier">Tolluwaay bi léegi · %1$d min ci nafar ak tari + %2$d min ci pàcc yu jafe</string>
 </resources>

@@ -924,8 +924,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         if(coverage==null){
             murajaahStatus.setText(R.string.settings_review_no_passages);
         }else{
-            murajaahStatus.setText("Palier actuel · "+minutes+" min actives + "
-                +ActiveReviewDurationPolicy.fragilityMinutes(minutes)+" min fragilités\n"
+            murajaahStatus.setText(getString(R.string.programme_feedback_current_review_tier,
+                minutes, ActiveReviewDurationPolicy.fragilityMinutes(minutes)) + "\n"
                 +"0–15 juz · 40 + 5 min\n>15–25 juz · 60 + 10 min\n>25–30 juz · 70 + 15 min\n"+coverage);
         }
         murajaahStatus.setTextColor(Ui.MUTED);

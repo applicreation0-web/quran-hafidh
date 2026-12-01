@@ -122,5 +122,18 @@
   <string name="session_feedback_receipt_confirmed">Validé</string>
   <string name="session_feedback_receipt_units">%1$s unité(s)</string>
   <string name="session_feedback_receipt_subblock_done">Sous-bloc terminé</string>
-  <string name="session_feedback_group_count">%1$s · %2$d/%3$d</string>
+  <string name="session_feedback_consolidation_complete">Consolidation · séance validée</string>
+  <string name="session_feedback_consolidation_coming">Consolidation · à venir</string>
+  <string name="session_feedback_consolidation_waiting">Consolidation · en attente de l’Itqān</string>
+  <string name="session_feedback_strengthening_complete">Renforcement · séance validée</string>
+  <string name="session_feedback_strengthening_waiting">Renforcement · en attente du Sabqi</string>
+  <string name="session_feedback_cumulative_evening_done">Révision cumulative du soir terminée.</string>
+  <string name="session_feedback_itqan_before_consolidation">Validez d’abord l’Itqān du jour avant la Consolidation.</string>
+  <string name="session_feedback_maintenance_recalled">Maintiens de la semaine récités une fois avec texte masqué.</string>
+  <string name="session_feedback_maintenance_after_last">Disponible après le dernier Maintien de la semaine.</string>
+  <string name="session_feedback_cumulative_page">Page %1$d/%2$d · 100 %% masquée · un passage</string>
+  <string name="session_feedback_recite_page">Page récitée</string>
+  <string name="session_feedback_cumulative_load">Chargement du masque 100 % avant validation.</string>
+  <string name="session_feedback_stabilisation_page_done">Stabilisation · page terminée</string>
+  <string name="session_feedback_stabilisation_session_deferred">Stabilisation · séance reportée</string>
 </resources>

@@ -1031,9 +1031,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ConsolidationCycleEngine.Family.STABILIZATION,"stabilization-")) {
             sessionCompleted=today.equals(prefs.lastStabilizationSnowballEveningDate());
             clock.pause();
-            program.setText(sessionCompleted ? "Consolidation · séance validée" : "Consolidation · en attente de l’Itqān");
-            progress.setText(sessionCompleted ? "Révision cumulative du soir terminée."
-                : "Validez d’abord l’Itqān du jour avant la Consolidation.");
+            program.setText(sessionCompleted ? getString(R.string.session_feedback_consolidation_complete) : getString(R.string.session_feedback_consolidation_waiting));
+            progress.setText(sessionCompleted ? getString(R.string.session_feedback_cumulative_evening_done)
+                : getString(R.string.session_feedback_itqan_before_consolidation));
             return;
         }
         if (!prefs.snowballEveningPending(ConsolidationCycleEngine.Family.STABILIZATION,sessionDate)) {
@@ -1041,15 +1041,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted=completed;
             if(!completed)clock.pause();
             if(prefs.itqanPostNasMaintenance()) {
-                program.setText(completed?"Consolidation · séance validée":"Consolidation · à venir");
+                program.setText(completed?getString(R.string.session_feedback_consolidation_complete):getString(R.string.session_feedback_consolidation_coming));
                 progress.setText(completed
-                    ?"Maintiens de la semaine récités une fois avec texte masqué."
-                    :"Disponible après le dernier Maintien de la semaine.");
+                    ?getString(R.string.session_feedback_maintenance_recalled)
+                    :getString(R.string.session_feedback_maintenance_after_last));
             } else {
                 EveningReviewDisplay.Status status=EveningReviewDisplay.forDay(
                     today.equals(prefs.lastItqanDate()),completed,false);
-                program.setText(EveningReviewDisplay.stabilizationLabel(status,false));
-                progress.setText(completed?"Révision cumulative du soir terminée."
+                program.setText(HifzDisplayVocabulary.localizedReceipt(this, EveningReviewDisplay.stabilizationLabel(status, false)));
+                progress.setText(completed?getString(R.string.session_feedback_cumulative_evening_done)
                     :status==EveningReviewDisplay.Status.WAITING_FOR_LESSON
                         ?"Terminez d’abord l’Itqān du jour."
                         :"Aucune nouvelle unité à consolider.");
@@ -1081,8 +1081,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ConsolidationCycleEngine.Family.LEARNING,"learning-")) {
             sessionCompleted=today.equals(prefs.lastLearningSnowballEveningDate());
             clock.pause();
-            program.setText(sessionCompleted ? "Renforcement · séance validée" : "Renforcement · en attente du Sabqi");
-            progress.setText(sessionCompleted ? "Révision cumulative du soir terminée."
+            program.setText(sessionCompleted ? getString(R.string.session_feedback_strengthening_complete) : getString(R.string.session_feedback_strengthening_waiting));
+            progress.setText(sessionCompleted ? getString(R.string.session_feedback_cumulative_evening_done)
                 : "Validez d’abord le Sabqi du jour avant le Renforcement.");
             return;
         }
@@ -1092,8 +1092,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 today.equals(prefs.lastLearningSnowballEveningDate()),false);
             sessionCompleted=status==EveningReviewDisplay.Status.COMPLETED;
             if(!sessionCompleted)clock.pause();
-            program.setText(EveningReviewDisplay.learningLabel(status));
-            progress.setText(sessionCompleted?"Révision cumulative du soir terminée."
+            program.setText(HifzDisplayVocabulary.localizedReceipt(this, EveningReviewDisplay.learningLabel(status)));
+            progress.setText(sessionCompleted?getString(R.string.session_feedback_cumulative_evening_done)
                 :status==EveningReviewDisplay.Status.WAITING_FOR_LESSON
                     ?"Validez d’abord le Sabqi du jour."
                     :"Aucune nouvelle unité à renforcer.");
@@ -1374,12 +1374,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ||currentPage!=currentPostFinalReview.page){
             progress.setText(sundayFinalAnchorUnavailable
                 ?"Amorces QCF indisponibles : passage suspendu."
-                :"Chargement du masque 100 % avant validation.");
+                :getString(R.string.session_feedback_cumulative_load));
             return;
         }
-        progress.setText("Page "+(currentPostFinalReview.position+1)+"/"
-            +currentPostFinalReview.total+" · 100 % masquée · un passage");
-        addRoundAction(R.drawable.ic_ui_validate,"Page récitée",v->{
+        progress.setText(getString(R.string.session_feedback_cumulative_page,
+            currentPostFinalReview.position + 1, currentPostFinalReview.total));
+        addRoundAction(R.drawable.ic_ui_validate,getString(R.string.session_feedback_recite_page),v->{
             if(!sundayFinalMaskedPageReady||sundayFinalAnchorUnavailable||currentPostFinalReview==null
                     ||currentPage!=currentPostFinalReview.page)return;
             if(!postFinalStore.advance(currentPostFinalReview,prefs.lastLearningConsolidationDate(),
@@ -1452,7 +1452,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 && (pageClosed || prefs.frozenItqanSnapshot(geometry)!=null)) {
             sessionCompleted=true;
             clock.pause();
-            program.setText(pageClosed ? "Stabilisation · page terminée" : "Stabilisation · séance reportée");
+            program.setText(pageClosed ? getString(R.string.session_feedback_stabilisation_page_done) : getString(R.string.session_feedback_stabilisation_session_deferred));
             return;
         }
         String today=sessionDate.toString();

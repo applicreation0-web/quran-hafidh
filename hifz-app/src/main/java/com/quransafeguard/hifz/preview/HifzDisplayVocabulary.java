@@ -55,6 +55,7 @@ final class HifzDisplayVocabulary {
     }
 
     private static String localizedReceiptToken(Context context, String token) {
+        if (token.startsWith("✓ ")) return "✓ " + localizedReceiptToken(context, token.substring(2));
         switch (token) {
             case "Apprentissage": return context.getString(R.string.path_learn);
             case "Révision active": return context.getString(R.string.path_active_review);
@@ -70,6 +71,10 @@ final class HifzDisplayVocabulary {
             case "soir": return context.getString(R.string.calendar_evening);
             case "Acquis": return context.getString(R.string.progress_acquired);
             case "validé": return context.getString(R.string.session_feedback_receipt_confirmed);
+            case "en attente du Sabqi": return context.getString(R.string.programme_feedback_await_sabqi);
+            case "en attente de l’Itqān": return context.getString(R.string.programme_feedback_await_itqan);
+            case "révision cumulative": return context.getString(R.string.programme_feedback_cumulative_review);
+            case "aucune nouvelle unité": return context.getString(R.string.programme_feedback_no_new_unit);
         }
         if (token.startsWith("testé : "))
             return context.getString(R.string.session_feedback_receipt_tested, token.substring("testé : ".length()));

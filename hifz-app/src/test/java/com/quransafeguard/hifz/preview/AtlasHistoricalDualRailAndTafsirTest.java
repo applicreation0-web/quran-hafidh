@@ -27,7 +27,8 @@ public final class AtlasHistoricalDualRailAndTafsirTest {
 
         assertTrue(map.contains("private final class Graph extends View"));
         assertTrue(map.contains("private float passageX("));
-        assertTrue(map.contains("passageSubtitle.setText(graph.selectedTitle())"));
+        assertTrue(map.contains("passageSubtitle.setText(clipped") && map.contains("String subtitle=graph.selectedTitle();")
+            && map.contains("localizedSourceTitle(subtitle)"));
         assertTrue(map.contains("selected=next;") || map.contains("selected=n;"));
         assertTrue(map.contains("AtlasPassageContext.intersectionStart(p.firstAyah,unit.start)"));
         assertTrue(map.contains("AtlasPassageContext.intersectionEnd(p.lastAyah,unit.end)"));

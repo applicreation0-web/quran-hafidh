@@ -122,5 +122,18 @@
   <string name="session_feedback_receipt_confirmed">Confirmed</string>
   <string name="session_feedback_receipt_units">%1$s unit(s)</string>
   <string name="session_feedback_receipt_subblock_done">Sub-block complete</string>
-  <string name="session_feedback_group_count">Jotaay · %1$s · %2$d/%3$d</string>
+  <string name="session_feedback_consolidation_complete">Consolidation · session complete</string>
+  <string name="session_feedback_consolidation_coming">Consolidation · upcoming</string>
+  <string name="session_feedback_consolidation_waiting">Consolidation · waiting for Itqān</string>
+  <string name="session_feedback_strengthening_complete">Reinforcement · session complete</string>
+  <string name="session_feedback_strengthening_waiting">Reinforcement · waiting for Sabqi</string>
+  <string name="session_feedback_cumulative_evening_done">Evening cumulative review complete.</string>
+  <string name="session_feedback_itqan_before_consolidation">Complete today’s Itqān before consolidation.</string>
+  <string name="session_feedback_maintenance_recalled">This week’s maintenance passages were recited once with text hidden.</string>
+  <string name="session_feedback_maintenance_after_last">Available after the final maintenance session of the week.</string>
+  <string name="session_feedback_cumulative_page">Page %1$d/%2$d · 100%% hidden · one pass</string>
+  <string name="session_feedback_recite_page">Page recited</string>
+  <string name="session_feedback_cumulative_load">Preparing fully hidden text for confirmation.</string>
+  <string name="session_feedback_stabilisation_page_done">Stabilisation · page complete</string>
+  <string name="session_feedback_stabilisation_session_deferred">Stabilisation · session deferred</string>
 </resources>

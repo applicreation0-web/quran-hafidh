@@ -1892,9 +1892,17 @@ public final class MainActivity extends HaafidhNavigationActivity {
             prefs.lastLearningConsolidationDate(),prefs.lastRecentSabqiReviewDate());
     }
 
+    private String recapDateLabel(String storedDate) {
+        try {
+            return CalendarText.date(this, LocalDate.parse(storedDate));
+        } catch (java.time.format.DateTimeParseException invalid) {
+            return getString(R.string.calendar_no_date);
+        }
+    }
+
     private String postFinalRecapLine(String label, PostFinalRecallStore.Recap recap) {
         if (recap == null) return getString(R.string.programme_feedback_recap_empty, label);
-        String date = CalendarText.date(this, LocalDate.parse(recap.date));
+        String date = recapDateLabel(recap.date);
         if (recap.finished) return getString(R.string.programme_feedback_recap_finished, label, date,
             getResources().getQuantityString(R.plurals.today_pages, recap.totalPages, recap.totalPages));
         return getString(R.string.programme_feedback_recap_pending, label, date,
@@ -1941,7 +1949,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
                 prefs.lastLearningConsolidationDate(),prefs.lastRecentSabqiReviewDate());
             if(ready==null)continue;
             String title=PostFinalRecallStore.SABQI.equals(family)?"Sabqi":"Itqān";
-            options.add(getString(R.string.programme_feedback_recap_resume, title, CalendarText.date(this, LocalDate.parse(recap.date)),
+            options.add(getString(R.string.programme_feedback_recap_resume, title, recapDateLabel(recap.date),
                 recap.completedPages, recap.totalPages));
             families.add(family);
         }

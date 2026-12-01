@@ -47,7 +47,7 @@ public final class MorningEveningRevisionContractTest {
         assertFalse("Sunday must never offer ordinary Itqan",
             main.contains("addToday(out,anchoringTodayDetail(prefs,geometry),HifzSessionActivity.ITQAN,"));
         assertTrue(planner.contains("Fragilités "));
-        assertTrue(session.contains("Validez d’abord les 5 lignes d’Apprentissage du soir."));
+        assertTrue(session.contains("progress.setText(R.string.session_feedback_learning_evening_first)"));
         assertTrue(session.contains(" · répétition d’un hizb · "));
         assertTrue(vocabulary.contains(".replace(\"Entretien\", \"Révision passive\")"));
         assertFalse("An old post-Nas user-facing label must be absent",
