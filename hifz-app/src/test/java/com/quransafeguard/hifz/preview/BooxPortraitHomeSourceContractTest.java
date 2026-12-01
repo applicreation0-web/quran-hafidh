@@ -143,7 +143,8 @@ public final class BooxPortraitHomeSourceContractTest {
         assertTrue("Cap Hifdh respects BOOX font 150% without overlapping tracks",
             panel.contains("LinearLayout.LayoutParams graphLayout = boox")
             && panel.contains("new LinearLayout.LayoutParams(-1, 0, 1f)")
-            && panel.contains("historyDp = context.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 48 : 64")
+            && panel.contains("boolean fixedOverview = HaafidhActivity.displayFitsFixedOverview(context)")
+            && panel.contains("historyDp = fixedOverview ? 48 : 64")
             && timeline.contains("widthDp >= 720f ? 1.13f : 1f")
             && timeline.contains("float contentHeight")
             && timeline.contains("heightDp * .50f")

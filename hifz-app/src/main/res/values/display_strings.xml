@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="display_profile">Profil d’affichage</string>
+    <string name="display_audio_and_profile">Récitation · profil d’affichage</string>
+    <string name="display_automatic">Automatique</string>
+    <string name="display_boox">BOOX / E-Ink</string>
+    <string name="display_smartphone">Smartphone</string>
+    <string name="display_tablet">Tablette</string>
+</resources>

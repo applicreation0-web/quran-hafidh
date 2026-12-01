@@ -1,6 +1,6 @@
 package com.quransafeguard.hifz.preview;
 
-import android.os.Build;
+import android.content.Context;
 import android.view.View;
 
 import java.lang.reflect.Method;
@@ -13,10 +13,8 @@ public final class EinkController {
     private int maskChangesSinceFull = 0;
     private int audioChangesSinceFull = 0;
 
-    public boolean isEink(HifzPrefs prefs) {
-        if (prefs.forceEink()) return true;
-        String maker = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase();
-        return maker.contains("onyx") || maker.contains("boox");
+    public boolean isEink(Context context, HifzPrefs prefs) {
+        return HaafidhActivity.isEinkDisplay(context, prefs.forceEink());
     }
 
     /**
@@ -25,7 +23,7 @@ public final class EinkController {
      */
     public void local(View view, HifzPrefs prefs) {
         if (view == null) return;
-        if (!isEink(prefs)) { view.invalidate(); return; }
+        if (!isEink(view.getContext(), prefs)) { view.invalidate(); return; }
         localChangesSinceFull++;
         if (localChangesSinceFull >= PreviewConfig.EINK_LOCAL_CHANGES_BEFORE_FULL_CLEAN_WORKING) {
             fullAndReset(view);
@@ -37,7 +35,7 @@ public final class EinkController {
     /** Audio highlighting changes verse-by-verse for long periods, so use a stricter cleanup cadence. */
     public void audio(View view, HifzPrefs prefs) {
         if (view == null) return;
-        if (!isEink(prefs)) { view.invalidate(); return; }
+        if (!isEink(view.getContext(), prefs)) { view.invalidate(); return; }
         audioChangesSinceFull++;
         if (audioChangesSinceFull >= PreviewConfig.EINK_AUDIO_CHANGES_BEFORE_FULL_CLEAN_WORKING) {
             fullAndReset(view);
@@ -49,7 +47,7 @@ public final class EinkController {
     /** Mask changes touch a larger area than a simple counter/audio outline. */
     public void mask(View view, HifzPrefs prefs) {
         if (view == null) return;
-        if (!isEink(prefs)) { view.invalidate(); return; }
+        if (!isEink(view.getContext(), prefs)) { view.invalidate(); return; }
         maskChangesSinceFull++;
         if (maskChangesSinceFull >= PreviewConfig.EINK_MASK_CHANGES_BEFORE_FULL_CLEAN_WORKING) {
             fullAndReset(view);
@@ -60,7 +58,7 @@ public final class EinkController {
 
     public void page(View view, HifzPrefs prefs) {
         if (view == null) return;
-        if (!isEink(prefs)) { view.invalidate(); return; }
+        if (!isEink(view.getContext(), prefs)) { view.invalidate(); return; }
         pageChangesSinceFull++;
         if (pageChangesSinceFull >= PreviewConfig.EINK_FULL_CLEAN_PAGE_INTERVAL_WORKING) {
             fullAndReset(view);
@@ -71,7 +69,7 @@ public final class EinkController {
 
     public void cycleCompleted(View view, HifzPrefs prefs) {
         if (view == null) return;
-        if (isEink(prefs)) full(view); else view.invalidate();
+        if (isEink(view.getContext(), prefs)) full(view); else view.invalidate();
         resetCounters();
     }
 

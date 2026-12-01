@@ -36,7 +36,7 @@ public final class PreBoox074SourceContractTest {
         assertTrue(mushaf.contains("timeoutAfterObservedRender"));
         assertTrue(mushaf.contains("MAX_PAGE_TIMEOUT_MS"));
         assertTrue(mushaf.contains("updateObservedRender"));
-        assertTrue(eink.contains("if (!isEink(prefs)) { view.invalidate(); return; }"));
+        assertTrue(eink.contains("if (!isEink(view.getContext(), prefs)) { view.invalidate(); return; }"));
     }
 
     @Test public void c12SessionFlowCapturesDateOnceAndOnlyHifzClockCallsLocalDateNow() throws Exception {
@@ -69,7 +69,7 @@ public final class PreBoox074SourceContractTest {
         assertTrue(ui.contains("new int[]{MUTED,PAPER,PAPER,INK}"));
         assertTrue("bar actions are icon-only", ui.contains("box.addView(iconButton(context, iconRes, label, listener));"));
         assertTrue(study.contains("Ui.dp(this, 48)"));
-        assertTrue(study.contains("eink.isEink(hifzPrefs)) return"));
+        assertTrue(study.contains("eink.isEink(this, hifzPrefs)) return"));
         assertTrue(free.contains("setLayoutDirection(View.LAYOUT_DIRECTION_RTL)"));
         assertTrue(free.contains("if(count==0)return"));
     }

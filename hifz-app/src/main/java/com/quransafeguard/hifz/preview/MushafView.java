@@ -356,7 +356,7 @@ public final class MushafView extends WebView {
                 .put("lines", lines)
                 .put("mask", Math.max(0, Math.min(100, maskPercent)))
                 .put("maskEntropy", maskEntropy)
-                .put("eink", eink.isEink(prefs))
+                .put("eink", eink.isEink(getContext(), prefs))
                 .put("contextFocus", contextFocus)
                 .put("correctionOpaque", correctionOpaqueBoot)
                 .put("highlights", highlights)

@@ -30,7 +30,7 @@ final class CapHifzPanel extends LinearLayout {
     private static final int PROJECTION_ATTENDANCE_PERCENT = 90;
 
     private boolean spaciousBoox() {
-        return context.getResources().getConfiguration().smallestScreenWidthDp >= 800;
+        return HaafidhActivity.displayUsesWideLayout(context, 800);
     }
 
     private HifzPrefs prefs;
@@ -92,7 +92,7 @@ final class CapHifzPanel extends LinearLayout {
         body = Ui.column(context);
         // History and navigator keep their reserved height on any BOOX font size.
         // The forecast graph alone expands into leftover height.
-        if (context.getResources().getConfiguration().smallestScreenWidthDp >= 600)
+        if (HaafidhActivity.displayFitsFixedOverview(context))
             addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
         else addView(body);
         line(context.getString(R.string.reading_loading), 13);
@@ -321,17 +321,21 @@ final class CapHifzPanel extends LinearLayout {
                 (sabqi, milestone) -> selectForecastMilestone(sabqi, milestone), year,
                 sabqiCurrentVerse, tailCurrentVerse, showEntretien,
                 maintenanceVerse, maintenanceJuz, projectedPostNas);
-            boolean boox = context.getResources().getConfiguration().smallestScreenWidthDp >= 600;
+            boolean boox = HaafidhActivity.displayFitsFixedOverview(context);
             LinearLayout.LayoutParams graphLayout = boox
                 ? new LinearLayout.LayoutParams(-1, 0, 1f)
                 : new LinearLayout.LayoutParams(-1, Ui.dp(context,
                     forecastSabqi && showMastery ? 184 : 108));
             body.addView(timeline, graphLayout);
         }
-        // One compact row: double chevrons change year; single chevrons
+        // On a wide display both navigator groups share the same compact row.
+        // On a narrow display the milestone text needs the space of its own row.
+        boolean wrapNavigator = Ui.windowWidthDp(context)
+            < (context.getResources().getConfiguration().fontScale > 1.3f ? 600 : 440);
+        // Double chevrons change year; single chevrons
         // browse actual dated forecast checkpoints, including year crossings.
-        // No added BOOX row, modal, scrollbar or persisted progress.
         LinearLayout navigator = Ui.row(context);
+        navigator.setGravity(Gravity.CENTER_VERTICAL);
         // Explicit, local YEAR group. The selected year is visible between
         // its own two arrows; the adjacent controls only browse SOURATE ends.
         LinearLayout yearGroup = Ui.row(context);
@@ -342,19 +346,28 @@ final class CapHifzPanel extends LinearLayout {
         TextView yearBadge = Ui.text(context, "", spaciousBoox() ? 18f : 16f, true);
         String yearText = context.getString(R.string.cap_year)+"\n" + year;
         android.text.SpannableString markedYear = new android.text.SpannableString(yearText);
-        markedYear.setSpan(new android.text.style.RelativeSizeSpan(.63f), 0, 5,
+        markedYear.setSpan(new android.text.style.RelativeSizeSpan(.63f), 0, yearText.indexOf('\n'),
             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         yearBadge.setText(markedYear);
         yearBadge.setMaxLines(2);
         yearBadge.setIncludeFontPadding(false);
         yearBadge.setGravity(Gravity.CENTER);
         yearBadge.setContentDescription(context.getString(R.string.cap_year_access,year));
+        yearBadge.setMinWidth(Ui.dp(context, spaciousBoox() ? 70 : 60));
+        yearBadge.setMinHeight(Ui.dp(context, 58));
         yearGroup.addView(yearBadge, new LinearLayout.LayoutParams(
-            Ui.dp(context, spaciousBoox() ? 70 : 60), Ui.dp(context, 58)));
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView nextYear = button(yearGroup, "›", v -> moveForecastYear(1));
         labelNavigator(nextYear, "›", "");
         nextYearNavigator = nextYear;
-        navigator.addView(yearGroup);
+        if (wrapNavigator) {
+            LinearLayout yearRow = Ui.row(context);
+            yearRow.setGravity(Gravity.CENTER);
+            yearRow.addView(yearGroup);
+            body.addView(yearRow);
+        } else {
+            navigator.addView(yearGroup);
+        }
 
         if (!dropdownPreview) {
             TextView previous = button(navigator, "‹", v -> {
@@ -380,10 +393,11 @@ final class CapHifzPanel extends LinearLayout {
             else if (year < lastYear) moveForecastYear(1);
         });
         checkpointLabel.setTextSize(spaciousBoox() ? 15f : 13.7f);
-        checkpointLabel.setMaxLines(2);
+        checkpointLabel.setMaxLines(wrapNavigator ? 3 : 2);
         checkpointLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        checkpointLabel.setMinHeight(Ui.dp(context, 58));
         checkpointLabel.setLayoutParams(new LinearLayout.LayoutParams(0,
-            Ui.dp(context, 58), 1f));
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (!dropdownPreview) {
             TextView next = button(navigator, "›", v -> {
@@ -734,11 +748,13 @@ final class CapHifzPanel extends LinearLayout {
         TextView history = line(summary, spaciousBoox() ? 16 : 12);
         // 48dp is the accessible minimum. The weighted BOOX graph needs the
         // freed height to render both full sourah/date rows at font 150%.
-        int historyDp = context.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? 48 : 64;
+        boolean fixedOverview = HaafidhActivity.displayFitsFixedOverview(context);
+        int historyDp = fixedOverview ? 48 : 64;
         history.setMinHeight(Ui.dp(context, historyDp));
         // TextView.setMinHeight is not honored when the fixed BOOX root
         // compresses WRAP_CONTENT. Reserve a measurable hit target instead.
-        history.setLayoutParams(new LinearLayout.LayoutParams(-1, Ui.dp(context, historyDp)));
+        history.setLayoutParams(new LinearLayout.LayoutParams(-1, fixedOverview
+            ? Ui.dp(context, historyDp) : ViewGroup.LayoutParams.WRAP_CONTENT));
         history.setGravity(Gravity.CENTER_VERTICAL);
         history.setPadding(Ui.dp(context, 8), 0, Ui.dp(context, 8), 0);
         history.setContentDescription(spokenSummary);

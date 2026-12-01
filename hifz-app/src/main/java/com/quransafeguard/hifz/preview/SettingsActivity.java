@@ -75,7 +75,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         LinearLayout parcours = subScreen(root, R.string.nav_plan, R.string.settings_plan_intro);
         LinearLayout corpus = subScreen(root, R.string.settings_corpus, R.string.settings_corpus_intro);
         LinearLayout revision = subScreen(root, R.string.settings_review, R.string.settings_review_intro);
-        LinearLayout audioDisplay = subScreen(root, R.string.settings_display, R.string.settings_display_intro);
+        LinearLayout audioDisplay = subScreen(root, R.string.settings_display, R.string.display_audio_and_profile);
         LinearLayout backup = subScreen(root, R.string.settings_backup, R.string.settings_backup_intro);
         LinearLayout advanced = subScreen(root, R.string.settings_advanced, R.string.settings_advanced_intro);
         LinearLayout about = subScreen(null, R.string.settings_about, 0);
@@ -204,9 +204,9 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
         audioSetting=Ui.settingRow(this,"Al-Husary Muʿallim",getString(R.string.settings_choose_audio),v->selectAudioZip());
         audioStatus=Ui.settingValue(audioSetting);audioDisplay.addView(audioSetting);audioDisplay.addView(Ui.divider(this));
-        LinearLayout einkRow=Ui.row(this);einkRow.setPadding(Ui.dp(this,2),Ui.dp(this,3),Ui.dp(this,2),Ui.dp(this,3));einkRow.setMinimumHeight(Ui.dp(this,48));
-        TextView einkLabel=Ui.text(this,getString(R.string.settings_eink),16f,false);Ui.weight(einkLabel,1);einkRow.addView(einkLabel);
-        Switch eink=new Switch(this);eink.setChecked(prefs.forceEink());eink.setContentDescription(getString(R.string.settings_eink));eink.setOnCheckedChangeListener((button,checked)->prefs.setForceEink(checked));einkRow.addView(eink);audioDisplay.addView(einkRow);
+        audioDisplay.addView(Ui.settingRow(this, getString(R.string.display_profile),
+            getString(displayProfile(this).label), view -> chooseDisplayProfile(profile ->
+                Ui.settingValue((LinearLayout) view).setText(profile.label))));
 
         backup.addView(Ui.settingRow(this,getString(R.string.backup_export),getString(R.string.backup_export_location),v->exportBackup()));backup.addView(Ui.divider(this));
         backup.addView(Ui.settingRow(this,getString(R.string.backup_import),getString(R.string.backup_import_location),v->confirmImportBackup()));backup.addView(Ui.divider(this));
@@ -855,11 +855,11 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     private void showHardAnchoringSelector(){
         if(prefs.itqanRep()>0 || prefs.itqanBlockIndex()>0){
-            Toast.makeText(this,"Terminez l’unité de Stabilisation en cours avant de modifier ce réglage.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,getString(R.string.programme_feedback_rotation_busy),Toast.LENGTH_LONG).show();
             return;
         }
         List<Integer> candidates=availableHardAnchoringSurahs();
-        if(candidates.isEmpty()){Toast.makeText(this,"Aucune sourate dans le corpus de Stabilisation.",Toast.LENGTH_LONG).show();return;}
+        if(candidates.isEmpty()){Toast.makeText(this,getString(R.string.programme_feedback_rotation_no_surahs),Toast.LENGTH_LONG).show();return;}
         List<Integer> selected=prefs.hardAnchoringSurahs();
         String[] labels=new String[candidates.size()];
         boolean[] checked=new boolean[candidates.size()];
@@ -869,7 +869,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             checked[i]=selected.contains(surah);
         }
         new AlertDialog.Builder(this)
-            .setTitle("Sourates difficiles à stabiliser")
+            .setTitle(R.string.programme_feedback_rotation_difficult)
             .setMultiChoiceItems(labels,checked,(dialog,which,isChecked)->checked[which]=isChecked)
             .setNegativeButton(R.string.settings_cancel,null)
             .setPositiveButton(R.string.settings_save_action,(dialog,which)->{
@@ -900,12 +900,12 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     private void setRotationStart(VerseRef verse){
         if(!prefs.itqanWorkCorpus().contains(verse)){
-            Toast.makeText(this,"Ce verset n’appartient à aucune plage de Stabilisation.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,getString(R.string.programme_feedback_rotation_verse_outside),Toast.LENGTH_LONG).show();
             return;
         }
         prefs.setItqanRotationStart(verse);
         refreshItqan();
-        Toast.makeText(this,"Début de rotation enregistré. Les positions actuelles restent inchangées.",Toast.LENGTH_LONG).show();
+        Toast.makeText(this,getString(R.string.programme_feedback_rotation_saved),Toast.LENGTH_LONG).show();
     }
 
     private int maintenanceMinutes(){
