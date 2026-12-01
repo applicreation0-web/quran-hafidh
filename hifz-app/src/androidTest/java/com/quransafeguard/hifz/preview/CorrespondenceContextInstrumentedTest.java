@@ -65,6 +65,38 @@ public final class CorrespondenceContextInstrumentedTest {
         }
     }
 
+    @Test public void relationTitleAndHeaderFollowTheLocaleWithoutChangingVersePartners() {
+        Context context=ApplicationProvider.getApplicationContext();
+        int originalLanguage=HaafidhActivity.languageIndex(context);
+        VerseRef first=new VerseRef(54,17), second=new VerseRef(54,22);
+        Intent intent=new Intent(context,CorrespondenceComparisonActivity.class)
+            .putExtra(CorrespondenceComparisonActivity.EXTRA_SURAH,first.getSurah())
+            .putExtra(CorrespondenceComparisonActivity.EXTRA_AYAH,first.getAyah())
+            .putExtra(CorrespondenceComparisonActivity.EXTRA_ID,"R047");
+        String[] titles={"Le refrain d’Al-Qamar","The refrain in Al-Qamar","Baamtu bi ci Al-Qamar"};
+        try {
+            assertTrue(HaafidhActivity.setLanguage(context,0));
+            try(ActivityScenario<CorrespondenceComparisonActivity> scenario=ActivityScenario.launch(intent)){
+                for(int language=0;language<titles.length;language++){
+                    if(language!=0){
+                        assertTrue(HaafidhActivity.setLanguage(context,language));
+                        scenario.recreate();
+                    }
+                    String expected=titles[language];
+                    scenario.onActivity(activity->{
+                        var line=(android.widget.TextView)readField(activity,"relationLine");
+                        var partner=(VerseRef[])readField(activity,"selectedVerses");
+                        assertEquals(expected,line.getText().toString());
+                        assertEquals(first,partner[0]);
+                        assertEquals(second,partner[1]);
+                    });
+                }
+            }
+        } finally {
+            assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
+        }
+    }
+
     @Test public void authenticDoubleQcfAndResponsiveTafsir()throws Exception {
         verifyPair(12,4,"R037","progression");
     }

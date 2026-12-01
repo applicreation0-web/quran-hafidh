@@ -49,7 +49,7 @@ class RefrainTest(unittest.TestCase):
   self.assertIn('n[16]',s)
   self.assertIn('n[14]',s)
   self.assertIn('Quran-context refrain station',s)
-  self.assertIn('Exégèses · fonction du refrain',comparison)
+  self.assertIn('R.string.atlas_correspond_commentaries',comparison)
   self.assertIn('qortobi/sura77-aya50.html',comparison)
   document=json.loads((ROOT/'docs/correspondances/frises-refrains.json').read_text())
   self.assertEqual(2,document['version'])

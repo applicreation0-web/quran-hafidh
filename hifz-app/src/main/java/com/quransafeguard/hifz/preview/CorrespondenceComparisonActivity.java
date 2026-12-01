@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -37,7 +38,7 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         String[] labels=new String[entries.size()];
         for(int i=0;i<entries.size();i++){
             CorrespondenceCases.Entry entry=entries.get(i);
-            labels[i]=entry.type+" · "+entry.title;
+            labels[i]=CorrespondenceLabels.relation(activity,entry.type)+" · "+CorrespondenceLabels.title(activity,entry);
         }
         boolean[] opened={false};
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(R.string.correspondence_title)
@@ -88,9 +89,8 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
             if(relation==null){finish();return;}
             tafsir=new TafsirRepository(this);
         }catch(RuntimeException invalid){finish();return;}
-        int width=getResources().getConfiguration().screenWidthDp;
         booxPortrait=getResources().getConfiguration().orientation==Configuration.ORIENTATION_PORTRAIT
-            &&width>=900;
+            &&displayUsesWideLayout(this,900);
         partnerOffset=state==null?0:Math.max(0,state.getInt("partnerOffset",0));
         enlarged=state==null?-1:state.getInt("enlarged",-1);
         if(enlarged<-1||enlarged>1)enlarged=-1;
@@ -132,7 +132,7 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         return Ui.iconButton(this,iconRes,label,v->runnable.run());
     }
     private void build(){
-        int width=getResources().getConfiguration().screenWidthDp;
+        int width=Ui.windowWidthDp(this);
         int height=getResources().getConfiguration().screenHeightDp;
         boolean landscape=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
         root=Ui.column(this);root.setBackgroundColor(Ui.PAPER);
@@ -145,10 +145,11 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         top.addView(icon,new LinearLayout.LayoutParams(dp(30),dp(30)));
         TextView title=caption(getString(R.string.correspondence_title),16,true);
         title.setGravity(Gravity.CENTER);
-        top.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
+        title.setMinHeight(dp(48));
+        top.addView(title,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
         top.addView(action(R.drawable.ic_ui_info,getString(R.string.comparison_sources),this::showSources),
             new LinearLayout.LayoutParams(dp(48),dp(48)));
-        root.addView(top,new LinearLayout.LayoutParams(-1,dp(48)));
+        root.addView(top,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(Ui.divider(this));
         pairHeader=Ui.row(this);pairHeader.setGravity(Gravity.CENTER_VERTICAL);
         relationIcon=new ImageView(this);
@@ -158,14 +159,16 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         pairHeader.addView(relationIcon,relationIconLayout);
         relationLine=caption("",13,true);relationLine.setGravity(Gravity.CENTER_VERTICAL);
         relationLine.setSingleLine(false);relationLine.setMaxLines(2);relationLine.setPadding(dp(8),0,0,0);
-        pairHeader.addView(relationLine,new LinearLayout.LayoutParams(0,dp(40),1));
+        relationLine.setMinHeight(dp(48));
+        relationLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        pairHeader.addView(relationLine,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
         if(relation.partnerCount(origin)>1&&!isRefrain()){ 
             pairHeader.addView(action(R.drawable.ic_ui_previous,getString(R.string.correspondence_previous),()->changePartner(-1)),
-                new LinearLayout.LayoutParams(dp(44),dp(40)));
+                new LinearLayout.LayoutParams(dp(48),dp(48)));
             pairHeader.addView(action(R.drawable.ic_ui_next,getString(R.string.correspondence_next),()->changePartner(1)),
-                new LinearLayout.LayoutParams(dp(44),dp(40)));
+                new LinearLayout.LayoutParams(dp(48),dp(48)));
         }
-        root.addView(pairHeader,new LinearLayout.LayoutParams(-1,dp(40)));
+        root.addView(pairHeader,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
         // Atlas-style refrain rail is visible at once, not buried in the Sources notice.
         RefrainTimeline.append(this,root,relation.id,origin.toString(),timelineState,this::selectRefrain);
 
@@ -193,8 +196,10 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
             folioColumns[side]=column;
             LinearLayout bar=Ui.row(this);bar.setGravity(Gravity.CENTER);
             TextView loc=caption("",12,true);loc.setGravity(Gravity.CENTER);
-            loc.setSingleLine(true);
-            column.addView(loc,new LinearLayout.LayoutParams(-1,dp(24)));
+            loc.setMaxLines(2);
+            loc.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            loc.setMinHeight(dp(24));
+            column.addView(loc,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
             pageLabels[side]=loc;
             Button zoom=booxPortrait
                 ?Ui.smallButton(this,0,getString(R.string.comparison_enlarge,side==0?"A":"B"),v->toggleEnlarge(pane))
@@ -255,7 +260,9 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
             part.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
             tafsirPanel.addView(part,new LinearLayout.LayoutParams(0,-1,1));
         }
-        root.addView(tafsirPanel,new LinearLayout.LayoutParams(-1,dp(booxPortrait?220:150)));
+        int panelHeight=booxPortrait?220:150;
+        if(landscape&&height>0)panelHeight=Math.min(panelHeight,Math.max(110,height/3));
+        root.addView(tafsirPanel,new LinearLayout.LayoutParams(-1,dp(panelHeight)));
         tafsirPanel.setVisibility(tafsirOpen?View.VISIBLE:View.GONE);
         setContentView(root);
         Ui.respectSystemBars(this,root,0,0,0,0);
@@ -425,10 +432,13 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
     private void updateRelationLabel(){
         relationIcon.setImageResource(relationIconFor(relation.type));
         if(isRefrain()){
-            relationLine.setText(relation.title);
+            relationLine.setText(CorrespondenceLabels.title(this,relation));
             return;
         }
-        relationLine.setText(relation.type+("R070".equals(relation.id)?" · lecture proposée\n":" · ")+pattern()+" · "+relation.id+" · "+
+        String type=CorrespondenceLabels.relation(this,relation.type);
+        if("R070".equals(relation.id))type+=" · "+getString(R.string.atlas_correspond_proposed)+"\n";
+        else type+=" · ";
+        relationLine.setText(type+pattern()+" · "+relation.id+" · "+
             (partnerOffset+1)+"/"+(relation.partnerCount(origin)));
     }
     private void loadTafsir(int side,VerseRef verse){
@@ -461,6 +471,12 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         TextView title=caption(heading,16,true);title.setPadding(0,dp(12),0,dp(4));
         column.addView(title);column.addView(caption(text,16,false));
     }
+    private String originalNoticeHeading(int heading){
+        String label=getString(heading);
+        return HaafidhActivity.languageIndex(this)==0
+            ?label:label+" · "+getString(R.string.atlas_original_notice);
+    }
+
     private void showSources(){
         if(relation==null)return;
         ScrollView scroll=new ScrollView(this);
@@ -469,11 +485,10 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         boolean refrain="R047".equals(relation.id)||"R048".equals(relation.id)
             ||"R059".equals(relation.id);
         if(refrain){
-            String shortRef="R047".equals(relation.id)
-                ?"4 refrains · 54:17, 22, 32, 40"
-                :"R048".equals(relation.id)?"31 refrains · 55:13–77"
-                :"10 refrains · 77:15–49";
-            sourceSection(column,"Relation",shortRef);
+            String refs="R047".equals(relation.id)?"54:17, 22, 32, 40"
+                :"R048".equals(relation.id)?"55:13–77":"77:15–49";
+            sourceSection(column,CorrespondenceLabels.relation(this,relation.type),
+                getString(R.string.atlas_correspond_reference_count,relation.verses.size(),refs));
             String[] currentRefrain=null;
             for(String[] node:RefrainTimelineData.NODES){
                 if(relation.id.equals(node[0])&&Integer.parseInt(node[3])==timelineState.selected+1){
@@ -481,14 +496,12 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
                 }
             }
             if(currentRefrain!=null){
-                sourceSection(column,"Contexte coranique",
+                sourceSection(column,getString(R.string.atlas_correspond_quran_context),
                     currentRefrain[8]+" · "+currentRefrain[15]+"\n"+
-                    currentRefrain[5]+" · Refrain\n"+
+                    currentRefrain[5]+" · "+getString(R.string.atlas_correspond_refrain)+"\n"+
                     currentRefrain[11]+" · "+currentRefrain[16]);
-                sourceSection(column,"Repère mnémotechnique",
-                    currentRefrain[14]+" · Mots-clés éditoriaux en anglais fondés sur les "+
-                    "versets voisins. La frise reprend UNIQUEMENT le graphisme d'Atlas, "+
-                    "et non ses titres.");
+                sourceSection(column,getString(R.string.atlas_correspond_mnemonic),
+                    currentRefrain[14]+" · "+getString(R.string.atlas_original_keywords));
             }
             String bibliography="R047".equals(relation.id)
                 ?"al-Qurṭubī, al-Jāmiʿ li-aḥkām al-Qurʾān, 54:17\n"+
@@ -502,27 +515,32 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
                   "https://quran.ksu.edu.sa/tafseer/qortobi/sura77-aya50.html\n"+
                   "Ibn Kathīr, Tafsīr al-Qurʾān al-ʿAẓīm, 77:15\n"+
                   "https://quran.ksu.edu.sa/tafseer/katheer/sura77-aya15.html";
-            sourceSection(column,"Exégèses · fonction du refrain",bibliography);
+            sourceSection(column,getString(R.string.atlas_correspond_commentaries),bibliography);
             LinearLayout complete=Ui.column(this);
             complete.setVisibility(View.GONE);
-            sourceSection(complete,"Bibliographie complète",relation.source);
+            sourceSection(complete,originalNoticeHeading(R.string.atlas_correspond_bibliography),relation.source);
             Button expand=Ui.smallButton(this,R.drawable.ic_ui_info,getString(R.string.comparison_all_sources),v->
                 complete.setVisibility(complete.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
             column.addView(expand);
             column.addView(complete);
         }else{
             String[] parts=relation.mechanism.split("\\n\\n");
-            column.addView(caption(parts[0],14,true));
+            String referencesPrefix="Passages : ";
+            if(parts[0].startsWith(referencesPrefix))
+                column.addView(caption(getString(R.string.atlas_correspond_passages,
+                    parts[0].substring(referencesPrefix.length())),14,true));
             String explanation=parts.length>1?parts[1]:relation.mechanism;
-            sourceSection(column,"En bref",relation.brief);
-            sourceSection(column,"Sources",relation.source);
+            sourceSection(column,originalNoticeHeading(R.string.atlas_correspond_brief),relation.brief);
+            sourceSection(column,originalNoticeHeading(R.string.comparison_sources),relation.source);
             for(String part:parts)if(part.startsWith("Limites : "))
-                sourceSection(column,"Limites",part.substring("Limites : ".length()));
-            if(!relation.brief.equals(explanation))sourceSection(column,"Notice complète",explanation);
+                sourceSection(column,originalNoticeHeading(R.string.atlas_correspond_limits),
+                    part.substring("Limites : ".length()));
+            if(!relation.brief.equals(explanation))
+                sourceSection(column,originalNoticeHeading(R.string.atlas_correspond_full_notice),explanation);
         }
         if(sourcesDialog!=null&&sourcesDialog.isShowing())return;
         sourcesOpen=true;
-        sourcesDialog=new AlertDialog.Builder(this).setTitle(relation.title+" · "+relation.id)
+        sourcesDialog=new AlertDialog.Builder(this).setTitle(CorrespondenceLabels.title(this,relation)+" · "+relation.id)
             .setView(scroll).setPositiveButton(R.string.ui_close,null).create();
         sourcesDialog.setOnDismissListener(dialog->sourcesOpen=false);
         sourcesDialog.show();

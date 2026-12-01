@@ -123,11 +123,13 @@ final class MawdudiMapScreen implements MushafView.Listener {
  void display() {
   LinearLayout root=Ui.column(activity);root.setBackgroundColor(Ui.PAPER);
   LinearLayout top=Ui.row(activity);top.setGravity(Gravity.CENTER_VERTICAL);
-  top.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,"Retour",v->goBack()),new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
+  top.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.reading_back),v->goBack()),new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
   heading=Ui.text(activity,"",12f,false);heading.setMaxLines(2);heading.setEllipsize(TextUtils.TruncateAt.END);
+  heading.setMinHeight(Ui.dp(activity,48));
+  heading.setGravity(Gravity.CENTER_VERTICAL);
   heading.setClickable(true);heading.setFocusable(true);heading.setOnClickListener(v->chooseUnit());
-  top.addView(heading,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1));
-  top.addView(Ui.iconButton(activity,R.drawable.ic_ui_surah_list,"Choisir une sourate",v->QuranSurahNames.showSurahPicker(activity,s->{choose(s,1);setLevel(true);})),new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
+  top.addView(heading,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+  top.addView(Ui.iconButton(activity,R.drawable.ic_ui_surah_list,activity.getString(R.string.picker_choose_surah),v->QuranSurahNames.showSurahPicker(activity,s->{choose(s,1);setLevel(true);})),new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
   // Similar-verse comparisons are reached contextually from Lecture or Révision,
   // never from a stand-alone Atlas browsing shortcut.
   root.addView(top);
@@ -164,15 +166,17 @@ final class MawdudiMapScreen implements MushafView.Listener {
   titlePanel=new ScrollView(activity);titlePanel.setFillViewport(false);
   titlePanel.setVerticalScrollBarEnabled(true);
   titlePanel.addView(passageTitle,new ScrollView.LayoutParams(-1,-2));
-  root.addView(titlePanel,new LinearLayout.LayoutParams(-1,Ui.dp(activity,compact?48:56)));
+  root.addView(titlePanel,new LinearLayout.LayoutParams(-1,captionHeight()));
   // Original 17 October subordinate Ayah Themes caption, same private catalogue.
   passageSubtitle=Ui.text(activity,"",12.5f,false);
   passageSubtitle.setTypeface(Ui.typeface(activity, android.graphics.Typeface.ITALIC));
   passageSubtitle.setGravity(Gravity.CENTER);
   passageSubtitle.setMaxLines(2);
   passageSubtitle.setPadding(Ui.dp(activity,8),0,Ui.dp(activity,8),Ui.dp(activity,2));
-  passageSubtitle.setContentDescription("Titre Ayah Themes du passage actif");
-  root.addView(passageSubtitle,new LinearLayout.LayoutParams(-1,Ui.dp(activity,compact?36:46)));
+  passageSubtitle.setContentDescription(activity.getString(R.string.atlas_source_english));
+  passageSubtitle.setMinHeight(Ui.dp(activity,compact?36:46));
+  passageSubtitle.setEllipsize(TextUtils.TruncateAt.END);
+  root.addView(passageSubtitle,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
   thumbnails=new MapQcfThumbnails(activity,new MapQcfThumbnails.Listener(){
    @Override public void onPageChosen(int p){onThumbnailPage(p);}
    @Override public void onOpenReading(int p){onThumbnailPage(p);openReader();}
@@ -185,17 +189,21 @@ final class MawdudiMapScreen implements MushafView.Listener {
   icons.setMinimumHeight(Ui.dp(activity,compact?48:56));
   LinearLayout.LayoutParams tafsirPos=new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48));
   tafsirPos.rightMargin=Ui.dp(activity,36);
-  icons.addView(Ui.iconButton(activity,R.drawable.ic_palace_compass,"Atlas",v->setLevel(true)),tafsirPos);
+  icons.addView(Ui.iconButton(activity,R.drawable.ic_palace_compass,activity.getString(R.string.nav_atlas),v->setLevel(true)),tafsirPos);
   LinearLayout.LayoutParams readerPos=new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48));
   readerPos.leftMargin=Ui.dp(activity,36);
-  icons.addView(Ui.iconButton(activity,R.drawable.ic_ui_reading,"Lecture",v->openReader()),readerPos);
+  icons.addView(Ui.iconButton(activity,R.drawable.ic_ui_reading,activity.getString(R.string.nav_read),v->openReader()),readerPos);
   root.addView(icons);
   activity.getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
   activity.setContentView(root);refresh();
  }
  MushafView mushaf(){return mushaf;}
  private int captionHeight(){
-  return Ui.dp(activity,activity.getResources().getDisplayMetrics().heightPixels<Ui.dp(activity,700)?48:56);
+  android.content.res.Configuration config=activity.getResources().getConfiguration();
+  int available=config.screenHeightDp;
+  int base=available>0&&available<700?48:56;
+  int scaled=Math.round(base*Math.max(1f,config.fontScale));
+  return Ui.dp(activity,available>0?Math.min(scaled,Math.max(base,available/5)):scaled);
  }
  private void closeTitle(){
   if(!titleExpanded)return;
@@ -227,19 +235,22 @@ final class MawdudiMapScreen implements MushafView.Listener {
   titlePanel.getLayoutParams().height=Math.min(limit,Math.max(captionHeight(),passageTitle.getMeasuredHeight()));
   titlePanel.requestLayout();titlePanel.scrollTo(0,0);
  }
+ private String localizedSourceTitle(String title){
+  return title.isEmpty()?title:activity.getString(R.string.atlas_source_title_value,title);
+ }
  private void showCurrentTitle(){
-  showTitle(macros.displayUnitTitle(macro().id)); // The selected unit's approved caption, never a PDF.
+  showTitle(localizedSourceTitle(macros.displayUnitTitle(macro().id))); // The selected unit's approved caption, never a PDF.
  }
  private void chooseUnit(){
   PopupMenu chooser=new PopupMenu(activity,heading);
   java.util.List<MawdudiMapData.Macro> units=macros.forSurah(surah);
   for(int k=0;k<units.size();k++){
    MawdudiMapData.Macro u=units.get(k);
-   chooser.getMenu().add(0,k,k,"Unité "+(k+1)+" · "+surah+":"+u.start+"–"+u.end);
+   chooser.getMenu().add(0,k,k,activity.getString(R.string.atlas_unit_reference,k+1,surah,u.start,u.end));
   }
   final int markerOption=100000;
   chooser.getMenu().add(1,markerOption,units.size()+1,
-      "Repères U dans le Mushaf : "+(MapUnitMarkers.enabled(activity)?"activés":"désactivés"));
+      activity.getString(MapUnitMarkers.enabled(activity)?R.string.atlas_markers_on:R.string.atlas_markers_off));
   chooser.setOnMenuItemClickListener(item->{
    if(item.getItemId()==markerOption){
     MapUnitMarkers.toggle(activity);
@@ -255,16 +266,23 @@ final class MawdudiMapScreen implements MushafView.Listener {
   String surahLabel=QuranSurahNames.labelFor(surah);
   int total=macros.forSurah(surah).size();
   if(overview){
-   heading.setText(surahLabel+" · "+total+" unités");
+   heading.setText(activity.getResources().getQuantityString(R.plurals.atlas_unit_count,total,surahLabel,total));
    passageTitle.setText("");
    passageSubtitle.setText("");
   }else{
    heading.setText(surahLabel+" · U"+(activeMacro+1)+"/"+total);
-   passageTitle.setText(macros.displayUnitTitle(unit.id));
-   passageTitle.setContentDescription("Unité Atlas · "+macros.displayUnitTitle(unit.id));
-   passageSubtitle.setText(graph.selectedTitle());
+   String unitTitle=macros.displayUnitTitle(unit.id);
+   String subtitle=graph.selectedTitle();
+   passageTitle.setText(localizedSourceTitle(unitTitle));
+   passageTitle.setContentDescription(activity.getString(R.string.atlas_source_unit,unitTitle));
+   boolean clipped=current().firstAyah<unit.start||current().lastAyah>unit.end;
+   passageSubtitle.setText(clipped
+       ?activity.getString(R.string.atlas_clipped_title,localizedSourceTitle(subtitle))
+       :localizedSourceTitle(subtitle));
+   passageSubtitle.setContentDescription(activity.getString(clipped
+       ?R.string.atlas_clipped_title:R.string.atlas_source_passage,subtitle));
   }
-  heading.setContentDescription("Changer d'unité · "+heading.getText());
+  heading.setContentDescription(activity.getString(R.string.atlas_change_unit,heading.getText()));
   int desiredHeight=sunHeight;
   ViewGroup.LayoutParams vp=axis.getLayoutParams();
   if(vp.height!=desiredHeight){vp.height=desiredHeight;axis.setLayoutParams(vp);}
@@ -451,7 +469,7 @@ final class MawdudiMapScreen implements MushafView.Listener {
   if(mushaf==null||!ready)return;
   MapUnitMarkers.show(mushaf,page,surah,macros.forSurah(surah),geometry);
  }
- @Override public void onError(String error){passageTitle.setText("Muṣḥaf indisponible");}
+ @Override public void onError(String error){passageTitle.setText(R.string.atlas_mushaf_unavailable);}
  @Override public void onPageSwipe(int delta){turn(delta);}
  @Override public void onVerseTap(VerseRef verse){openReader();}
  @Override public void onSurfaceTap(){openReader();}

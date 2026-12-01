@@ -137,8 +137,7 @@ final class RefrainTimeline {
             title.setMaxLines(2);
             card.addView(title,new LinearLayout.LayoutParams(-1,Ui.dp(a,36)));
             labels.add(title);
-            card.setContentDescription("Refrain "+n[3]+" sur "+n[4]+
-                ", "+n[5]+" : "+n[15]);
+            card.setContentDescription(a.getString(R.string.atlas_refrain_station,n[3],n[4],n[5],n[15]));
             stations.addView(card,new LinearLayout.LayoutParams(slotPx,Ui.dp(a,76)));
         }
         rail.addView(stations,new FrameLayout.LayoutParams(totalWidth,Ui.dp(a,76)));
@@ -157,10 +156,10 @@ final class RefrainTimeline {
         redraw[0]=()->{
             state.selected=current[0];marks.select(current[0]);
             String[] n=nodes.get(current[0]);
-            detail.setText(n[14]+" · "+n[5]+"\n"+
-                n[8]+" "+n[15]+"  →  "+n[11]+" "+n[16]);
-            detail.setContentDescription("Lire "+n[5]+" dans le Mushaf. Before "+
-                n[8]+" "+n[15]+". After "+n[11]+" "+n[16]);
+            String before=n[8]+" "+n[15],after=n[11]+" "+n[16];
+            detail.setText(a.getString(R.string.atlas_refrain_context_english,n[14])+" · "+n[5]+"\n"+
+                a.getString(R.string.atlas_refrain_before_after,before,after));
+            detail.setContentDescription(a.getString(R.string.atlas_refrain_read,n[5],before,after));
             for(int i=0;i<labels.size();i++)
                 labels.get(i).setTypeface(Ui.typeface(a, i==current[0]?
                     android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL));
@@ -180,11 +179,11 @@ final class RefrainTimeline {
                 if(onSelect!=null)onSelect.selected(nodes.get(index)[5]);
             });
         }
-        Button previous=Ui.iconButton(a,R.drawable.ic_ui_previous,"Occurrence précédente",v->{
+        Button previous=Ui.iconButton(a,R.drawable.ic_ui_previous,a.getString(R.string.correspondence_previous),v->{
             current[0]=(current[0]+nodes.size()-1)%nodes.size();redraw[0].run();
             if(onSelect!=null)onSelect.selected(nodes.get(current[0])[5]);
         });
-        Button next=Ui.iconButton(a,R.drawable.ic_ui_next,"Occurrence suivante",v->{
+        Button next=Ui.iconButton(a,R.drawable.ic_ui_next,a.getString(R.string.correspondence_next),v->{
             current[0]=(current[0]+1)%nodes.size();redraw[0].run();
             if(onSelect!=null)onSelect.selected(nodes.get(current[0])[5]);
         });

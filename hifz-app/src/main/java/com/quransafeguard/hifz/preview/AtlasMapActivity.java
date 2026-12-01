@@ -21,7 +21,7 @@ public final class AtlasMapActivity extends HaafidhNavigationActivity {
         super.onCreate(state);
         handleSystemBack(this::onInAppBack);
         if (!BuildConfig.AYAH_THEMES_FINAL_PRIVATE) {
-            Ui.showFatal(this, "Atlas nécessite son corpus privé vérifié des 114 sourates.");
+            Ui.showFatal(this, getString(R.string.atlas_private_required));
             return;
         }
         try {
@@ -34,7 +34,7 @@ public final class AtlasMapActivity extends HaafidhNavigationActivity {
             atlas.display();
         } catch (Exception unavailable) {
             if (atlas != null) { atlas.destroy(); atlas = null; }
-            Ui.showFatal(this, "Le corpus privé vérifié d’Atlas est indisponible.");
+            Ui.showFatal(this, getString(R.string.atlas_private_unavailable));
         }
     }
 

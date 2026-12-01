@@ -73,14 +73,14 @@ final class MapJalalaynDialog {
 
         LinearLayout controls=Ui.row(activity);
         controls.setGravity(Gravity.CENTER_VERTICAL);
-        controls.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,"Retour",v->close()),
+        controls.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.reading_back),v->close()),
             new LinearLayout.LayoutParams(Ui.dp(activity,44),Ui.dp(activity,44)));
-        previous=Ui.iconButton(activity,R.drawable.ic_ui_previous,"Verset précédent",v->move(-1));
+        previous=Ui.iconButton(activity,R.drawable.ic_ui_previous,activity.getString(R.string.reading_previous),v->move(-1));
         controls.addView(previous,new LinearLayout.LayoutParams(Ui.dp(activity,44),Ui.dp(activity,44)));
         heading=Ui.text(activity,"",14f,true);
         heading.setGravity(Gravity.CENTER);
         controls.addView(heading,new LinearLayout.LayoutParams(0,Ui.dp(activity,44),1));
-        next=Ui.iconButton(activity,R.drawable.ic_ui_next,"Verset suivant",v->move(1));
+        next=Ui.iconButton(activity,R.drawable.ic_ui_next,activity.getString(R.string.reading_next),v->move(1));
         controls.addView(next,new LinearLayout.LayoutParams(Ui.dp(activity,44),Ui.dp(activity,44)));
         shell.addView(controls);
 
@@ -147,7 +147,7 @@ final class MapJalalaynDialog {
         previous.setAlpha(current>first?1f:.28f);
         next.setEnabled(current<last);
         next.setAlpha(current<last?1f:.28f);
-        body.setText("Loading existing offline Tafsir al-Jalalayn…");
+        body.setText(R.string.comparison_tafsir_loading);
         io.execute(()->{
             TafsirRepository.Entry entry=null;
             try{entry=repository.load(new VerseRef(surah,current));}
@@ -156,7 +156,7 @@ final class MapJalalaynDialog {
             activity.runOnUiThread(()->{
                 if(closed||activity.isFinishing()||request!=token||current!=ayah)return;
                 body.setText(result==null
-                    ?"Jalalayn unavailable for this verse in this build."
+                    ?activity.getString(R.string.comparison_tafsir_missing)
                     :BaqaraPilotScreen.renderExistingJalalayn(result));
             });
         });

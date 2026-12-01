@@ -101,8 +101,8 @@ public final class AtlasFinalizationSourceContractTest {
             map.contains("macros.displayContextTitle(")
                 && map.contains("AtlasPassageContext.intersectionStart(")
                 && map.contains("AtlasPassageContext.intersectionEnd("));
-        assertTrue("Atlas uses only source-backed unit labels",map.contains("passageTitle.setText(macros.displayUnitTitle(unit.id));"));
-        assertTrue("No PDF action from selected unit title",map.contains("showTitle(macros.displayUnitTitle(macro().id));"));
+        assertTrue("Atlas uses only source-backed unit labels",map.contains("passageTitle.setText(localizedSourceTitle(unitTitle));"));
+        assertTrue("No PDF action from selected unit title",map.contains("showTitle(localizedSourceTitle(macros.displayUnitTitle(macro().id)));"));
         assertFalse("Do not open Islāḥī or Maududi commentaries from unit Atlas",
             map.substring(map.indexOf("private void showCurrentTitle(){"),
                 map.indexOf("private void chooseUnit(){")).contains("AtlasSourcePdfActivity"));
@@ -123,8 +123,8 @@ public final class AtlasFinalizationSourceContractTest {
         String map=read(ROOT+"MawdudiMapScreen.java");
         String reader=read(ROOT+"StudyReaderActivity.java");
         assertTrue(home.contains("primaryTile(readingRow, R.drawable.ic_haafidh_atlas, getString(R.string.nav_atlas)"));
-        assertTrue(map.contains("Ui.iconButton(activity,R.drawable.ic_palace_compass,\"Atlas\""));
-        assertTrue(map.contains("Unité Atlas · "));
+        assertTrue(map.contains("Ui.iconButton(activity,R.drawable.ic_palace_compass,activity.getString(R.string.nav_atlas)"));
+        assertTrue(map.contains("R.string.atlas_source_unit"));
         assertFalse("Passage captions belong to Lecture, not the unit-only Atlas",
             map.contains("Passage Ayah Themes · "));
         assertTrue(reader.contains("setContentDescription(getString(R.string.reading_active_passage))"));

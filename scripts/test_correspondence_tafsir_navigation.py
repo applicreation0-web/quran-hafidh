@@ -8,8 +8,8 @@ class TafsirNavigationContract(unittest.TestCase):
   s=(JAVA/'CorrespondenceComparisonActivity.java').read_text()
   self.assertNotIn('"Page précédente ',s)
   self.assertNotIn('"Page suivante ',s)
-  self.assertIn('"Verset précédent "+',s)
-  self.assertIn('"Verset suivant "+',s)
+  self.assertIn('getString(R.string.comparison_previous_verse,sideName)',s)
+  self.assertIn('getString(R.string.comparison_next_verse,sideName)',s)
   self.assertIn('stepVerse(pane,-1)',s)
  def test_selection_drives_reference_and_dynamic_polygon_highlight(self):
   s=(JAVA/'CorrespondenceComparisonActivity.java').read_text()
@@ -25,7 +25,7 @@ class TafsirNavigationContract(unittest.TestCase):
   self.assertIn('label.setOnClickListener(v->openReading(pane))',s)
  def test_sources_dialog_has_editorial_note_without_permanent_panel(self):
   s=(JAVA/'CorrespondenceComparisonActivity.java').read_text()
-  self.assertIn('"En bref"',s[s.index('private void showSources'):])
-  self.assertIn('"Sources"',s[s.index('private void showSources'):])
-  self.assertIn('"Limites"',s[s.index('private void showSources'):])
+  self.assertIn('R.string.atlas_correspond_brief',s[s.index('private void showSources'):])
+  self.assertIn('R.string.comparison_sources',s[s.index('private void showSources'):])
+  self.assertIn('R.string.atlas_correspond_limits',s[s.index('private void showSources'):])
 if __name__=='__main__': unittest.main()

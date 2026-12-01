@@ -148,7 +148,7 @@ public final class AtlasDiscriminantSourceContractTest {
     @Test public void atlasRelationIsVisibleOnTheScreenWithoutInventedArabicOrCommentary() throws Exception {
         String activity=read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/AtlasDiscriminantActivity.java");
         assertTrue("Relation must remain visible without opening a dialog",
-            activity.contains("String relationText=\"Relation · \"+displayRelation(c)")
+            activity.contains("getString(R.string.atlas_relation_header,localizedRelation(c))")
                 && activity.contains("relationLine.setText(relationText)"));
         assertTrue("Relation is accessible on BOOX without another button",
             activity.contains("relationLine.setContentDescription(relationText)"));
@@ -169,14 +169,14 @@ public final class AtlasDiscriminantSourceContractTest {
     @Test public void relationDialogNeverShowsAnEmptyDescriptionOrInventedGloss() throws Exception {
         String activity=read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/AtlasDiscriminantActivity.java");
         assertTrue("Use the existing individually reviewed relation kind",
-            activity.contains("Type de relation : "));
+            activity.contains("getString(R.string.atlas_relation_type,localizedRelation(c))"));
         assertTrue("Both Quran references must show canonical pivot positions",
             activity.contains("wordPositions(AtlasDiscriminantOmissions.actualDifference(c,true))")
                 && activity.contains("wordPositions(AtlasDiscriminantOmissions.actualDifference(c,false))"));
         assertTrue("Never generate religious commentary to fill missing editorial prose",
             activity.contains("if(!TextUtils.isEmpty(c.explanation))"));
         assertTrue("Retain the exact editorial source provenance",
-            activity.contains(".append(\"\\nSource : \").append(c.source)"));
+            activity.contains("getString(R.string.atlas_relation_source,c.source)"));
         assertFalse("Do not synthesize a French Quran word gloss from unverified text",
             activity.contains("autoTranslatePivots("));
     }

@@ -419,8 +419,8 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
             AtlasDiscriminantCases.Entry pair=current();
             VerseRef active=side==0?pair.first:pair.second;
             tafsirPivotCaption.setText(AtlasDiscriminantOmissions.explicitlyAbsent(pair,side==0)
-                ?"Absence en "+active+" · repère QCF contextuel, non souligné"
-                :"Mot(s) de bifurcation souligné(s) · QCF "+active);
+                ?getString(R.string.atlas_pivot_absent,active)
+                :getString(R.string.atlas_pivot_words,active));
             tafsirPivotCaption.setVisibility(View.GONE);
             strips.setContentDescription(tafsirPivotCaption.getText());
         }else{
@@ -540,6 +540,19 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
         return raw;
     }
 
+    private String localizedRelation(AtlasDiscriminantCases.Entry entry){
+        switch(displayRelation(entry)){
+            case "Conclusion commune": return getString(R.string.atlas_relation_common);
+            case "Deux différences successives": return getString(R.string.atlas_relation_two);
+            case "Ajout puis mot pivot": return getString(R.string.atlas_relation_add_then);
+            case "Groupe de mots différent": return getString(R.string.atlas_relation_group);
+            case "Mot pivot différent": return getString(R.string.atlas_relation_word_diff);
+            case "Même début, suite différente": return getString(R.string.atlas_relation_same_start);
+            case "Ajout / omission": return getString(R.string.atlas_relation_add_omit);
+            default: return getString(R.string.atlas_relation_other);
+        }
+    }
+
     private void render() {
         pendingSecondaryJump=false;
         // Never retain a previous pair's glyphs under the new reference labels.
@@ -584,7 +597,7 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
             c.first.getSurah(),c.first.getAyah(),c.first.getAyah(),false);
 
         int position=caseIndices.indexOf(selectedIndex);
-        String relationText="Relation · "+displayRelation(c);
+        String relationText=getString(R.string.atlas_relation_header,localizedRelation(c));
         relationLine.setText(relationText);
         relationLine.setContentDescription(relationText);
         if(AtlasDiscriminantOmissions.hasSecondary(c.auditId)){
@@ -664,8 +677,8 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
                 new LinearLayout.LayoutParams(-1,Ui.dp(this,108)));
         }
         secondaryCaption.setText(entry.auditId==199
-            ?"Ajout en 9:105 · absent en 9:94"
-            :"Seconde bifurcation après l’amorce commune");
+            ?R.string.atlas_secondary_199
+            :R.string.atlas_secondary_common);
         secondaryHost.setVisibility(View.VISIBLE);
         secondaryStrips.setAlpha(0f);
         secondaryStrips.show(entry.first,currentLeftPage,
@@ -763,21 +776,20 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
      */
     private void showExplanation(){
         AtlasDiscriminantCases.Entry c=current();
-        StringBuilder description=new StringBuilder("Type de relation : ")
-            .append(displayRelation(c))
-            .append("\n\n").append(c.first).append(" · mot(s) ")
-            .append(wordPositions(AtlasDiscriminantOmissions.actualDifference(c,true)))
-            .append("\n").append(c.second).append(" · mot(s) ")
-            .append(wordPositions(AtlasDiscriminantOmissions.actualDifference(c,false)));
-        if(c.auditId==168)description.append("\n\nLa conclusion sur la récompense et l’absence de crainte est commune. 2:274 commence cette conclusion par fa-lahum, 2:277 par lahum : le fā initial est ajouté, sans remplacement de la promesse. Le repère QCF porte le mot entier contenant cette particule.");
-        if(c.auditId==166)description.append("\n\nLes deux repères sont 2:232 et 65:2 : dhālika / dhālikum avant yūʿaẓu bihi. 2:233 n’est pas le verset comparé.");
-        if(c.auditId==161)description.append("\n\n3:77 ajoute wa-lā yanẓuru ilayhim avant yawma l-qiyāmah. Cette expression est absente de 2:174 ; le mot commun servant de repère n’est pas une substitution.");
+        StringBuilder description=new StringBuilder(getString(R.string.atlas_relation_type,localizedRelation(c)))
+            .append("\n\n").append(getString(R.string.atlas_relation_word,c.first,
+                wordPositions(AtlasDiscriminantOmissions.actualDifference(c,true))))
+            .append("\n").append(getString(R.string.atlas_relation_word,c.second,
+                wordPositions(AtlasDiscriminantOmissions.actualDifference(c,false))));
+        if(c.auditId==168)description.append("\n\n").append(getString(R.string.atlas_explanation_168));
+        if(c.auditId==166)description.append("\n\n").append(getString(R.string.atlas_explanation_166));
+        if(c.auditId==161)description.append("\n\n").append(getString(R.string.atlas_explanation_161));
         if(!TextUtils.isEmpty(c.explanation))
-            description.append("\n\n").append(c.explanation);
-        description.append(c.auditId==168
-            ?"\n\nLa particule est repérée dans son mot QCF original ; le reste de la conclusion est commun."
-            :"\n\nLes différences sont soulignées dans le Muṣḥaf QCF original.")
-            .append("\nSource : ").append(c.source);
+            description.append("\n\n").append(getString(R.string.atlas_original_notice))
+                .append("\n").append(c.explanation);
+        description.append("\n\n").append(getString(c.auditId==168
+            ?R.string.atlas_evidence_particle:R.string.atlas_evidence_qcf))
+            .append("\n").append(getString(R.string.atlas_relation_source,c.source));
         if(!TextUtils.isEmpty(c.sourceUrl))description.append("\n").append(c.sourceUrl);
         new AlertDialog.Builder(this)
             .setTitle(getString(R.string.comparison_similarities,c.first,c.second))
