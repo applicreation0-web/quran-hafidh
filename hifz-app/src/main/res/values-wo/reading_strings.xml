@@ -4,6 +4,8 @@
     <string name="reading_select_verse">Laal benn aaya ngir seet ko.</string>
     <string name="reading_tafsir">Tafsiir</string>
     <string name="reading_translations">Tekki yi</string>
+    <string name="reading_choose_translation">Tànnal ab tekki</string>
+    <string name="reading_english_unavailable">Tekki bu Thomas Cleary ci àngale amul léegi. Tànnal farañse walla wolof.</string>
     <string name="reading_previous">Aaya bi jiitu</string>
     <string name="reading_next">Aaya bi topp</string>
     <string name="reading_font_down">Wàññi dayob mbind mi</string>

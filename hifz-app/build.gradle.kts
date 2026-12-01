@@ -14,8 +14,7 @@ val boox1175Preview = private114 && System.getenv("HAAFIDH_1175_PRIVATE_DEBUG") 
 val privateReleaseUpgrade = private114 && System.getenv("HIFZ_PRIVATE_RELEASE_UPGRADE") == "1"
 // STAGING BRANCH ONLY: compile an UNSIGNED public-asset skeleton on CI.
 // Private assets are never uploaded. A separate LOCAL v2 signing step
-// inserts the exact 7 audited assets and uses historical GitHub signer.
-val privateUnsignedStaging = privateReleaseUpgrade && System.getenv("HIFZ_PRIVATE_UNSIGNED_STAGING") == "1"
+// inserts the nine audited private assets and uses historical GitHub signer.
 if (private114) layout.buildDirectory.set(file("build-private114"))
 
 val generatedHifzAssetsDir = layout.buildDirectory.dir("generated/hifzAssets").get().asFile
@@ -34,6 +33,10 @@ val semanticV23TitleOutput = generatedSemanticAssetsDir.resolve("semantic/semant
 // Exact Quran-word boxes (quran-ws/quran-svg-elements v1.1.2) used only by the Quiz prompt.
 val quranWordGeometrySourceDir = file("src/main/word-source/quran-ws-v1.1.2")
 val hasReleaseSigning = !System.getenv("HIFZ_KEYSTORE_PATH").isNullOrBlank()
+val privateReleaseAssets = rootProject.file("scripts/haafidh_200_private_assets.sha256").readLines().associate { line ->
+    val (sha, path) = line.split("  ", limit = 2)
+    path to sha
+}
 // Only the CP-08P staging workflow opts into the separate personal phone-pilot ID.
 val cp08BaqaraPilot = System.getenv("CP08_BAQARAH_PILOT") == "1"
 
@@ -236,7 +239,11 @@ val verifyHifzConvergenceRules by tasks.registering {
         check(!session.contains("Consolidation fractionnée")) {
             "Consolidation désigne RECENT_SABQI_REVIEW et ne doit pas nommer la Stabilisation."
         }
-        check(settings.contains("Sourates difficiles à stabiliser")) {
+        check(settings.contains("R.string.programme_feedback_rotation_difficult")
+                && listOf("values", "values-en", "values-wo").all { locale ->
+                    file("src/main/res/$locale/programme_feedback_strings.xml").readText()
+                        .contains("name=\"programme_feedback_rotation_difficult\"")
+                }) {
             "Le réglage durable du protocole fractionné doit rester accessible dans les Paramètres."
         }
 
@@ -260,7 +267,11 @@ val verifyHifzConvergenceRules by tasks.registering {
                 }) {
             "The explicit reveal action must retain its icon and localized label in FR, EN and WO."
         }
-        check(session.contains("prêt à valider") && session.contains("validateSabqi") && session.contains("validateItqan")) {
+        check(session.contains("R.string.session_feedback_ready_confirm") && session.contains("validateSabqi")
+                && session.contains("validateItqan") && readerLocales.all { locale ->
+                    file("src/main/res/$locale/session_feedback_strings.xml").readText()
+                        .contains("name=\"session_feedback_ready_confirm\"")
+                }) {
             "Leçon neuve and Ancrage completion must require explicit persisted validation."
         }
         // Explicit exception approved for the finite Fragilités queue only.
@@ -376,10 +387,12 @@ android {
         applicationId = "com.quransafeguard.hifz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 63
+        versionCode = 64
         versionName = "2.0.0"
         if (boox1175Preview) versionName = "1.17.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "CHIADMI_PACK_SHA256", "\"${privateReleaseAssets.getValue("reading_packs/fr.chiadmi.sqlite")}\"")
+        buildConfigField("String", "LOO_NGAABU_PACK_SHA256", "\"${privateReleaseAssets.getValue("reading_packs/wo.loo_ngaabu.sqlite")}\"")
     }
 
     sourceSets.getByName("main").assets.srcDir(generatedHifzAssetsDir)
@@ -436,15 +449,6 @@ android {
 
 // A private official upgrade must contain the exact rights-scoped offline corpus.
 // Refuse packaging when using the public CI checkout or the wrong signing setup.
-val privateReleaseAssets = mapOf(
-    "atlas/atlas_display_catalog_v1.json" to "065ec0dd68c488efacbd9e77635bf9d531b4cbb2b1bc82db7853ad4da0c02c9c",
-    "atlas_private/atlas_366_comments_offline_reference_v1.json" to "8f514ffa367d67a49198799be279691ba0555363fac0b030f09fbf39fe3c3484",
-    "atlas_private/atlas_approved_unit_titles_366_v1.json" to "421277c59519f2b904de23bbc1e0eee6faeb569e33ed6b425b4b9235cf82ff79",
-    "atlas_private/maududi_original.pdf" to "1d207bb3dd58d45e7a77b0b5942f88a5c216b3a4273ea5a4474fc9e140b0d62e",
-    "ayah_themes_private/macros_114.json" to "3589af556f82e55e1619fc0f3ae16b7f21b4609f156a8ad808a3a0bbe6d3c09a",
-    "ayah_themes_private/special_27.json" to "d3fb2a7cc23f84851f83caa14ab23a549b8f410529930131dd2c2560d7450404",
-    "ayah_themes_private/titles_114.json" to "a42914ae968c77bc7224f5126a41cc3e92099fbc797a91b01d74405d242eb209"
-)
 val verifyPrivateReleaseInputs by tasks.registering {
     doLast {
         check(!hasReleaseSigning || privateReleaseUpgrade) {
@@ -477,9 +481,13 @@ val verifyPrivateReleaseInputs by tasks.registering {
             println("UNSIGNED STAGING ONLY: real package/BuildConfig, 0 private assets, no signer")
             return@doLast
         }
+        check(!System.getenv("GITHUB_ACTIONS").equals("true", ignoreCase = true)
+                && !System.getenv("CI").equals("true", ignoreCase = true)) {
+            "NO-GO: assemble and sign the private candidate outside CI"
+        }
         check(hasReleaseSigning) { "NO-GO: official upgrade requires the official release signing keystore (never the private debug key)." }
         check(stagedAssets == privateReleaseAssets.keys) {
-            "NO-GO: private release assets must match the seven-file allowlist"
+            "NO-GO: private release assets must match the Atlas and translation allowlist"
         }
         val storePath = file(System.getenv("HIFZ_KEYSTORE_PATH"))
         val storePassword = System.getenv("HIFZ_KEYSTORE_PASSWORD") ?: error("NO-GO: missing release keystore password")
@@ -495,12 +503,12 @@ val verifyPrivateReleaseInputs by tasks.registering {
         }
         privateReleaseAssets.forEach { (relative, expected) ->
             val asset = file("src/private114/assets/$relative")
-            check(asset.isFile) { "NO-GO: missing private Atlas asset: $relative" }
+            check(asset.isFile) { "NO-GO: missing private release asset: $relative" }
             val digest = MessageDigest.getInstance("SHA-256")
                 .digest(asset.readBytes()).joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-            check(digest == expected) { "NO-GO: private Atlas asset checksum mismatch: $relative" }
+            check(digest == expected) { "NO-GO: private release asset checksum mismatch: $relative" }
         }
-        println("PASS: 7/7 private Atlas resources match audited SHA-256; official release keystore path configured")
+        println("PASS: all private Atlas and translation assets match audited SHA-256; official release keystore path configured")
     }
 }
 tasks.matching { it.name == "packageRelease" }.configureEach {

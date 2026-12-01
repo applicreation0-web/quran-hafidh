@@ -172,7 +172,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         hifzPrefs = new HifzPrefs(this);
         translationStore = new PrivateTranslationStore(this);
-        largeScreen = getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        // Keep the host stable through rotation. The short side also prevents
+        // an opened smartphone from getting a narrow permanent side panel.
+        largeScreen = HaafidhActivity.displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600;
         // CP02 Lecture-only: 1053 Ayah Themes starts with exact QCF word-1 geometry.
         // No private pack means no markers, NEVER a fallback to old documentary headings.
         ayahThemesCues=AyahThemesCueIndex.load(this);
@@ -887,7 +889,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void scheduleAutoHide() {
         if (mushaf == null) return;
         mushaf.removeCallbacks(autoHide);
-        if (hifzPrefs != null && eink.isEink(hifzPrefs)) return;
+        if (hifzPrefs != null && eink.isEink(this, hifzPrefs)) return;
         mushaf.postDelayed(autoHide, 3600L);
     }
 
@@ -1138,15 +1140,16 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     private LinearLayout buildTranslationPanel(VerseRef verse, int first, int last, int request, Runnable closeAction) {
         SharedPreferences prefs = getSharedPreferences(TAFSIR_PREFS, MODE_PRIVATE);
-        // Respect an explicit source choice; otherwise match the UI language when available.
-        String defaultSource = "wo".equals(getResources().getConfiguration().getLocales().get(0).getLanguage())
-            ? ReadingSource.LOO_NGAABU.id : ReadingSource.CHIADMI.id;
-        ReadingSource chosen = ReadingSource.releaseTranslation(prefs.getString(TRANSLATION_KEY, defaultSource));
+        String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
+        ReadingSource chosen = ReadingSource.preferredTranslation(prefs.getString(TRANSLATION_KEY, null), language);
         LinearLayout panel = Ui.column(this);
-        String selection = getResources().getConfiguration().fontScale >= 1.3f
-            ? chosen.languageName() : chosen.menuLabel();
+        String selection = getString(R.string.reading_choose_translation);
+        if (chosen != null) {
+            selection = getResources().getConfiguration().fontScale >= 1.3f
+                ? chosen.languageName() : chosen.menuLabel();
+        }
         Button selector = tafsirEditionSelector(selection + " ▾");
-        selector.setContentDescription(chosen.menuLabel());
+        selector.setContentDescription(chosen == null ? selection : chosen.menuLabel());
         selector.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, selector);
             for (ReadingSource source : ReadingSource.releaseTranslations()) {
@@ -1168,7 +1171,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         controls.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading = Ui.bookText(this, verse.toString(), 13.5f, true);
         controls.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView body = tafsirText(getString(R.string.reading_loading), consultationFont(prefs), false);
+        TextView body = tafsirText(getString(chosen == null ? R.string.reading_english_unavailable
+            : R.string.reading_loading), consultationFont(prefs), false);
         body.setTextIsSelectable(true);
         for (int delta : new int[]{-2, 2}) {
             controls.addView(tafsirTextControl(delta < 0 ? "A−" : "A+",
@@ -1178,19 +1182,21 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     body.setTextSize(size);
                 }));
         }
-        TextView details = Ui.text(this, chosen.title + "\n" + chosen.menuLabel(), 12f, false);
+        TextView details = Ui.text(this, chosen == null ? "" : chosen.title + "\n" + chosen.menuLabel(), 12f, false);
         details.setVisibility(View.GONE);
         Button importPack = tafsirEditionSelector(getString(R.string.reading_import));
-        importPack.setOnClickListener(v -> selectTranslationFile(chosen));
         boolean[] installed = { false };
-        controls.addView(Ui.iconButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v -> {
-            boolean expanded = details.getVisibility() != View.VISIBLE;
-            details.setVisibility(expanded ? View.VISIBLE : View.GONE);
-            importPack.setVisibility(expanded || !installed[0] ? View.VISIBLE : View.GONE);
-        }));
+        if (chosen != null) {
+            importPack.setOnClickListener(v -> selectTranslationFile(chosen));
+            controls.addView(Ui.iconButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v -> {
+                boolean expanded = details.getVisibility() != View.VISIBLE;
+                details.setVisibility(expanded ? View.VISIBLE : View.GONE);
+                importPack.setVisibility(expanded || !installed[0] ? View.VISIBLE : View.GONE);
+            }));
+        }
         controls.addView(Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run()));
         panel.addView(controls);
-        panel.addView(importPack, new LinearLayout.LayoutParams(-1, Ui.dp(this, 44)));
+        if (chosen != null) panel.addView(importPack, new LinearLayout.LayoutParams(-1, Ui.dp(this, 44)));
 
         LinearLayout text = Ui.column(this);
         text.addView(details);
@@ -1199,6 +1205,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         scroll.addView(text);
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
+        if (chosen == null) return panel;
         io.execute(() -> {
             PrivateTranslationStore.Entry entry;
             try {

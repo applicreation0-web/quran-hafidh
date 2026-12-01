@@ -43,10 +43,12 @@ public final class ReadingConsultationInstrumentedTest {
     @Test public void releaseTranslationScopeKeepsDeferredSourceIdentity() throws Exception {
         assertArrayEquals(new ReadingSource[]{ReadingSource.CHIADMI, ReadingSource.LOO_NGAABU},
             ReadingSource.releaseTranslations());
-        assertEquals(ReadingSource.CHIADMI, ReadingSource.releaseTranslation(""));
-        assertEquals(ReadingSource.CHIADMI, ReadingSource.releaseTranslation(ReadingSource.CLEARY.id));
-        assertEquals(ReadingSource.CHIADMI, ReadingSource.releaseTranslation(ReadingSource.CHIADMI.id));
-        assertEquals(ReadingSource.LOO_NGAABU, ReadingSource.releaseTranslation(ReadingSource.LOO_NGAABU.id));
+        assertEquals(ReadingSource.CHIADMI, ReadingSource.preferredTranslation(null, "fr"));
+        assertEquals(ReadingSource.LOO_NGAABU, ReadingSource.preferredTranslation(null, "wo"));
+        assertNull(ReadingSource.preferredTranslation(null, "en"));
+        assertNull(ReadingSource.preferredTranslation(ReadingSource.CLEARY.id, "en"));
+        assertEquals(ReadingSource.CHIADMI, ReadingSource.preferredTranslation(ReadingSource.CHIADMI.id, "wo"));
+        assertEquals(ReadingSource.LOO_NGAABU, ReadingSource.preferredTranslation(ReadingSource.LOO_NGAABU.id, "en"));
         assertEquals(ReadingSource.CLEARY, ReadingSource.translation(ReadingSource.CLEARY.id));
         assertEquals(ReadingSource.Kind.TAFSIR, ReadingSource.JALALAYN.kind);
         assertTrue(ReadingSource.CHIADMI.acceptsEdition(ReadingSource.CHIADMI_ELECTRONIC_EDITION));
@@ -72,6 +74,28 @@ public final class ReadingConsultationInstrumentedTest {
             assertThrows(IOException.class, () -> install(store, wolof, mutate(context, approvedFixture,
                 "UPDATE manifest SET value='bad' WHERE key='correction_log_sha256'")));
             assertEquals(BODY, store.load(wolof, FIRST).text);
+
+            // Exercise the bundled source path with a marked synthetic fixture only.
+            removePack(context, wolof);
+            String packHash = sha256(approvedFixture);
+            PrivateTranslationStore tampered = new PrivateTranslationStore(context,
+                source -> new ByteArrayInputStream(approvedFixture), source -> ZERO_HASH);
+            assertThrows(IllegalStateException.class, () -> tampered.load(wolof, FIRST));
+            PrivateTranslationStore bundled = new PrivateTranslationStore(context,
+                source -> new ByteArrayInputStream(approvedFixture), source -> packHash);
+            assertEquals(BODY, bundled.load(wolof, FIRST).text);
+            File root = new File(context.getNoBackupFilesDir(), "reading_packs");
+            assertFalse("Bundling must not store a manual selection",
+                new File(root, wolof.id + ".active").exists());
+            PrivateTranslationStore reopened = new PrivateTranslationStore(context,
+                source -> { throw new AssertionError("A verified bundled copy should be reused"); },
+                source -> packHash);
+            assertEquals(BODY, reopened.load(wolof, FIRST).text);
+            install(bundled, wolof, mutate(context, approvedFixture,
+                "UPDATE segments SET body='SYNTHETIC USER OVERRIDE' WHERE surah=1"));
+            assertEquals("SYNTHETIC USER OVERRIDE", reopened.load(wolof, FIRST).text);
+            assertThrows(IOException.class, () -> reopened.install(wolof, new ByteArrayInputStream(approvedFixture), ZERO_HASH));
+            assertEquals("SYNTHETIC USER OVERRIDE", bundled.load(wolof, FIRST).text);
         } finally {
             removePack(context, wolof);
         }
@@ -273,6 +297,22 @@ public final class ReadingConsultationInstrumentedTest {
         } finally {
             reading.edit().clear().commit();
         }
+        int oldLanguage = HaafidhActivity.languageIndex(context);
+        assertTrue(HaafidhActivity.setLanguage(context, 1));
+        reading.edit().putString("consultation_tab", ReadingSource.Kind.TRANSLATION.name()).commit();
+        try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(intent)) {
+            await(scenario, activity -> FIRST.equals(field(activity, "selected")));
+            scenario.onActivity(activity -> ((Button) field(activity, "tafsirButton")).performClick());
+            await(scenario, activity -> text(host(activity), activity.getString(R.string.reading_english_unavailable)) != null);
+            scenario.onActivity(activity -> {
+                assertNotNull(text(host(activity), activity.getString(R.string.reading_choose_translation)));
+                assertNull(text(host(activity), missing.menuLabel()));
+                assertFalse(reading.contains("translation_source"));
+            });
+        } finally {
+            reading.edit().clear().commit();
+            assertTrue(HaafidhActivity.setLanguage(context, oldLanguage));
+        }
     }
 
     @Test public void acceptedDocumentAndChecksumDraftStayDuringRotation() throws InterruptedException {
@@ -397,7 +437,8 @@ public final class ReadingConsultationInstrumentedTest {
     private static void removePack(Context context, ReadingSource source) throws IOException {
         File directory = new File(context.getNoBackupFilesDir(), "reading_packs");
         File[] files = directory.listFiles((dir, name) -> name.equals(source.id + ".active")
-            || name.startsWith(source.id + "-") && name.endsWith(".sqlite"));
+            || (name.startsWith(source.id + "-") || name.startsWith("bundled-" + source.id + "-"))
+                && name.endsWith(".sqlite"));
         if (files != null) for (File installed : files) Files.deleteIfExists(installed.toPath());
     }
 

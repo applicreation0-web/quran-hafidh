@@ -44,11 +44,21 @@ enum ReadingSource {
         return new ReadingSource[]{CHIADMI, LOO_NGAABU};
     }
 
-    static ReadingSource releaseTranslation(String id) {
+    /** English has no available edition yet. An explicit FR/WO choice survives locale changes. */
+    static ReadingSource preferredTranslation(String explicitId, String interfaceLanguage) {
         for (ReadingSource source : releaseTranslations()) {
-            if (source.id.equals(id)) return source;
+            if (source.id.equals(explicitId)) return source;
         }
-        return CHIADMI;
+        if ("en".equals(interfaceLanguage)) return null;
+        return "wo".equals(interfaceLanguage) ? LOO_NGAABU : CHIADMI;
+    }
+
+    String bundledSha256() {
+        switch (this) {
+            case CHIADMI: return BuildConfig.CHIADMI_PACK_SHA256;
+            case LOO_NGAABU: return BuildConfig.LOO_NGAABU_PACK_SHA256;
+            default: return null;
+        }
     }
 
     String languageName() {

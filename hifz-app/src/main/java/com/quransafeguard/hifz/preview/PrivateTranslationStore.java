@@ -9,6 +9,7 @@ import com.quransafeguard.hifz.core.VerseRef;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
 import java.io.IOException;
@@ -22,14 +23,21 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
-/** Verifies user-selected SQLite files in private staging before atomically installing them. */
+/** Reads audited bundled translations and atomically installs explicitly imported replacements. */
 final class PrivateTranslationStore {
     static final int MAX_BYTES = 64 * 1024 * 1024;
     private static final int MAX_TEXT = 64 * 1024;
     private static final Object PACK_LOCK = new Object();
     private final File directory;
+    private final BundledPacks bundledPacks;
+    private final Function<ReadingSource, String> bundledHash;
     private final EnumMap<ReadingSource, VerifiedFile> verifiedFiles = new EnumMap<>(ReadingSource.class);
+
+    interface BundledPacks {
+        InputStream open(ReadingSource source) throws IOException;
+    }
 
     private static final class VerifiedFile {
         final File file;
@@ -47,7 +55,15 @@ final class PrivateTranslationStore {
     }
 
     PrivateTranslationStore(Context context) {
+        this(context, source -> context.getAssets().open("reading_packs/" + source.id + ".sqlite"),
+            ReadingSource::bundledSha256);
+    }
+
+    PrivateTranslationStore(Context context, BundledPacks bundledPacks,
+            Function<ReadingSource, String> bundledHash) {
         directory = new File(context.getNoBackupFilesDir(), "reading_packs");
+        this.bundledPacks = bundledPacks;
+        this.bundledHash = bundledHash;
     }
 
     static final class Entry {
@@ -77,31 +93,9 @@ final class PrivateTranslationStore {
     /** Owns the input stream and activates a pack only after the provider has closed it successfully. */
     void install(ReadingSource source, InputStream input, String expectedHash) throws IOException {
         File selection = selectionFile(source);
-        File staging = null;
+        File staging = stagePack(source, input, expectedHash);
         try {
-            String hash;
-            MessageDigest digest = sha256();
-            try (InputStream selected = input) {
-                if (selected == null) throw new IOException("No readable selection");
-                if (!isHash(expectedHash)) throw new IOException("Invalid detached SHA-256");
-                hash = expectedHash.toLowerCase(Locale.ROOT);
-                if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
-                    throw new IOException("Private storage unavailable");
-                staging = File.createTempFile("reading-", ".sqlite", directory);
-                try (FileOutputStream output = new FileOutputStream(staging)) {
-                    byte[] buffer = new byte[32768];
-                    int total = 0;
-                    for (int size; (size = selected.read(buffer)) != -1;) {
-                        if ((total += size) > MAX_BYTES) throw new IOException("Pack exceeds size limit");
-                        digest.update(buffer, 0, size);
-                        output.write(buffer, 0, size);
-                    }
-                    output.getFD().sync();
-                }
-            }
-            if (!MessageDigest.isEqual(digest.digest(), decodeHash(hash)))
-                throw new IOException("Pack checksum mismatch");
-            validate(staging, source);
+            String hash = expectedHash.toLowerCase(Locale.ROOT);
             synchronized (PACK_LOCK) {
                 File content = packFile(source, hash);
                 File marker = File.createTempFile("selection-", ".tmp", directory);
@@ -121,7 +115,39 @@ final class PrivateTranslationStore {
                 }
             }
         } finally {
-            if (staging != null) staging.delete();
+            staging.delete();
+        }
+    }
+
+    private File stagePack(ReadingSource source, InputStream input, String expectedHash) throws IOException {
+        File staging = null;
+        boolean complete = false;
+        try {
+            MessageDigest digest = sha256();
+            try (InputStream selected = input) {
+                if (selected == null) throw new IOException("No readable selection");
+                if (!isHash(expectedHash)) throw new IOException("Invalid detached SHA-256");
+                if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
+                    throw new IOException("Private storage unavailable");
+                staging = File.createTempFile("reading-", ".sqlite", directory);
+                try (FileOutputStream output = new FileOutputStream(staging)) {
+                    byte[] buffer = new byte[32768];
+                    int total = 0;
+                    for (int size; (size = selected.read(buffer)) != -1;) {
+                        if ((total += size) > MAX_BYTES) throw new IOException("Pack exceeds size limit");
+                        digest.update(buffer, 0, size);
+                        output.write(buffer, 0, size);
+                    }
+                    output.getFD().sync();
+                }
+            }
+            if (!MessageDigest.isEqual(digest.digest(), decodeHash(expectedHash.toLowerCase(Locale.ROOT))))
+                throw new IOException("Pack checksum mismatch");
+            validate(staging, source);
+            complete = true;
+            return staging;
+        } finally {
+            if (!complete && staging != null) staging.delete();
         }
     }
 
@@ -133,23 +159,53 @@ final class PrivateTranslationStore {
     Entry load(ReadingSource source, VerseRef verse) {
         synchronized (PACK_LOCK) {
             File selection = selectionFile(source);
-            if (!selection.isFile()) return null;
             try {
+                if (!selection.isFile()) {
+                    File bundled = materializeBundled(source);
+                    return bundled == null ? null : readEntry(bundled, source, verse);
+                }
                 if (selection.length() != 64) throw new IOException("Invalid active translation selection");
                 String hash = new String(Files.readAllBytes(selection.toPath()), StandardCharsets.US_ASCII);
                 if (!isHash(hash)) throw new IOException("Invalid active translation hash");
                 File pack = packFile(source, hash);
-                VerifiedFile verified = verifiedFiles.get(source);
-                if (verified == null || !verified.matches(pack)) {
-                    if (!pack.isFile() || pack.length() > MAX_BYTES || !MessageDigest.isEqual(digest(pack), decodeHash(hash)))
-                        throw new IOException("Installed pack checksum mismatch");
-                    verifiedFiles.put(source, new VerifiedFile(pack));
-                }
+                if (!verifyFile(source, pack, hash)) throw new IOException("Installed pack checksum mismatch");
                 return readEntry(pack, source, verse);
             } catch (IOException damaged) {
                 throw new IllegalStateException("Invalid installed translation", damaged);
             }
         }
+    }
+
+    /** Materialize only when needed. No bundled copy can overwrite a user's active selection. */
+    private File materializeBundled(ReadingSource source) throws IOException {
+        String hash = bundledHash.apply(source);
+        if (hash == null) return null;
+        File pack = new File(directory, "bundled-" + source.id + "-" + hash + ".sqlite");
+        if (verifyFile(source, pack, hash)) return pack;
+        InputStream input;
+        try {
+            input = bundledPacks.open(source);
+        } catch (FileNotFoundException absent) {
+            // Public/test builds do not carry private translation assets.
+            return null;
+        }
+        File staging = stagePack(source, input, hash);
+        try {
+            moveAtomically(staging, pack);
+            verifiedFiles.put(source, new VerifiedFile(pack));
+            return pack;
+        } finally {
+            staging.delete();
+        }
+    }
+
+    private boolean verifyFile(ReadingSource source, File file, String hash) throws IOException {
+        VerifiedFile verified = verifiedFiles.get(source);
+        if (verified != null && verified.matches(file)) return true;
+        if (!file.isFile() || file.length() > MAX_BYTES || !MessageDigest.isEqual(digest(file), decodeHash(hash)))
+            return false;
+        verifiedFiles.put(source, new VerifiedFile(file));
+        return true;
     }
 
     private static byte[] digest(File file) throws IOException {

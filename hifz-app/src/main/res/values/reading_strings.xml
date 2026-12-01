@@ -4,6 +4,8 @@
     <string name="reading_select_verse">Touchez un verset pour le consulter.</string>
     <string name="reading_tafsir">Tafsir</string>
     <string name="reading_translations">Traductions</string>
+    <string name="reading_choose_translation">Choisir une traduction</string>
+    <string name="reading_english_unavailable">La traduction anglaise de Thomas Cleary est indisponible. Choisissez le français ou le wolof.</string>
     <string name="reading_previous">Verset précédent</string>
     <string name="reading_next">Verset suivant</string>
     <string name="reading_font_down">Réduire le texte</string>
