@@ -248,7 +248,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             semanticPassages = SemanticPassageRepository.shared(this);
             ayahThemesTitles = AyahThemesCueIndex.load(this);
         } catch (Throwable error) {
-            Ui.showFatal(this, "La géométrie du Mushaf est indisponible. Fermez puis rouvrez l’application.");
+            Ui.showFatal(this, getString(R.string.session_feedback_geometry_unavailable));
             return;
         }
         if (SABQI.equals(mode) || ITQAN.equals(mode)) {
@@ -263,11 +263,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             HifzBacklog.Due slot=HifzBacklog.onDate(HifzBacklog.pending(
                 prefs,attendance,capturedToday,learningDays),capturedToday);
             if(slot==null || !slot.mode.equals(mode) || !capturedToday.equals(sessionDate)) {
-                new AlertDialog.Builder(this).setTitle("Séance non prévue")
+                new AlertDialog.Builder(this).setTitle(R.string.session_feedback_not_scheduled)
                     .setMessage("Les lignes non travaillées restent au prochain jour "
                         +"Sabqi ou Itqān de leur discipline. Rien n’est crédité "
                         +"pour un ancien créneau manqué.")
-                    .setPositiveButton("Retour",(dialog,which)->finish())
+                    .setPositiveButton(R.string.session_feedback_back,(dialog,which)->finish())
                     .setOnCancelListener(dialog->finish()).show();
                 return;
             }
@@ -296,7 +296,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                         throw new IllegalStateException("Invalid manual correction budget");
                 }
             }catch(RuntimeException problem){
-                Ui.showFatal(this,"Fragilité indisponible ; les données sont conservées.");
+                Ui.showFatal(this,getString(R.string.session_feedback_fragility_unavailable));
                 return;
             }
         }
@@ -339,8 +339,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         LinearLayout root = Ui.column(this); root.setPadding(0,0,0,0);
         LinearLayout top = Ui.row(this); top.setPadding(Ui.dp(this,4),0,Ui.dp(this,6),0);
         top.addView(Ui.iconButton(this,R.drawable.ic_ui_back,getString(R.string.setup_previous),v->finish()));
-        boolean wideBoox = getResources().getConfiguration().smallestScreenWidthDp >= 600;
-        program = Ui.text(this,"Chargement…",wideBoox ? 16f : 12.5f,true);
+        boolean wideBoox = displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600;
+        program = Ui.text(this,getString(R.string.session_feedback_loading),wideBoox ? 16f : 12.5f,true);
         Ui.weight(program,1f);
         program.setGravity(Gravity.CENTER_VERTICAL);
         program.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
@@ -460,7 +460,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (mushaf != null) { mushaf.clearSemanticCues(); mushaf.clearPageLandmarkBoxes(); }
         actions.removeAllViews();
         if(generalAudioButton!=null)generalAudioButton.setVisibility(View.VISIBLE);
-        timerText.setTextSize(getResources().getConfiguration().smallestScreenWidthDp>=600?13f:10.5f);
+        timerText.setTextSize(displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600 ? 13f : 10.5f);
         timerText.setTextColor(Ui.MUTED);
         revealButton = null;
         murajaahFinishButton = null;
@@ -484,8 +484,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted = true;
             clock.pause();
             android.util.Log.e("QuranHifz", "Unable to render " + mode, error);
-            program.setText(displayModeName() + " · état à vérifier");
-            progress.setText("La séance ne peut pas être affichée. Ouvrez Diagnostic si nécessaire.");
+            program.setText(getString(R.string.session_feedback_check_state, displayModeName()));
+            progress.setText(R.string.session_feedback_render_error);
         }
         if (hasAuthenticClosingReceipt()) showClosingFatiha();
         updateDiscriminantAction();
@@ -575,7 +575,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         boolean allowed=canCompareRevisionVerse(discriminantVerse);
         discriminantButton.setVisibility(allowed?View.VISIBLE:View.GONE);
-        if(allowed)Ui.setIconDescription(discriminantButton,"Similitudes · "+discriminantVerse);
+        if(allowed)Ui.setIconDescription(discriminantButton,getString(R.string.session_feedback_similarity_with_verse, discriminantVerse));
     }
 
     private void openRevisionDiscriminant(){
@@ -674,8 +674,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         String today = sessionDate.toString();
         if (today.equals(prefs.lastSabqiDate())) {
             sessionCompleted = true;
-            program.setText("Apprentissage · séance validée");
-            progress.setText(prefs.lastSabqiLabel().isEmpty() ? "Bloc terminé" : HifzDisplayVocabulary.canonicalize(prefs.lastSabqiLabel()));
+            program.setText(R.string.session_feedback_learning_valid);
+            progress.setText(prefs.lastSabqiLabel().isEmpty() ? getString(R.string.session_feedback_block_done) : HifzDisplayVocabulary.canonicalize(prefs.lastSabqiLabel()));
             return;
         }
         int startLimit = geometry.firstLineIndex(prefs.sabqiStart());
@@ -698,7 +698,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (cursor < 0) { cursor = startLimit; prefs.setSabqiLineCursor(cursor); }
         if (cursor < startLimit || cursor > endLimit) {
             sessionCompleted = true;
-            program.setText("Apprentissage · curseur à repositionner");
+            program.setText(R.string.session_feedback_learning_cursor);
             progress.setText(QuranSurahNames.range(prefs.sabqiStart(), prefs.sabqiEnd()));
             return;
         }
@@ -707,7 +707,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sabqiLessonToken=prefs.sabqiLessonToken();
         }catch(IllegalStateException unverified) {
             sessionCompleted=false;clock.pause();
-            program.setText("Apprentissage · séance à reprendre");
+            program.setText(R.string.session_feedback_learning_resume);
             progress.setText(getString(R.string.session_old_date));
             addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartSabqiAfterAssistance());
             return;
@@ -721,7 +721,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         int rep = prefs.sabqiRep();
         int target=prefs.sabqiLessonTargetReps();
         if(target<=0){
-            onError("Protocole de répétition Sabqi non authentifiable.");
+            onError(getString(R.string.session_feedback_sabqi_repeat_proof));
             return;
         }
         if (rep >= target) {
@@ -777,9 +777,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(target<=0 || rep>=target)return;
         int oldMask=currentMask;
         rep++; int reveals=prefs.sabqiAssisted()+(revealed?1:0);
-        if(!prefs.recordSabqiRepetition(sabqiLessonToken,rep-1,revealed)){onError("Impossible d’enregistrer la répétition de l’Apprentissage.");return;}
+        if(!prefs.recordSabqiRepetition(sabqiLessonToken,rep-1,revealed)){onError(getString(R.string.session_feedback_sabqi_repeat_save));return;}
         target=prefs.sabqiLessonTargetReps();
-        if(target<=0){onError("Sabqi : reprise non authentifiable.");return;}
+        if(target<=0){onError(getString(R.string.session_feedback_sabqi_resume_proof));return;}
         if(rep>=target){
             currentMask=0;mushaf.setMask(0);
             long elapsed=clock.pause();prefs.setElapsedFor(mode,elapsed);
@@ -796,14 +796,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void validateSabqi() {
         if (sabqiBlock==null || prefs.sabqiRep()<prefs.sabqiLessonTargetReps()) return;
         if (!prefs.sabqiLessonReadyForCredit()) {
-            onError("Récitation Sabqi non validée : reprise nécessaire.");
+            onError(getString(R.string.session_feedback_sabqi_recitation_retry));
             return;
         }
         String label="Apprentissage · "+sabqiBlock.verseLabel()+" · "
             +prefs.sabqiLessonTargetReps()+"/"+prefs.sabqiLessonTargetReps()
             +" · révélations "+prefs.sabqiAssisted();
         boolean ok = prefs.completeCurrentSabqi(sabqiBlock,sabqiLessonToken,sessionDate,dateAtSessionOpen,label);
-        if (!ok) { onError("Impossible d’enregistrer l’Apprentissage."); return; }
+        if (!ok) { onError(getString(R.string.session_feedback_sabqi_save)); return; }
         sessionDate=dateAtSessionOpen;
         awaitingValidation=false;
         closeClockForCompletedSession();
@@ -816,7 +816,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void beginSabqiFortyFiveRecovery() {
         if(!prefs.usesSabqiRecoveryPass()
                 ||!prefs.beginSabqiRecovery(sabqiLessonToken)) {
-            onError("Impossible d'ouvrir la reprise Sabqi 5+5.");
+            onError(getString(R.string.session_feedback_sabqi_resume));
             return;
         }
         awaitingValidation=false;
@@ -827,7 +827,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private void restartSabqiAfterAssistance() {
         if (!prefs.restartSabqiLesson(sabqiLessonToken)) {
-            onError("Impossible de relancer ce bloc d’Apprentissage.");
+            onError(getString(R.string.session_feedback_learning_restart));
             return;
         }
         lastCheckpointBucket = -1L;
@@ -845,14 +845,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         String today = sessionDate.toString();
         if (today.equals(prefs.lastSabqiTodayReviewDate())) {
             sessionCompleted = true;
-            program.setText("Apprentissage · séance validée");
-            progress.setText(prefs.lastSabqiTodayReviewLabel().isEmpty() ? "30 min terminées" : HifzDisplayVocabulary.canonicalize(prefs.lastSabqiTodayReviewLabel()));
+            program.setText(R.string.session_feedback_learning_valid);
+            progress.setText(prefs.lastSabqiTodayReviewLabel().isEmpty() ? getString(R.string.session_feedback_time_thirty_done) : HifzDisplayVocabulary.canonicalize(prefs.lastSabqiTodayReviewLabel()));
             return;
         }
         if (!today.equals(prefs.sabqiTodayReviewDate())) {
             sessionCompleted = true;
-            program.setText("Apprentissage · aucun bloc");
-            progress.setText("Validez d’abord les 5 lignes d’Apprentissage du soir.");
+            program.setText(R.string.session_feedback_learning_empty);
+            progress.setText(R.string.session_feedback_learning_evening_first);
             return;
         }
         int start = prefs.sabqiTodayReviewStartLine();
@@ -867,8 +867,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         currentMask = 0;
         sessionCompleted = false;
         timedSessionLimitReached = PreviewConfig.timedSessionComplete(clock.elapsedMs(), targetMinutes());
-        program.setText("Apprentissage · " + block.verseLabel() + " · " + block.lineIds.size() + " lignes");
-        progress.setText(timedSessionLimitReached ? "30 min atteintes" : "Répétez les mêmes lignes.");
+        program.setText(getString(R.string.session_feedback_learning_range, block.verseLabel(),
+            getResources().getQuantityString(R.plurals.today_lines, block.lineIds.size(), block.lineIds.size())));
+        progress.setText(timedSessionLimitReached ? R.string.session_feedback_time_thirty_reached : R.string.session_feedback_repeat_same_lines);
         showCurrent();
         if (!timedSessionLimitReached) addRoundAction(R.drawable.ic_ui_repeat, getString(R.string.sabqi_repeat), v -> renderMode());
     }
@@ -903,7 +904,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (consolidationSession == null) {
             if (units.isEmpty()) {
                 sessionCompleted = true;
-                program.setText(displayName + " · rien à faire");
+                program.setText(getString(R.string.session_feedback_nothing_due, displayName));
                 progress.setText(emptyMessage);
                 return;
             }
@@ -920,8 +921,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if (consolidationSession.readyToClose()) {
             sessionCompleted = true;
-            program.setText(displayName + " · prêt à valider");
-            progress.setText("Toutes les répétitions du groupe sont terminées.");
+            program.setText(getString(R.string.session_feedback_ready_confirm, displayName));
+            progress.setText(R.string.session_feedback_group_complete);
             addRoundAction(R.drawable.ic_ui_validate, getString(R.string.itqan_reader_validate), v -> runValidationSafely(onValidate));
             return;
         }
@@ -959,11 +960,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 && ConsolidationPhysicalUnitPolicy.physicallyContinuous(sources,geometry);
         }
         program.setText(sundayPage
-            ? displayName + " · page " + unitFirstPage
+            ? getString(R.string.session_feedback_page_number, displayName, unitFirstPage)
             : maskedMaintien
-                ? "Consolidation Itqān · passage " + (position + 1) + "/"
-                    + consolidationSession.sessionGroupSize() + " · un passage masqué"
-                : genuineCumul ? displayName + " · Cumul" : displayName);
+                ? getString(R.string.session_feedback_grouped_maintenance, position + 1, consolidationSession.sessionGroupSize())
+                : genuineCumul ? getString(R.string.session_feedback_cumulative, displayName) : displayName);
         showCurrent();
         updateGroupedCycleRepAction();
     }
@@ -977,7 +977,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void updateGroupedCycleRepAction() {
         actions.removeAllViews();
         if (currentPage != unitLastPage) {
-            progress.setText("Tournez la page pour voir la suite avant de valider.");
+            progress.setText(R.string.session_feedback_turn_before_finish);
             return;
         }
         int position = consolidationSession.nextUnitIndex();
@@ -986,12 +986,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (isSundayFinalPageRepetition() && currentMask == 100
                 && (sundayFinalAnchorUnavailable || !sundayFinalMaskedPageReady)) {
             progress.setText(sundayFinalAnchorUnavailable
-                ? "Amorces QCF indisponibles · validation masquée suspendue."
-                : "Masque en cours de chargement · répétition indisponible.");
+                ? R.string.session_feedback_qcf_mask_unavailable
+                : R.string.session_feedback_mask_loading);
             return;
         }
-        progress.setText("Répétition " + consolidationSession.donePerStage() + "/" + target
-            + (isSundayFinalPageRepetition() ? currentMask == 100 ? " · masquée 100 %" : " · visible" : ""));
+        String maskStatus = isSundayFinalPageRepetition() ? " · " + getString(currentMask == 100
+            ? R.string.session_feedback_fully_hidden : R.string.session_feedback_unmasked) : "";
+        progress.setText(getString(R.string.session_feedback_repetition_counter,
+            consolidationSession.donePerStage(), target) + maskStatus);
         addRoundAction(R.drawable.ic_ui_repeat, getString(R.string.sabqi_repeat), v -> completeGroupedCycleRep());
     }
 
@@ -1004,7 +1006,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (!takeRepLock() || consolidationSession == null || consolidationSession.readyToClose()) return;
         consolidationSession = consolidationEngine.recordRepetition(consolidationSession);
         if (!prefs.persistConsolidationSession(consolidationSession)) {
-            onError("Impossible d’enregistrer la répétition.");
+            onError(getString(R.string.session_feedback_repeat_save));
             return;
         }
         metricsStore.addConsolidationLines(currentLineIds.size());
@@ -1063,7 +1065,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (consolidationSession == null || !consolidationSession.readyToClose()) return;
         speedStore.calibrateConsolidation(metricsStore.consolidationLines(), clock.elapsedMs());
         if (!prefs.completeSnowballEvening(ConsolidationCycleEngine.Family.STABILIZATION, sessionDate.toString(), consolidationSession)) {
-            onError("Impossible d’enregistrer la Consolidation.");
+            onError(getString(R.string.session_feedback_consolidation_save));
             return;
         }
         consolidationSession = consolidationEngine.closeSession(consolidationSession);
@@ -1106,7 +1108,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (consolidationSession == null || !consolidationSession.readyToClose()) return;
         speedStore.calibrateConsolidation(metricsStore.consolidationLines(), clock.elapsedMs());
         if (!prefs.completeSnowballEvening(ConsolidationCycleEngine.Family.LEARNING, sessionDate.toString(), consolidationSession)) {
-            onError("Impossible d’enregistrer le Renforcement.");
+            onError(getString(R.string.session_feedback_strengthening_save));
             return;
         }
         consolidationSession = consolidationEngine.closeSession(consolidationSession);
@@ -1120,7 +1122,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         String today = sessionDate.toString();
         if (today.equals(prefs.lastRecentSabqiReviewDate())) {
             sessionCompleted = true;
-            program.setText("Finale Itqān · validée");
+            program.setText(R.string.session_feedback_itqan_final_valid);
             progress.setText(prefs.lastRecentSabqiReviewLabel().isEmpty() ? "Acquis" : HifzDisplayVocabulary.canonicalize(prefs.lastRecentSabqiReviewLabel()));
             offerPostFinalRecall(PostFinalRecallStore.ITQAN);
             return;
@@ -1132,8 +1134,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 && prefs.unfinishedConsolidationSessionDate(
                     ConsolidationCycleEngine.Family.STABILIZATION,"stabilization-final-")==null) {
             sessionCompleted=true;
-            program.setText("Itqān · Maintien de la maîtrise");
-            progress.setText("Aucune nouvelle finale Itqān. Reprendre la séance ordinaire d’un hizb ×3.");
+            program.setText(R.string.session_feedback_maintenance);
+            progress.setText(R.string.session_feedback_itqan_no_final);
             return;
         }
         renderGroupedCycle(prefs.stabilizationSnowballFinalUnits(sessionDate, geometry), ConsolidationCycleEngine.Family.STABILIZATION,
@@ -1153,7 +1155,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             return;
         }
         if (!closed) {
-            onError("Impossible d’enregistrer la Consolidation.");
+            onError(getString(R.string.session_feedback_consolidation_save));
             return;
         }
         postFinalStore.markReady(PostFinalRecallStore.ITQAN,sessionDate.toString());
@@ -1169,7 +1171,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         String today = sessionDate.toString();
         if (today.equals(prefs.lastLearningConsolidationDate())) {
             sessionCompleted = true;
-            program.setText("Finale Sabqi · validée");
+            program.setText(R.string.session_feedback_sabqi_final_valid);
             progress.setText(prefs.lastLearningConsolidationLabel().isEmpty() ? "Acquis" : HifzDisplayVocabulary.canonicalize(prefs.lastLearningConsolidationLabel()));
             offerPostFinalRecall(PostFinalRecallStore.SABQI);
             return;
@@ -1216,7 +1218,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             return;
         }
         if (!closed) {
-            onError("Impossible d’enregistrer le Renforcement.");
+            onError(getString(R.string.session_feedback_strengthening_save));
             return;
         }
         postFinalStore.markReady(PostFinalRecallStore.SABQI,sessionDate.toString());
@@ -1266,7 +1268,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             postFinalStore.prepare(family,sessionDate.toString(),PostFinalCumulativePolicy.plan(prior,current));
         }catch(RuntimeException unavailable){
             android.util.Log.e("QuranHifz","Post-final optional snapshot unavailable",unavailable);
-            onError("Lecture cumulative indisponible ; la finale reste indépendante.");
+            onError(getString(R.string.session_feedback_cumulative_unavailable));
         }
     }
 
@@ -1302,10 +1304,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         PostFinalRecallStore.Review ready=readyPostFinalRecall(family);
         if(ready==null){
             new android.app.AlertDialog.Builder(this)
-                .setTitle("Finale validée · lecture cumulative à vérifier")
+                .setTitle(R.string.session_feedback_cumulative_check)
                 .setMessage("La finale est enregistrée, mais la lecture cumulative n’a pas été préparée. "
                     +"Aucun crédit ne sera annulé. Conservez une sauvegarde avant toute correction.")
-                .setPositiveButton("Compris",null).show();
+                .setPositiveButton(R.string.session_feedback_understood,null).show();
             return;
         }
         String title=PostFinalRecallStore.ITQAN.equals(family)?"Itqān":"Sabqi";
@@ -1314,8 +1316,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             .setMessage("Lecture supplémentaire : "+ready.previousCount
                 +" page(s) précédemment acquises au maximum, plus les pages de cette finale "
                 +"("+ready.total+" pages au total). Une récitation masquée par page, sans nouveau crédit.")
-            .setPositiveButton("Commencer", (dialog,which)->launchPostFinalRecall(family))
-            .setNegativeButton("Plus tard",null).show();
+            .setPositiveButton(R.string.session_feedback_start, (dialog,which)->launchPostFinalRecall(family))
+            .setNegativeButton(R.string.session_feedback_later,null).show();
     }
 
     private void renderPostFinalRecall(){
@@ -1327,8 +1329,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             android.util.Log.e("QuranHifz","Post-final family proof unavailable",
                 unverifiedLegacy);
             sessionCompleted=true;
-            program.setText("Lecture cumulative · provenance à vérifier");
-            progress.setText("Ancien plan conservé ; impossible de prouver toutes ses pages. Aucune acquisition modifiée.");
+            program.setText(R.string.session_feedback_cumulative_proof);
+            progress.setText(R.string.session_feedback_cumulative_older);
             return;
         }
         currentPostFinalReview=requestedPostFinalFamily==null
@@ -1360,7 +1362,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         currentMask=100;sessionCompleted=false;
         program.setText("Lecture cumulative "+(PostFinalRecallStore.SABQI.equals(review.family)?"Sabqi":"Itqān")
             +" · page "+(review.position+1)+"/"+review.total);
-        progress.setText("20 dernières pages du parcours, finale comprise · 1 fois masquée");
+        progress.setText(R.string.session_feedback_cumulative_twenty);
         showCurrent();
         updatePostFinalRecallAction();
     }
@@ -1382,7 +1384,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     ||currentPage!=currentPostFinalReview.page)return;
             if(!postFinalStore.advance(currentPostFinalReview,prefs.lastLearningConsolidationDate(),
                     prefs.lastRecentSabqiReviewDate())){
-                onError("Récitation non sauvegardée ; rouvrir cette page.");return;
+                onError(getString(R.string.session_feedback_recitation_not_saved));return;
             }
             sundayFinalMaskedPageReady=false;renderMode();
         });
@@ -1457,10 +1459,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(today.equals(prefs.lastItqanDate())){
             sessionCompleted = true;
             if (prefs.itqanBlockIndex() > 0) {
-                program.setText("Stabilisation · séance terminée");
+                program.setText(R.string.session_feedback_stabilisation_session_done);
                 progress.setText(prefs.lastItqanLabel().isEmpty()?"Sous-bloc terminé":HifzDisplayVocabulary.canonicalize(prefs.lastItqanLabel()));
             } else {
-                program.setText("Stabilisation · unité validée");
+                program.setText(R.string.session_feedback_stabilisation_unit_done);
                 progress.setText(prefs.lastItqanLabel().isEmpty()?"Stabilisation terminée":HifzDisplayVocabulary.canonicalize(prefs.lastItqanLabel()));
             }
             return;
@@ -1470,11 +1472,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted = true;
             clock.pause();
             if (prefs.anchoringDeferredToday()) {
-                program.setText("Stabilisation · page reportée");
-                progress.setText("Cette page reviendra à la prochaine séance de Stabilisation.");
+                program.setText(R.string.session_feedback_stabilisation_deferred);
+                progress.setText(R.string.session_feedback_stabilisation_next_page);
             } else {
-                program.setText("Stabilisation · aucune page en attente");
-                progress.setText("Toutes les unités de Stabilisation sont terminées.");
+                program.setText(R.string.session_feedback_stabilisation_no_page);
+                progress.setText(R.string.session_feedback_stabilisation_all_done);
             }
             return;
         }
@@ -1493,7 +1495,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             && savedStart.toString().equals(anchoringEntry.start) && savedEnd.toString().equals(anchoringEntry.end);
         if ((rep>0 || prefs.itqanBlockIndex()>0) && !savedMatchesCurrentEntry) {
             if (!prefs.discardStaleItqanProgress()) {
-                onError("Impossible d’actualiser la position de Stabilisation.");
+                onError(getString(R.string.session_feedback_stabilisation_position_save));
                 return;
             }
             // Re-render from a clean slate rather than patching every local variable below (rep,
@@ -1530,7 +1532,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         // its persisted plan without dropping the fourth repetition.
         ItqanRegimeStore.UnitPlan plan = prefs.itqanUnitPlan(anchoringEntry);
         if (!prefs.stampItqanUnitPlan(anchoringEntry, plan)) {
-            onError("Impossible d’enregistrer le protocole de Stabilisation.");
+            onError(getString(R.string.session_feedback_stabilisation_protocol_save));
             return;
         }
         itqanRegime = plan.regime;
@@ -1572,7 +1574,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if (offer == null || offer.choice == ItqanPageCompletionPolicy.Choice.NONE) {
                 ItqanPlanSnapshot keep = ItqanPlanSnapshot.undecided(itqanUnit.start, itqanUnit.end, itqanBlockIndex).keep();
                 if (!prefs.saveItqanBonusDecision(keep)) {
-                    onError("Impossible d’enregistrer la décision de Stabilisation.");
+                    onError(getString(R.string.session_feedback_stabilisation_decision_save));
                     return;
                 }
                 itqanBonusDecision = keep;
@@ -1592,7 +1594,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             // No authenticated physical witness for a scalar-only historical OPEN.
             // Do not erase its progress automatically or silently date it today.
             sessionCompleted=true;clock.pause();
-            program.setText("Stabilisation · reprise nécessaire");
+            program.setText(R.string.session_feedback_stabilisation_resume);
             progress.setText(getString(R.string.session_old_proof));
             addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartItqanAfterAssistance());
             return;
@@ -1716,8 +1718,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(sessionDate.toString().equals(prefs.lastItqanDate())) {
             sessionCompleted=true;
             clock.pause();
-            program.setText("Stabilisation · séance terminée");
-            progress.setText("Prochaine séance sur la prochaine date prévue.");
+            program.setText(R.string.session_feedback_stabilisation_session_done);
+            progress.setText(R.string.session_feedback_stabilisation_next);
             return;
         }
         if(frozenItqan.sessionIndex>=frozenItqan.plan.sessions.size())
@@ -1850,13 +1852,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         String remaining = plusOne ? "1 ligne" : "2 lignes";
         program.setText(itqanProgramLabel());
         progress.setText("Il reste "+remaining+" pour terminer la page.");
-        new AlertDialog.Builder(this).setTitle("Stabilisation")
+        new AlertDialog.Builder(this).setTitle(R.string.session_feedback_stabilisation)
             .setMessage("Il reste "+remaining+" pour terminer la page. Finir la page ?")
             .setCancelable(false)
-            .setNegativeButton("Garder le bloc prévu", (d, w) -> {
+            .setNegativeButton(R.string.session_feedback_keep_block, (d, w) -> {
                 if (!prefs.saveItqanBonusDecision(
                         ItqanPlanSnapshot.undecided(unitStart, unitEnd, blockIndex).keep())) {
-                    onError("Impossible d’enregistrer la décision de Stabilisation.");
+                    onError(getString(R.string.session_feedback_stabilisation_decision_save));
                     return;
                 }
                 clock.resume();
@@ -1865,7 +1867,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             .setPositiveButton(plusOne ? "+1 ligne" : "+2 lignes", (d, w) -> {
                 if (!prefs.saveItqanBonusDecision(
                         ItqanPlanSnapshot.undecided(unitStart, unitEnd, blockIndex).extend(offer.bonusLineIds))) {
-                    onError("Impossible d’enregistrer la décision de Stabilisation.");
+                    onError(getString(R.string.session_feedback_stabilisation_decision_save));
                     return;
                 }
                 clock.resume();
@@ -1988,7 +1990,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             : prefs.completeStabilizationBlockV6(
                 currentLineIds, nextBlock, finalBlock, itqanUnit.start, itqanUnit.end, next,
                 proofDate, label, bonusLineIds);
-        if(!ok){onError("Impossible d’enregistrer la validation de la Stabilisation.");return;}
+        if(!ok){onError(getString(R.string.session_feedback_stabilisation_validation_save));return;}
         // Metrics are earned only after the physical receipt is DURABLY committed.
         metricsStore.recordAnchoring("Stabilisation réussie · "+QuranSurahNames.range(itqanUnit.start,itqanUnit.end)
             +" · "+(itqanBlockIndex+1)+"/"+itqanBlockCount+" · "+metrics);
@@ -2001,7 +2003,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (frozenItqan!=null || !ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan)
                 ||itqanUnit==null || prefs.itqanRep()!=itqanTargetReps
                 ||!prefs.beginItqanBlockRecoveryV7(itqanProofToken,itqanUnitPlan)) {
-            onError("Impossible de reprendre les 5+5 répétitions de l’Itqān.");
+            onError(getString(R.string.session_feedback_itqan_five_resume));
             return;
         }
         awaitingValidation=false;
@@ -2013,7 +2015,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void restartItqanAfterAssistance() {
         if(frozenItqan!=null) {
             if(!prefs.restartFrozenItqanBlock(frozenItqan,geometry,sessionDate)) {
-                onError("Impossible de reprendre la séance de Stabilisation.");
+                onError(getString(R.string.session_feedback_stabilisation_resume_error));
                 return;
             }
             lastCheckpointBucket=-1L;
@@ -2028,7 +2030,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if (itqanUnit == null || !prefs.restartItqanBlockV7(
                 itqanProofToken,itqanUnit.start,itqanUnit.end)) {
-            onError("Impossible de relancer ce bloc de Stabilisation.");
+            onError(getString(R.string.session_feedback_stabilisation_restart_error));
             return;
         }
         lastCheckpointBucket = -1L;
@@ -2045,14 +2047,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         String today = sessionDate.toString();
         if (today.equals(prefs.lastMurajaahDate())) {
             sessionCompleted = true;
-            program.setText("Révision · séance validée");
-            progress.setText(prefs.lastMurajaahLabel().isEmpty() ? "Curseur sauvegardé" : HifzDisplayVocabulary.canonicalize(prefs.lastMurajaahLabel()));
+            program.setText(R.string.session_feedback_review_valid);
+            progress.setText(prefs.lastMurajaahLabel().isEmpty() ? getString(R.string.session_feedback_cursor_saved) : HifzDisplayVocabulary.canonicalize(prefs.lastMurajaahLabel()));
             return;
         }
         if (!prefs.isMurajaahCursorValid()) {
             sessionCompleted = true;
-            program.setText("Révision · curseur à vérifier");
-            progress.setText("Le corpus acquis ne contient pas ce curseur.");
+            program.setText(R.string.session_feedback_review_check_position);
+            progress.setText(R.string.session_feedback_cursor_outside);
             return;
         }
         sessionCompleted = false;
@@ -2071,7 +2073,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         currentSelection = Collections.emptyList();
         currentLineIds = Collections.emptyList();
         currentMask = 0;
-        program.setText("Révision · objectif " + murajaahObjectiveLabel());
+        program.setText(getString(R.string.session_feedback_review_objective, murajaahObjectiveLabel()));
         updateMurajaahProgress();
         mushaf.setMaskFollowsSelection(false);
         mushaf.setHighlightVerses(Collections.emptyList());
@@ -2107,7 +2109,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(correctionState==null){
                 sessionCompleted=true;
                 program.setText(R.string.fragility_title);
-                progress.setText("Séance terminée");
+                progress.setText(R.string.session_feedback_done);
                 updateActiveClockAction();
             }else{
                 sessionCompleted=false;
@@ -2134,7 +2136,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             correctionState=null;
             sessionCompleted = true;
             program.setText(getString(R.string.session_completed, activeReviewDisplayTitle()));
-            progress.setText(receipt.isEmpty() ? "Curseur sauvegardé" : HifzDisplayVocabulary.canonicalize(receipt));
+            progress.setText(receipt.isEmpty() ? getString(R.string.session_feedback_cursor_saved) : HifzDisplayVocabulary.canonicalize(receipt));
             updateActiveClockAction();
             if(activeSlot!=null&&sessionDate.equals(HifzClock.today()))
                 actions.addView(Ui.roundAction(this,R.drawable.ic_ui_next,"Continuer",v->{
@@ -2153,15 +2155,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if(activeSlot!=null&&!activeSlots.scheduled(sessionDate,activeSlot)){
             sessionCompleted=true;
-            program.setText("Dimanche soir · libre");
-            progress.setText("La finale Itqān reste accessible si nécessaire.");
+            program.setText(R.string.session_feedback_sunday_evening_off);
+            progress.setText(R.string.session_feedback_itqan_final_available);
             updateActiveClockAction();
             return;
         }
         if (!prefs.isActiveMurajaahCursorValid()) {
             sessionCompleted = true;
-            program.setText("Révision active · curseur à vérifier");
-            progress.setText("Le corpus acquis ne contient pas ce curseur.");
+            program.setText(R.string.session_feedback_active_check_position);
+            progress.setText(R.string.session_feedback_cursor_outside);
             return;
         }
         // The other slot may have an unfinished checkpoint on this same date.
@@ -2169,7 +2171,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (activeSlot != null && !activeSlots.canOpen(sessionDate, activeSlot)) {
             sessionCompleted = true;
             program.setText(getString(R.string.session_pending, activeReviewDisplayTitle()));
-            progress.setText("Terminez d’abord l’autre révision active commencée aujourd’hui.");
+            progress.setText(R.string.session_feedback_active_other_first);
             updateActiveClockAction();
             return;
         }
@@ -2179,7 +2181,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 && !activeSlots.isCurrent(activeDraft, prefs.activeMurajaahCursor())) {
             sessionCompleted = true;
             program.setText(getString(R.string.session_check_draft, activeReviewDisplayTitle()));
-            progress.setText("Ancienne séance conservée. Le contenu a déjà avancé.");
+            progress.setText(R.string.session_feedback_active_previous_saved);
             updateActiveClockAction();
             return;
         }
@@ -2232,7 +2234,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (activeSlot != null && !checkpointMurajaah(clock.elapsedMs())) {
             sessionCompleted = true;
             program.setText(getString(R.string.session_pending, activeReviewDisplayTitle()));
-            progress.setText("Une autre révision active est en cours. Aucun nouveau passage lancé.");
+            progress.setText(R.string.session_feedback_active_other_running);
             updateActiveClockAction();
             return;
         }
@@ -2462,17 +2464,17 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 || clock.elapsedMs() < activeTargetMs())) return;
         if (!StructuredSessionPolicy.murajaahCanValidate(murajaahActualEnd != null
                 && (activeSlot==null||murajaahPlan.traversalVerses.contains(murajaahActualEnd)))) {
-            Toast.makeText(this, "Touchez d’abord le dernier verset réellement révisé.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.session_feedback_tap_last_reviewed), Toast.LENGTH_LONG).show();
             return;
         }
         VerseRef unread = murajaahNextSegmentAfter(murajaahActualEnd);
         if (unread != null) {
             // Single prompt instance: repeated E-Ink taps cannot stack confirmation windows.
             if(murajaahPartialValidationDialog!=null&&murajaahPartialValidationDialog.isShowing())return;
-            AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Passage restant")
-                .setMessage("L’objectif du jour continue plus loin (" + murajaahVerseLabel(unread) + "…). Valider maintenant clôturera la séance du jour sans le lire.")
-                .setNegativeButton("Continuer la lecture", null)
-                .setPositiveButton("Valider quand même", (d, w) -> completeMurajaahValidation())
+            AlertDialog prompt=new AlertDialog.Builder(this).setTitle(R.string.session_feedback_remaining_passage)
+                .setMessage(getString(R.string.session_feedback_remaining_warning, murajaahVerseLabel(unread)))
+                .setNegativeButton(R.string.session_feedback_continue_reading, null)
+                .setPositiveButton(R.string.session_feedback_confirm_anyway, (d, w) -> completeMurajaahValidation())
                 .create();
             murajaahPartialValidationDialog=prompt;
             prompt.setOnDismissListener(ignored->{
@@ -2501,7 +2503,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             int processed="DONE".equals(completed.stage)?completed.pages.size():completed.pageIndex;
             int corrected=processed-completed.deferred.size();
             if(!correctionStore.finishIndependent(completed)){
-                onError("Impossible de sauvegarder la correction.");return;
+                onError(getString(R.string.session_feedback_correction_save));return;
             }
             stopFragilityClock();
             correctionState=null;
@@ -2529,7 +2531,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(!"DONE".equals(correctionState.stage)
                     && correctionState.correctionElapsedMs<fragilityTargetMs())return;
             if(!activeSlots.finishIndependentCorrection(sessionDate,activeSlot,correctionState)){
-                onError("Impossible de clôturer les fragilités ; la révision est déjà sauvegardée.");return;
+                onError(getString(R.string.session_feedback_fragilities_finish));return;
             }
             stopFragilityClock();
             correctionState=null;
@@ -2540,11 +2542,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(active && correctionState==null){
             if(activeSlot!=null&&!carryActiveOverMidnight())return;
             if (!checkpointMurajaah(clock.elapsedMs())) {
-                onError("Impossible de sauvegarder la révision avant validation.");
+                onError(getString(R.string.session_feedback_review_save_before_confirm));
                 return;
             }
             if(activeSlot!=null&&!activeSlots.settleOtherCorrections(sessionDate,activeSlot)){
-                onError("Impossible de reporter les anciennes fragilités.");return;
+                onError(getString(R.string.session_feedback_defer_old_fragilities));return;
             }
             List<Integer> revealedPages=activeSlot==null?ActiveReviewCorrectionPlan.select(
                 correctionStore.revealed(sessionDate.toString(),murajaahPlan.start))
@@ -2556,12 +2558,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 if(!correctionStore.begin(sessionDate.toString(),murajaahPlan.start,
                         murajaahActualEnd,activeSlot==null?clock.elapsedMs():activeTargetMs(),
                         revealedPages,currentPage)){
-                    onError("Impossible de sauvegarder la relecture ; révision non validée.");return;
+                    onError(getString(R.string.session_feedback_reread_save));return;
                 }
                 correctionState=correctionStore.pending();
                 clock.pause();
                 if(activeSlot!=null&&!commitIndependentRecall()){
-                    onError("Impossible de sauvegarder la révision ; reprise conservée.");return;
+                    onError(getString(R.string.session_feedback_review_save_resume));return;
                 }
                 renderActiveCorrection();
                 return;
@@ -2569,10 +2571,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if(active&&correctionState!=null&&!"DONE".equals(correctionState.stage)
                 &&(activeSlot==null||correctionState.correctionElapsedMs<fragilityTargetMs())){
-            onError("Relisez puis récitez en masqué les pages fragiles.");return;
+            onError(getString(R.string.session_feedback_reread_masked));return;
         }
         if (activeSlot != null && correctionState != null && !carryActiveOverMidnight()) {
-            onError("La correction est conservée. Vérifiez le créneau de reprise.");
+            onError(getString(R.string.session_feedback_correction_resume_check));
             return;
         }
         long elapsed=activeSlot!=null?activeTargetMs()
@@ -2587,7 +2589,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ? prefs.completeActiveMurajaah(next, sessionDate.toString(), label)
                 : activeSlots.complete(sessionDate, activeSlot, murajaahPlan.start, next, label, confirmedCoverage(), geometry);
             if (!committed) {
-                onError("Impossible d’enregistrer la validation de la Révision active.");
+                onError(getString(R.string.session_feedback_active_validation_save));
                 return;
             }
             stopFragilityClock();
@@ -2598,7 +2600,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             }
             // Scoped corrections close atomically with their receipt and cursor.
             if(activeSlot==null&&!correctionStore.clear())
-                onError("Révision validée ; nettoyage de la relecture à vérifier.");
+                onError(getString(R.string.session_feedback_reread_cleanup));
             correctionState=null;
             validatedCorrespondenceVerse=CorrespondenceCases.lastValidatedAnchor(
                 murajaahPlan.traversalVerses,murajaahActualEnd);
@@ -2618,7 +2620,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             String label = "Révision · réel : " + QuranSurahNames.range(murajaahPlan.start, murajaahActualEnd)
                 + " · prochain curseur " + QuranSurahNames.verse(next) + " · " + raw;
             if (!prefs.completeMurajaah(next, murajaahPlan.start, murajaahActualEnd, sessionDate.toString(), label)) {
-                onError("Impossible d’enregistrer la validation de la Révision.");
+                onError(getString(R.string.session_feedback_review_validation_save));
                 return;
             }
         }
@@ -2674,7 +2676,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         currentSelection=Collections.emptyList();
         currentLineIds=currentMask==100?geometry.lineIdsOnPage(currentPage):Collections.emptyList();
         program.setText(R.string.fragility_title);
-        timerText.setTextSize(getResources().getConfiguration().smallestScreenWidthDp>=600?19f:15f);
+        timerText.setTextSize(displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600 ? 19f : 15f);
         timerText.setTextColor(Ui.INK);
         timerText.setFontFeatureSettings("tnum");
         if(standaloneFragility)timerText.setText(R.string.fragility_free);
@@ -2690,7 +2692,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         actions.removeAllViews();
         LinearLayout primary = actions;
         LinearLayout secondary = actions;
-        if (getResources().getConfiguration().screenWidthDp < 370) {
+        if (Ui.windowShortSideDp(this) < 370) {
             LinearLayout wrapped = Ui.column(this);
             primary = Ui.row(this);
             secondary = Ui.row(this);
@@ -2898,7 +2900,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             boolean contiguous = current != null
                 && GeometryRepository.ordinal(current) == GeometryRepository.ordinal(previous) + 1;
             if (!contiguous) {
-                if (label.length() > 0) label.append(" · puis ");
+                if (label.length() > 0) label.append(" · ").append(getString(R.string.session_feedback_then_separator)).append(' ');
                 label.append(murajaahRangeLabel(segmentStart, previous));
                 if (current != null) segmentStart = current;
             }
@@ -2921,15 +2923,16 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private void updateMurajaahProgress() {
         if (!isMurajaahMode() || progress == null || murajaahPlan == null) return;
-        String target = "objectif " + targetMinutes() + " min";
+        int minutes = targetMinutes();
+        String target = getString(timedSessionLimitReached ? R.string.session_feedback_minutes_target_met
+            : R.string.session_feedback_minutes_target, minutes);
         if (murajaahActualEnd == null) {
-            progress.setText((timedSessionLimitReached ? target + " atteint" : target)
-                + " · touchez le dernier verset réellement révisé");
+            progress.setText(target + " · " + getString(R.string.session_feedback_tap_last_reviewed));
         } else {
-            progress.setText("Fin réelle · " + murajaahActualEnd
-                + (timedSessionLimitReached ? " · " + target + " atteint"
-                    : activeSlot != null ? " · validation après " + targetMinutes() + " min"
-                    : " · validation possible à tout moment"));
+            String action = timedSessionLimitReached ? target
+                : activeSlot != null ? getString(R.string.session_feedback_confirm_after, minutes)
+                : getString(R.string.session_feedback_confirm_anytime);
+            progress.setText(getString(R.string.session_feedback_endpoint, murajaahActualEnd) + " · " + action);
         }
         eink.local(progress, prefs);
     }
@@ -2970,7 +2973,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (!isMurajaahMode() || murajaahPlan == null || sessionCompleted) return;
         EligibleCorpus corpus = MURAJAAH_ACTIVE.equals(mode) ? prefs.activeMurajaahCorpus() : prefs.murajaahCorpus(geometry);
         if (!corpus.contains(verse) || (activeSlot!=null&&!murajaahPlan.traversalVerses.contains(verse))) {
-            Toast.makeText(this, "Ce verset est hors du parcours de révision prévu.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.session_feedback_verse_outside), Toast.LENGTH_SHORT).show();
             return;
         }
         murajaahActualEnd=verse;
@@ -3022,7 +3025,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             // Persist that exposure before loading even its first visible frame.
             if(!activeAyahThemesReady&&(murajaahPlan==null||!correctionStore.recordReveal(
                     sessionDate.toString(),murajaahPlan.start,currentPage))){
-                onError("Impossible d’enregistrer cette page visible ; affichage interrompu.");
+                onError(getString(R.string.session_feedback_visible_page_save));
                 return;
             }
             // No old-page geometry redraw and no unmasked first frame on BOOX:
@@ -3186,7 +3189,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             validation.run();
         } catch (RuntimeException error) {
             android.util.Log.e("QuranHifz", "Validation failed for " + mode, error);
-            onError("État de progression à vérifier. Ouvrez Diagnostic si nécessaire.");
+            onError(getString(R.string.session_feedback_progress_check));
         }
     }
 
@@ -3207,7 +3210,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 revealedThisRep=true;
                 if (maintenanceDraft != null) {
                     if (!maintenancePageReady || !prefs.juzMaintenance().reveal(maintenanceDraft, maintenancePlan)) {
-                        onError("Impossible d’enregistrer le dévoilement.");
+                        onError(getString(R.string.session_feedback_reveal_save));
                         return true;
                     }
                     maintenanceDraft = prefs.juzMaintenance().read();
@@ -3217,14 +3220,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     }
                 } else if(MURAJAAH_ACTIVE.equals(mode)&&correctionState!=null){
                     if(!correctionStore.revealDuringControl(correctionState)){
-                        onError("Impossible d'enregistrer ce dévoilement.");return true;
+                        onError(getString(R.string.session_feedback_this_reveal_save));return true;
                     }
                     correctionState=correctionStore.pending();
                     if(correctionPageDoneButton!=null)correctionPageDoneButton.setEnabled(false);
                 }else if(MURAJAAH_ACTIVE.equals(mode)){
                     if(murajaahPlan==null||!correctionStore.recordReveal(
                             sessionDate.toString(),murajaahPlan.start,currentPage)){
-                        onError("Impossible d'enregistrer cette page dévoilée.");return true;
+                        onError(getString(R.string.session_feedback_revealed_page_save));return true;
                     }
                 }
                 view.setPressed(true);mushaf.setMask(0);return true;
@@ -3243,7 +3246,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (maintenanceDraft != null && maintenanceDraft.phase.masked()) return;
         HifzAudioGate gate=new HifzAudioGate(this);
         if(!gate.installed()){
-            Toast.makeText(this,"Installez le pack audio dans Paramètres.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,getString(R.string.session_feedback_install_audio),Toast.LENGTH_LONG).show();
             startActivity(new Intent(this,SettingsActivity.class));
             return;
         }
@@ -3252,7 +3255,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ? "READ".equals(correctionState.stage)||correctionStore.revealDuringControl(correctionState)
                 : murajaahPlan!=null&&correctionStore.recordReveal(
                     sessionDate.toString(),murajaahPlan.start,currentPage);
-            if(!saved){onError("Impossible d’enregistrer cette aide audio.");return;}
+            if(!saved){onError(getString(R.string.session_feedback_audio_aid_save));return;}
             if(correctionState!=null&&"RECALL".equals(correctionState.stage)){
                 correctionState=correctionStore.pending();
                 if(correctionPageDoneButton!=null)correctionPageDoneButton.setEnabled(false);
@@ -3315,17 +3318,19 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private long activeTargetMs() { return targetMinutes() * 60_000L; }
 
-    private String displayModeName(){
-        if (SABQI.equals(mode)) return "Apprentissage";
-        if (SABQI_TODAY_REVIEW.equals(mode)) return "Apprentissage";
-        if (ITQAN.equals(mode)) return "Stabilisation";
-        if (RECENT_SABQI_REVIEW.equals(mode)) return "Consolidation";
-        if (LEARNING_CONSOLIDATION.equals(mode)) return "Renforcement";
-        if (CONSOLIDATION_FINAL.equals(mode)) return "Consolidation";
-        if (LEARNING_FINAL.equals(mode)) return "Renforcement";
-        if (POST_FINAL_RECALL.equals(mode)) return "Lecture cumulative masquée";
-        if (MURAJAAH_ACTIVE.equals(mode)) return "Révision active";
-        return "Révision";
+    private String displayModeName() {
+        switch (mode) {
+            case SABQI:
+            case SABQI_TODAY_REVIEW: return getString(R.string.path_learn);
+            case ITQAN: return getString(R.string.path_deepen);
+            case RECENT_SABQI_REVIEW:
+            case CONSOLIDATION_FINAL: return getString(R.string.path_consolidate);
+            case LEARNING_CONSOLIDATION:
+            case LEARNING_FINAL: return getString(R.string.path_strengthen);
+            case POST_FINAL_RECALL: return getString(R.string.session_feedback_cumulative_masked);
+            case MURAJAAH_ACTIVE: return getString(R.string.path_active_review);
+            default: return getString(R.string.session_feedback_review);
+        }
     }
     @Override public void onReady(){
         if(StructuredSessionPolicy.shouldInitialReaderShow(hasShown, sessionCompleted))showCurrent();
@@ -3491,7 +3496,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         clock.pause();
         actions.removeAllViews();
         program.setText(getString(R.string.session_ended, activeReviewDisplayTitle()));
-        progress.setText("Ouvrez la révision active du jour.");
+        progress.setText(R.string.session_feedback_open_today_review);
         updateActiveClockAction();
     }
 

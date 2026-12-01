@@ -181,7 +181,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // Sabqi: introduce one set, then cumulatively revisit it.
         path.addView(pathSectionTitle(getString(R.string.path_group_learning)));
         LinearLayout learningModes = Ui.row(this);
-        LinearLayout sabqi = pathTile(learningModes, PathDestination.LEARNING, "1 page/semaine",
+        LinearLayout sabqi = pathTile(learningModes, PathDestination.LEARNING, getString(R.string.programme_feedback_page_week),
             v -> openMode(HifzSessionActivity.SABQI));
         LinearLayout renforcement = pathTile(learningModes, PathDestination.STRENGTHEN, "Sabqi",
             v -> openMode(renforcementQuickAccessMode()));
@@ -284,7 +284,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             } catch (Throwable error) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    setToday("Parcours indisponible", false);
+                    setToday(getString(R.string.programme_feedback_unavailable), false);
                     setGeometryActionsEnabled(false);
                 });
             }
@@ -545,9 +545,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
         }
     }
 
-    /** BOOX typography responds to physical tablet proportions, not to phone font sizes. */
+    /** A wide overview gets the fixed layout only while its controls fit. */
     private boolean wideBoox() {
-        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        return displayFitsFixedOverview(this);
     }
 
     /** A short BOOX needs bounded direct-access icon rows, not weighted collapse. */
@@ -557,7 +557,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     /** Distinguishes the genuinely large 1404px BOOX geometry from the 900px compact screen. */
     private boolean spaciousBooxHome() {
-        return wideBoox() && getResources().getConfiguration().smallestScreenWidthDp >= 800;
+        return wideBoox() && Ui.windowWidthDp(this) >= 800;
     }
 
     /** BOOX-only text hierarchy for Hifz group labels; leaves modes and icons untouched. */
@@ -807,7 +807,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             }
             label.setVisibility(count==0?View.GONE:View.VISIBLE);
             label.setText(count==0?"":summary);
-            label.setContentDescription(count+" créneaux non effectués ; les leçons avancent au prochain jour de leur discipline");
+            label.setContentDescription(getString(R.string.programme_feedback_missed_access, summary));
         }
     }
 
@@ -818,18 +818,17 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // A missed family remains at its physical cursor until its next own weekday.
         int visible=Math.min(overdue,24);
         StringBuilder details=new StringBuilder(
-            "Aucune séance supplémentaire n’est imposée. Les lignes non travaillées "
-            +"restent au prochain créneau Sabqi ou Itqān, sans modifier l’autre discipline.\n\n");
+            getString(R.string.programme_feedback_missed_explanation) + "\n\n");
         for(int i=0;i<visible;i++) {
             HifzBacklog.Due missed=backlogPending.get(i);
-            details.append(missed.date).append(" · ").append(missed.frenchName())
-                .append(" · non effectuée\n");
+            details.append(CalendarText.date(this, missed.date)).append(" · ").append(modeTitle(missed.mode))
+                .append(" · ").append(getString(R.string.programme_feedback_missed_status)).append('\n');
         }
-        if(overdue>visible)details.append("… et ").append(overdue-visible).append(" autres");
+        if (overdue > visible) details.append(getString(R.string.programme_feedback_missed_remaining, overdue - visible));
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Créneaux manqués · "+overdue)
+            .setTitle(getResources().getQuantityString(R.plurals.path_missed_sessions, overdue, overdue))
             .setMessage(details.toString())
-            .setPositiveButton("Fermer",null).show();
+            .setPositiveButton(R.string.ui_close,null).show();
     }
 
     /** The original hidden state cue, never the visible Maintien subtitle. */
@@ -841,8 +840,8 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     /** Describes the selected weekly plan, never a stale fixed 22-line budget. */
     private String stabilizationProgramCue() {
-        return prefs.itqanPostNasMaintenance() ? "1 juz · visible puis masqué"
-            : "1 page/semaine";
+        return prefs.itqanPostNasMaintenance() ? getString(R.string.programme_feedback_juz_visible)
+            : getString(R.string.programme_feedback_page_week);
     }
 
     /** Option 7B: where the Stabilisation rotation stands, e.g. "Hizb 52 · 3/61 séances". */
@@ -854,9 +853,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
         cue.setText(stabilizationProgramCue());
         // Keep the full live programme accessible without overcrowding the visible subtitle.
         itqanCard.setContentDescription(
-            (prefs.itqanPostNasMaintenance()?"Maintien":"Stabilisation")
-                +" · "+cue.getText()
-                +(prefs.itqanPostNasMaintenance()?"":" · Ensuite : Maintien après An-Nās"));
+            getString(prefs.itqanPostNasMaintenance() ? R.string.path_maintain : R.string.session_feedback_stabilisation)
+                + " · " + cue.getText()
+                + (prefs.itqanPostNasMaintenance() ? "" : " · " + getString(R.string.programme_feedback_later_maintenance)));
     }
 
     /**
@@ -1611,20 +1610,20 @@ public final class MainActivity extends HaafidhNavigationActivity {
             if(todayObjective!=null) {
                 java.util.LinkedHashSet<String> names=new java.util.LinkedHashSet<>();
                 for(TodaySession item:prior) {
-                    if(HifzSessionActivity.LEARNING_FINAL.equals(item.mode))names.add("Finale Sabqi");
-                    else if(HifzSessionActivity.CONSOLIDATION_FINAL.equals(item.mode))names.add("Finale Itqān");
-                    else if(HifzSessionActivity.RECENT_SABQI_REVIEW.equals(item.mode))names.add("Consolidation Itqān");
+                    if(HifzSessionActivity.LEARNING_FINAL.equals(item.mode))names.add(getString(R.string.today_sabqi_final));
+                    else if(HifzSessionActivity.CONSOLIDATION_FINAL.equals(item.mode))names.add(getString(R.string.today_itqan_final));
+                    else if(HifzSessionActivity.RECENT_SABQI_REVIEW.equals(item.mode))names.add(getString(R.string.calendar_title_consolidate));
                     else if(HifzSessionActivity.POST_FINAL_RECALL.equals(item.mode))
-                        names.add("Lecture cumulative "+(PostFinalRecallStore.ITQAN.equals(item.postFinalFamily)
-                            ?"Itqān":"Sabqi")+" masquée");
-                    else names.add("Renforcement Sabqi");
+                        names.add(getString(R.string.programme_feedback_recap_masked,
+                            PostFinalRecallStore.ITQAN.equals(item.postFinalFamily) ? "Itqān" : "Sabqi"));
+                    else names.add(getString(R.string.calendar_title_strengthen));
                 }
-                todayObjective.setText(android.text.TextUtils.join(" · ",names)+" · dates conservées");
+                todayObjective.setText(getString(R.string.programme_feedback_dates_preserved, android.text.TextUtils.join(" · ", names)));
             }
             return;
         }
         if(current.isBefore(prefs.programStartDate())){
-            setToday("Parcours non démarré",false);return;
+            setToday(getString(R.string.programme_feedback_not_started),false);return;
         }
         ScheduledCadence due=nextDueCadence(current);
         String mode=nextMode(due);
@@ -1637,33 +1636,33 @@ public final class MainActivity extends HaafidhNavigationActivity {
             return;
         }
         boolean overdue=!isTodayAnchoredMode(mode)&&due!=null&&due.getOverdue();
-        String prefix=overdue?getString(R.string.today_deferred_date, due.getScheduledDate())+" ":"";
+        String prefix=overdue?getString(R.string.today_deferred_date, CalendarText.date(this,due.getScheduledDate()))+" ":"";
         // A delayed lesson keeps its physical cursor. No fictitious 1/3
         // marker on Home: attendance dates are not learned-unit ordinals.
         setToday(prefix+todaySummary(mode),true,R.string.today_continue,overdue);
         if(todayObjective!=null){
             String description=ActiveReviewSlots.Slot.fromMode(mode)!=null
                 ? getString(R.string.study_masked_text)
-                : homePreviewForMode(mode,todayRow,prefs.itqanEntretienActive());
+                : localizedHomePreview(mode);
             todayObjective.setText(description);
             todayObjective.setContentDescription(getString(R.string.home_planned_session_access,description));
         }
     }
 
     private String todaySummary(String mode) {
-        if(HifzSessionActivity.SABQI.equals(mode))return "Apprentissage";
+        if(HifzSessionActivity.SABQI.equals(mode))return getString(R.string.path_learn);
         if(HifzSessionActivity.ITQAN.equals(mode))return prefs.itqanEntretienActive()
-            ? "Itqān · Maintien de la maîtrise" : "Itqān · Consolidation";
-        if(HifzSessionActivity.SABQI_TODAY_REVIEW.equals(mode))return "Revue apprentissage";
+            ? getString(R.string.today_itqan_maintenance) : getString(R.string.today_itqan_deep);
+        if(HifzSessionActivity.SABQI_TODAY_REVIEW.equals(mode))return getString(R.string.programme_feedback_review_learning);
         ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.fromMode(mode);
         if(slot!=null)return getString(R.string.path_active_review)+" · "+getString(
             slot==ActiveReviewSlots.Slot.MORNING?R.string.calendar_morning:R.string.calendar_evening);
-        if(HifzSessionActivity.MURAJAAH.equals(mode))return "Révision passive";
+        if(HifzSessionActivity.MURAJAAH.equals(mode))return getString(R.string.calendar_title_passive);
         if(HifzSessionActivity.LEARNING_CONSOLIDATION.equals(mode)
-            ||HifzSessionActivity.LEARNING_FINAL.equals(mode))return "Renforcement";
+            ||HifzSessionActivity.LEARNING_FINAL.equals(mode))return getString(R.string.path_strengthen);
         if(HifzSessionActivity.RECENT_SABQI_REVIEW.equals(mode)
-            ||HifzSessionActivity.CONSOLIDATION_FINAL.equals(mode))return "Consolidation";
-        return "Séance du jour";
+            ||HifzSessionActivity.CONSOLIDATION_FINAL.equals(mode))return getString(R.string.path_consolidate);
+        return getString(R.string.today_title);
     }
 
     static String anchoringTodayDetail(HifzPrefs prefs,GeometryRepository geometry){
@@ -1704,10 +1703,10 @@ public final class MainActivity extends HaafidhNavigationActivity {
             return;
         }
         boolean sunday=HifzClock.today().getDayOfWeek()==DayOfWeek.SUNDAY;
-        recentSabqiAdvisory.setText("À consolider · "+
-            (learning&&stabilization?"Sabqi et Itqān":learning?"Sabqi":"Itqān")+
-            (sunday?" · finales du jour":" · prochaines finales dimanche")+
-            " · aucun crédit anticipé");
+        String families = learning && stabilization ? getString(R.string.programme_feedback_advisory_both)
+            : learning ? "Sabqi" : "Itqān";
+        recentSabqiAdvisory.setText(getString(sunday ? R.string.programme_feedback_advisory_today
+            : R.string.programme_feedback_advisory_sunday, families));
         recentSabqiAdvisory.setVisibility(View.VISIBLE);
     }
 
@@ -1722,24 +1721,24 @@ public final class MainActivity extends HaafidhNavigationActivity {
         };
         // "Manuel" selects only a NUMBER of days via Settings, not weekday positions.
         String[] labels={
-            "Manuel · nombre de jours",
-            "Standard · 3 Sabqi / 3 Itqān"
+            getString(R.string.programme_feedback_manual_days),
+            getString(R.string.calendar_program_default)
         };
         int current=prefs.weeklyProgramMode()==options[1]?1:0;
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Programme hebdomadaire")
+            .setTitle(R.string.programme_feedback_weekly_title)
             .setSingleChoiceItems(labels,current,(dialog,which)->{
                 dialog.dismiss();
                 if(options[which]==prefs.weeklyProgramMode())return;
                 new android.app.AlertDialog.Builder(this)
-                    .setTitle("Modifier le programme ?")
-                    .setMessage("À partir d’aujourd’hui. Acquis et séances passées conservés. Manuel : régler le nombre de jours dans Paramètres ; six jours ordinaires, finales le dimanche.")
-                    .setNegativeButton("Annuler",null)
-                    .setPositiveButton("Confirmer",(yes,button)->{
+                    .setTitle(R.string.programme_feedback_weekly_change)
+                    .setMessage(R.string.programme_feedback_weekly_change_explanation)
+                    .setNegativeButton(R.string.programme_feedback_cancel,null)
+                    .setPositiveButton(R.string.programme_feedback_confirm,(yes,button)->{
                         if(prefs.setWeeklyProgramMode(options[which])) refreshAll();
-                        else Ui.showFatal(this,"Le programme n’a pas été enregistré.");
+                        else Ui.showFatal(this,getString(R.string.programme_feedback_weekly_save_error));
                     }).show();
-            }).setNegativeButton("Fermer",null).show();
+            }).setNegativeButton(R.string.ui_close,null).show();
     }
 
     /** Seven-day interactive rail, with one readable day instead of seven stacked lists. */
@@ -1809,7 +1808,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         weeklyBalance.setFocusable(true);
         weeklyBalance.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
             .setTitle(R.string.calendar_bilan_title).setMessage(localizedBilanDetail(bilan))
-            .setPositiveButton("Fermer",null).show());
+            .setPositiveButton(R.string.ui_close,null).show());
         // A blank 0/N accounting line is noise, not an actionable control.
         // Existing verified totals and diagnostic days remain inspectable.
         if (bilan.validated > 0 || bilan.dueToday > 0 || bilan.unverifiedDays > 0) {
@@ -1855,8 +1854,8 @@ public final class MainActivity extends HaafidhNavigationActivity {
                     date->prefs.activeReviewSlots().scheduled(date,ActiveReviewSlots.Slot.EVENING));
                 new android.app.AlertDialog.Builder(this)
                     .setTitle(R.string.calendar_bilan_title).setMessage(localizedBilanDetail(bilan))
-                    .setPositiveButton("Fermer",null).show();
-            }).setNegativeButton("Fermer",null).show();
+                    .setPositiveButton(R.string.ui_close,null).show();
+            }).setNegativeButton(R.string.ui_close,null).show();
     }
 
     /** Tap the selected timeline date; preserve every planning detail verbatim. */
@@ -1872,7 +1871,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
                 getString(R.string.calendar_evening_detail)},(dialog,index)->
                 showScheduleDetail(getString(index==0?R.string.calendar_morning:R.string.calendar_evening),
                     index==0?day.morning:day.evening))
-            .setNegativeButton("Fermer",null).show();
+            .setNegativeButton(R.string.ui_close,null).show();
     }
 
     /** Read-only presentation gate. Never hide a legacy-warning or a saved recap. */
@@ -1893,28 +1892,30 @@ public final class MainActivity extends HaafidhNavigationActivity {
             prefs.lastLearningConsolidationDate(),prefs.lastRecentSabqiReviewDate());
     }
 
-    private static String postFinalRecapLine(String label,PostFinalRecallStore.Recap recap){
-        if(recap==null)return label+" · aucune lecture en attente";
-        if(recap.finished)return label+" · "+recap.date+" · terminée · "+recap.totalPages+" pages";
-        return label+" · "+recap.date+" · "+recap.completedPages+"/"+recap.totalPages
-            +" pages lues · "+(recap.totalPages-recap.completedPages)+" restantes";
+    private String postFinalRecapLine(String label, PostFinalRecallStore.Recap recap) {
+        if (recap == null) return getString(R.string.programme_feedback_recap_empty, label);
+        String date = CalendarText.date(this, LocalDate.parse(recap.date));
+        if (recap.finished) return getString(R.string.programme_feedback_recap_finished, label, date,
+            getResources().getQuantityString(R.plurals.today_pages, recap.totalPages, recap.totalPages));
+        return getString(R.string.programme_feedback_recap_pending, label, date,
+            recap.completedPages, recap.totalPages, recap.totalPages - recap.completedPages);
     }
 
     private String postFinalRecapPreview(){
         try {
             PostFinalRecallStore.Recap sabqi=postFinalRecap(PostFinalRecallStore.SABQI);
             PostFinalRecallStore.Recap itqan=postFinalRecap(PostFinalRecallStore.ITQAN);
-            return "LECTURES CUMULATIVES · RÉCAPITULATIF ›"
+            return getString(R.string.programme_feedback_recap_access)
                 +"\n"+(postFinalStore.hasBlockedLegacyFamily(PostFinalRecallStore.SABQI)
-                    ?"Sabqi · ancienne lecture 1.17.7 à vérifier"
+                    ?getString(R.string.programme_feedback_recap_old, "Sabqi")
                     :postFinalRecapLine("Sabqi",sabqi))
                 +"\n"+(postFinalStore.hasBlockedLegacyFamily(PostFinalRecallStore.ITQAN)
-                    ?"Itqān · ancienne lecture 1.17.7 à vérifier"
+                    ?getString(R.string.programme_feedback_recap_old, "Itqān")
                     :postFinalRecapLine("Itqān",itqan));
         }catch(RuntimeException unavailable){
             android.util.Log.w("QuranHifz","Post-final recap unavailable",unavailable);
-            return "LECTURES CUMULATIVES · RÉCAPITULATIF ›"
-                +"\nLecture des états à vérifier (acquis conservés)";
+            return getString(R.string.programme_feedback_recap_access)
+                +("\n" + getString(R.string.programme_feedback_recap_error));
         }
     }
 
@@ -1926,9 +1927,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
             itqan=postFinalRecap(PostFinalRecallStore.ITQAN);
         }catch(RuntimeException unavailable){
             new android.app.AlertDialog.Builder(this)
-                .setTitle("Lectures cumulatives")
-                .setMessage("État des lectures à vérifier ; aucune finale n’est modifiée.")
-                .setPositiveButton("Fermer",null).show();
+                .setTitle(R.string.programme_feedback_recap_title)
+                .setMessage(R.string.programme_feedback_recap_error)
+                .setPositiveButton(R.string.ui_close,null).show();
             return;
         }
         java.util.ArrayList<String> options=new java.util.ArrayList<>();
@@ -1940,28 +1941,26 @@ public final class MainActivity extends HaafidhNavigationActivity {
                 prefs.lastLearningConsolidationDate(),prefs.lastRecentSabqiReviewDate());
             if(ready==null)continue;
             String title=PostFinalRecallStore.SABQI.equals(family)?"Sabqi":"Itqān";
-            options.add(title+" · "+recap.date+" · "+recap.completedPages+"/"+recap.totalPages
-                +" pages · reprendre la lecture masquée");
+            options.add(getString(R.string.programme_feedback_recap_resume, title, CalendarText.date(this, LocalDate.parse(recap.date)),
+                recap.completedPages, recap.totalPages));
             families.add(family);
         }
         String detail=postFinalRecapLine("Sabqi",sabqi)+"\n"
             +postFinalRecapLine("Itqān",itqan)
-            +"\n\nChaque lecture : jusqu’aux 20 pages précédemment acquises"
-            +" + celles de la finale validée ; une récitation masquée par page,"
-            +" sans crédit supplémentaire.";
+            +"\n\n"+getString(R.string.programme_feedback_recap_explanation);
         if(options.isEmpty()){
             new android.app.AlertDialog.Builder(this)
-                .setTitle("Lectures cumulatives · récapitulatif")
-                .setMessage(detail).setPositiveButton("Fermer",null).show();
+                .setTitle(R.string.programme_feedback_recap_summary)
+                .setMessage(detail).setPositiveButton(R.string.ui_close,null).show();
         }else{
             new android.app.AlertDialog.Builder(this)
-                .setTitle("Lectures cumulatives · récapitulatif")
+                .setTitle(R.string.programme_feedback_recap_summary)
                 .setItems(options.toArray(new String[0]),(dialog,index)->{
                     startActivity(new Intent(this,HifzSessionActivity.class)
                         .putExtra(HifzSessionActivity.EXTRA_MODE,HifzSessionActivity.POST_FINAL_RECALL)
                         .putExtra(HifzSessionActivity.EXTRA_POST_FINAL_FAMILY,families.get(index)));
                 })
-                .setNegativeButton("Fermer",null).show();
+                .setNegativeButton(R.string.ui_close,null).show();
         }
     }
 
@@ -2225,7 +2224,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
             case "Révision active": return getString(R.string.path_active_review);
             case "Révision passive": return getString(R.string.calendar_title_passive);
             case "Maintien": return getString(R.string.path_maintain);
+            case "matin":
             case "Matin": return getString(R.string.calendar_morning);
+            case "soir":
             case "Soir": return getString(R.string.calendar_evening);
             case "Détails disponibles": return getString(R.string.calendar_preview_details);
             case "Terminée": return getString(R.string.calendar_preview_done);
@@ -2233,25 +2234,61 @@ public final class MainActivity extends HaafidhNavigationActivity {
             case "à prévoir selon les acquis": return getString(R.string.today_final_forecast);
             case "aucun passage admissible": return getString(R.string.today_no_passage);
             case "par page ×3": return getString(R.string.today_per_page);
-            default: return title;
+            case "Apprentissage": return getString(R.string.path_learn);
+            case "Stabilisation": return getString(R.string.path_deepen);
+            case "Renforcement": return getString(R.string.path_strengthen);
+            case "Consolidation": return getString(R.string.path_consolidate);
+            case "Finale Sabqi": return getString(R.string.today_sabqi_final);
+            case "Finale Itqān": return getString(R.string.today_itqan_final);
+            case "Révision active matin": return getString(R.string.recall_review_am);
+            case "Révision active soir": return getString(R.string.recall_review_pm);
+            case "plage à vérifier": return getString(R.string.programme_feedback_check_range);
+            case "séance validée": return getString(R.string.programme_feedback_planned_lesson_done);
+            case "unité reportée": return getString(R.string.programme_feedback_unit_deferred);
+            case "page terminée": return getString(R.string.programme_feedback_page_done);
+            case "consolidation approfondie": return getString(R.string.programme_feedback_deep_practice);
+            case "projection à vérifier": return getString(R.string.programme_feedback_check_forecast);
+            case "prochaine page après validation": return getString(R.string.programme_feedback_next_page_after_finish);
+            case "aucune unité à stabiliser": return getString(R.string.programme_feedback_none_to_stabilise);
+            case "Finale Itqān uniquement": return getString(R.string.programme_feedback_itqan_final_only);
+            case "en attente du Sabqi": return getString(R.string.programme_feedback_await_sabqi);
+            case "en attente de l’Itqān": return getString(R.string.programme_feedback_await_itqan);
+            case "révision cumulative": return getString(R.string.programme_feedback_cumulative_review);
+            case "révision cumulative du soir": return getString(R.string.programme_feedback_evening_cumulative);
+            case "maintien de la semaine": return getString(R.string.programme_feedback_weekly_maintenance);
+            case "×1 masqué": return getString(R.string.programme_feedback_once_hidden);
+            case "aucune nouvelle unité": return getString(R.string.programme_feedback_no_new_unit);
+            case JuzMaintenanceStore.CUE: return getString(R.string.programme_feedback_maintenance_description);
+            default: return localizedScheduleDetailToken(title);
         }
     }
 
-    private String localizedScheduleEssentials(String raw) {
-        String[] tokens=readableScheduleEssentials(raw).split(" · ");
-        for(int i=0;i<tokens.length;i++){
-            String token=tokens[i];
-            if(token.matches("\\d+ lignes?") || token.matches("\\d+ pages?")){
-                int n=Integer.parseInt(token.substring(0,token.indexOf(' ')));
-                tokens[i]=getResources().getQuantityString(token.contains("ligne")?R.plurals.today_lines:R.plurals.today_pages,n,n);
-            }else if(token.matches("séance \\d+/\\d+")){
-                tokens[i]=getString(R.string.today_session_number,token.substring("séance ".length()));
-            }else if(token.matches("Fragilités \\d+ min")){
-                int n=Integer.parseInt(token.substring("Fragilités ".length(),token.lastIndexOf(' ')));
-                tokens[i]=getString(R.string.calendar_preview_weak_minutes,n);
-            }else tokens[i]=localizedScheduleLabel(token);
+    private String localizedScheduleDetailToken(String token) {
+        if (token.startsWith("✓ ")) return "✓ " + localizedScheduleLabel(token.substring(2));
+        if (token.matches("\\d+ (?:lignes?|pages?)")) {
+            int count = Integer.parseInt(token.substring(0, token.indexOf(' ')));
+            return getResources().getQuantityString(token.contains("ligne") ? R.plurals.today_lines
+                : R.plurals.today_pages, count, count);
         }
-        return String.join(" · ",tokens);
+        if (token.matches("Fragilités \\d+ min")) {
+            int minutes = Integer.parseInt(token.substring("Fragilités ".length(), token.lastIndexOf(' ')));
+            return getString(R.string.calendar_preview_weak_minutes, minutes);
+        }
+        if (token.matches("séance \\d+/\\d+"))
+            return getString(R.string.today_session_number, token.substring("séance ".length()));
+        if (token.matches("bloc \\d+/\\d+"))
+            return getString(R.string.programme_feedback_block_number, token.substring("bloc ".length()));
+        if (token.matches("Page \\d+"))
+            return getString(R.string.programme_feedback_page_number, token.substring("Page ".length()));
+        if (token.startsWith("puis "))
+            return getString(R.string.programme_feedback_then_range, token.substring("puis ".length()));
+        return token;
+    }
+
+    private String localizedScheduleEssentials(String raw) {
+        String[] tokens = readableScheduleEssentials(raw).split(" · ");
+        for (int i = 0; i < tokens.length; i++) tokens[i] = localizedScheduleLabel(tokens[i]);
+        return String.join(" · ", tokens);
     }
 
     /** Avoid a wall of blocks/pages/Arabic coordinates in the main phone rail. */
@@ -2304,6 +2341,20 @@ public final class MainActivity extends HaafidhNavigationActivity {
         if(slot!=null)return "Récitation masquée";
         if(HifzSessionActivity.MURAJAAH.equals(mode))return "Révision facultative";
         return "Consulter les séances prévues";
+    }
+
+    private String localizedHomePreview(String mode) {
+        if (HifzSessionActivity.LEARNING_FINAL.equals(mode) || HifzSessionActivity.CONSOLIDATION_FINAL.equals(mode))
+            return getString(R.string.programme_feedback_review_protocol, modeTitle(mode));
+        if (HifzSessionActivity.MURAJAAH.equals(mode)) return modeTitle(mode);
+        String raw = homePreviewForMode(mode, todayRow, prefs.itqanEntretienActive());
+        switch (raw) {
+            case JuzMaintenanceStore.CUE: return getString(R.string.programme_feedback_maintenance_description);
+            case "Voir le programme Itqān": return getString(R.string.programme_feedback_view_itqan);
+            case "Séances à consulter":
+            case "Consulter les séances prévues": return getString(R.string.programme_feedback_review_scheduled);
+            default: return localizedScheduleEssentials(raw);
+        }
     }
 
     private void showScheduleDetail(String title, String raw) {
