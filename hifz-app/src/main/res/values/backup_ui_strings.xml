@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="backup_ui_export_write_error">Impossible d’écrire la sauvegarde. Vérifiez le dossier choisi.</string>
+  <string name="backup_ui_import_prepare_error">Impossible de préparer la restauration. Réessayez.</string>
+  <string name="backup_ui_import_invalid">Ce fichier n’est pas une sauvegarde Quran Haafidh valide.</string>
+  <string name="backup_ui_import_file_error">Impossible de lire le fichier. Choisissez une sauvegarde accessible.</string>
+  <string name="backup_ui_import_large">La sauvegarde dépasse la limite de 16 Mo.</string>
+  <string name="backup_ui_import_restore_error">La restauration a échoué. Réessayez après avoir rouvert l’application.</string>
+</resources>

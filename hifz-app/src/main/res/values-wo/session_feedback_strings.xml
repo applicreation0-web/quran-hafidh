@@ -115,4 +115,12 @@
   <string name="session_feedback_confirm_anytime">Mën nga dëggal saa su la neex</string>
   <string name="session_feedback_then_separator">ba noppi</string>
   <string name="session_feedback_remaining_warning">Jubluwaayu tey dafa wéy ba gannaaw fii (%1$s…). Soo dëggalee léegi, jotaayu tey dina jeex te doo jàng li des.</string>
+  <string name="session_feedback_receipt_tested">Nafar ak tari · %1$s</string>
+  <string name="session_feedback_receipt_read">Li nga jàng dëgg · %1$s</string>
+  <string name="session_feedback_receipt_next_position">Fa ngay topp · %1$s</string>
+  <string name="session_feedback_receipt_reveals">Ñaata ubbi · %1$s</string>
+  <string name="session_feedback_receipt_confirmed">Dëgg na</string>
+  <string name="session_feedback_receipt_units">%1$s xaaj</string>
+  <string name="session_feedback_receipt_subblock_done">Xaaj bu ndaw bi jeex na</string>
+  <string name="session_feedback_group_count">Jotaay · %1$s · %2$d/%3$d</string>
 </resources>

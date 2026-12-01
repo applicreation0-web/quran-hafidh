@@ -115,4 +115,12 @@
   <string name="session_feedback_confirm_anytime">Validation possible à tout moment</string>
   <string name="session_feedback_then_separator">puis</string>
   <string name="session_feedback_remaining_warning">L’objectif du jour continue plus loin (%1$s…). Valider maintenant clôturera la séance du jour sans lire le reste.</string>
+  <string name="session_feedback_receipt_tested">Testé · %1$s</string>
+  <string name="session_feedback_receipt_read">Lu réellement · %1$s</string>
+  <string name="session_feedback_receipt_next_position">Prochain curseur · %1$s</string>
+  <string name="session_feedback_receipt_reveals">Dévoilements · %1$s</string>
+  <string name="session_feedback_receipt_confirmed">Validé</string>
+  <string name="session_feedback_receipt_units">%1$s unité(s)</string>
+  <string name="session_feedback_receipt_subblock_done">Sous-bloc terminé</string>
+  <string name="session_feedback_group_count">%1$s · %2$d/%3$d</string>
 </resources>

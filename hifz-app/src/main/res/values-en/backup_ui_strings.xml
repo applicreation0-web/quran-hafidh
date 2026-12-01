@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="backup_ui_export_write_error">Could not write the backup. Check the selected folder.</string>
+  <string name="backup_ui_import_prepare_error">Could not prepare the restore. Try again.</string>
+  <string name="backup_ui_import_invalid">This file is not a valid Quran Haafidh backup.</string>
+  <string name="backup_ui_import_file_error">Could not read the file. Select an accessible backup.</string>
+  <string name="backup_ui_import_large">The backup exceeds the 16 MB limit.</string>
+  <string name="backup_ui_import_restore_error">The restore failed. Reopen the app and try again.</string>
+</resources>

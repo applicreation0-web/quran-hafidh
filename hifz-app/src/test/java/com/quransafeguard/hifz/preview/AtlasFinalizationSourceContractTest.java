@@ -28,10 +28,10 @@ public final class AtlasFinalizationSourceContractTest {
 
     @Test public void weeklyGoalLabelsUsePagesOnlyWithoutChangingSchedules() throws Exception {
         String home=read(ROOT+"MainActivity.java");
-        assertTrue(home.contains("pathTile(learningModes, PathDestination.LEARNING, \"1 page/semaine\""));
-        assertTrue(home.contains(": \"1 page/semaine\";"));
+        assertTrue(home.contains("pathTile(learningModes, PathDestination.LEARNING, getString(R.string.programme_feedback_page_week)"));
+        assertTrue(home.contains(": getString(R.string.programme_feedback_page_week);"));
         assertTrue("Post-Nas maintenance remains distinct",
-            home.contains("prefs.itqanPostNasMaintenance() ? \"1 juz · visible puis masqué\""));
+            home.contains("prefs.itqanPostNasMaintenance() ? getString(R.string.programme_feedback_juz_visible)"));
         assertFalse(home.contains("pathTile(learningModes, PathDestination.LEARNING, \"5 lignes\""));
         assertFalse(home.contains("2 pages / 4 séances"));
     }
@@ -78,7 +78,8 @@ public final class AtlasFinalizationSourceContractTest {
             read(ROOT+"MapQcfThumbnails.java").contains("aria-current='page'"));
         assertTrue("Gray shading uses the entire active Ayah Themes passage",
             map.contains("thumbnails.showPages(first,last,page,surah,focusStart,focusEnd,false,"));
-        assertTrue("Existing Lecture action is retained",map.contains("Ui.iconButton(activity,R.drawable.ic_ui_reading,\"Lecture\""));
+        assertTrue("Existing Lecture action uses the localized Reading label",
+            map.contains("Ui.iconButton(activity,R.drawable.ic_ui_reading,activity.getString(R.string.nav_read),v->openReader())"));
         assertTrue("Lecture carries the selected passage, not just the unit",
             map.contains(".putExtra(\"map114PassageId\",current().id)"));
         assertTrue("Open/return QCF page stays in its unit",
@@ -155,7 +156,11 @@ public final class AtlasFinalizationSourceContractTest {
         assertTrue(reader.contains("caption.setSpan(new StyleSpan(Typeface.ITALIC)"));
         assertTrue("Ayah Themes subtitle must be title-only",reader.contains("caption.append(MawdudiMapScreen.cleanPassageCaption(title))"));
         assertFalse("Never prefix verse ranges to the Atlas subtitle",reader.contains("caption.append(active.surah+\":\"+active.firstAyah"));
-        assertTrue("Map subtitle remains source Ayah Themes title",read(ROOT+"MawdudiMapScreen.java").contains("passageSubtitle.setText(graph.selectedTitle())"));
+        String map=read(ROOT+"MawdudiMapScreen.java");
+        assertTrue("Map subtitle retains the source Ayah Themes title with language provenance",
+            map.contains("String subtitle=graph.selectedTitle()")
+            && map.contains("?activity.getString(R.string.atlas_clipped_title,localizedSourceTitle(subtitle))")
+            && map.contains(":localizedSourceTitle(subtitle)"));
         int start=reader.indexOf("private void showFullAtlasCue()");
         int end=reader.indexOf("private void updateAtlasCueFooter()",start);
         assertTrue(reader.substring(start,end).contains("ayahThemesCues.titleForPassage(active.id)"));

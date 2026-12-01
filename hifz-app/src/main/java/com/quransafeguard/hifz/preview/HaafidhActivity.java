@@ -94,25 +94,6 @@ public abstract class HaafidhActivity extends Activity {
         if (displayedLanguage != languageIndex(this) || displayedProfile != displayProfile(this)) recreate();
     }
 
-    final android.app.AlertDialog chooseDisplayProfile(java.util.function.Consumer<DisplayProfile> onSelected) {
-        DisplayProfile[] profiles = DisplayProfile.values();
-        String[] labels = new String[profiles.length];
-        for (int i = 0; i < profiles.length; i++) labels[i] = getString(profiles[i].label);
-        return new android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.display_profile)
-            .setSingleChoiceItems(labels, displayProfile(this).ordinal(), (dialog, index) -> {
-                dialog.dismiss();
-                if (setDisplayProfile(this, profiles[index])) {
-                    displayedProfile = profiles[index];
-                    onSelected.accept(profiles[index]);
-                } else {
-                    android.widget.Toast.makeText(this, R.string.setup_save_error,
-                        android.widget.Toast.LENGTH_LONG).show();
-                }
-            })
-            .setNegativeButton(R.string.ui_close, null).show();
-    }
-
     static Context localizedContext(Context base, int language) {
         // Override the locale alone so Android can still update orientation,
         // dimensions and accessibility settings on the existing activity.

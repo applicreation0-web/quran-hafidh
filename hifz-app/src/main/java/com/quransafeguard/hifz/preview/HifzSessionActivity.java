@@ -675,7 +675,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (today.equals(prefs.lastSabqiDate())) {
             sessionCompleted = true;
             program.setText(R.string.session_feedback_learning_valid);
-            progress.setText(prefs.lastSabqiLabel().isEmpty() ? getString(R.string.session_feedback_block_done) : HifzDisplayVocabulary.canonicalize(prefs.lastSabqiLabel()));
+            progress.setText(prefs.lastSabqiLabel().isEmpty() ? getString(R.string.session_feedback_block_done) : HifzDisplayVocabulary.localizedReceipt(this, prefs.lastSabqiLabel()));
             return;
         }
         int startLimit = geometry.firstLineIndex(prefs.sabqiStart());
@@ -846,7 +846,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (today.equals(prefs.lastSabqiTodayReviewDate())) {
             sessionCompleted = true;
             program.setText(R.string.session_feedback_learning_valid);
-            progress.setText(prefs.lastSabqiTodayReviewLabel().isEmpty() ? getString(R.string.session_feedback_time_thirty_done) : HifzDisplayVocabulary.canonicalize(prefs.lastSabqiTodayReviewLabel()));
+            progress.setText(prefs.lastSabqiTodayReviewLabel().isEmpty() ? getString(R.string.session_feedback_time_thirty_done) : HifzDisplayVocabulary.localizedReceipt(this, prefs.lastSabqiTodayReviewLabel()));
             return;
         }
         if (!today.equals(prefs.sabqiTodayReviewDate())) {
@@ -1123,7 +1123,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (today.equals(prefs.lastRecentSabqiReviewDate())) {
             sessionCompleted = true;
             program.setText(R.string.session_feedback_itqan_final_valid);
-            progress.setText(prefs.lastRecentSabqiReviewLabel().isEmpty() ? "Acquis" : HifzDisplayVocabulary.canonicalize(prefs.lastRecentSabqiReviewLabel()));
+            progress.setText(prefs.lastRecentSabqiReviewLabel().isEmpty() ? getString(R.string.progress_acquired) : HifzDisplayVocabulary.localizedReceipt(this, prefs.lastRecentSabqiReviewLabel()));
             offerPostFinalRecall(PostFinalRecallStore.ITQAN);
             return;
         }
@@ -1172,7 +1172,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (today.equals(prefs.lastLearningConsolidationDate())) {
             sessionCompleted = true;
             program.setText(R.string.session_feedback_sabqi_final_valid);
-            progress.setText(prefs.lastLearningConsolidationLabel().isEmpty() ? "Acquis" : HifzDisplayVocabulary.canonicalize(prefs.lastLearningConsolidationLabel()));
+            progress.setText(prefs.lastLearningConsolidationLabel().isEmpty() ? getString(R.string.progress_acquired) : HifzDisplayVocabulary.localizedReceipt(this, prefs.lastLearningConsolidationLabel()));
             offerPostFinalRecall(PostFinalRecallStore.SABQI);
             return;
         }
@@ -1460,10 +1460,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted = true;
             if (prefs.itqanBlockIndex() > 0) {
                 program.setText(R.string.session_feedback_stabilisation_session_done);
-                progress.setText(prefs.lastItqanLabel().isEmpty()?"Sous-bloc terminé":HifzDisplayVocabulary.canonicalize(prefs.lastItqanLabel()));
+                progress.setText(prefs.lastItqanLabel().isEmpty()?getString(R.string.session_feedback_receipt_subblock_done):HifzDisplayVocabulary.localizedReceipt(this, prefs.lastItqanLabel()));
             } else {
                 program.setText(R.string.session_feedback_stabilisation_unit_done);
-                progress.setText(prefs.lastItqanLabel().isEmpty()?"Stabilisation terminée":HifzDisplayVocabulary.canonicalize(prefs.lastItqanLabel()));
+                progress.setText(prefs.lastItqanLabel().isEmpty()?getString(R.string.session_feedback_stabilisation_session_done):HifzDisplayVocabulary.localizedReceipt(this, prefs.lastItqanLabel()));
             }
             return;
         }
@@ -2048,7 +2048,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (today.equals(prefs.lastMurajaahDate())) {
             sessionCompleted = true;
             program.setText(R.string.session_feedback_review_valid);
-            progress.setText(prefs.lastMurajaahLabel().isEmpty() ? getString(R.string.session_feedback_cursor_saved) : HifzDisplayVocabulary.canonicalize(prefs.lastMurajaahLabel()));
+            progress.setText(prefs.lastMurajaahLabel().isEmpty() ? getString(R.string.session_feedback_cursor_saved) : HifzDisplayVocabulary.localizedReceipt(this, prefs.lastMurajaahLabel()));
             return;
         }
         if (!prefs.isMurajaahCursorValid()) {
@@ -2136,7 +2136,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             correctionState=null;
             sessionCompleted = true;
             program.setText(getString(R.string.session_completed, activeReviewDisplayTitle()));
-            progress.setText(receipt.isEmpty() ? getString(R.string.session_feedback_cursor_saved) : HifzDisplayVocabulary.canonicalize(receipt));
+            progress.setText(receipt.isEmpty() ? getString(R.string.session_feedback_cursor_saved) : HifzDisplayVocabulary.localizedReceipt(this, receipt));
             updateActiveClockAction();
             if(activeSlot!=null&&sessionDate.equals(HifzClock.today()))
                 actions.addView(Ui.roundAction(this,R.drawable.ic_ui_next,"Continuer",v->{

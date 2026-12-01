@@ -24,7 +24,7 @@ public final class Haafidh11715VisualSourceContractTest {
         assertTrue(session.contains("protocol == ConsolidationCycleEngine.Protocol.SNOWBALL_ALL_PARTS_FIVE"));
         assertTrue(session.contains("ConsolidationPhysicalUnitPolicy.encodeContinuousUnit(sources)"));
         assertTrue(session.contains("ConsolidationPhysicalUnitPolicy.physicallyContinuous(sources,geometry)"));
-        assertTrue(session.contains("genuineCumul ? displayName + \" · Cumul\" : displayName"));
+        assertTrue(session.contains("genuineCumul ? getString(R.string.session_feedback_cumulative, displayName) : displayName"));
         assertTrue("Counter must come from frozen session, never from presentation",
             session.contains("int[] vector = consolidationSession.stageVectorAt(position);"));
         assertTrue(session.contains("consolidationSession.donePerStage() + \"/\" + target"));

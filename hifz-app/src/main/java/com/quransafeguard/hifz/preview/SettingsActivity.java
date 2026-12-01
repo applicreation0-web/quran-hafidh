@@ -205,7 +205,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         audioSetting=Ui.settingRow(this,"Al-Husary Muʿallim",getString(R.string.settings_choose_audio),v->selectAudioZip());
         audioStatus=Ui.settingValue(audioSetting);audioDisplay.addView(audioSetting);audioDisplay.addView(Ui.divider(this));
         audioDisplay.addView(Ui.settingRow(this, getString(R.string.display_profile),
-            getString(displayProfile(this).label), view -> chooseDisplayProfile(profile ->
+            getString(HaafidhActivity.displayProfile(this).label), view -> chooseDisplayProfile(profile ->
                 Ui.settingValue((LinearLayout) view).setText(profile.label))));
 
         backup.addView(Ui.settingRow(this,getString(R.string.backup_export),getString(R.string.backup_export_location),v->exportBackup()));backup.addView(Ui.divider(this));
@@ -1021,14 +1021,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             // providers report write errors only on close; never announce success early.
             byte[] bytes=HifzBackup.export(this).toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8);
             if(bytes.length>MAX_BACKUP_IMPORT_BYTES)
-                throw new java.io.IOException("Sauvegarde trop volumineuse (limite 16 Mo).");
+                throw new BackupTooLarge();
             try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){
                 if(out==null)throw new java.io.IOException("Impossible d’ouvrir le fichier.");
                 out.write(bytes);
             }
             Toast.makeText(this,R.string.backup_exported,Toast.LENGTH_LONG).show();
         }catch(Exception error){
-            Toast.makeText(this,getString(R.string.backup_export_error, error.getMessage()),Toast.LENGTH_LONG).show();
+            Toast.makeText(this,R.string.backup_ui_export_write_error,Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1040,7 +1040,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 try {
                     backupImportRevision=HifzBackup.restoreRevision(getApplicationContext());
                 }catch(Exception failure){
-                    Toast.makeText(this,getString(R.string.backup_import_error,failure.getMessage()),Toast.LENGTH_LONG).show();
+                    Toast.makeText(this,R.string.backup_ui_import_prepare_error,Toast.LENGTH_LONG).show();
                     return;
                 }
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -1058,6 +1058,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     /** Stream upper bound: never allocate an untrusted JSON document of arbitrary size. */
     private static final int MAX_BACKUP_IMPORT_BYTES = 16 * 1024 * 1024;
+    private static final class BackupTooLarge extends java.io.IOException {}
+
     static byte[] readBoundedBackup(java.io.InputStream in) throws java.io.IOException {
         if(in==null)throw new java.io.IOException("Impossible d’ouvrir le fichier.");
         java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
@@ -1065,7 +1067,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         while((n=in.read(chunk))!=-1){
             if(n==0)continue;
             if(n>MAX_BACKUP_IMPORT_BYTES-buffer.size())
-                throw new java.io.IOException("Sauvegarde trop volumineuse (limite 16 Mo).");
+                throw new BackupTooLarge();
             buffer.write(chunk,0,n);
         }
         return buffer.toByteArray();
@@ -1128,7 +1130,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             .setCancelable(false).create();
         pending.show();
         new Thread(()->{
-            int restored=-1;String error=null;
+            int restored = -1;
+            int error = 0;
             try {
                 byte[] bytes;
                 try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
@@ -1137,19 +1140,26 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 org.json.JSONObject root=decodeBackup(bytes);
                 restored=HifzBackup.restore(getApplicationContext(),root,expectedRevision);
             }catch(HifzBackup.RestoreConflict changed){
-                error=getString(R.string.backup_import_changed);
-            }catch(Exception failed){
-                error=failed.getMessage()==null?failed.getClass().getSimpleName():failed.getMessage();
+                error = R.string.backup_import_changed;
+            } catch (BackupTooLarge oversized) {
+                error = R.string.backup_ui_import_large;
+            } catch (org.json.JSONException | java.nio.charset.CharacterCodingException invalid) {
+                error = R.string.backup_ui_import_invalid;
+            } catch (java.io.IOException | SecurityException inaccessible) {
+                error = R.string.backup_ui_import_file_error;
+            } catch (RuntimeException failed) {
+                error = R.string.backup_ui_import_restore_error;
             }
-            final int count=restored;final String failure=error;
+            final int count = restored;
+            final int failure = error;
             runOnUiThread(()->{
                 pending.dismiss();
-                if(failure==null){
+                if (failure == 0) {
                     Toast.makeText(this,getString(R.string.backup_restored, count),Toast.LENGTH_LONG).show();
                     if (getIntent().getBooleanExtra(EXTRA_INITIAL_RESTORE, false)) finish();
                     else recreate();
                 }else{
-                    Toast.makeText(this,getString(R.string.backup_import_error, failure),Toast.LENGTH_LONG).show();
+                    Toast.makeText(this,failure,Toast.LENGTH_LONG).show();
                 }
             });
         },"hifz-backup-import").start();

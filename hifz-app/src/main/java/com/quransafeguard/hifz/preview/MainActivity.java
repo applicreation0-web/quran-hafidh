@@ -547,7 +547,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     /** A wide overview gets the fixed layout only while its controls fit. */
     private boolean wideBoox() {
-        return displayFitsFixedOverview(this);
+        return HaafidhActivity.displayFitsFixedOverview(this);
     }
 
     /** A short BOOX needs bounded direct-access icon rows, not weighted collapse. */

@@ -1,9 +1,13 @@
 package com.quransafeguard.hifz.preview;
 
 import android.app.AlertDialog;
+import android.app.UiAutomation;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.graphics.Rect;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
@@ -14,7 +18,11 @@ import androidx.test.core.app.ApplicationProvider;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.json.JSONObject;
+import org.junit.Assume;
 import org.junit.Test;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -81,6 +89,102 @@ public final class DisplayProfileInstrumentedTest {
             else restore.putString("display_profile", previousProfile);
             assertTrue(restore.commit());
         }
+    }
+
+    @Test public void readerConsultationKeepsItsActionsAfterRotation() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        Assume.assumeTrue(Ui.windowShortSideDp(context) < 600);
+        SharedPreferences reading = context.getSharedPreferences("hifz_tafsir_reading", Context.MODE_PRIVATE);
+        String priorTab = reading.getString("consultation_tab", null);
+        String priorSource = reading.getString("translation_source", null);
+        assertTrue(reading.edit().putString("consultation_tab", "TRANSLATION")
+            .putString("translation_source", ReadingSource.CHIADMI.id).commit());
+        UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        Intent intent = new Intent(context, StudyReaderActivity.class)
+            .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1)
+            .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE, "1:1");
+        try {
+            assertTrue(automation.setRotation(UiAutomation.ROTATION_FREEZE_0));
+            try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(intent)) {
+                await(scenario, activity -> verseUnchanged(activity, "selected")
+                    && activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
+                scenario.onActivity(activity -> assertTrue(
+                    ((View) field(activity, "tafsirButton")).performClick()));
+                await(scenario, DisplayProfileInstrumentedTest::visibleConsultationActions);
+                assertTrue(automation.setRotation(UiAutomation.ROTATION_FREEZE_90));
+                await(scenario, activity -> activity.getResources().getConfiguration().orientation
+                    == Configuration.ORIENTATION_LANDSCAPE && visibleConsultationActions(activity));
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("consultation-landscape.png");
+                assertTrue(automation.setRotation(UiAutomation.ROTATION_FREEZE_0));
+                await(scenario, activity -> activity.getResources().getConfiguration().orientation
+                    == Configuration.ORIENTATION_PORTRAIT && visibleConsultationActions(activity));
+            }
+        } finally {
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_0);
+            automation.setRotation(UiAutomation.ROTATION_UNFREEZE);
+            SharedPreferences.Editor restore = reading.edit();
+            if (priorTab == null) restore.remove("consultation_tab");
+            else restore.putString("consultation_tab", priorTab);
+            if (priorSource == null) restore.remove("translation_source");
+            else restore.putString("translation_source", priorSource);
+            assertTrue(restore.commit());
+        }
+    }
+
+    private static boolean visibleConsultationActions(StudyReaderActivity activity) {
+        View host = (View) field(activity, "bottomTafsir");
+        View pane = (View) field(activity, "readerPane");
+        if (host == null || !host.isShown() || host.getHeight() <= 0
+                || host.getHeight() > Math.round(pane.getHeight() * .65f) + 1
+                || !verseUnchanged(activity, "selected") || !verseUnchanged(activity, "consultationVerse"))
+            return false;
+        TextView tab = text(host, activity.getString(R.string.reading_translations));
+        View close = described(host, activity.getString(R.string.reading_close));
+        return fullyVisible(tab) && fullyVisible(close);
+    }
+
+    private static boolean verseUnchanged(StudyReaderActivity activity, String name) {
+        return "1:1".equals(String.valueOf(field(activity, name)));
+    }
+
+    private static boolean fullyVisible(View view) {
+        Rect visible = new Rect();
+        return view != null && view.getHeight() > 0 && view.getGlobalVisibleRect(visible)
+            && visible.height() >= view.getHeight() - 1;
+    }
+
+    private static View described(View root, String expected) {
+        if (expected.equals(root.getContentDescription())) return root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = described(group.getChildAt(i), expected);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static Object field(StudyReaderActivity activity, String name) {
+        try {
+            java.lang.reflect.Field field = StudyReaderActivity.class.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(activity);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
+        }
+    }
+
+    private static void await(ActivityScenario<StudyReaderActivity> scenario, Predicate<StudyReaderActivity> condition)
+            throws InterruptedException {
+        long until = SystemClock.uptimeMillis() + 20000;
+        AtomicBoolean ready = new AtomicBoolean();
+        do {
+            scenario.onActivity(activity -> ready.set(condition.test(activity)));
+            if (ready.get()) return;
+            Thread.sleep(100);
+        } while (SystemClock.uptimeMillis() < until);
+        assertTrue("Reader selection, panel resize and visible actions", ready.get());
     }
 
     private static void verifyPolicy(Context context, HaafidhActivity.DisplayProfile profile, boolean matrix) {

@@ -115,4 +115,12 @@
   <string name="session_feedback_confirm_anytime">Confirm at any time</string>
   <string name="session_feedback_then_separator">then</string>
   <string name="session_feedback_remaining_warning">Today’s target continues beyond this point (%1$s…). Confirming now will end today’s session with the rest unread.</string>
+  <string name="session_feedback_receipt_tested">Tested · %1$s</string>
+  <string name="session_feedback_receipt_read">Actually read · %1$s</string>
+  <string name="session_feedback_receipt_next_position">Next position · %1$s</string>
+  <string name="session_feedback_receipt_reveals">Reveals · %1$s</string>
+  <string name="session_feedback_receipt_confirmed">Confirmed</string>
+  <string name="session_feedback_receipt_units">%1$s unit(s)</string>
+  <string name="session_feedback_receipt_subblock_done">Sub-block complete</string>
+  <string name="session_feedback_group_count">Jotaay · %1$s · %2$d/%3$d</string>
 </resources>

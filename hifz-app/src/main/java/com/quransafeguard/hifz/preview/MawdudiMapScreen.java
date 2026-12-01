@@ -268,7 +268,9 @@ final class MawdudiMapScreen implements MushafView.Listener {
   if(overview){
    heading.setText(activity.getResources().getQuantityString(R.plurals.atlas_unit_count,total,surahLabel,total));
    passageTitle.setText("");
+   passageTitle.setContentDescription(null);
    passageSubtitle.setText("");
+   passageSubtitle.setContentDescription(null);
   }else{
    heading.setText(surahLabel+" · U"+(activeMacro+1)+"/"+total);
    String unitTitle=macros.displayUnitTitle(unit.id);
@@ -279,8 +281,9 @@ final class MawdudiMapScreen implements MushafView.Listener {
    passageSubtitle.setText(clipped
        ?activity.getString(R.string.atlas_clipped_title,localizedSourceTitle(subtitle))
        :localizedSourceTitle(subtitle));
-   passageSubtitle.setContentDescription(activity.getString(clipped
-       ?R.string.atlas_clipped_title:R.string.atlas_source_passage,subtitle));
+   String sourceDescription=activity.getString(R.string.atlas_source_passage,subtitle);
+   passageSubtitle.setContentDescription(clipped
+       ?activity.getString(R.string.atlas_clipped_title,sourceDescription):sourceDescription);
   }
   heading.setContentDescription(activity.getString(R.string.atlas_change_unit,heading.getText()));
   int desiredHeight=sunHeight;

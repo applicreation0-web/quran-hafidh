@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="backup_ui_export_write_error">Mëneesul bind dencukaay bi. Seetal wayndare wi nga tànn.</string>
+  <string name="backup_ui_import_prepare_error">Mëneesul waajal delloo dencukaay bi. Jéemaatal.</string>
+  <string name="backup_ui_import_invalid">Dencukaay bii du dencukaayu Quran Haafidh bu baax.</string>
+  <string name="backup_ui_import_file_error">Mëneesul jàng dencukaay bi. Tànnal dencukaay bu jàppandi.</string>
+  <string name="backup_ui_import_large">Dencukaay bi weesu na 16 MB.</string>
+  <string name="backup_ui_import_restore_error">Delloo dencukaay bi antuwul. Ubbiwaatal appli bi te jéemaat.</string>
+</resources>
