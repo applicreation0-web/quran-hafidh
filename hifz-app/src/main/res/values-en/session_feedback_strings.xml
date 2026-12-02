@@ -136,4 +136,20 @@
   <string name="session_feedback_cumulative_load">Preparing fully hidden text for confirmation.</string>
   <string name="session_feedback_stabilisation_page_done">Stabilisation · page complete</string>
   <string name="session_feedback_stabilisation_session_deferred">Stabilisation · session deferred</string>
+  <string name="session_feedback_consolidation_empty_week">No stabilised unit this week.</string>
+  <string name="session_feedback_strengthening_empty_week">No memorisation block this week.</string>
+  <string name="session_feedback_final_empty_week">No passage qualifies for this week’s final.</string>
+  <string name="session_feedback_consolidation_empty">No new unit to consolidate.</string>
+  <string name="session_feedback_sabqi_before_strengthening">Confirm today’s Sabqi before reinforcement.</string>
+  <string name="session_feedback_strengthening_empty">No new unit to reinforce.</string>
+  <string name="session_feedback_sabqi_final_waiting">Sabqi final · %1$s · pending</string>
+  <string name="session_feedback_sabqi_overdue">The lines are memorised. Resume the %1$s reinforcement before the final. You can keep the memorisation already completed.</string>
+  <string name="session_feedback_cumulative_plan_missing">The final is saved. The cumulative reading plan is unavailable. Your credit is retained. Keep a backup before making any corrections.</string>
+  <string name="session_feedback_cumulative_offer">Extra reading covers up to %1$d previously acquired pages plus the final’s pages, %2$d in total. Recite each page once with the text hidden. This adds no credit.</string>
+  <string name="session_feedback_cumulative_done">Cumulative reading · complete</string>
+  <string name="session_feedback_cumulative_once_done">One recitation with the text hidden completed on every page.</string>
+  <string name="session_feedback_cumulative_position">%1$s cumulative reading · page %2$d/%3$d</string>
+  <string name="session_feedback_page_remaining">Lines left to finish the page · %1$s</string>
+  <string name="session_feedback_page_finish_prompt">%1$s left. Finish the page?</string>
+  <string name="session_feedback_add_lines">+ %1$s</string>
 </resources>

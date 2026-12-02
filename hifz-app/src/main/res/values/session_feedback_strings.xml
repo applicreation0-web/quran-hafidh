@@ -136,4 +136,20 @@
   <string name="session_feedback_cumulative_load">Chargement du masque 100 % avant validation.</string>
   <string name="session_feedback_stabilisation_page_done">Stabilisation · page terminée</string>
   <string name="session_feedback_stabilisation_session_deferred">Stabilisation · séance reportée</string>
+  <string name="session_feedback_consolidation_empty_week">Aucune unité stabilisée cette semaine.</string>
+  <string name="session_feedback_strengthening_empty_week">Aucun bloc d’Apprentissage cette semaine.</string>
+  <string name="session_feedback_final_empty_week">Aucun passage admissible à la finale cette semaine.</string>
+  <string name="session_feedback_consolidation_empty">Aucune nouvelle unité à consolider.</string>
+  <string name="session_feedback_sabqi_before_strengthening">Validez d’abord le Sabqi du jour avant le Renforcement.</string>
+  <string name="session_feedback_strengthening_empty">Aucune nouvelle unité à renforcer.</string>
+  <string name="session_feedback_sabqi_final_waiting">Finale Sabqi · %1$s · en attente</string>
+  <string name="session_feedback_sabqi_overdue">Les lignes sont apprises. Reprenez le Renforcement du %1$s avant la finale. Aucun apprentissage à recommencer.</string>
+  <string name="session_feedback_cumulative_plan_missing">La finale est enregistrée. La lecture cumulative reste à préparer. Les acquis sont conservés. Gardez une sauvegarde avant toute correction.</string>
+  <string name="session_feedback_cumulative_offer">Lecture supplémentaire. Pages déjà acquises, au maximum %1$d, et pages de la finale, soit %2$d au total. Une récitation masquée par page, sans crédit supplémentaire.</string>
+  <string name="session_feedback_cumulative_done">Lecture cumulative · terminée</string>
+  <string name="session_feedback_cumulative_once_done">Une récitation masquée effectuée sur chaque page.</string>
+  <string name="session_feedback_cumulative_position">Lecture cumulative %1$s · page %2$d/%3$d</string>
+  <string name="session_feedback_page_remaining">Il reste %1$s pour terminer la page.</string>
+  <string name="session_feedback_page_finish_prompt">Il reste %1$s. Voulez-vous terminer la page ?</string>
+  <string name="session_feedback_add_lines">+ %1$s</string>
 </resources>

@@ -136,4 +136,20 @@
   <string name="session_feedback_cumulative_load">Mi ngi waajal nëbb mi yépp bala ñu koy dëggal.</string>
   <string name="session_feedback_stabilisation_page_done">Dëgëral · xët wi jeex na</string>
   <string name="session_feedback_stabilisation_session_deferred">Dëgëral · jotaay bi ñu toxal</string>
+  <string name="session_feedback_consolidation_empty_week">Amul pàcc bu dëgër ci ayu-bés bii.</string>
+  <string name="session_feedback_strengthening_empty_week">Amul pàccu mokkal ci ayu-bés bii.</string>
+  <string name="session_feedback_final_empty_week">Amul pàcc bu mat ngir nafaru mujj ci ayu-bés bii.</string>
+  <string name="session_feedback_consolidation_empty">Amul pàcc bu bees bu ñuy dëgëral.</string>
+  <string name="session_feedback_sabqi_before_strengthening">Dëggalal Sabqi bu tey bala ngay nafar.</string>
+  <string name="session_feedback_strengthening_empty">Amul pàcc bu bees bu ñuy nafar.</string>
+  <string name="session_feedback_sabqi_final_waiting">Nafaru mujj Sabqi · %1$s · mungi xaar</string>
+  <string name="session_feedback_sabqi_overdue">Mokkal nga rëdd yi. Jàppaatal nafaru %1$s bala nafaru mujj. Soxlawul nga mokkal rëdd yi beneen yoon.</string>
+  <string name="session_feedback_cumulative_plan_missing">Bind nañu nafaru mujj bi. Waajalaguñu jàng ak boole bi. Li nga jot sax na. Dencal ab sàqu bala ngay def ay njubbanti.</string>
+  <string name="session_feedback_cumulative_offer">Jàng ju yokku. Mu ëpp %1$d xët yu nga jot ba noppi, ak xëti nafaru mujj bi, %2$d xët lépp. Jàngal xët wu nekk benn yoon te mbind mi nëbbu. Du yokk li nga jot.</string>
+  <string name="session_feedback_cumulative_done">Jàng ak boole · jeex na</string>
+  <string name="session_feedback_cumulative_once_done">Jàng nga xët wu nekk benn yoon te mbind mi nëbbu.</string>
+  <string name="session_feedback_cumulative_position">Jàng ak boole %1$s · xët %2$d/%3$d</string>
+  <string name="session_feedback_page_remaining">%1$s a des ngir jeexal xët wi.</string>
+  <string name="session_feedback_page_finish_prompt">%1$s a des. Ndax bëgg nga jeexal xët wi?</string>
+  <string name="session_feedback_add_lines">+ %1$s</string>
 </resources>
