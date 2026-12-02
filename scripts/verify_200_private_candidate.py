@@ -87,18 +87,20 @@ def jalalayn(apk: zipfile.ZipFile, temporary: Path) -> dict[str, list]:
 
 def verify_atlas_translation_coverage(source: bytes, translation: bytes) -> None:
     """Require precisely the public-facing identities of the pinned editorial catalogue."""
-    approved_keys = {"UNIT": set(), "PASSAGE": set(), "CONTEXT": set()}
+    approved_titles = {"UNIT": {}, "PASSAGE": {}, "CONTEXT": {}}
     for row in json.loads(source)["entries"]:
         if row["user_approved"] is not True:
             continue
         level = row["level"]
         key = row["id"] if level != "CONTEXT" else row["id"] + "|" + row["unit_id"]
-        approved_keys[level].add(key)
+        if key in approved_titles[level]:
+            nogo("identifiant dupliqué dans le catalogue Atlas source")
+        approved_titles[level][key] = row["title"]
     overlay = json.loads(translation)
     if (set(overlay) != {"schema", "units", "passages", "contexts"}
             or overlay["schema"] != "HAAFIDH_ATLAS_LOCALIZED_TITLES_V1"):
         nogo("schéma de localisation Atlas invalide")
-    if len(approved_keys["UNIT"]) != 366 or len(approved_keys["PASSAGE"]) != 1053:
+    if len(approved_titles["UNIT"]) != 366 or len(approved_titles["PASSAGE"]) != 1053:
         nogo("le catalogue de base doit contenir 366 unités et 1 053 passages approuvés")
     for level, field in (("UNIT", "units"), ("PASSAGE", "passages"), ("CONTEXT", "contexts")):
         keys = set()
@@ -107,8 +109,11 @@ def verify_atlas_translation_coverage(source: bytes, translation: bytes) -> None
                 nogo("identifiant Atlas dupliqué ou langue manquante")
             if any(not valid_text(row[locale], 1000) for locale in ("fr", "en", "wo")):
                 nogo("titre Atlas traduit vide ou illisible")
-            keys.add(row["id"])
-        if keys != approved_keys[level]:
+            key = row["id"]
+            if key in approved_titles[level] and row["en"] != approved_titles[level][key]:
+                nogo(f"titre Atlas anglais modifié : {field}/{key}")
+            keys.add(key)
+        if keys != approved_titles[level].keys():
             nogo(f"couverture des traductions Atlas inexacte : {field}")
 
 

@@ -17,7 +17,7 @@ class PrivateCandidateVerifierTest(unittest.TestCase):
         units = [f"test-unit-{index}" for index in range(366)]
         passages = [f"test-passage-{index}" for index in range(1053)]
         source = json.dumps({"entries": [
-            {"level": level, "id": key, "user_approved": True}
+            {"level": level, "id": key, "title": "Test title", "user_approved": True}
             for level, ids in (("UNIT", units), ("PASSAGE", passages))
             for key in ids
         ]}).encode()
@@ -25,6 +25,11 @@ class PrivateCandidateVerifierTest(unittest.TestCase):
         for field, ids in (("units", units), ("passages", passages)):
             overlay[field] = [{"id": key, "fr": "Titre test", "en": "Test title", "wo": "Turu natt"} for key in ids]
         verify_atlas_translation_coverage(source, json.dumps(overlay).encode())
+        first = overlay["units"][0]
+        first["en"] = "Changed title"
+        with self.assertRaisesRegex(SystemExit, "titre Atlas anglais modifié"):
+            verify_atlas_translation_coverage(source, json.dumps(overlay).encode())
+        first["en"] = "Test title"
         missing = overlay["units"].pop()
         with self.assertRaisesRegex(SystemExit, "couverture des traductions Atlas"):
             verify_atlas_translation_coverage(source, json.dumps(overlay).encode())
