@@ -78,8 +78,9 @@ final class CapHifzPanel extends LinearLayout {
         setOrientation(VERTICAL);
         setPadding(0, Ui.dp(context, 3), 0, 0);
         LinearLayout heading = Ui.row(context);
-        title = Ui.notebookTitle(context, "Cap Hifdh", 19);
-        heading.addView(title, new LinearLayout.LayoutParams(0, Ui.dp(context, 48), 1f));
+        title = Ui.notebookTitle(context, context.getString(R.string.cap_heading), 19);
+        title.setMinHeight(Ui.dp(context, 48));
+        heading.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         title.setGravity(Gravity.CENTER_VERTICAL);
         todayShortcut = Ui.text(context, context.getString(R.string.cap_today), 15, false);
         todayShortcut.setGravity(Gravity.CENTER);
@@ -116,7 +117,7 @@ final class CapHifzPanel extends LinearLayout {
             renderUniversalProgress(geometry);
             return;
         }
-        title.setText("Cap Hifdh");
+        title.setText(R.string.cap_heading);
         todayShortcut.setVisibility(View.VISIBLE);
         ledger = DashboardLedger.readOnly(context);
         finals = new PostFinalRecallStore(context);
@@ -393,8 +394,10 @@ final class CapHifzPanel extends LinearLayout {
             else if (year < lastYear) moveForecastYear(1);
         });
         checkpointLabel.setTextSize(spaciousBoox() ? 15f : 13.7f);
-        checkpointLabel.setMaxLines(wrapNavigator ? 3 : 2);
-        checkpointLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (HaafidhActivity.displayFitsFixedOverview(context)) {
+            checkpointLabel.setMaxLines(2);
+            checkpointLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
         checkpointLabel.setMinHeight(Ui.dp(context, 58));
         checkpointLabel.setLayoutParams(new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

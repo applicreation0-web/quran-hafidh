@@ -371,4 +371,5 @@
   <string name="settings_corpus_position_title">Position à vérifier</string>
   <string name="settings_corpus_position_warning">Une position est hors du nouveau corpus. La corriger pour reprendre les séances de répétition et de révision.</string>
   <string name="settings_positions_moved">Positions replacées au début du nouveau corpus.</string>
+  <string name="cap_heading">Cap Hifdh</string>
 </resources>

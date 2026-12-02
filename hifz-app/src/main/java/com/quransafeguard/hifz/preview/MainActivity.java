@@ -1996,7 +1996,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             // the unused footer height for Stabiliser's second title line.
             ? Math.max(84, Math.round(26 + 34 * getResources().getConfiguration().fontScale))
             : wideBoox()
-                ? Math.max(75, Math.round(34 + 47 * getResources().getConfiguration().fontScale)) : 80);
+                ? Math.max(75, Math.round(34 + 47 * getResources().getConfiguration().fontScale)) : Math.max(80, Math.round(34 + 42 * getResources().getConfiguration().fontScale)));
         for (WeeklyDashboardPlanner.Row row : weekRows) {
             boolean active = row.date.equals(selectedWeekDate);
             boolean currentDay = row.date.equals(realToday);
@@ -2111,9 +2111,6 @@ public final class MainActivity extends HaafidhNavigationActivity {
         morningTitle.setPadding(0,Ui.dp(this,5),0,0);
         weekDayPanel.addView(morningTitle);
         TextView morningPreview = Ui.text(this, localizedScheduleEssentials(chosen.morning), 16f, false);
-        if (wideBoox()) morningPreview.setTextSize(20f);
-        morningPreview.setMaxLines(2);
-        morningPreview.setEllipsize(android.text.TextUtils.TruncateAt.END);
         morningPreview.setContentDescription(localizedScheduleDetail(chosen.morning));
         morningPreview.setClickable(true);
         morningPreview.setFocusable(true);
@@ -2122,7 +2119,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             weekDayPanel.addView(morningPreview);
         String completedFinale=completedFinaleFromPreview(chosen.morning);
         if(!completedFinale.isEmpty()){
-            TextView finalStatus=Ui.bookText(this,completedFinale,16f,true);
+            TextView finalStatus=Ui.bookText(this,"✓ "+localizedScheduleTitle(completedFinale,prefs.itqanEntretienActive()),16f,true);
             finalStatus.setPadding(0,Ui.dp(this,7),0,Ui.dp(this,4));
             finalStatus.setOnClickListener(v -> showScheduleDetail(getString(R.string.calendar_morning), fullMorning));
             weekDayPanel.addView(finalStatus);
@@ -2139,9 +2136,6 @@ public final class MainActivity extends HaafidhNavigationActivity {
         eveningTitle.setPadding(0,Ui.dp(this,5),0,0);
         weekDayPanel.addView(eveningTitle);
         TextView eveningPreview = Ui.text(this, localizedScheduleEssentials(chosen.evening), 16f, false);
-        if (wideBoox()) eveningPreview.setTextSize(20f);
-        eveningPreview.setMaxLines(2);
-        eveningPreview.setEllipsize(android.text.TextUtils.TruncateAt.END);
         eveningPreview.setContentDescription(localizedScheduleDetail(chosen.evening));
         eveningPreview.setClickable(true);
         eveningPreview.setFocusable(true);

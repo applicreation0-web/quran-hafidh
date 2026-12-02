@@ -371,4 +371,5 @@
   <string name="settings_corpus_position_title">Check the position</string>
   <string name="settings_corpus_position_warning">A position is outside the new corpus. Correct it to resume repetition and review sessions.</string>
   <string name="settings_positions_moved">Positions moved to the start of the new corpus.</string>
+  <string name="cap_heading">Hifdh roadmap</string>
 </resources>
