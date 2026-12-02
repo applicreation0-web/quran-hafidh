@@ -152,4 +152,10 @@
   <string name="session_feedback_page_remaining">Lines left to finish the page · %1$s</string>
   <string name="session_feedback_page_finish_prompt">%1$s left. Finish the page?</string>
   <string name="session_feedback_add_lines">+ %1$s</string>
+  <string name="session_feedback_missed_lesson">Unfinished lines carry over to the next scheduled Sabqi or Itqān session of the same kind. No credit is recorded for the missed session.</string>
+  <string name="session_feedback_itqan_retry_max_two">%1$d repetitions · Reinforce again · %2$d reveals, maximum 2</string>
+  <string name="session_feedback_itqan_frozen_retry">%1$s · Too many reveals. Repeat this block.</string>
+  <string name="session_feedback_itqan_session_prefix">Session %1$d/4 · %2$s</string>
+  <string name="session_feedback_itqan_hizb">%1$s · Repeat one hizb · %2$d readings + %3$d with anchors</string>
+  <string name="session_feedback_itqan_forced_promotion">%1$s · Safeguard promotion</string>
 </resources>

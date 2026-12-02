@@ -152,4 +152,10 @@
   <string name="session_feedback_page_remaining">%1$s a des ngir jeexal xët wi.</string>
   <string name="session_feedback_page_finish_prompt">%1$s a des. Ndax bëgg nga jeexal xët wi?</string>
   <string name="session_feedback_add_lines">+ %1$s</string>
+  <string name="session_feedback_missed_lesson">Rëdd yi ñu liggéeyul dinañu toog ba bésu Sabqi walla Itqān bi ci topp ci wàll boobu. Jotaay bi romb amul yokkute.</string>
+  <string name="session_feedback_itqan_retry_max_two">%1$d baamtu · Nafaral ko · %2$d yoon nga feeñal, du weesu 2</string>
+  <string name="session_feedback_itqan_frozen_retry">%1$s · Feeñal yi ëpp nañu. Jàppaatal pàcc bii.</string>
+  <string name="session_feedback_itqan_session_prefix">Jotaay %1$d/4 · %2$s</string>
+  <string name="session_feedback_itqan_hizb">%1$s · Baamtu benn hizb · %2$d jàng ak %3$d jàng ak tegtal</string>
+  <string name="session_feedback_itqan_forced_promotion">%1$s · Yékkati ngir kaaraange</string>
 </resources>

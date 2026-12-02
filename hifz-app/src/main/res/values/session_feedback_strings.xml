@@ -152,4 +152,10 @@
   <string name="session_feedback_page_remaining">Il reste %1$s pour terminer la page.</string>
   <string name="session_feedback_page_finish_prompt">Il reste %1$s. Voulez-vous terminer la page ?</string>
   <string name="session_feedback_add_lines">+ %1$s</string>
+  <string name="session_feedback_missed_lesson">Les lignes non travaillées restent au prochain jour Sabqi ou Itqān de leur discipline. Rien n’est crédité pour un ancien créneau manqué.</string>
+  <string name="session_feedback_itqan_retry_max_two">%1$d répétitions · À renforcer · Dévoilements %2$d sur 2 au maximum</string>
+  <string name="session_feedback_itqan_frozen_retry">%1$s · Trop de dévoilements. Reprenez ce bloc.</string>
+  <string name="session_feedback_itqan_session_prefix">Séance %1$d/4 · %2$s</string>
+  <string name="session_feedback_itqan_hizb">%1$s · Répétition d’un hizb · %2$d lectures + %3$d avec ancrages</string>
+  <string name="session_feedback_itqan_forced_promotion">%1$s · Promotion de sécurité</string>
 </resources>

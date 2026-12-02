@@ -264,9 +264,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 prefs,attendance,capturedToday,learningDays),capturedToday);
             if(slot==null || !slot.mode.equals(mode) || !capturedToday.equals(sessionDate)) {
                 new AlertDialog.Builder(this).setTitle(R.string.session_feedback_not_scheduled)
-                    .setMessage("Les lignes non travaillées restent au prochain jour "
-                        +"Sabqi ou Itqān de leur discipline. Rien n’est crédité "
-                        +"pour un ancien créneau manqué.")
+                    .setMessage(R.string.session_feedback_missed_lesson)
                     .setPositiveButton(R.string.session_feedback_back,(dialog,which)->finish())
                     .setOnCancelListener(dialog->finish()).show();
                 return;
@@ -732,14 +730,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             currentMask = 0;
             program.setText(getString(R.string.sabqi_reader_title,sabqiBlock.verseLabel(),
             getResources().getQuantityString(R.plurals.today_lines,sabqiBlock.lineIds.size(),sabqiBlock.lineIds.size())));
-            progress.setText(assistancePassed
-                ? target+"/"+target+" · prêt à valider · révélations " + prefs.sabqiAssisted()
-                : target+"/"+target+" · à renforcer · révélations " + prefs.sabqiAssisted());
+            progress.setText(getString(assistancePassed ? R.string.itqan_reader_ready
+                : R.string.itqan_reader_retry, target, prefs.sabqiAssisted()));
             showCurrent();
             if (assistancePassed) addRoundAction(R.drawable.ic_ui_validate,getString(R.string.itqan_reader_validate),v->runValidationSafely(this::validateSabqi));
             else addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartSabqiAfterAssistance());
             if(prefs.usesSabqiRecoveryPass())
-                addRoundAction(R.drawable.ic_ui_repeat,"Échec · +5 visibles + 5 masquées",v->beginSabqiFortyFiveRecovery());
+                addRoundAction(R.drawable.ic_ui_repeat,getString(R.string.itqan_reader_retry_action),v->beginSabqiFortyFiveRecovery());
             return;
         }
         sessionCompleted = false;
@@ -1620,24 +1617,23 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ? prefs.itqanBlockProofReadyV7(itqanUnitPlan)
                 : ItqanMaintenancePolicy.validationAllowed(itqanRegime, prefs.itqanAssisted());
             awaitingValidation=assistancePassed;sessionCompleted=true;clock.pause();currentMask=0;
-            program.setText(itqanProgramLabel());
+            program.setText(itqanProgramLabel(true));
             if (universalSession) progress.setText(getString(
                 assistancePassed ? R.string.itqan_reader_ready : R.string.itqan_reader_retry,
                 itqanTargetReps, prefs.itqanAssisted()));
-            else progress.setText(assistancePassed
-                ? itqanTargetReps+"/"+itqanTargetReps+" · prêt à valider · révélations "+prefs.itqanAssisted()
-                : itqanTargetReps+"/"+itqanTargetReps+" · à renforcer · révélations "+prefs.itqanAssisted()+" · maximum 2");
+            else progress.setText(getString(assistancePassed ? R.string.itqan_reader_ready
+                : R.string.session_feedback_itqan_retry_max_two, itqanTargetReps, prefs.itqanAssisted()));
             showCurrent();
             if (assistancePassed) addRoundAction(R.drawable.ic_ui_validate, getString(R.string.itqan_reader_validate),v->runValidationSafely(this::validateItqan));
             else addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartItqanAfterAssistance());
             if (ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan))
-                addRoundAction(R.drawable.ic_ui_repeat, universalSession ? getString(R.string.itqan_reader_retry_action) : "Échec · 5 visibles + 5 masquées",
+                addRoundAction(R.drawable.ic_ui_repeat, getString(R.string.itqan_reader_retry_action),
                     v->beginItqanThirtyRecovery());
             return;
         }
         sessionCompleted=false;
         currentMask=ItqanBalancedMaskSchedule.maskForNextRep(itqanUnitPlan, rep);
-        program.setText(itqanProgramLabel());
+        program.setText(itqanProgramLabel(true));
         updateItqanProgress(rep,prefs.itqanAssisted());showCurrent();
         addRoundAction(R.drawable.ic_ui_repeat, getString(R.string.sabqi_repeat),v->completeItqanRep());
         LinearLayout revealAction = Ui.roundAction(this,R.drawable.ic_ui_reveal, getString(R.string.itqan_reader_reveal),null);
@@ -1760,20 +1756,20 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             boolean assistancePassed=prefs.frozenItqanReady(frozenItqan);
             awaitingValidation=assistancePassed;sessionCompleted=true;clock.pause();
             currentMask=0;
-            program.setText(itqanProgramLabel());
+            program.setText(itqanProgramLabel(true));
             String count=frozenItqan.reps+"/"+itqanTargetReps;
-            progress.setText(count+(assistancePassed?" · prêt à valider"
-                :" · révélations excessives : reprendre ce bloc"));
+            progress.setText(getString(assistancePassed ? R.string.session_feedback_ready_confirm
+                : R.string.session_feedback_itqan_frozen_retry, count));
             showCurrent();
             if(assistancePassed)addRoundAction(R.drawable.ic_ui_validate,getString(R.string.itqan_reader_validate),v->runValidationSafely(this::validateItqan));
             else addRoundAction(R.drawable.ic_ui_resume,getString(R.string.session_resume_action),v->restartItqanAfterAssistance());
-            if(frozenItqan.usesRecovery()) addRoundAction(R.drawable.ic_ui_repeat,"Échec · 5 visibles + 5 masquées",
+            if(frozenItqan.usesRecovery()) addRoundAction(R.drawable.ic_ui_repeat,getString(R.string.itqan_reader_retry_action),
                 v->restartItqanAfterAssistance());
             return;
         }
         awaitingValidation=false;sessionCompleted=false;
         currentMask=ItqanBalancedMaskSchedule.maskForNextRep(itqanUnitPlan,frozenItqan.reps);
-        program.setText(itqanProgramLabel());
+        program.setText(itqanProgramLabel(true));
         updateItqanProgress(frozenItqan.reps,prefs.itqanAssisted());
         showCurrent();
         addRoundAction(R.drawable.ic_ui_repeat,getString(R.string.sabqi_repeat),v->completeItqanRep());
@@ -1803,10 +1799,20 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private String itqanProgramLabel() {
+        return itqanProgramLabel(false);
+    }
+
+    private String itqanProgramLabel(boolean localized) {
         if(frozenItqan!=null) {
             ItqanFourSessionPolicy.Session slot=frozenItqan.plan.sessions.get(frozenItqan.sessionIndex);
             String where=QuranSurahNames.block(geometry,currentLineIds,
                 QuranSurahNames.range(itqanUnit.start,itqanUnit.end));
+            if (localized) {
+                String block = getString(R.string.itqan_reader_block, frozenItqan.blockIndex + 1,
+                    slot.blocks.size(), where, frozenItqan.targetReps());
+                return frozenItqan.weeklyPage() ? block
+                    : getString(R.string.session_feedback_itqan_session_prefix, frozenItqan.sessionIndex + 1, block);
+            }
             String header = frozenItqan.weeklyPage() ? "Stabilisation"
                 : "Stabilisation · séance "+(frozenItqan.sessionIndex+1)+"/4";
             return header+" · bloc "+(frozenItqan.blockIndex+1)+"/"+slot.blocks.size()
@@ -1816,7 +1822,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             VerseRef start = currentSelection.isEmpty() ? itqanUnit.start : currentSelection.get(0);
             VerseRef end = currentSelection.isEmpty() ? itqanUnit.end : currentSelection.get(currentSelection.size() - 1);
             String where=QuranSurahNames.block(geometry,currentLineIds,QuranSurahNames.range(start,end));
-            if (universalSession)
+            if (localized || universalSession)
                 return getString(R.string.itqan_reader_block, itqanBlockIndex + 1, itqanBlockCount, where, itqanTargetReps);
             return "Stabilisation · bloc "+(itqanBlockIndex+1)+"/"+itqanBlockCount+" · "+where+" · ×"+itqanTargetReps;
         }
@@ -1824,6 +1830,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         String where=itqanRegime==ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE
             ?unitRange:QuranSurahNames.block(geometry,currentLineIds,unitRange);
         if (universalSession) return getString(R.string.itqan_reader_unit, where, itqanTargetReps);
+        if (localized) {
+            String label = getString(R.string.itqan_reader_unit, where, itqanTargetReps);
+            if (itqanRegime == ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE)
+                label = getString(R.string.session_feedback_itqan_hizb, label,
+                    ItqanMaintenancePolicy.VISIBLE_REPS, ItqanMaintenancePolicy.ANCHOR_REPS);
+            if (anchoringEntry.origin == AnchoringQueue.Origin.FORCED_PROMOTION)
+                label = getString(R.string.session_feedback_itqan_forced_promotion, label);
+            return label;
+        }
         return "Stabilisation · "+where+" · ×"+itqanTargetReps
             +(itqanRegime==ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE
                 ?" · répétition d’un hizb · "+ItqanMaintenancePolicy.VISIBLE_REPS+" lectures + "+ItqanMaintenancePolicy.ANCHOR_REPS+" avec ancrages":"")
@@ -1856,7 +1871,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         boolean plusOne = offer.choice == ItqanPageCompletionPolicy.Choice.PLUS_ONE;
         int remainingLines = plusOne ? 1 : 2;
         String remaining = getResources().getQuantityString(R.plurals.today_lines, remainingLines, remainingLines);
-        program.setText(itqanProgramLabel());
+        program.setText(itqanProgramLabel(true));
         progress.setText(getString(R.string.session_feedback_page_remaining, remaining));
         new AlertDialog.Builder(this).setTitle(R.string.session_feedback_stabilisation)
             .setMessage(getString(R.string.session_feedback_page_finish_prompt, remaining))
