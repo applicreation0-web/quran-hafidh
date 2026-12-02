@@ -72,7 +72,7 @@ public final class RevisionMaskIgnoresLastRevisedVerseSourceContractTest {
     @Test public void bothMurajaahSubmodesDisableItRightWhereTheyEstablishTheirMaskingScope() throws Exception {
         String session = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         assertTrue("passive Révision must turn it off before the page is first shown",
-            session.contains("program.setText(\"Révision · objectif \" + murajaahObjectiveLabel());\n"
+            session.contains("program.setText(getString(R.string.session_feedback_review_objective, murajaahObjectiveLabel()));\n"
                 + "        updateMurajaahProgress();\n"
                 + "        mushaf.setMaskFollowsSelection(false);"));
         assertTrue("active Révision must set selection-independent masking during its atomic boot",

@@ -27,7 +27,8 @@ public final class Haafidh11715VisualSourceContractTest {
         assertTrue(session.contains("genuineCumul ? getString(R.string.session_feedback_cumulative, displayName) : displayName"));
         assertTrue("Counter must come from frozen session, never from presentation",
             session.contains("int[] vector = consolidationSession.stageVectorAt(position);"));
-        assertTrue(session.contains("consolidationSession.donePerStage() + \"/\" + target"));
+        assertTrue(session.contains("progress.setText(getString(R.string.session_feedback_repetition_counter,")
+            && session.contains("consolidationSession.donePerStage(), target)"));
         assertFalse("Old duplicated header",session.contains("\"passage final ×5\""));
         assertFalse("Old duplicated header",session.contains("\" lignes · unité \""));
     }

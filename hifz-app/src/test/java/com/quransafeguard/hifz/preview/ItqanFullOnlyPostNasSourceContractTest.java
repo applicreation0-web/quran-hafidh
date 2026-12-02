@@ -97,9 +97,10 @@ public final class ItqanFullOnlyPostNasSourceContractTest {
             main.contains("itqanCard.addView(maintienCue, 1);")
             && !main.contains("Ui.settingValue(itqanCard)"));
         assertTrue("Post-Nas summary gives the whole-juz protocol",
-            main.contains("prefs.itqanPostNasMaintenance() ? \"1 juz · visible puis masqué\""));
+            main.contains("prefs.itqanPostNasMaintenance() ? getString(R.string.programme_feedback_juz_visible)"));
         assertTrue("Both weekly menu goals are expressed in pages, without session counts",
-            main.contains("1 page/semaine"));
+            main.contains(": getString(R.string.programme_feedback_page_week)")
+                && main.contains("pathTile(learningModes, PathDestination.LEARNING, getString(R.string.programme_feedback_page_week)"));
         assertFalse("Detailed session count belongs inside Itqan",main.contains("2 pages / 4 séances"));
         assertFalse("A detailed weekly quota belongs inside Itqan, not its menu",
             main.contains("30 lignes/semaine · 4 séances"));

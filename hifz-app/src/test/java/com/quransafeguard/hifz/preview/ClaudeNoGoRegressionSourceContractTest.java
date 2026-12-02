@@ -74,7 +74,9 @@ public final class ClaudeNoGoRegressionSourceContractTest {
     @Test public void legacyEveningLabelIsCanonicalizedAtDisplayOnly() throws Exception {
         String session = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         String evening = method(session, "private void renderSabqiTodayReview()", "private void renderConsolidationCycle()");
-        assertTrue(evening.contains("HifzDisplayVocabulary.canonicalize(prefs.lastSabqiTodayReviewLabel())"));
+        assertTrue(evening.contains("HifzDisplayVocabulary.localizedReceipt(this, prefs.lastSabqiTodayReviewLabel())"));
+        String vocabulary = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzDisplayVocabulary.java");
+        assertTrue(vocabulary.contains("String canonical = canonicalize(label);"));
     }
 
     /**

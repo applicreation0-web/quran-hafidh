@@ -37,6 +37,8 @@ public final class BackNavigationSourceContractTest {
                     + "gesture/button alone is not a reliable enough affordance on this app's "
                     + "target e-ink devices",
                 source.contains("\"Retour\"") || source.contains("R.string.reading_back")
+                    || ("HifzSessionActivity".equals(name) && source.contains(
+                        "R.drawable.ic_ui_back,getString(R.string.setup_previous),v->finish()"))
                     || ("SettingsActivity".equals(name) && source.contains("R.drawable.ic_ui_back,getString(R.string.settings_back),v->goBack()")));
             if ("StudyReaderActivity".equals(name)) {
                 assertTrue(source.contains("R.drawable.ic_ui_back, getString(R.string.reading_back)"));

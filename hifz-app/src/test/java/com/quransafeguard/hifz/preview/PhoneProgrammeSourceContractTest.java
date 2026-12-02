@@ -19,7 +19,8 @@ public final class PhoneProgrammeSourceContractTest {
         assertTrue(main.contains("localizedScheduleTitle(chosen.morning"));
         assertTrue(main.contains("String title=readableScheduleTitle(raw,postNas);"));
         assertTrue(main.contains("localizedScheduleEssentials(chosen.evening)"));
-        assertTrue(main.contains("String[] tokens=readableScheduleEssentials(raw).split("));
+        assertTrue(main.contains("String[] tokens = readableScheduleEssentials(raw).split("));
+        assertTrue(main.contains("tokens[i] = localizedScheduleLabel(tokens[i])"));
     }
     @Test public void noFakeAcquiredRangeInFreshProfiles() throws Exception {
         String prefs=source("HifzPrefs.java");

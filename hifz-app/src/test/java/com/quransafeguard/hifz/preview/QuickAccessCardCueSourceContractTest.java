@@ -28,9 +28,11 @@ public final class QuickAccessCardCueSourceContractTest {
         String ui = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/Ui.java");
         String main = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/MainActivity.java");
         assertTrue("Apprentissage states its weekly objective, not per-session lines",
-            main.contains("pathTile(learningModes, PathDestination.LEARNING, \"1 page/semaine\""));
+            main.contains("pathTile(learningModes, PathDestination.LEARNING, getString(R.string.programme_feedback_page_week)"));
         assertTrue("Stabilisation uses the identical page/week unit",
-            main.contains("1 page/semaine"));
+            main.contains(": getString(R.string.programme_feedback_page_week)")
+                && read("hifz-app/src/main/res/values/programme_feedback_strings.xml")
+                    .contains("name=\"programme_feedback_page_week\">1 page par semaine<"));
         assertTrue("Stabilisation's cue must state its own fixed weekly line target, not a vague word",
             ui.contains(": PreviewConfig.STABILIZATION_WEEKLY_LINES + \" lignes/semaine\""));
         assertFalse("the old unquantified label must not remain", ui.contains("? \"Répétitions\""));

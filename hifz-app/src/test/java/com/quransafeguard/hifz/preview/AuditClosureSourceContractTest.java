@@ -54,7 +54,9 @@ public final class AuditClosureSourceContractTest {
         assertTrue(session.contains("SessionTimerPolicy.label(mode, sessionDisplayElapsed(elapsed), targetMinutes())"));
         assertTrue(session.contains("EligibleCorpus corpus = prefs.murajaahCorpus(geometry)") && session.contains("prefs.activeMurajaahCorpus()"));
         assertTrue(session.contains("if (!corpus.contains(through))"));
-        assertTrue(session.contains("validation possible à tout moment"));
+        assertTrue(session.contains("getString(R.string.session_feedback_confirm_anytime)"));
+        assertTrue(read("hifz-app/src/main/res/values/session_feedback_strings.xml")
+            .contains("Validation possible à tout moment"));
         assertFalse(session.contains("VerseRef itqanBefore = prefs.itqanCursor()"));
         assertFalse(session.contains("prefs.setItqanCursor(itqanBefore)"));
     }

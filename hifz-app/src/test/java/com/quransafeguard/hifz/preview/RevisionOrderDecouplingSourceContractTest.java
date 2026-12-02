@@ -37,6 +37,6 @@ public final class RevisionOrderDecouplingSourceContractTest {
         assertTrue("the cursor-validity guard right after the removed gate must still be intact",
             source.contains("if (!prefs.isMurajaahCursorValid()) {\n"
                 + "            sessionCompleted = true;\n"
-                + "            program.setText(\"Révision · curseur à vérifier\");"));
+                + "            program.setText(R.string.session_feedback_review_check_position);"));
     }
 }

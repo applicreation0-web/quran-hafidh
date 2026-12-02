@@ -83,11 +83,15 @@ public final class CanonicalProgressUiSourceContractTest {
 
     @Test public void sessionMessagesUseCanonicalFrenchGrammar() throws Exception {
         String session = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
-        assertFalse(session.contains("de la Apprentissage"));
-        assertFalse(session.contains("de Apprentissage"));
-        assertFalse(session.contains("d’Stabilisation"));
-        assertTrue(session.contains("de l’Apprentissage"));
-        assertTrue(session.contains("de la Stabilisation"));
+        String french = read("hifz-app/src/main/res/values/session_feedback_strings.xml");
+        String messages = session + french;
+        assertFalse(messages.contains("de la Apprentissage"));
+        assertFalse(messages.contains("de Apprentissage"));
+        assertFalse(messages.contains("d’Stabilisation"));
+        assertTrue(french.contains("de l’Apprentissage"));
+        assertTrue(french.contains("de la Stabilisation"));
+        assertTrue(session.contains("R.string.session_feedback_sabqi_repeat_save"));
+        assertTrue(session.contains("R.string.session_feedback_stabilisation_validation_save"));
     }
 
     @Test public void quickActionsAndTodayResolverUseCanonicalActionsAndCarryoverDate() throws Exception {
@@ -98,10 +102,9 @@ public final class CanonicalProgressUiSourceContractTest {
         assertTrue(main.contains("R.string.path_active_review"));
         assertTrue(main.contains("WeeklyProgramPolicy.nextDue"));
         assertTrue(main.contains("HifzSessionActivity.EXTRA_SCHEDULED_DATE"));
-        assertTrue(session.contains("if (SABQI.equals(mode)) return \"Apprentissage\""));
-        assertTrue(session.contains("if (SABQI_TODAY_REVIEW.equals(mode)) return \"Apprentissage\""));
-        assertTrue(session.contains("if (ITQAN.equals(mode)) return \"Stabilisation\""));
-        assertTrue(session.contains("return \"Révision\""));
+        assertTrue(session.contains("case SABQI:\n            case SABQI_TODAY_REVIEW: return getString(R.string.path_learn)"));
+        assertTrue(session.contains("case ITQAN: return getString(R.string.path_deepen)"));
+        assertTrue(session.contains("default: return getString(R.string.session_feedback_review)"));
     }
 
     @Test public void weeklyProjectionUsesCanonicalCadenceAndNames() throws Exception {

@@ -57,9 +57,13 @@ public final class PreDebugVisualRestorationSourceContractTest {
     @Test public void weeklyDialogIsCompactAndManualIsTruthfullyNamed() throws Exception {
         String main=read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/MainActivity.java");
         String settings=read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
-        assertTrue(main.contains("Standard · 3 Sabqi / 3 Itqān"));
-        assertTrue(main.contains("Manuel · nombre de jours"));
-        assertFalse(main.contains("Manuel : répartition choisie"));
+        assertTrue(main.contains("getString(R.string.calendar_program_default)"));
+        assertTrue(main.contains("getString(R.string.programme_feedback_manual_days)"));
+        String calendar = read("hifz-app/src/main/res/values/calendar_strings.xml");
+        String programme = read("hifz-app/src/main/res/values/programme_feedback_strings.xml");
+        assertTrue(calendar.contains("Standard · 3 Sabqi / 3 Itqān"));
+        assertTrue(programme.contains("Manuel · nombre de jours"));
+        assertFalse((main+calendar+programme).contains("Manuel : répartition choisie"));
         assertTrue(settings.contains("getString(R.string.cadence_split_finals,days,6-days)"));
         assertTrue(settings.contains("getString(R.string.cadence_split,3,3)"));
         assertTrue("Historical cadence changes remain effective-dated",

@@ -68,10 +68,14 @@ public final class FinalUiPolishSourceContractTest {
         String session = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         for (String action : new String[]{"path_learn", "path_deepen", "path_active_review"}) assertTrue(main.contains("R.string." + action));
-        assertTrue(session.contains("return \"Apprentissage\""));
-        assertTrue(session.contains("return \"Stabilisation\""));
-        assertTrue(session.contains("return \"Consolidation\""));
-        assertTrue(session.contains("return \"Révision\""));
+        for (String label : new String[]{"path_learn", "path_deepen", "path_consolidate", "session_feedback_review"})
+            assertTrue(session.contains("return getString(R.string." + label + ")"));
+        String french = read("hifz-app/src/main/res/values/universal_strings.xml");
+        assertTrue(french.contains("name=\"path_learn\">Apprentissage<"));
+        assertTrue(french.contains("name=\"path_deepen\">Stabilisation<"));
+        assertTrue(french.contains("name=\"path_consolidate\">Consolidation<"));
+        assertTrue(read("hifz-app/src/main/res/values/session_feedback_strings.xml")
+            .contains("name=\"session_feedback_review\">Révision<"));
         assertTrue(settings.contains("subScreen(null, R.string.settings_about, 0)"));
         assertTrue(settings.contains("getString(R.string.settings_progress_schema)"));
         assertTrue(settings.contains("consolidationSchemaNote.setText(getString(R.string.cadence_consolidation_evening,stabilizationDays));"));
@@ -165,7 +169,9 @@ public final class FinalUiPolishSourceContractTest {
     @Test public void runtimeExceptionsAreLoggedButNotShownRawToLearner() throws Exception {
         String session = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         assertTrue(session.contains("android.util.Log.e"));
-        assertTrue(session.contains("La séance ne peut pas être affichée"));
+        assertTrue(session.contains("progress.setText(R.string.session_feedback_render_error)"));
+        assertTrue(read("hifz-app/src/main/res/values/session_feedback_strings.xml")
+            .contains("La séance ne peut pas être affichée"));
         assertFalse(session.contains("progress.setText(detail)"));
     }
 }
