@@ -604,11 +604,9 @@ final class CapHifzPanel extends LinearLayout {
         if (todayMode) {
             if (timeline != null) timeline.setSelection(null, true, null);
             String sabqi = currentSabqiVerse == null ? "—"
-                : QuranSurahNames.name(currentSabqiVerse.getSurah())
-                    + " v." + currentSabqiVerse.getAyah();
+                : verseLabel(currentSabqiVerse);
             String itqan = currentTailVerse == null ? "—"
-                : QuranSurahNames.name(currentTailVerse.getSurah())
-                    + " v." + currentTailVerse.getAyah();
+                : verseLabel(currentTailVerse);
             boolean nasActuallyFinished = prefs != null && prefs.itqanPostNasMaintenance();
             checkpointLabel.setText(context.getString(R.string.calendar_today)+" · " + CalendarText.date(context,today)
                 + "\n"+context.getString(R.string.cap_acquisition_short)+" " + sabqi
@@ -632,8 +630,7 @@ final class CapHifzPanel extends LinearLayout {
         checkpointLabel.setText(dropdownPreview
             ? context.getString(R.string.cap_checkpoints)+"  " + track + " · " + (checkpointIndex + 1)
                 + "/" + shownCheckpoints.size() + "\n"
-                + QuranSurahNames.name(choice.verse.getSurah()) + " · v."
-                + choice.verse.getAyah() + " · " + CalendarText.date(context,choice.date)
+                + verseLabel(choice.verse) + " · " + CalendarText.date(context,choice.date)
             : checkpointDisplay(choice));
         checkpointLabel.setContentDescription((dropdownPreview
             ? context.getString(R.string.panel_select_access, track, CalendarText.date(context,choice.date),
@@ -644,14 +641,19 @@ final class CapHifzPanel extends LinearLayout {
             timeline.setSelection(choice.date, choice.sabqi, choice.verse);
     }
 
+    /** Compact language-neutral verse reference; avoids a French-only abbreviation. */
+    private String verseLabel(VerseRef verse) {
+        return QuranSurahNames.name(verse.getSurah()) + " · "
+            + verse.getSurah() + ":" + verse.getAyah();
+    }
+
     /** Compact Quranic landmark: one true sourate and ayah, with forecast date. */
     private CharSequence checkpointDisplay(MilestoneChoice choice) {
         String lane = context.getString(choice.sabqi ? R.string.cap_acquisition : R.string.cap_mastery);
         // Line 1 identifies which frise owns the selected surah finish;
         // line 2 is its actual canonical final ayah and projected date.
         return context.getString(R.string.cap_checkpoint_label,lane,checkpointIndex+1,shownCheckpoints.size())+"\n"
-            + QuranSurahNames.name(choice.verse.getSurah()) + " · v."
-            + choice.verse.getAyah() + " · " + CalendarText.date(context,choice.date);
+            + verseLabel(choice.verse) + " · " + CalendarText.date(context,choice.date);
     }
 
     /** Screenshot-only comparison variant: every item is the SAME authentic,
@@ -662,8 +664,7 @@ final class CapHifzPanel extends LinearLayout {
         List<String> titles = new ArrayList<>();
         for (MilestoneChoice choice : shownCheckpoints)
             titles.add((context.getString(choice.sabqi ? R.string.cap_acquisition : R.string.cap_mastery)) + "  ·  "
-                + QuranSurahNames.name(choice.verse.getSurah()) + " · v."
-                + choice.verse.getAyah() + "  ·  " + CalendarText.date(context,choice.date));
+                + verseLabel(choice.verse) + "  ·  " + CalendarText.date(context,choice.date));
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(
                 context, android.R.layout.simple_list_item_1, titles) {
             @Override public View getView(int index, View recycled, ViewGroup parent) {
