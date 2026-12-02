@@ -331,8 +331,8 @@ final class CapHifzPanel extends LinearLayout {
         }
         // On a wide display both navigator groups share the same compact row.
         // On a narrow display the milestone text needs the space of its own row.
-        boolean wrapNavigator = Ui.windowWidthDp(context)
-            < (context.getResources().getConfiguration().fontScale > 1.3f ? 600 : 440);
+        boolean wrapNavigator = !HaafidhActivity.displayUsesWideLayout(context,
+            context.getResources().getConfiguration().fontScale > 1.3f ? 600 : 440);
         // Double chevrons change year; single chevrons
         // browse actual dated forecast checkpoints, including year crossings.
         LinearLayout navigator = Ui.row(context);
