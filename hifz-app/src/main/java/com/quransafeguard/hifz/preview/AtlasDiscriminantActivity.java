@@ -815,9 +815,9 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
         VerseRef first=selectedLeftVerse==null?c.first:selectedLeftVerse;
         VerseRef second=selectedRightVerse==null?c.second:selectedRightVerse;
         leftHeader.setText(QuranSurahNames.name(first.getSurah())+" · "+first+" · p."+currentLeftPage+" ↗"
-            +(first.equals(c.first)&&AtlasDiscriminantOmissions.explicitlyAbsent(c,true)?" · absent":""));
+            +(first.equals(c.first)&&AtlasDiscriminantOmissions.explicitlyAbsent(c,true)?" · "+getString(R.string.atlas_relation_absent):""));
         rightHeader.setText(QuranSurahNames.name(second.getSurah())+" · "+second+" · p."+currentRightPage+" ↗"
-            +(second.equals(c.second)&&AtlasDiscriminantOmissions.explicitlyAbsent(c,false)?" · absent":""));
+            +(second.equals(c.second)&&AtlasDiscriminantOmissions.explicitlyAbsent(c,false)?" · "+getString(R.string.atlas_relation_absent):""));
         leftHeader.setContentDescription(getString(R.string.comparison_open_first,first));
         rightHeader.setContentDescription(getString(R.string.comparison_open_second,second));
     }
