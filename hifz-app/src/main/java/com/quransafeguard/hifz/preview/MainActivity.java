@@ -213,9 +213,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // Same acquired corpus, two modalities: text masked vs text visible.
         path.addView(pathSectionTitle(getString(R.string.path_group_review)));
         LinearLayout reviewModes = Ui.row(this);
-        LinearLayout activeRevision = pathTile(reviewModes, PathDestination.ACTIVE_REVIEW, "Récitation masquée",
+        LinearLayout activeRevision = pathTile(reviewModes, PathDestination.ACTIVE_REVIEW, getString(R.string.maintenance_hidden),
             v -> showRevisionSelector(false));
-        LinearLayout fragilities = pathTile(reviewModes, PathDestination.FRAGILITIES, "Passages à renforcer",
+        LinearLayout fragilities = pathTile(reviewModes, PathDestination.FRAGILITIES, "",
             v -> showFragilityQueue());
         if(wideBoox())path.addView(reviewModes,new LinearLayout.LayoutParams(-1,0,1f));
         else path.addView(reviewModes);
@@ -673,7 +673,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         tile.addView(cue);
         // No visible caption beneath Hifz pictograms; the title is ABOVE
         // the icon and a semantic subtitle remains available to accessibility.
-        tile.setContentDescription(getString(destination.label)+" · "+getString(destination.description)+" · "+state);
+        tile.setContentDescription(getString(destination.label)+" · "+getString(destination.description)+(state.isEmpty()?"":" · "+state));
         tile.setClickable(true);
         tile.setFocusable(true);
         tile.setOnClickListener(listener);
@@ -1822,7 +1822,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             if(wideBoox())recallRecap.setTextSize(19f);
             recallRecap.setPadding(Ui.dp(this,6),Ui.dp(this,14),
                 Ui.dp(this,6),Ui.dp(this,14));
-            recallRecap.setContentDescription("Récapitulatif des lectures cumulatives");
+            recallRecap.setContentDescription(getString(R.string.programme_feedback_recap_open));
             recallRecap.setClickable(true);
             recallRecap.setFocusable(true);
             recallRecap.setOnClickListener(v->showPostFinalRecap());

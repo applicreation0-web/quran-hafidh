@@ -287,15 +287,16 @@ final class Ui {
         int pad = dp(activity, 24);
         root.setGravity(Gravity.CENTER);
         root.setPadding(pad, pad, pad, pad);
-        TextView title = bookText(activity, "Parcours indisponible", 18f, true);
+        TextView title = bookText(activity, activity.getString(R.string.programme_feedback_unavailable), 18f, true);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
-        TextView body = text(activity, message == null ? "La géométrie du Mushaf ne peut pas être chargée." : message, 13f, false);
+        TextView body = text(activity, message == null
+            ? activity.getString(R.string.session_feedback_geometry_unavailable) : message, 13f, false);
         body.setTextColor(MUTED);
         body.setGravity(Gravity.CENTER);
         body.setPadding(0, dp(activity, 10), 0, dp(activity, 12));
         root.addView(body);
-        root.addView(button(activity, "Retour", v -> activity.finish()));
+        root.addView(button(activity, activity.getString(R.string.reading_back), v -> activity.finish()));
         activity.setContentView(root);
         respectSystemBars(activity, root, pad, pad, pad, pad);
     }
