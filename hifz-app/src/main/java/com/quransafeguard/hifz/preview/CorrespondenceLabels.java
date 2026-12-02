@@ -12,6 +12,13 @@ final class CorrespondenceLabels {
             : context.getString(R.string.atlas_correspond_original_title, entry.title);
     }
 
+    static String brief(Context context, CorrespondenceCases.Entry entry) {
+        if (HaafidhActivity.languageIndex(context) == 0) return entry.brief;
+        String key = "atlas_brief_" + entry.id.toLowerCase(java.util.Locale.ROOT);
+        int resource = context.getResources().getIdentifier(key, "string", context.getPackageName());
+        return resource == 0 ? entry.brief : context.getString(resource);
+    }
+
     private static int titleResource(String id) {
         switch (id) {
             case "R007": return R.string.atlas_title_r007;

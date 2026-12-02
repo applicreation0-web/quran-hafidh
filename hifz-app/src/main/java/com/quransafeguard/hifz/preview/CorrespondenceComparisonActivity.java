@@ -489,6 +489,7 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
                 :"R048".equals(relation.id)?"55:13–77":"77:15–49";
             sourceSection(column,CorrespondenceLabels.relation(this,relation.type),
                 getString(R.string.atlas_correspond_reference_count,relation.verses.size(),refs));
+            sourceSection(column,getString(R.string.atlas_correspond_brief),CorrespondenceLabels.brief(this,relation));
             String[] currentRefrain=null;
             for(String[] node:RefrainTimelineData.NODES){
                 if(relation.id.equals(node[0])&&Integer.parseInt(node[3])==timelineState.selected+1){
@@ -530,12 +531,12 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
                 column.addView(caption(getString(R.string.atlas_correspond_passages,
                     parts[0].substring(referencesPrefix.length())),14,true));
             String explanation=parts.length>1?parts[1]:relation.mechanism;
-            sourceSection(column,originalNoticeHeading(R.string.atlas_correspond_brief),relation.brief);
+            sourceSection(column,getString(R.string.atlas_correspond_brief),CorrespondenceLabels.brief(this,relation));
             sourceSection(column,originalNoticeHeading(R.string.comparison_sources),relation.source);
             for(String part:parts)if(part.startsWith("Limites : "))
                 sourceSection(column,originalNoticeHeading(R.string.atlas_correspond_limits),
                     part.substring("Limites : ".length()));
-            if(!relation.brief.equals(explanation))
+            if(HaafidhActivity.languageIndex(this)!=0||!relation.brief.equals(explanation))
                 sourceSection(column,originalNoticeHeading(R.string.atlas_correspond_full_notice),explanation);
         }
         if(sourcesDialog!=null&&sourcesDialog.isShowing())return;

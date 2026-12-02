@@ -98,4 +98,22 @@ class RefrainTest(unittest.TestCase):
   self.assertIn('detail.setText(phase(a, n)',rail)
   self.assertIn('RefrainTimeline.phase(this,currentRefrain)',dialog)
   self.assertNotRegex(dialog,r'currentRefrain\[1[456]\]')
+ def test_every_admitted_correspondence_has_a_brief_in_each_language(self):
+  res=ROOT/'hifz-app/src/main/res'
+  texts={}
+  for locale in ('', '-en', '-wo'):
+   directory=res/f'values{locale}'
+   titles=ElementTree.parse(directory/'atlas_relation_titles.xml').getroot()
+   expected={entry.attrib['name'].replace('atlas_title_', 'atlas_brief_') for entry in titles}
+   briefs=ElementTree.parse(directory/'atlas_relation_briefs.xml').getroot()
+   self.assertEqual(61,len(expected))
+   self.assertEqual(len(expected),len(briefs))
+   rows={entry.attrib['name']:entry.text for entry in briefs}
+   self.assertEqual(expected,rows.keys())
+   self.assertTrue(all(value and value.strip() for value in rows.values()))
+   texts[locale]=rows
+  for key in texts['']:
+   self.assertNotEqual(texts[''][key],texts['-en'][key],key)
+   self.assertNotEqual(texts[''][key],texts['-wo'][key],key)
+   self.assertNotEqual(texts['-en'][key],texts['-wo'][key],key)
 if __name__=='__main__':unittest.main()
