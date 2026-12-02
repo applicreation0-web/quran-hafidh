@@ -1991,7 +1991,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         timeline.addView(axis, lineParams);
         LinearLayout stations = Ui.row(this);
         stations.setGravity(Gravity.TOP);
-        int stationHeight=Ui.dp(this,compactBooxHome()
+        int stationMinHeight=Ui.dp(this,compactBooxHome()
             // The two date labels plus the marker fit in 80dp at 150%; reclaim
             // the unused footer height for Stabiliser's second title line.
             ? Math.max(84, Math.round(26 + 34 * getResources().getConfiguration().fontScale))
@@ -2050,7 +2050,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             }
             if (active) date.setPaintFlags(date.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
             station.addView(date);
-            station.setMinimumHeight(stationHeight);
+            station.setMinimumHeight(stationMinHeight);
             station.setClickable(true);
             station.setFocusable(true);
             station.setContentDescription(CalendarText.dateWithWeekday(this,row.date,true)+" · "+status+
@@ -2063,10 +2063,10 @@ public final class MainActivity extends HaafidhNavigationActivity {
                 if(wideBoox())showBooxDayDetails();
             });
             stations.addView(station,new LinearLayout.LayoutParams(
-                0,stationHeight,1f));
+                0,ViewGroup.LayoutParams.WRAP_CONTENT,1f));
         }
-        timeline.addView(stations,new FrameLayout.LayoutParams(-1,stationHeight));
-        weekStrip.addView(timeline,new LinearLayout.LayoutParams(-1,stationHeight));
+        timeline.addView(stations,new FrameLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
+        weekStrip.addView(timeline,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
         if(wideBoox()){
             final WeeklyDashboardPlanner.Row selected=chosen;
             // Read-only compact strip; the full morning/evening descriptions
