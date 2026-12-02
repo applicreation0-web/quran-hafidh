@@ -1188,6 +1188,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         TextView details = Ui.text(this, chosen == null ? "" : chosen.title + "\n" + chosen.menuLabel(), 12f, false);
         details.setVisibility(View.GONE);
         Button importPack = tafsirEditionSelector(getString(R.string.reading_import));
+        importPack.setSingleLine(false);
+        importPack.setMinimumHeight(Ui.dp(this, 44));
         boolean[] installed = { false };
         if (chosen != null) {
             importPack.setOnClickListener(v -> selectTranslationFile(chosen));
@@ -1199,7 +1201,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         controls.addView(Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run()));
         panel.addView(controls);
-        if (chosen != null) panel.addView(importPack, new LinearLayout.LayoutParams(-1, Ui.dp(this, 44)));
+        if (chosen != null)
+            panel.addView(importPack, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout text = Ui.column(this);
         text.addView(details);
