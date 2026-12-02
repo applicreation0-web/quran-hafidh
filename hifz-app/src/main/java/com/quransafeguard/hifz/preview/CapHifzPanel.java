@@ -450,14 +450,14 @@ final class CapHifzPanel extends LinearLayout {
             for (CapHifzForecast.Milestone point : row.sabqiSurahFinishes) {
                 if (point.date.getYear() != selectedYear) continue;
                 choices.add(new MilestoneChoice(point.date, point.verse,
-                    QuranSurahNames.rawName(point.verse.getSurah())
-                        + " v." + point.verse.getAyah(), true));
+                    QuranSurahNames.rawName(point.verse.getSurah()) + " · "
+                        + point.verse.getSurah() + ":" + point.verse.getAyah(), true));
             }
             for (CapHifzForecast.Milestone point : row.tailSurahFinishes) {
                 if (point.date.getYear() != selectedYear) continue;
                 choices.add(new MilestoneChoice(point.date, point.verse,
-                    QuranSurahNames.rawName(point.verse.getSurah())
-                        + " v." + point.verse.getAyah(), false));
+                    QuranSurahNames.rawName(point.verse.getSurah()) + " · "
+                        + point.verse.getSurah() + ":" + point.verse.getAyah(), false));
             }
         }
         choices.sort(Comparator.comparing((MilestoneChoice c) -> c.date)
