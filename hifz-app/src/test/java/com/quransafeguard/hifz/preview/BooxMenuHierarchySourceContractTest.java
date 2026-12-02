@@ -19,7 +19,11 @@ public final class BooxMenuHierarchySourceContractTest {
         String home = source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/MainActivity.java");
         assertFalse(home.contains("TextView subtitle = Ui.menuSubline(this, pathSubtitle(label))"));
         assertFalse(home.contains("tile.addView(subtitle)"));
-        assertTrue(home.contains("tile.setContentDescription(getString(destination.label)+\" · \"+getString(destination.description)+\" · \"+state);"));
+        assertTrue(home.contains("tile.setContentDescription(getString(destination.label)+\" · \"+getString(destination.description)"));
+        assertTrue("A tile without supplemental state must not announce an empty segment",
+            home.contains("+(state.isEmpty()?\"\":\" · \"+state)"));
+        assertTrue("Read the cumulative recap accessibility label in the selected language",
+            home.contains("recallRecap.setContentDescription(getString(R.string.programme_feedback_recap_open))"));
         assertTrue("The visible title must precede the large pictogram",
             home.indexOf("tile.addView(name);") < home.indexOf("tile.addView(iconView, iconLayout);"));
         assertTrue("Both historical finales require their own distinguishable icons",
