@@ -35,6 +35,11 @@ public final class HifzBacklogScreenContractTest {
         String home=file("MainActivity.java");
         assertTrue(home.contains("R.string.programme_feedback_advisory_today"));
         assertTrue(home.contains("R.string.programme_feedback_advisory_sunday"));
+        Path french = Paths.get("hifz-app/src/main/res/values/programme_feedback_strings.xml");
+        if (!Files.exists(french)) french = Paths.get("..").resolve(french);
+        String labels = new String(Files.readAllBytes(french), StandardCharsets.UTF_8);
+        assertTrue(labels.contains("name=\"programme_feedback_advisory_today\">À consolider · %1$s · finales du jour · aucun crédit anticipé"));
+        assertTrue(labels.contains("name=\"programme_feedback_advisory_sunday\">À consolider · %1$s · prochaines finales dimanche · aucun crédit anticipé"));
         assertTrue(home.contains("learningSnowballFinalUnits(HifzClock.today())"));
         assertTrue(home.contains("stabilizationSnowballFinalUnits(HifzClock.today())"));
     }

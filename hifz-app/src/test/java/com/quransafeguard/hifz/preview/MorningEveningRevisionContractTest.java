@@ -48,6 +48,10 @@ public final class MorningEveningRevisionContractTest {
             main.contains("addToday(out,anchoringTodayDetail(prefs,geometry),HifzSessionActivity.ITQAN,"));
         assertTrue(planner.contains("Fragilités "));
         assertTrue(session.contains("progress.setText(R.string.session_feedback_learning_evening_first)"));
+        Path french = Paths.get("hifz-app/src/main/res/values/session_feedback_strings.xml");
+        if (!Files.exists(french)) french = Paths.get("..").resolve(french);
+        String labels = new String(Files.readAllBytes(french), StandardCharsets.UTF_8);
+        assertTrue(labels.contains("name=\"session_feedback_learning_evening_first\">Validez d’abord les 5 lignes d’Apprentissage du soir."));
         assertTrue(session.contains(" · répétition d’un hizb · "));
         assertTrue(vocabulary.contains(".replace(\"Entretien\", \"Révision passive\")"));
         assertFalse("An old post-Nas user-facing label must be absent",
