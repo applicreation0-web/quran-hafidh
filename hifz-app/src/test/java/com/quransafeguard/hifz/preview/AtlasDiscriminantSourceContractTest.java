@@ -189,7 +189,13 @@ public final class AtlasDiscriminantSourceContractTest {
         assertTrue(activity.contains("AtlasDiscriminantOmissions.actualDifference(c,false)"));
         assertTrue(activity.contains("AtlasDiscriminantOmissions.cropAnchor(entry,true)"));
         assertTrue(activity.contains("AtlasDiscriminantOmissions.cropAnchor(entry,false)"));
-        assertTrue(activity.contains("\" · absent\""));
+        String localizedAbsent = "getString(R.string.atlas_relation_absent)";
+        assertTrue(activity.contains("explicitlyAbsent(c,true)?\" · \"+" + localizedAbsent));
+        assertTrue(activity.contains("explicitlyAbsent(c,false)?\" · \"+" + localizedAbsent));
+        for (String locale : new String[] {"", "-en", "-wo"}) {
+            String labels = read("hifz-app/src/main/res/values" + locale + "/atlas_strings.xml");
+            assertTrue(labels.contains("name=\"atlas_relation_absent\">"));
+        }
         assertTrue(actual.contains("case 142:"));
         assertTrue(actual.contains("case 145:"));
         assertTrue(actual.contains("case 149:"));
