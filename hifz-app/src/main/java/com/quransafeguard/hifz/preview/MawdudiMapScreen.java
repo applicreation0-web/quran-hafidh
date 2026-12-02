@@ -367,6 +367,10 @@ final class MawdudiMapScreen implements MushafView.Listener {
   refresh();
  }
  private void turn(int d){onThumbnailPage(page+d);}
+ String selectedPassageTitle(){
+  MawdudiPassageIndex.Passage passage=current();
+  return macros.displayPassageTitle(passage.id,titles.titleForPassage(passage.id));
+ }
  void openReader(){
   if(overview)return;
   MawdudiMapData.Macro unit=macro();

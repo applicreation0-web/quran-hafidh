@@ -60,6 +60,6 @@
   <string name="atlas_pivot_absent">Amul ci %1$s · màndargag QCF te suufu baat bi amul yoon</string>
   <string name="atlas_pivot_words">Yoonu suuf ci baat yi wuute · QCF %1$s</string>
   <string name="atlas_clipped_title">Xaaju pàcc bi · %1$s</string>
-  <string name="atlas_relation_absent">am na lu falta</string>
+  <string name="atlas_relation_absent">amul</string>
   <string name="atlas_explanation_295">Juróomi baat yu njëkk yi benn lañu. Wuute gi tàmbalee ci baat bu juróom-benni bi, gannaaw « al-yamm ».</string>
 </resources>
