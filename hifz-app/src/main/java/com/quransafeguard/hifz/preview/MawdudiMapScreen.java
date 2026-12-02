@@ -173,9 +173,13 @@ final class MawdudiMapScreen implements MushafView.Listener {
   passageSubtitle.setGravity(Gravity.CENTER);
   passageSubtitle.setMaxLines(2);
   passageSubtitle.setPadding(Ui.dp(activity,8),0,Ui.dp(activity,8),Ui.dp(activity,2));
-  passageSubtitle.setContentDescription(activity.getString(R.string.atlas_source_english));
   passageSubtitle.setMinHeight(Ui.dp(activity,compact?36:46));
   passageSubtitle.setEllipsize(TextUtils.TruncateAt.END);
+  passageSubtitle.setOnClickListener(v->{
+   if(overview||passageSubtitle.length()==0)return;
+   new AlertDialog.Builder(activity).setMessage(passageSubtitle.getText())
+       .setPositiveButton(R.string.ui_close,null).show();
+  });
   root.addView(passageSubtitle,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
   thumbnails=new MapQcfThumbnails(activity,new MapQcfThumbnails.Listener(){
    @Override public void onPageChosen(int p){onThumbnailPage(p);}
@@ -235,11 +239,8 @@ final class MawdudiMapScreen implements MushafView.Listener {
   titlePanel.getLayoutParams().height=Math.min(limit,Math.max(captionHeight(),passageTitle.getMeasuredHeight()));
   titlePanel.requestLayout();titlePanel.scrollTo(0,0);
  }
- private String localizedSourceTitle(String title){
-  return title.isEmpty()?title:activity.getString(R.string.atlas_source_title_value,title);
- }
  private void showCurrentTitle(){
-  showTitle(localizedSourceTitle(macros.displayUnitTitle(macro().id))); // The selected unit's approved caption, never a PDF.
+  showTitle(macros.localizedUnitCaption(activity,macro().id)); // The selected unit's approved caption, never a PDF.
  }
  private void chooseUnit(){
   PopupMenu chooser=new PopupMenu(activity,heading);
@@ -273,17 +274,12 @@ final class MawdudiMapScreen implements MushafView.Listener {
    passageSubtitle.setContentDescription(null);
   }else{
    heading.setText(surahLabel+" · U"+(activeMacro+1)+"/"+total);
-   String unitTitle=macros.displayUnitTitle(unit.id);
+   String unitTitle=macros.localizedUnitCaption(activity,unit.id);
    String subtitle=graph.selectedTitle();
-   passageTitle.setText(localizedSourceTitle(unitTitle));
+   passageTitle.setText(unitTitle);
    passageTitle.setContentDescription(activity.getString(R.string.atlas_source_unit,unitTitle));
-   boolean clipped=current().firstAyah<unit.start||current().lastAyah>unit.end;
-   passageSubtitle.setText(clipped
-       ?activity.getString(R.string.atlas_clipped_title,localizedSourceTitle(subtitle))
-       :localizedSourceTitle(subtitle));
-   String sourceDescription=activity.getString(R.string.atlas_source_passage,subtitle);
-   passageSubtitle.setContentDescription(clipped
-       ?activity.getString(R.string.atlas_clipped_title,sourceDescription):sourceDescription);
+   passageSubtitle.setText(subtitle);
+   passageSubtitle.setContentDescription(subtitle);
   }
   heading.setContentDescription(activity.getString(R.string.atlas_change_unit,heading.getText()));
   int desiredHeight=sunHeight;
@@ -371,12 +367,6 @@ final class MawdudiMapScreen implements MushafView.Listener {
   refresh();
  }
  private void turn(int d){onThumbnailPage(page+d);}
- String selectedPassageTitle(){
-  return macros.displayPassageTitle(current().id,titles.titleForPassage(current().id));
- }
- String selectedContextTitle(){
-  return macros.displayContextTitle(current().id,macro().id,selectedPassageTitle());
- }
  void openReader(){
   if(overview)return;
   MawdudiMapData.Macro unit=macro();
@@ -606,8 +596,9 @@ final class MawdudiMapScreen implements MushafView.Listener {
   }
   int currentNodeOrdinal(){java.util.List<Node> items=nodes();return items.isEmpty()?0:selectedOrdinalZero(items)+1;}
   String selectedTitle(){
-   for(Node n:nodes())if(n.index==selected)return cleanPassageCaption(n.title);
-   return cleanPassageCaption(selectedPassageTitle());
+   MawdudiPassageIndex.Passage passage=current();
+   return macros.localizedContextCaption(activity,passage.id,macro().id,
+       titles.titleForPassage(passage.id));
   }
   @Override protected void onMeasure(int w,int h){
    setMeasuredDimension(Math.max(1,MeasureSpec.getSize(w)),sunHeight);

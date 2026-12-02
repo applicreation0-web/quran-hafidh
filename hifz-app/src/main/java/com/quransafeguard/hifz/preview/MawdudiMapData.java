@@ -18,18 +18,33 @@ final class MawdudiMapData {
  }
  private final List<Macro> all;
  private final AtlasDisplayCatalog catalog;
+ private final AtlasTitleTranslations translations;
  private final Map<String,int[]> unitRanges,passageRanges;
  private MawdudiMapData(List<Macro> rows,AtlasDisplayCatalog catalog,
-                        Map<String,int[]> units,Map<String,int[]> passages){
+                        Map<String,int[]> units,Map<String,int[]> passages,
+                        AtlasTitleTranslations translations){
+  this.translations=translations;
   all=Collections.unmodifiableList(new ArrayList<>(rows));this.catalog=catalog;
   unitRanges=units;passageRanges=passages;
  }
- static String read(Context c,String asset)throws Exception {
-  try(InputStream in=c.getAssets().open(asset);ByteArrayOutputStream out=new ByteArrayOutputStream()) {
-   byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){if(out.size()+n>2_000_000)throw new IllegalStateException("oversized map pack");out.write(b,0,n);}
-   PrivateDisplayIntegrity.verify(asset,out.toByteArray());
-   return new String(out.toByteArray(),StandardCharsets.UTF_8);
+ static String read(Context context,String asset)throws Exception {
+  byte[] bytes=readAssetBytes(context,asset,2_000_000);
+  PrivateDisplayIntegrity.verify(asset,bytes);
+  return decodeUtf8(bytes);
+ }
+ private static byte[] readAssetBytes(Context context,String asset,int limit)throws IOException {
+  try(InputStream in=context.getAssets().open(asset);ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+   byte[] buffer=new byte[4096];
+   int count;
+   while((count=in.read(buffer))!=-1){
+    if(out.size()+count>limit)throw new IOException("Oversized Atlas asset");
+    out.write(buffer,0,count);
+   }
+   return out.toByteArray();
   }
+ }
+ private static String decodeUtf8(byte[] bytes)throws java.nio.charset.CharacterCodingException {
+  return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
  }
  static MawdudiMapData load(Context c,MawdudiPassageIndex index)throws Exception {
   AtlasPrivateV2 source=AtlasPrivateV2.load(c,index);
@@ -57,7 +72,15 @@ final class MawdudiMapData {
     rows.add(new Macro(u.id,u.surah,u.start,u.end,
       BuildConfig.ATLAS_PRIVATE_EDITORIAL_PREVIEW?
         catalog.privatePreviewUnitTitle(u.id):catalog.unitTitle(u.id,u.ordinal)));
-   return new MawdudiMapData(rows,catalog,units,passages);
+   AtlasTitleTranslations captions=null;
+   if(Arrays.asList(c.getAssets().list("atlas")).contains(AtlasTitleTranslations.FILE_NAME)){
+    if(!BuildConfig.ATLAS_PRIVATE_EDITORIAL_PREVIEW)
+     throw new IllegalStateException("Atlas translations require the pinned editorial catalogue");
+    String raw=decodeUtf8(readAssetBytes(c,"atlas/"+AtlasTitleTranslations.FILE_NAME,4_000_000));
+    captions=AtlasTitleTranslations.parse(raw,catalog.approvedUnits.keySet(),
+        catalog.approvedPassages.keySet(),catalog.approvedContexts.keySet());
+   }
+   return new MawdudiMapData(rows,catalog,units,passages,captions);
   }
   if(BuildConfig.ATLAS_PRIVATE_EDITORIAL_PREVIEW)
    throw new IllegalStateException("Private Atlas preview needs the integrity-pinned 1419-title catalogue");
@@ -78,7 +101,7 @@ final class MawdudiMapData {
    rows.add(new Macro(u.id,u.surah,u.start,u.end,
        title==null?"Unité "+u.ordinal+" · "+u.start+"–"+u.end:title));
   }
-  return new MawdudiMapData(rows,null,units,passages);
+  return new MawdudiMapData(rows,null,units,passages,null);
  }
  static MawdudiMapData parse(String raw,MawdudiPassageIndex index)throws JSONException {
   JSONObject root=new JSONObject(raw);
@@ -110,7 +133,7 @@ final class MawdudiMapData {
   for(Macro m:macros)units.put(m.id,new int[]{m.surah,m.start,m.end});
   for(MawdudiPassageIndex.Passage p:index.all())
    passages.put(p.id,new int[]{p.surah,p.firstAyah,p.lastAyah});
-  return new MawdudiMapData(macros,null,units,passages);
+  return new MawdudiMapData(macros,null,units,passages,null);
  }
  /** Approved private summaries: exact edition-safe labels, SHA-256 pinned and unit-bound.
   * Never treat them as literal titles copied from Maududi.
@@ -182,6 +205,24 @@ final class MawdudiMapData {
   if(selected!=null&&selected.matches("^\\d+:\\d+.*\\bpartie du passage\\b.*"))
     selected=displayPassageTitle(passageId,admissibleSource);
   return AtlasDisplayTitleFormatter.displayPassage(selected);
+ }
+ String localizedUnitCaption(Context context,String id){
+  if(translations!=null)return translations.unit(id,HaafidhActivity.languageIndex(context));
+  return AtlasTitleTranslations.sourceCaption(context,displayUnitTitle(id));
+ }
+ String localizedPassageCaption(Context context,String id,String source){
+  if(translations!=null)return translations.passage(id,HaafidhActivity.languageIndex(context));
+  return AtlasTitleTranslations.sourceCaption(context,MawdudiMapScreen.cleanPassageCaption(displayPassageTitle(id,source)));
+ }
+ String localizedContextCaption(Context context,String passageId,String unitId,String source){
+  int[] p=passageRanges.get(passageId),u=unitRanges.get(unitId);
+  String label=translations!=null
+      ?translations.context(passageId,unitId,HaafidhActivity.languageIndex(context))
+      :AtlasTitleTranslations.sourceCaption(context,
+          MawdudiMapScreen.cleanPassageCaption(displayContextTitle(passageId,unitId,
+              displayPassageTitle(passageId,source))));
+  boolean clipped=p[1]<u[1]||p[2]>u[2];
+  return clipped&&!label.isEmpty()?context.getString(R.string.atlas_clipped_title,label):label;
  }
  List<Macro> forSurah(int s){List<Macro> r=new ArrayList<>();for(Macro m:all)if(m.surah==s)r.add(m);return r;}
  Macro at(int s,int a){for(Macro m:all)if(m.surah==s&&m.start<=a&&m.end>=a)return m;throw new IllegalArgumentException("macro verse");}

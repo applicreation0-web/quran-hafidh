@@ -1,5 +1,6 @@
 import csv,json,re,unittest
 from pathlib import Path
+from xml.etree import ElementTree
 ROOT=Path(__file__).resolve().parents[1]
 class RefrainTest(unittest.TestCase):
  def test_forty_five_exact_ordered_nodes_and_real_neighbours(self):
@@ -68,4 +69,33 @@ class RefrainTest(unittest.TestCase):
   self.assertEqual(45,len(observed))
   self.assertNotIn('RAHMAN_EXCERPTS',s)
   self.assertNotIn('MURSALAT_EXCERPTS',s)
+ def test_locale_resources_cover_every_station_without_english_fallback(self):
+  document=json.loads((ROOT/'docs/correspondances/frises-refrains.json').read_text())
+  expected=set()
+  for relation,data in document['relations'].items():
+   last=None
+   for node in data['nodes']:
+    for side in ('before','after'):
+     expected.add('refrain_cue_'+node[side]['reference'].replace(':','_'))
+    if node['stage_en']!=last:
+     expected.add(f"refrain_phase_{relation.lower()}_{node['rank']}")
+     last=node['stage_en']
+  resources={}
+  for locale in ('', '-en', '-wo'):
+   path=ROOT/f'hifz-app/src/main/res/values{locale}/refrain_strings.xml'
+   strings=ElementTree.parse(path).getroot()
+   self.assertEqual(len(expected),len(strings))
+   rows={entry.attrib['name']:entry.text for entry in strings}
+   self.assertEqual(expected,rows.keys())
+   self.assertTrue(all(value and value.strip() for value in rows.values()))
+   resources[locale]=rows
+  for key in expected:
+   self.assertNotEqual(resources['-wo'][key],resources['-en'][key],key)
+  screens=ROOT/'hifz-app/src/main/java/com/quransafeguard/hifz/preview'
+  rail=(screens/'RefrainTimeline.java').read_text()
+  dialog=(screens/'CorrespondenceComparisonActivity.java').read_text()
+  self.assertIn('String beforeCue = cue(a, n[8])',rail)
+  self.assertIn('detail.setText(phase(a, n)',rail)
+  self.assertIn('RefrainTimeline.phase(this,currentRefrain)',dialog)
+  self.assertNotRegex(dialog,r'currentRefrain\[1[456]\]')
 if __name__=='__main__':unittest.main()

@@ -19,7 +19,7 @@ import java.util.Set;
 /**
  * Refrain visual rail, using the same GRAPHIC vocabulary as Atlas:
  * horizontal axis, circular nodes and concentric selection rings.
- * English mnemonic labels derive ONLY from actual neighbouring Quran verses.
+ * Mnemonic labels derive from the indexed neighbouring Quran verses.
  * Never load, quote, or infer any Atlas titles to build a refrain label.
  * Read-only navigation: no Hifz progress, timing or preferences writes.
  */
@@ -80,6 +80,37 @@ final class RefrainTimeline {
         }
     }
 
+    static String cue(Activity activity, String verse) {
+        String key = "refrain_cue_" + verse.replace(':', '_');
+        int resource = activity.getResources().getIdentifier(key, "string", activity.getPackageName());
+        return activity.getString(resource);
+    }
+
+    static String phase(Activity activity, String[] node) {
+        int station = Integer.parseInt(node[3]);
+        int resource;
+        switch (node[0]) {
+            case "R047": resource = R.string.refrain_phase_r047_1; break;
+            case "R048":
+                if (station < 4) resource = R.string.refrain_phase_r048_1;
+                else if (station < 7) resource = R.string.refrain_phase_r048_4;
+                else if (station < 9) resource = R.string.refrain_phase_r048_7;
+                else if (station < 16) resource = R.string.refrain_phase_r048_9;
+                else if (station < 24) resource = R.string.refrain_phase_r048_16;
+                else resource = R.string.refrain_phase_r048_24;
+                break;
+            case "R059":
+                if (station < 2) resource = R.string.refrain_phase_r059_1;
+                else if (station < 5) resource = R.string.refrain_phase_r059_2;
+                else if (station < 8) resource = R.string.refrain_phase_r059_5;
+                else if (station < 9) resource = R.string.refrain_phase_r059_8;
+                else resource = R.string.refrain_phase_r059_9;
+                break;
+            default: throw new IllegalArgumentException("Unknown refrain relation");
+        }
+        return activity.getString(resource);
+    }
+
     private static void reading(Activity a,String ref,String page){
         a.startActivity(new Intent(a,StudyReaderActivity.class)
             .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,Integer.parseInt(page))
@@ -98,6 +129,9 @@ final class RefrainTimeline {
         final int screenDp=a.getResources().getConfiguration().screenWidthDp;
         final int slotDp=Math.max(42,(screenDp-100)/visible);
         final int slotPx=Ui.dp(a,slotDp);
+        final int cueHeight = Ui.dp(a, Math.round(40 * Math.max(
+            1f, a.getResources().getConfiguration().fontScale)));
+        final int railHeight = Ui.dp(a, 40) + cueHeight;
         final int[] current={state.selected};
         if(current[0]<0||current[0]>=nodes.size()){
             current[0]=0;
@@ -116,7 +150,7 @@ final class RefrainTimeline {
         FrameLayout rail=new FrameLayout(a);
         int totalWidth=slotPx*nodes.size();
         Marks marks=new Marks(a,nodes.size(),slotPx,current[0]);
-        rail.addView(marks,new FrameLayout.LayoutParams(totalWidth,Ui.dp(a,76)));
+        rail.addView(marks,new FrameLayout.LayoutParams(totalWidth,railHeight));
         LinearLayout stations=Ui.row(a);
         ArrayList<TextView> labels=new ArrayList<>();
         for(int i=0;i<nodes.size();i++){
@@ -131,22 +165,23 @@ final class RefrainTimeline {
             card.addView(number,new LinearLayout.LayoutParams(-1,Ui.dp(a,17)));
             View dotSpacer=new View(a);
             card.addView(dotSpacer,new LinearLayout.LayoutParams(-1,Ui.dp(a,23)));
-            TextView title=Ui.text(a,n[15],screenDp<540?11.5f:15f,false);
+            String beforeCue = cue(a, n[8]);
+            TextView title=Ui.text(a,beforeCue,screenDp<540?11.5f:15f,false);
             title.setTextColor(Ui.INK);
             title.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
             title.setMaxLines(2);
-            card.addView(title,new LinearLayout.LayoutParams(-1,Ui.dp(a,36)));
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            card.addView(title,new LinearLayout.LayoutParams(-1,cueHeight));
             labels.add(title);
-            card.setContentDescription(a.getString(R.string.atlas_refrain_station,n[3],n[4],n[5],n[15]));
-            stations.addView(card,new LinearLayout.LayoutParams(slotPx,Ui.dp(a,76)));
+            card.setContentDescription(a.getString(R.string.atlas_refrain_station,n[3],n[4],n[5],beforeCue));
+            stations.addView(card,new LinearLayout.LayoutParams(slotPx,railHeight));
         }
-        rail.addView(stations,new FrameLayout.LayoutParams(totalWidth,Ui.dp(a,76)));
-        scroll.addView(rail,new HorizontalScrollView.LayoutParams(totalWidth,Ui.dp(a,76)));
+        rail.addView(stations,new FrameLayout.LayoutParams(totalWidth,railHeight));
+        scroll.addView(rail,new HorizontalScrollView.LayoutParams(totalWidth,railHeight));
 
         TextView detail=Ui.text(a,"",screenDp<540?12:14,false);
         detail.setTextColor(Ui.INK);
         detail.setGravity(Gravity.CENTER);
-        detail.setMaxLines(2);
         detail.setMinHeight(Ui.dp(a,42));
         detail.setOnClickListener(v->{
             String[] n=nodes.get(current[0]);reading(a,n[5],n[6]);
@@ -156,8 +191,8 @@ final class RefrainTimeline {
         redraw[0]=()->{
             state.selected=current[0];marks.select(current[0]);
             String[] n=nodes.get(current[0]);
-            String before=n[8]+" "+n[15],after=n[11]+" "+n[16];
-            detail.setText(a.getString(R.string.atlas_refrain_context_english,n[14])+" · "+n[5]+"\n"+
+            String before=n[8]+" "+cue(a, n[8]),after=n[11]+" "+cue(a, n[11]);
+            detail.setText(phase(a, n)+" · "+n[5]+"\n"+
                 a.getString(R.string.atlas_refrain_before_after,before,after));
             detail.setContentDescription(a.getString(R.string.atlas_refrain_read,n[5],before,after));
             for(int i=0;i<labels.size();i++)
@@ -187,12 +222,12 @@ final class RefrainTimeline {
             current[0]=(current[0]+1)%nodes.size();redraw[0].run();
             if(onSelect!=null)onSelect.selected(nodes.get(current[0])[5]);
         });
-        line.addView(previous,new LinearLayout.LayoutParams(Ui.dp(a,48),Ui.dp(a,76)));
-        line.addView(scroll,new LinearLayout.LayoutParams(0,Ui.dp(a,76),1f));
-        line.addView(next,new LinearLayout.LayoutParams(Ui.dp(a,48),Ui.dp(a,76)));
-        panel.addView(line,new LinearLayout.LayoutParams(-1,Ui.dp(a,76)));
-        panel.addView(detail,new LinearLayout.LayoutParams(-1,Ui.dp(a,42)));
-        host.addView(panel,new LinearLayout.LayoutParams(-1,Ui.dp(a,122)));
+        line.addView(previous,new LinearLayout.LayoutParams(Ui.dp(a,48),railHeight));
+        line.addView(scroll,new LinearLayout.LayoutParams(0,railHeight,1f));
+        line.addView(next,new LinearLayout.LayoutParams(Ui.dp(a,48),railHeight));
+        panel.addView(line,new LinearLayout.LayoutParams(-1,railHeight));
+        panel.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+        host.addView(panel,new LinearLayout.LayoutParams(-1,-2));
         scroll.post(redraw[0]);
     }
 }

@@ -97,13 +97,15 @@ public final class AtlasFinalizationSourceContractTest {
     @Test public void sourcePassagesRemainUnchangedButNeverAppearAsAtlasNodes() throws Exception {
         String map=read(ROOT+"MawdudiMapScreen.java");
         assertTrue("Canonical Passage display title is resolved without rewriting its source",
-            map.contains("macros.displayPassageTitle(current().id,titles.titleForPassage(current().id))"));
+            map.contains("macros.localizedContextCaption(activity,passage.id,macro().id,")
+                && map.contains("titles.titleForPassage(passage.id)"));
         assertTrue("Shared passages are bounded to their exact Atlas intersection",
             map.contains("macros.displayContextTitle(")
                 && map.contains("AtlasPassageContext.intersectionStart(")
                 && map.contains("AtlasPassageContext.intersectionEnd("));
-        assertTrue("Atlas uses only source-backed unit labels",map.contains("passageTitle.setText(localizedSourceTitle(unitTitle));"));
-        assertTrue("No PDF action from selected unit title",map.contains("showTitle(localizedSourceTitle(macros.displayUnitTitle(macro().id)));"));
+        assertTrue("Atlas uses only source-backed unit labels",map.contains("String unitTitle=macros.localizedUnitCaption(activity,unit.id);")
+            && map.contains("passageTitle.setText(unitTitle);"));
+        assertTrue("No PDF action from selected unit title",map.contains("showTitle(macros.localizedUnitCaption(activity,macro().id));"));
         assertFalse("Do not open Islāḥī or Maududi commentaries from unit Atlas",
             map.substring(map.indexOf("private void showCurrentTitle(){"),
                 map.indexOf("private void chooseUnit(){")).contains("AtlasSourcePdfActivity"));
@@ -154,13 +156,14 @@ public final class AtlasFinalizationSourceContractTest {
         String reader=read(ROOT+"StudyReaderActivity.java");
         assertTrue(reader.contains("new AbsoluteSizeSpan(Math.round(16f*getResources().getDisplayMetrics().scaledDensity))"));
         assertTrue(reader.contains("caption.setSpan(new StyleSpan(Typeface.ITALIC)"));
-        assertTrue("Ayah Themes subtitle must be title-only",reader.contains("caption.append(MawdudiMapScreen.cleanPassageCaption(title))"));
+        assertTrue("Ayah Themes subtitle must be title-only",reader.contains("caption.append(title)")
+            && reader.contains("mapPreviewUnits.localizedContextCaption(this,active.id,unit.id,sourceTitle)"));
         assertFalse("Never prefix verse ranges to the Atlas subtitle",reader.contains("caption.append(active.surah+\":\"+active.firstAyah"));
         String map=read(ROOT+"MawdudiMapScreen.java");
         assertTrue("Map subtitle retains the source Ayah Themes title with language provenance",
             map.contains("String subtitle=graph.selectedTitle()")
-            && map.contains("?activity.getString(R.string.atlas_clipped_title,localizedSourceTitle(subtitle))")
-            && map.contains(":localizedSourceTitle(subtitle)"));
+            && map.contains("passageSubtitle.setText(subtitle)")
+            && read(ROOT+"MawdudiMapData.java").contains("context.getString(R.string.atlas_clipped_title,label)"));
         int start=reader.indexOf("private void showFullAtlasCue()");
         int end=reader.indexOf("private void updateAtlasCueFooter()",start);
         assertTrue(reader.substring(start,end).contains("ayahThemesCues.titleForPassage(active.id)"));

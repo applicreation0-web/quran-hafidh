@@ -497,11 +497,11 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
             }
             if(currentRefrain!=null){
                 sourceSection(column,getString(R.string.atlas_correspond_quran_context),
-                    currentRefrain[8]+" · "+currentRefrain[15]+"\n"+
+                    currentRefrain[8]+" · "+RefrainTimeline.cue(this,currentRefrain[8])+"\n"+
                     currentRefrain[5]+" · "+getString(R.string.atlas_correspond_refrain)+"\n"+
-                    currentRefrain[11]+" · "+currentRefrain[16]);
+                    currentRefrain[11]+" · "+RefrainTimeline.cue(this,currentRefrain[11]));
                 sourceSection(column,getString(R.string.atlas_correspond_mnemonic),
-                    currentRefrain[14]+" · "+getString(R.string.atlas_original_keywords));
+                    RefrainTimeline.phase(this,currentRefrain));
             }
             String bibliography="R047".equals(relation.id)
                 ?"al-Qurṭubī, al-Jāmiʿ li-aḥkām al-Qurʾān, 54:17\n"+

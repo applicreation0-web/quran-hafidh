@@ -784,6 +784,7 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
         if(c.auditId==168)description.append("\n\n").append(getString(R.string.atlas_explanation_168));
         if(c.auditId==166)description.append("\n\n").append(getString(R.string.atlas_explanation_166));
         if(c.auditId==161)description.append("\n\n").append(getString(R.string.atlas_explanation_161));
+        if(c.auditId==295)description.append("\n\n").append(getString(R.string.atlas_explanation_295));
         if(!TextUtils.isEmpty(c.explanation))
             description.append("\n\n").append(getString(R.string.atlas_original_notice))
                 .append("\n").append(c.explanation);
@@ -798,8 +799,8 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
             .show();
     }
 
-    private static String wordPositions(int[] indices){
-        if(indices==null||indices.length==0)return "absent";
+    private String wordPositions(int[] indices){
+        if(indices==null||indices.length==0)return getString(R.string.atlas_relation_absent);
         StringBuilder value=new StringBuilder();
         for(int index:indices){
             if(value.length()>0)value.append(", ");

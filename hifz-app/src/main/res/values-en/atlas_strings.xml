@@ -6,11 +6,8 @@
   <string name="atlas_markers_on">U markers in the Mushaf · on</string>
   <string name="atlas_markers_off">U markers in the Mushaf · off</string>
   <string name="atlas_change_unit">Change unit · %1$s</string>
-  <string name="atlas_source_unit">Atlas unit · original title · %1$s</string>
-  <string name="atlas_source_passage">Original passage title · %1$s</string>
-  <string name="atlas_source_english">Original English title</string>
+  <string name="atlas_source_unit">Atlas unit · %1$s</string>
   <string name="atlas_original_notice">Original notice in French</string>
-  <string name="atlas_original_keywords">Editorial keywords in English</string>
   <string name="atlas_mushaf_unavailable">Mushaf unavailable</string>
   <string name="atlas_relation_header">Relation · %1$s</string>
   <string name="atlas_relation_type">Relation type: %1$s</string>
@@ -53,7 +50,6 @@
   <string name="atlas_correspond_reference_count">%1$d refrains · %2$s</string>
   <string name="atlas_refrain_station">Refrain %1$s of %2$s · %3$s · keyword: %4$s</string>
   <string name="atlas_refrain_read">Read %1$s in the Mushaf. Before %2$s, after %3$s.</string>
-  <string name="atlas_refrain_context_english">%1$s</string>
   <string name="atlas_refrain_before_after">%1$s → %2$s</string>
   <plurals name="atlas_unit_count">
     <item quantity="one">%1$s · %2$d unit</item>
@@ -64,4 +60,6 @@
   <string name="atlas_pivot_absent">Absent in %1$s · QCF reference without an underline</string>
   <string name="atlas_pivot_words">Different word(s) underlined · QCF %1$s</string>
   <string name="atlas_clipped_title">Passage excerpt · %1$s</string>
+  <string name="atlas_relation_absent">absent</string>
+  <string name="atlas_explanation_295">The first five words match. The wording diverges at the sixth word, after “al-yamm”.</string>
 </resources>

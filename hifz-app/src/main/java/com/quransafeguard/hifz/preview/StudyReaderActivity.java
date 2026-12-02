@@ -831,8 +831,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(!mapUnitPreview||atlasPassagePosition<0||atlasPassagePosition>=atlasPassages.size())return;
         MawdudiPassageIndex.Passage active=atlasPassages.get(atlasPassagePosition);
         String label=ayahThemesCues==null?null:ayahThemesCues.titleForPassage(active.id);
-        if(label==null)return;
-        semanticTitleDialog=SemanticTitlePopup.showEnglish(this,AtlasDisplayTitleFormatter.display(MawdudiMapScreen.cleanPassageCaption(label)),semanticTitleDialog);
+        String caption=mapPreviewUnits==null
+            ?AtlasTitleTranslations.sourceCaption(this,MawdudiMapScreen.cleanPassageCaption(label))
+            :mapPreviewUnits.localizedPassageCaption(this,active.id,label);
+        if(caption.isEmpty())return;
+        semanticTitleDialog=SemanticTitlePopup.showEnglish(this,caption,semanticTitleDialog);
         SemanticTitlePopup.positionAboveIcons(this,semanticTitleDialog,readerActions);
     }
 
@@ -846,13 +849,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         MawdudiPassageIndex.Passage active=atlasPassages.get(atlasPassagePosition);
         String sourceTitle=ayahThemesCues.titleForPassage(active.id);
-        String title=sourceTitle;
+        String title=AtlasTitleTranslations.sourceCaption(this,MawdudiMapScreen.cleanPassageCaption(sourceTitle));
         String unitTitle="";
         if(mapPreviewUnits!=null){
             int first=getIntent().getIntExtra("map114FocusStart",active.firstAyah);
             MawdudiMapData.Macro unit=mapPreviewUnits.at(active.surah,first);
-            unitTitle=mapPreviewUnits.displayUnitTitle(unit.id);
-            title=mapPreviewUnits.displayContextTitle(active.id,unit.id,sourceTitle);
+            unitTitle=mapPreviewUnits.localizedUnitCaption(this,unit.id);
+            title=mapPreviewUnits.localizedContextCaption(this,active.id,unit.id,sourceTitle);
         }
         if(title==null||title.isEmpty()){
             atlasCueFooter.setText(R.string.reading_no_anchor);return;
@@ -865,7 +868,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             caption.append("\n");
         }
         int passageStart=caption.length();
-        caption.append(MawdudiMapScreen.cleanPassageCaption(title));
+        caption.append(title);
         caption.setSpan(new StyleSpan(Typeface.ITALIC),passageStart,caption.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         atlasCueFooter.setText(caption);
     }
