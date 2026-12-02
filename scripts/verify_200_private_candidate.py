@@ -6,14 +6,23 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import json
 import re
 import sqlite3
 import tempfile
 import zipfile
 import zlib
+from contextlib import closing
 from pathlib import Path
 
 from build_11723_private_offline import HISTORICAL_CERT, PACKAGE, command, nogo, package_identity
+from private_translation_pack import (
+    CHIADMI_ELECTRONIC_EDITION, CONSOLIDATION_HASHES, SOURCES,
+    WOLOF_CONSOLIDATED_EDITION, inspect, is_hash, valid_text,
+)
+
+ATLAS_TRANSLATIONS = "assets/atlas/atlas_localized_titles_v1.json"
+TRANSLATION_EDITIONS = {"fr.chiadmi": CHIADMI_ELECTRONIC_EDITION, "wo.loo_ngaabu": WOLOF_CONSOLIDATED_EDITION}
 
 
 def verify_signer(apksigner: Path, apk: Path) -> None:
@@ -76,19 +85,81 @@ def jalalayn(apk: zipfile.ZipFile, temporary: Path) -> dict[str, list]:
         database.close()
 
 
-def verify_contents(reference: zipfile.ZipFile, candidate: zipfile.ZipFile) -> None:
+def verify_atlas_translation_coverage(source: bytes, translation: bytes) -> None:
+    """Require precisely the public-facing identities of the pinned editorial catalogue."""
+    approved_keys = {"UNIT": set(), "PASSAGE": set(), "CONTEXT": set()}
+    for row in json.loads(source)["entries"]:
+        if row["user_approved"] is not True:
+            continue
+        level = row["level"]
+        key = row["id"] if level != "CONTEXT" else row["id"] + "|" + row["unit_id"]
+        approved_keys[level].add(key)
+    overlay = json.loads(translation)
+    if (set(overlay) != {"schema", "units", "passages", "contexts"}
+            or overlay["schema"] != "HAAFIDH_ATLAS_LOCALIZED_TITLES_V1"):
+        nogo("schéma de localisation Atlas invalide")
+    if len(approved_keys["UNIT"]) != 366 or len(approved_keys["PASSAGE"]) != 1053:
+        nogo("le catalogue de base doit contenir 366 unités et 1 053 passages approuvés")
+    for level, field in (("UNIT", "units"), ("PASSAGE", "passages"), ("CONTEXT", "contexts")):
+        keys = set()
+        for row in overlay[field]:
+            if set(row) != {"id", "fr", "en", "wo"} or row["id"] in keys:
+                nogo("identifiant Atlas dupliqué ou langue manquante")
+            if any(not valid_text(row[locale], 1000) for locale in ("fr", "en", "wo")):
+                nogo("titre Atlas traduit vide ou illisible")
+            keys.add(row["id"])
+        if keys != approved_keys[level]:
+            nogo(f"couverture des traductions Atlas inexacte : {field}")
+
+
+def verify_translation_database(apk: zipfile.ZipFile, temporary: Path, source: str, edition: str) -> None:
+    temporary.write_bytes(apk.read(f"assets/reading_packs/{source}.sqlite"))
+    with closing(sqlite3.connect(f"{temporary.as_uri()}?mode=ro&immutable=1", uri=True)) as database:
+        if (database.execute("PRAGMA integrity_check").fetchone() != ("ok",)
+                or database.execute("PRAGMA encoding").fetchone() != ("UTF-8",)):
+            nogo(f"intégrité ou encodage SQLite invalide : {source}")
+        metadata = dict(database.execute("SELECT key,value FROM manifest"))
+        language, author, title, _ = SOURCES[source]
+        expected = dict(source_id=source, language=language, author=author, work_title=title,
+                        edition_id=edition, kind="translation", canon="hafs-6236", schema_version="1",
+                        expected_keys="6236", actual_keys="6236", rights_scope="personal-local", status="approved")
+        if any(metadata.get(key) != value for key, value in expected.items()):
+            nogo(f"identité ou édition SQLite inattendue : {source}")
+        for key in ("editor", "edition", "source_url", "retrieval_date", "provenance", "rights_evidence"):
+            if not valid_text(metadata.get(key), 4096):
+                nogo(f"provenance SQLite manquante : {source}, {key}")
+        hashes = ("source_sha256",) + (CONSOLIDATION_HASHES if source == "wo.loo_ngaabu" else ())
+        if not all(is_hash(metadata.get(key)) for key in hashes):
+            nogo(f"empreinte de provenance manquante : {source}")
+        rows = [dict(surah=s, first_ayah=start, last_ayah=end, body=body) for s, start, end, body
+                in database.execute("SELECT surah,first_ayah,last_ayah,body FROM segments")]
+        report, _ = inspect(rows, source)
+        if not report["complete"] or report["distinct_keys"] != 6236:
+            nogo(f"les 6 236 versets ne sont pas couverts exactement une fois : {source}")
+
+
+def verify_contents(reference: zipfile.ZipFile, candidate: zipfile.ZipFile, atlas_translation_hash: str) -> None:
     previous_assets = apk_assets(reference)
     current_assets = apk_assets(candidate)
     pins = asset_pins()
-    allowed_additions = {path for path in pins if path.startswith("assets/reading_packs/")}
+    allowed_additions = {path for path in pins if path.startswith("assets/reading_packs/")} | {ATLAS_TRANSLATIONS}
     if previous_assets - current_assets or current_assets - previous_assets - allowed_additions:
         nogo("inventaire APK divergent de la référence et des packs autorisés")
     for path, expected in pins.items():
         if path not in current_assets or hashlib.sha256(candidate.read(path)).hexdigest() != expected:
             nogo(f"ressource privée manquante ou différente : {path}")
+    if ATLAS_TRANSLATIONS not in current_assets:
+        nogo("les titres Atlas FR/EN/WO sont absents")
+    translated_titles = candidate.read(ATLAS_TRANSLATIONS)
+    if hashlib.sha256(translated_titles).hexdigest() != atlas_translation_hash:
+        nogo("empreinte des titres Atlas FR/EN/WO différente de la version revue")
+    verify_atlas_translation_coverage(
+        candidate.read("assets/atlas/atlas_display_catalog_v1.json"), translated_titles)
     require_folio_parity(reference, candidate, current_assets)
     with tempfile.TemporaryDirectory(prefix="haafidh-apk-verify-") as directory:
         root = Path(directory)
+        for source, edition in TRANSLATION_EDITIONS.items():
+            verify_translation_database(candidate, root / f"{source}.sqlite", source, edition)
         if jalalayn(reference, root / "reference.sqlite") != jalalayn(candidate, root / "candidate.sqlite"):
             nogo("commentaires ou notes Al-Jalalayn modifiés")
 
@@ -98,7 +169,11 @@ def main() -> None:
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--build-tools", type=Path, required=True)
+    parser.add_argument("--atlas-translations-sha256", required=True,
+                        help="SHA-256 de la localisation Atlas relue et approuvée")
     args = parser.parse_args()
+    if not is_hash(args.atlas_translations_sha256):
+        parser.error("SHA-256 Atlas invalide")
     aapt, apksigner = (args.build_tools / name for name in ("aapt", "apksigner"))
     if not all(path.is_file() for path in (aapt, apksigner, args.reference, args.candidate)):
         nogo("outils Android ou APK privé absents")
@@ -122,8 +197,8 @@ def main() -> None:
         nogo("la sauvegarde système Android doit rester désactivée")
     try:
         with zipfile.ZipFile(args.reference) as reference, zipfile.ZipFile(args.candidate) as candidate:
-            verify_contents(reference, candidate)
-    except (OSError, KeyError, zipfile.BadZipFile, sqlite3.Error, zlib.error):
+            verify_contents(reference, candidate, args.atlas_translations_sha256)
+    except (OSError, KeyError, TypeError, ValueError, zipfile.BadZipFile, sqlite3.Error, zlib.error):
         nogo("APK, corpus ou fichier de référence illisible")
     print("PASS : identité APK, certificat historique, ressources privées, 604 folios QCF et Al-Jalalayn.")
     print("SHA-256 candidat : " + hashlib.sha256(args.candidate.read_bytes()).hexdigest())

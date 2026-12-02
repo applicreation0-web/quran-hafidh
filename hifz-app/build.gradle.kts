@@ -486,8 +486,18 @@ val verifyPrivateReleaseInputs by tasks.registering {
             "NO-GO: assemble and sign the private candidate outside CI"
         }
         check(hasReleaseSigning) { "NO-GO: official upgrade requires the official release signing keystore (never the private debug key)." }
-        check(stagedAssets == privateReleaseAssets.keys) {
+        val atlasTranslationsHash = System.getenv("HAAFIDH_ATLAS_TRANSLATIONS_SHA256")
+        check(atlasTranslationsHash != null && atlasTranslationsHash.matches(Regex("[a-f0-9]{64}"))) {
+            "NO-GO: reviewed Atlas translations need their approved SHA-256"
+        }
+        val atlasTranslations = "atlas/atlas_localized_titles_v1.json"
+        check(stagedAssets == privateReleaseAssets.keys + atlasTranslations) {
             "NO-GO: private release assets must match the Atlas and translation allowlist"
+        }
+        val atlasDigest = MessageDigest.getInstance("SHA-256")
+            .digest(assetRoot.resolve(atlasTranslations).readBytes()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        check(atlasDigest == atlasTranslationsHash) {
+            "NO-GO: Atlas translations checksum mismatch"
         }
         val storePath = file(System.getenv("HIFZ_KEYSTORE_PATH"))
         val storePassword = System.getenv("HIFZ_KEYSTORE_PASSWORD") ?: error("NO-GO: missing release keystore password")
