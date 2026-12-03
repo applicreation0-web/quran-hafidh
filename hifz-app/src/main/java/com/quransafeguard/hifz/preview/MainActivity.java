@@ -507,8 +507,8 @@ public final class MainActivity extends HaafidhNavigationActivity {
         todayObjective.setTextColor(Ui.MUTED);
         // Never truncate the authentic page/verse range on the BOOX screen.
         todayObjective.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, wideBoox() ? 3 : 6));
-        todayObjective.setMaxLines(3);
-        todayObjective.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        todayObjective.setMaxLines(wideBoox() ? 3 : Integer.MAX_VALUE);
+        todayObjective.setEllipsize(wideBoox() ? android.text.TextUtils.TruncateAt.END : null);
         line.addView(todayObjective);
         TextView action = Ui.bookText(this, getString(R.string.today_continue), 20f, true);
         if (wideBoox()) action.setTextSize(compactBooxHome() ? 19f : 24f);
@@ -621,7 +621,12 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // to distinguish Parcours / Progression / Lecture / Atlas.
         TextView caption = Ui.bookText(this, display, spaciousBooxHome() ? 16f : 13f, true);
         caption.setGravity(Gravity.CENTER);
-        caption.setSingleLine(true);
+        caption.setSingleLine(wideBoox());
+        if (!wideBoox()) {
+            // The scrollable layout may grow to fit localized labels, including Wolof.
+            caption.setMaxLines(Integer.MAX_VALUE);
+            caption.setEllipsize(null);
+        }
         caption.setIncludeFontPadding(false);
         caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         caption.setPadding(0, Ui.dp(this, 2), 0, 0);
