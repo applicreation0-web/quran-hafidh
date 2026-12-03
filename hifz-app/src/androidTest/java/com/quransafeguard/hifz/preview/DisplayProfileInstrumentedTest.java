@@ -114,8 +114,11 @@ public final class DisplayProfileInstrumentedTest {
                 assertTrue(automation.setRotation(UiAutomation.ROTATION_FREEZE_90));
                 await(scenario, activity -> activity.getResources().getConfiguration().orientation
                     == Configuration.ORIENTATION_LANDSCAPE && visibleConsultationActions(activity));
-                await(scenario, DisplayProfileInstrumentedTest::visibleMissingTranslationMessage);
-                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("consultation-landscape.png");
+                try {
+                    await(scenario, DisplayProfileInstrumentedTest::visibleMissingTranslationMessage);
+                } finally {
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("consultation-landscape.png");
+                }
                 assertTrue(automation.setRotation(UiAutomation.ROTATION_FREEZE_0));
                 await(scenario, activity -> activity.getResources().getConfiguration().orientation
                     == Configuration.ORIENTATION_PORTRAIT && visibleConsultationActions(activity));

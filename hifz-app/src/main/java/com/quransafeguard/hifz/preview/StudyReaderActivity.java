@@ -5,6 +5,7 @@ import android.app.Dialog;
 import android.net.Uri;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -941,6 +942,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         addConsultationTabs(shell, prefs, translation, verse);
         LinearLayout panel = translation ? buildTranslationPanel(verse, first, last, request, close)
             : buildTafsirPanel(verse, first, last, request, close);
+        if (compactLandscapeConsultation()) {
+            // Ui.column applies padding to both levels. Give that vertical space to the text.
+            shell.setPadding(shell.getPaddingLeft(), 0, shell.getPaddingRight(), 0);
+            panel.setPadding(0, 0, 0, 0);
+        }
         shell.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1f));
         host.removeAllViews();
         host.addView(shell, new ViewGroup.LayoutParams(-1, -1));
@@ -1250,10 +1256,16 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private int consultationPanelHeight(int availableHeight) {
+        if (compactLandscapeConsultation()) return Math.round(availableHeight * .65f);
         int preferred = mapPreview
             ? Math.max(Ui.dp(this, 150), Math.min(Ui.dp(this, 320), Math.round(availableHeight * .35f)))
             : Math.max(Ui.dp(this, 220), Math.round(availableHeight * .42f));
         return Math.min(preferred, Math.round(availableHeight * .65f));
+    }
+
+    private boolean compactLandscapeConsultation() {
+        return !largeScreen && getResources().getConfiguration().orientation
+            == Configuration.ORIENTATION_LANDSCAPE;
     }
 
     private void selectTranslationFile(ReadingSource source) {
