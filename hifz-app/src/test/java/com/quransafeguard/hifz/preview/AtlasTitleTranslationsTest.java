@@ -33,6 +33,20 @@ public final class AtlasTitleTranslationsTest {
         assertEquals("Tur C", titles.context(PASSAGE, UNIT, 2));
     }
 
+    @Test public void reviewedEnglishDisplayCaptionIsOptionalAndDoesNotChangeOtherLocales() throws Exception {
+        String original = row(PASSAGE, "B");
+        String reviewed = original.substring(0, original.length() - 1) + ",\"display_en\":\"Short caption\"}";
+        AtlasTitleTranslations titles = AtlasTitleTranslations.parse(
+            pack(row(UNIT, "A"), reviewed, ""), Set.of(UNIT), Set.of(PASSAGE), Set.of());
+        assertEquals("Short caption", titles.passage(PASSAGE, 1));
+        assertEquals("Titre B", titles.passage(PASSAGE, 0));
+        assertEquals("Tur B", titles.passage(PASSAGE, 2));
+        assertEquals("Title A", titles.unit(UNIT, 1));
+        assertThrows(IllegalArgumentException.class, () -> AtlasTitleTranslations.parse(
+            pack(row(UNIT, "A"), reviewed.replace("Short caption", " "), ""),
+            Set.of(UNIT), Set.of(PASSAGE), Set.of()));
+    }
+
     @Test public void rejectsIncompleteDuplicateAndMisalignedRows() {
         assertThrows(IllegalArgumentException.class, () -> AtlasTitleTranslations.parse(
             pack("", row(PASSAGE, "B"), ""), Set.of(UNIT), Set.of(PASSAGE), Set.of()));
