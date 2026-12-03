@@ -845,7 +845,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             ?AtlasTitleTranslations.sourceCaption(this,MawdudiMapScreen.cleanPassageCaption(label))
             :mapPreviewUnits.localizedPassageCaption(this,active.id,label);
         if(caption.isEmpty())return;
-        semanticTitleDialog=SemanticTitlePopup.showEnglish(this,caption,semanticTitleDialog);
+        semanticTitleDialog=SemanticTitlePopup.showEnglishFull(this,caption,semanticTitleDialog);
         SemanticTitlePopup.positionAboveIcons(this,semanticTitleDialog,readerActions);
     }
 
