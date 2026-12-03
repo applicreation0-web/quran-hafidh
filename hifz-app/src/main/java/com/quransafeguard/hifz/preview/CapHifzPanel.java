@@ -331,8 +331,11 @@ final class CapHifzPanel extends LinearLayout {
         }
         // On a wide display both navigator groups share the same compact row.
         // On a narrow display the milestone text needs the space of its own row.
-        boolean wrapNavigator = !HaafidhActivity.displayUsesWideLayout(context,
-            context.getResources().getConfiguration().fontScale > 1.3f ? 720 : 600);
+        // Preserve the original BOOX navigation density. Other profiles need more room.
+        boolean eink = HaafidhActivity.isEinkDisplay(context, false);
+        boolean largeFont = context.getResources().getConfiguration().fontScale > 1.3f;
+        int navigatorMinWidth = eink ? (largeFont ? 600 : 440) : (largeFont ? 720 : 600);
+        boolean wrapNavigator = !HaafidhActivity.displayUsesWideLayout(context, navigatorMinWidth);
         // Double chevrons change year; single chevrons
         // browse actual dated forecast checkpoints, including year crossings.
         LinearLayout navigator = Ui.row(context);
@@ -395,7 +398,7 @@ final class CapHifzPanel extends LinearLayout {
         });
         checkpointLabel.setTextSize(spaciousBoox() ? 15f : 13.7f);
         if (HaafidhActivity.displayFitsFixedOverview(context)) {
-            checkpointLabel.setMaxLines(3);
+            checkpointLabel.setMaxLines(eink ? 2 : 3);
             checkpointLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
         }
         checkpointLabel.setMinHeight(Ui.dp(context, 58));
