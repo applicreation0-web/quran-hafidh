@@ -2157,7 +2157,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             progress.setText(receipt.isEmpty() ? getString(R.string.session_feedback_cursor_saved) : HifzDisplayVocabulary.localizedReceipt(this, receipt));
             updateActiveClockAction();
             if(activeSlot!=null&&sessionDate.equals(HifzClock.today()))
-                actions.addView(Ui.roundAction(this,R.drawable.ic_ui_next,"Continuer",v->{
+                actions.addView(Ui.roundAction(this,R.drawable.ic_ui_next,getString(R.string.session_continue_action),v->{
                     setResult(RESULT_OK,new Intent()
                         .putExtra(EXTRA_FINISHED_ACTIVE_SLOT,activeSlot.name())
                         .putExtra(EXTRA_FINISHED_ACTIVE_DATE,sessionDate.toString()));
@@ -3234,7 +3234,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     }
                     maintenanceDraft = prefs.juzMaintenance().read();
                     if (maintenanceDraft.correctionAssisted) {
-                        Ui.setIconDescription(maintenancePageAction, "Recommencer la page");
+                        Ui.setIconDescription(maintenancePageAction, getString(R.string.maintenance_retry));
                         Ui.setButtonIcon(maintenancePageAction, R.drawable.ic_ui_repeat);
                     }
                 } else if(MURAJAAH_ACTIVE.equals(mode)&&correctionState!=null){

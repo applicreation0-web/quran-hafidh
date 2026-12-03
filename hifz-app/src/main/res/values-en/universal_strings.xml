@@ -242,6 +242,7 @@
   <string name="settings_maintenance_juz_number">Juz %1$d</string>
   <string name="settings_maintenance_protected">Select at least one eligible juz and keep the juz in any open session.</string>
   <string name="session_resume_action">Resume</string>
+  <string name="session_continue_action">Continue</string>
   <string name="session_pause_action">Pause</string>
   <string name="free_mem_title">Free memorization</string>
   <string name="free_mem_entry">Free memorization</string>
