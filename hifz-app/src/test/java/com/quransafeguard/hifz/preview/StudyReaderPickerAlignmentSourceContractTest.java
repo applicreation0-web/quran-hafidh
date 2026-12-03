@@ -28,7 +28,7 @@ public final class StudyReaderPickerAlignmentSourceContractTest {
         assertTrue("pageRail centers each child by its own bounding box, so a size mismatch between "
                 + "the two pickers shifts their text baselines off the shared row line even though the "
                 + "row itself looks centered",
-            study.contains("surahPicker = Ui.bookText(this, \"Sourate\", 13f, true);")
+            study.contains("surahPicker = Ui.bookText(this, getString(R.string.picker_choose_surah), 13f, true);")
                 && study.contains("rubPicker = Ui.bookText(this, \"\", 13f, true);"));
     }
 }
