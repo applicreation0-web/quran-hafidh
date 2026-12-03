@@ -30,6 +30,16 @@ class PrivateCandidateVerifierTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "titre Atlas anglais modifié"):
             verify_atlas_translation_coverage(source, json.dumps(overlay).encode())
         first["en"] = "Test title"
+        first["display_en"] = "Short caption"
+        verify_atlas_translation_coverage(source, json.dumps(overlay).encode())
+        first["en"] = "Changed title"
+        with self.assertRaisesRegex(SystemExit, "titre Atlas anglais modifié"):
+            verify_atlas_translation_coverage(source, json.dumps(overlay).encode())
+        first["en"] = "Test title"
+        first["display_en"] = ""
+        with self.assertRaisesRegex(SystemExit, "titre Atlas anglais d’affichage"):
+            verify_atlas_translation_coverage(source, json.dumps(overlay).encode())
+        del first["display_en"]
         missing = overlay["units"].pop()
         with self.assertRaisesRegex(SystemExit, "couverture des traductions Atlas"):
             verify_atlas_translation_coverage(source, json.dumps(overlay).encode())
