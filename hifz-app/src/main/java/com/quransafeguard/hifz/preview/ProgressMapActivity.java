@@ -113,8 +113,8 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
 
     /** Miniature pages ARE the 30 gauges. Six across on BOOX, three on phones. */
     private void buildJuzOverview() {
-        boolean boox=getResources().getConfiguration().smallestScreenWidthDp>=600;
-        int cols=boox?6:3;
+        boolean wide = displayUsesWideLayout(this, 600);
+        int cols = wide ? 6 : 3;
         LinearLayout row=null;
         for(int j=1;j<=30;j++){
             if((j-1)%cols==0){
@@ -138,13 +138,14 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
             item.addView(page);
-            TextView label=Ui.bookText(this,"Juz "+j,boox?16f:14f,true);
+            String juzLabel = getString(R.string.settings_maintenance_juz_number, j);
+            TextView label = Ui.bookText(this, juzLabel, wide ? 16f : 14f, true);
             label.setGravity(Gravity.CENTER);
             label.setPadding(0,Ui.dp(this,3),0,0);
             item.addView(label);
             juzCards[index]=item;
             juzBars[index]=page;
-            item.setContentDescription("Juz "+j);
+            item.setContentDescription(juzLabel);
 
             LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(
                 0,LinearLayout.LayoutParams.WRAP_CONTENT,1f);
@@ -163,7 +164,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
         juzOverview.setVisibility(View.GONE);
         pageDetails.setVisibility(View.VISIBLE);
 
-        juzHeading.setText("Juz "+juz);
+        juzHeading.setText(getString(R.string.settings_maintenance_juz_number, juz));
         Ui.setIconDescription(backButton,getString(R.string.progress_back_juz));
         grid.setContentDescription(getString(R.string.progress_juz_pages,juz,first,last));
         if(progressScroll!=null)progressScroll.post(()->progressScroll.scrollTo(0,0));
@@ -190,6 +191,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
         LinearLayout box = Ui.column(this);
         box.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
         LinearLayout line = null;
+        boolean wide = displayUsesWideLayout(this, 600);
         int[] statuses = {ProgressGridView.ACQUIS, ProgressGridView.STABILISER, ProgressGridView.APPRENTISSAGE, ProgressGridView.VIDE};
         int[] labels = {R.string.progress_acquired, R.string.progress_stabilized, R.string.progress_learned, R.string.progress_not_started};
         for (int i = 0; i < statuses.length; i++) {
@@ -207,19 +209,19 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
                     ProgressGridView.drawCell(canvas, new RectF(1, 1, getWidth() - 1, getHeight() - 1), status, fill, stroke);
                 }
             };
-            boolean wideBoox = getResources().getConfiguration().smallestScreenWidthDp >= 600;
-            int size = Ui.dp(this, wideBoox ? 22 : 14);
+            int size = Ui.dp(this, wide ? 22 : 14);
             row.addView(swatch, new LinearLayout.LayoutParams(size, size));
-            TextView label = Ui.text(this, getString(labels[i]), wideBoox ? 18f : 11f, false);
+            TextView label = Ui.text(this, getString(labels[i]), wide ? 18f : 11f, false);
             label.setTextColor(Ui.MUTED);
             label.setPadding(Ui.dp(this, 4), 0, 0, 0);
-            row.addView(label);
+            row.setMinimumHeight(Ui.dp(this, wide ? 36 : 24));
+            row.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));
             if (i % 2 == 0) {
                 line = Ui.row(this);
                 line.setGravity(Gravity.CENTER);
                 box.addView(line);
             }
-            line.addView(row, new LinearLayout.LayoutParams(0, Ui.dp(this, wideBoox ? 36 : 24), 1f));
+            line.addView(row, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         return box;
     }

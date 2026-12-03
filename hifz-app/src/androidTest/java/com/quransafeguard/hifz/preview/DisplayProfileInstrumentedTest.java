@@ -211,6 +211,16 @@ public final class DisplayProfileInstrumentedTest {
                 HaafidhActivity.displayFitsFixedOverview(context));
         }
 
+        Configuration wideWindow = new Configuration(context.getResources().getConfiguration());
+        wideWindow.screenWidthDp = 700;
+        wideWindow.smallestScreenWidthDp = 700;
+        ProgressGridView juz = new ProgressGridView(context.createConfigurationContext(wideWindow));
+        juz.setPageWindow(1, 20);
+        juz.measure(View.MeasureSpec.makeMeasureSpec(700, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        assertEquals("The selected profile controls the Juz grid even on a wide screen",
+            profile == HaafidhActivity.DisplayProfile.SMARTPHONE ? 560 : 300, juz.getMeasuredHeight());
+
         Configuration shortWindow = new Configuration(context.getResources().getConfiguration());
         shortWindow.screenHeightDp = 480;
         assertFalse(HaafidhActivity.displayFitsFixedOverview(context.createConfigurationContext(shortWindow)));

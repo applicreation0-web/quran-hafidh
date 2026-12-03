@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="atlas_limit_general">The comparison is limited to the feature and references shown. It does not establish a match between whole verses or an overall structure.</string>
+  <string name="atlas_limit_r007">The arrow runs from summary to fuller account and gives no dates for the surahs or events.</string>
+  <string name="atlas_limit_r008">Al-Suyūṭī notes the link between the surahs. The two verses use different wording.</string>
+  <string name="atlas_limit_r011">The formula recurs at the end and beginning. It also occurs elsewhere in the Qur’an, and the full verses differ.</string>
+  <string name="atlas_limit_r025">The comparison concerns the conduct described. It establishes neither an overall antithesis nor a narrative of deeds already performed.</string>
+  <string name="atlas_limit_r026">The reversal concerns day and night only. 91:1–2 supplies context.</string>
+  <string name="atlas_limit_r027">The themes are parallel without matching each item to its counterpart.</string>
+  <string name="atlas_limit_r036">The shared feature is this turning point in the accounts. The five accounts differ.</string>
+  <string name="atlas_limit_r037">The progression is from the dream to its fulfilment. It does not establish the structure of the whole story.</string>
+  <string name="atlas_limit_r044">39:75 concludes the judgment of both groups and applies to both.</string>
+  <string name="atlas_limit_r049">The sequence at the end is not an exact mirror of the opening.</string>
+  <string name="atlas_limit_r053">The marker points to the verse containing the repeated condition. The full verse is not identical, and 65:3 supplies context.</string>
+  <string name="atlas_limit_r065">85:4–9 supplies the context of persecution and lies outside the pair compared here.</string>
+  <string name="atlas_limit_r070">The other two pairings are interpretive, not verbatim matches. The person who asks can also be someone seeking knowledge.</string>
+  <string name="atlas_limit_r078">One speaker makes one declaration with alternating grammatical subjects.</string>
+  <string name="atlas_limit_r083">62:10 permits trade after the prayer. The passage does not condemn trade in general.</string>
+  <string name="atlas_limit_r091">The specific links are success and prayer. They do not establish identical prescriptions or chronological causation.</string>
+  <string name="atlas_limit_r094">The comparison contrasts the imagery and vocabulary. The meaning of 24:35 is broader than this contrast.</string>
+  <string name="atlas_limit_r102">Kindness, fairness and alliance concern distinct kinds of conduct under the stated conditions. The comparison adds no new rule.</string>
+  <string name="atlas_limit_r111">The verses share wording and themes. Their positions on folio 18 do not establish deliberate visual symmetry or a chiastic pattern.</string>
+</resources>

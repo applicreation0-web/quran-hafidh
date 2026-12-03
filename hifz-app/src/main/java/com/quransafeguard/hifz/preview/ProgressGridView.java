@@ -56,8 +56,10 @@ final class ProgressGridView extends View {
     int firstVisiblePage(){return firstPage;}
     int lastVisiblePage(){return lastPage;}
     private boolean zoomed(){return firstPage!=1 || lastPage!=TOTAL_PAGES;}
-    private int columns(){return zoomed() ?
-        (getResources().getConfiguration().smallestScreenWidthDp>=600?7:5) : COLUMNS;}
+    private int columns() {
+        if (!zoomed()) return COLUMNS;
+        return HaafidhActivity.displayUsesWideLayout(getContext(), 600) ? 7 : 5;
+    }
     private int visibleCount(){return lastPage-firstPage+1;}
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {

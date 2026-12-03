@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="atlas_limit_general">Ce rapprochement vaut pour le motif et les références indiqués. Il ne démontre ni identité des versets entiers ni construction globale.</string>
+  <string name="atlas_limit_r007">La flèche représente résumé → développement, sans dater les sourates ni les événements.</string>
+  <string name="atlas_limit_r008">Al-Suyūṭī relève ce raccord entre les deux sourates ; les deux versets ne sont pas identiques.</string>
+  <string name="atlas_limit_r011">Reprise locale fin–début : cette formule n’est pas unique dans le Coran et les versets entiers diffèrent.</string>
+  <string name="atlas_limit_r025">Contraste des conduites décrites, sans antithèse structurale globale ni récit d’actes déjà accomplis.</string>
+  <string name="atlas_limit_r026">Inversion limitée à jour/nuit ; 91:1–2 reste contextuel.</string>
+  <string name="atlas_limit_r027">Il s’agit d’un parallélisme thématique, sans correspondance terme à terme des membres.</string>
+  <string name="atlas_limit_r036">Le parallèle porte sur ce jalon narratif, pas sur cinq récits identiques.</string>
+  <string name="atlas_limit_r037">La progression se limite à cette annonce et à cet accomplissement, sans imposer une structure globale au récit.</string>
+  <string name="atlas_limit_r044">39:75 conclut le jugement des deux groupes ; il n’est pas réservé aux pieux.</string>
+  <string name="atlas_limit_r049">L’ordre final ne forme pas un miroir strict.</string>
+  <string name="atlas_limit_r053">La condition répétée est infraverset ; le repère désigne le verset qui la contient et ne certifie pas l’identité du verset entier. 65:3 reste contextuel.</string>
+  <string name="atlas_limit_r065">85:4–9 donne le contexte des persécutions, sans être le premier membre de cette comparaison.</string>
+  <string name="atlas_limit_r070">Les deux autres appariements sont une lecture argumentée, et non des identités textuelles ; « demandeur » peut aussi concerner une demande de savoir.</string>
+  <string name="atlas_limit_r078">Une seule déclaration, avec alternance des sujets grammaticaux ; pas un dialogue à deux locuteurs.</string>
+  <string name="atlas_limit_r083">62:10 permet le commerce après la prière ; aucune condamnation générale du commerce.</string>
+  <string name="atlas_limit_r091">Les deux foyers précis sont la réussite et la prière ; cette proximité entre sourates ne prouve ni identité des prescriptions ni causalité chronologique.</string>
+  <string name="atlas_limit_r094">Contraste entre les images et leur vocabulaire, sans réduire l’interprétation de 24:35 à ce seul contraste.</string>
+  <string name="atlas_limit_r102">Bienveillance/justice et alliance sont des conduites distinctes dans les circonstances décrites ; aucune règle nouvelle n’est déduite de ce rapprochement.</string>
+  <string name="atlas_limit_r111">Parallélisme lexical et thématique entre deux versets. L’ordre haut/bas sur le folio 18 n’est pas une démonstration de symétrie graphique intentionnelle, ni un chiasme.</string>
+</resources>

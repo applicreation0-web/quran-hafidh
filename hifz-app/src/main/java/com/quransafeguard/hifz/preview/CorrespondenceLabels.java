@@ -18,6 +18,12 @@ final class CorrespondenceLabels {
         return resource == 0 ? entry.brief : context.getString(resource);
     }
 
+    static String limit(Context context, CorrespondenceCases.Entry entry) {
+        String key = "atlas_limit_" + entry.id.toLowerCase(java.util.Locale.ROOT);
+        int resource = context.getResources().getIdentifier(key, "string", context.getPackageName());
+        return context.getString(resource == 0 ? R.string.atlas_limit_general : resource);
+    }
+
     private static int titleResource(String id) {
         switch (id) {
             case "R007": return R.string.atlas_title_r007;

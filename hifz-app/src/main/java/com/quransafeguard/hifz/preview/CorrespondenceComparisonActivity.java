@@ -532,12 +532,21 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
                     parts[0].substring(referencesPrefix.length())),14,true));
             String explanation=parts.length>1?parts[1]:relation.mechanism;
             sourceSection(column,getString(R.string.atlas_correspond_brief),CorrespondenceLabels.brief(this,relation));
-            sourceSection(column,originalNoticeHeading(R.string.comparison_sources),relation.source);
-            for(String part:parts)if(part.startsWith("Limites : "))
-                sourceSection(column,originalNoticeHeading(R.string.atlas_correspond_limits),
-                    part.substring("Limites : ".length()));
-            if(HaafidhActivity.languageIndex(this)!=0||!relation.brief.equals(explanation))
-                sourceSection(column,originalNoticeHeading(R.string.atlas_correspond_full_notice),explanation);
+            sourceSection(column,getString(R.string.atlas_correspond_limits),CorrespondenceLabels.limit(this,relation));
+            if(HaafidhActivity.languageIndex(this)==0){
+                sourceSection(column,getString(R.string.comparison_sources),relation.source);
+                if(!relation.brief.equals(explanation))
+                    sourceSection(column,getString(R.string.atlas_correspond_full_notice),explanation);
+            }else{
+                LinearLayout original=Ui.column(this);
+                original.setVisibility(View.GONE);
+                sourceSection(original,originalNoticeHeading(R.string.comparison_sources),relation.source);
+                sourceSection(original,originalNoticeHeading(R.string.atlas_correspond_full_notice),explanation);
+                column.addView(Ui.smallButton(this,R.drawable.ic_ui_info,
+                    originalNoticeHeading(R.string.comparison_all_sources),v->
+                        original.setVisibility(original.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE)));
+                column.addView(original);
+            }
         }
         if(sourcesDialog!=null&&sourcesDialog.isShowing())return;
         sourcesOpen=true;
