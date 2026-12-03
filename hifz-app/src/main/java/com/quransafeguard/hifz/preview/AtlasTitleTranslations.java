@@ -48,13 +48,15 @@ final class AtlasTitleTranslations {
             JSONObject entry = rows.getJSONObject(row);
             String id = requireText(entry, "id");
             if (!expected.contains(id) || translations.containsKey(id)
-                    || entry.length() != LANGUAGES.length + 1) {
+                    || entry.length() != LANGUAGES.length + 1 + (entry.has("display_en") ? 1 : 0)) {
                 throw new IllegalArgumentException("Invalid or duplicate Atlas translation identity");
             }
             String[] labels = new String[LANGUAGES.length];
             for (int lang = 0; lang < LANGUAGES.length; lang++) {
                 labels[lang] = requireText(entry, LANGUAGES[lang]);
             }
+            // Keep the historical English field in the private overlay; use the reviewed caption for display only.
+            if (entry.has("display_en")) labels[1] = requireText(entry, "display_en");
             translations.put(id, labels);
         }
         return translations;
