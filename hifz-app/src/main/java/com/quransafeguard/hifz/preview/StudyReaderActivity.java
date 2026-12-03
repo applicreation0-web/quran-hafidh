@@ -1201,12 +1201,12 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         controls.addView(Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run()));
         panel.addView(controls);
-        if (chosen != null)
-            panel.addView(importPack, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         LinearLayout text = Ui.column(this);
         text.addView(details);
         text.addView(body);
+        // Keep the text readable when the landscape panel has little vertical space.
+        if (chosen != null)
+            text.addView(importPack, new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(text);
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
