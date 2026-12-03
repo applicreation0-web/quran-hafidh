@@ -2226,6 +2226,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             case "Révision active": return getString(R.string.path_active_review);
             case "Révision passive": return getString(R.string.calendar_title_passive);
             case "Maintien": return getString(R.string.path_maintain);
+            case "Récitation masquée": return getString(R.string.study_masked_text);
             case "matin":
             case "Matin": return getString(R.string.calendar_morning);
             case "soir":
@@ -2353,6 +2354,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         switch (raw) {
             case JuzMaintenanceStore.CUE: return getString(R.string.programme_feedback_maintenance_description);
             case "Voir le programme Itqān": return getString(R.string.programme_feedback_view_itqan);
+            case "Récitation masquée": return getString(R.string.study_masked_text);
             case "Séances à consulter":
             case "Consulter les séances prévues": return getString(R.string.programme_feedback_review_scheduled);
             default: return localizedScheduleEssentials(raw);
