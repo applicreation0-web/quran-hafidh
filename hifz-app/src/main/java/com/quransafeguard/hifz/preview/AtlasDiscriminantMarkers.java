@@ -26,13 +26,14 @@ final class AtlasDiscriminantMarkers {
 
     /** Session callers supply only their permitted exact-page/corpus references. */
     static void show(MushafView view,JSONArray rows) {
+        String label = org.json.JSONObject.quote(view.getContext().getString(R.string.atlas_marker_similarity));
         String js="(function(){"+
             // Clear observers when changing page or suppressing active recall hints.
             "if(window.__haafidhAtlasMarkerDispose){window.__haafidhAtlasMarkerDispose();window.__haafidhAtlasMarkerDispose=null;}"+
             "var old=document.getElementById('atlas-discriminant-marks');if(old)old.remove();"+
             "var host=document.getElementById('box'),m=document.getElementById('mushaf');"+
             "if(!host||!m)return;"+
-            "var rows="+rows.toString()+";"+
+            "var rows="+rows.toString()+",label="+label+";"+
             "m.style.width=rows.length?'min(calc(100vw - 96px),calc((100vh - 4px) * 345 / 550))':'';"+
             "window.dispatchEvent(new Event('resize'));if(!rows.length)return;"+
             "var frame=host.getBoundingClientRect(),page=m.getBoundingClientRect();"+
@@ -55,8 +56,8 @@ final class AtlasDiscriminantMarkers {
             "});if(!anchor||!chosen)return;var ref=chosen,p=ref.split(':');"+
             "var y=Math.max(1,Math.min(host.clientHeight-46,anchor.top-frame.top));"+
             "var btn=document.createElement('button');btn.type='button';"+
-            "btn.setAttribute('aria-label','Versets ressemblants '+ref);"+
-            "btn.setAttribute('title','Versets ressemblants '+ref);"+
+            "btn.setAttribute('aria-label',label+' '+ref);"+
+            "btn.setAttribute('title',label+' '+ref);"+
             "btn.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;"+
             "width:44px;height:44px;padding:8px;margin:0;pointer-events:auto;"+
             "border:1px solid #777;border-radius:6px;background:#faf8f2;color:#121211';"+

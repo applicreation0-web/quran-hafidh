@@ -62,4 +62,6 @@
   <string name="atlas_clipped_title">Passage excerpt · %1$s</string>
   <string name="atlas_relation_absent">absent</string>
   <string name="atlas_explanation_295">The first five words match. The wording diverges at the sixth word, after “al-yamm”.</string>
+  <string name="atlas_marker_similarity">Similar passages</string>
+  <string name="atlas_marker_folio">Page markers</string>
 </resources>

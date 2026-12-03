@@ -15,11 +15,17 @@ final class CorrespondenceGutterMarkers {
         if(view==null)return;
         JSONArray links=similitudes==null?new JSONArray():similitudes;
         JSONArray parallels=correspondances==null?new JSONArray():correspondances;
+        JSONArray labels = new JSONArray()
+            .put(view.getContext().getString(R.string.atlas_marker_similarity))
+            .put(view.getContext().getString(R.string.correspondence_title))
+            .put(view.getContext().getString(R.string.atlas_marker_folio))
+            .put(view.getContext().getString(R.string.ui_close));
         String js="(function(){"+
           "if(window.__haafidhAtlasMarkerDispose){window.__haafidhAtlasMarkerDispose();window.__haafidhAtlasMarkerDispose=null;}"+
           "var old=document.getElementById('atlas-discriminant-marks');if(old)old.remove();"+
           "var host=document.getElementById('box'),m=document.getElementById('mushaf');if(!host||!m)return;"+
           "var links="+links.toString()+",parallels="+parallels.toString()+";"+
+          "var labels="+labels.toString()+";"+
           "var items=[],seen={};"+
           "function append(rows,kind){rows.forEach(function(ref){if(!/^\\d+:\\d+$/.test(ref))return;"+
           "var key=kind+ref;if(seen[key])return;seen[key]=1;items.push({ref:ref,kind:kind});});}"+
@@ -41,14 +47,14 @@ final class CorrespondenceGutterMarkers {
           "function open(item){var p=item.ref.split(':');"+
           "if(item.kind==='similarity')HifzNative.comparisonTap(Number(p[0]),Number(p[1]));"+
           "else HifzNative.correspondenceTap(Number(p[0]),Number(p[1]));}"+
-          "function label(item){return (item.kind==='similarity'?'Similitudes ':'Correspondances ')+item.ref;}"+
+          "function label(item){return (item.kind==='similarity'?labels[0]:labels[1])+' '+item.ref;}"+
           "var groups={},dialog=null;"+
           "function closeGroup(){dialog.close();HifzNative.setMarkerDialogOpen(false);}"+
           "function showGroup(side){if(dialog)dialog.remove();"+
-          "dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Repères du folio');"+
+          "dialog=document.createElement('dialog');dialog.setAttribute('aria-label',labels[2]);"+
           "dialog.style.cssText='pointer-events:auto;max-height:75vh;overflow:auto;background:#faf8f2;color:#121211';"+
           "dialog.addEventListener('cancel',function(e){e.preventDefault();closeGroup();});"+
-          "var close=document.createElement('button');close.type='button';close.textContent='Fermer';"+
+          "var close=document.createElement('button');close.type='button';close.textContent=labels[3];"+
           "close.style.minHeight='44px';close.addEventListener('click',function(e){e.stopPropagation();closeGroup();});dialog.appendChild(close);"+
           "groups[side].rows.forEach(function(item){var entry=document.createElement('button');entry.type='button';"+
           "entry.textContent=label(item);entry.setAttribute('data-verse',item.ref);"+
@@ -65,7 +71,7 @@ final class CorrespondenceGutterMarkers {
           "btn.type='button';btn.style.cssText='position:absolute;width:44px;height:44px;margin:0;padding:6px;"+
           "border:1px solid #777;border-radius:6px;background:#faf8f2;color:#121211;pointer-events:auto;"+
           "display:flex;align-items:center;justify-content:center';"+
-          "btn.setAttribute('aria-label',(item.kind==='similarity'?'Similitudes ':'Correspondances ')+item.ref);"+
+          "btn.setAttribute('aria-label',label(item));"+
           "btn.setAttribute('title',btn.getAttribute('aria-label'));"+
           "btn.innerHTML=item.kind==='similarity'?linkIcon:compareIcon;"+
           "btn.addEventListener('click',function(e){e.stopPropagation();open(item);});"+
@@ -103,7 +109,7 @@ final class CorrespondenceGutterMarkers {
           "var anchor=visible[side].pop();if(!anchor)return;"+
           "anchor.button.style.visibility='hidden';rows.unshift(anchor);group.rows=rows;"+
           "group.button.style.left=anchor.button.style.left;group.button.style.top=anchor.button.style.top;"+
-          "group.button.textContent='+'+rows.length;group.button.setAttribute('aria-label',rows.length+' repères du folio');"+
+          "group.button.textContent='+'+rows.length;group.button.setAttribute('aria-label',labels[2]+' · '+rows.length);"+
           "group.button.style.visibility='visible';});}"+
           "function schedule(){if(pending)return;pending=true;requestAnimationFrame(layout);}"+
           "var observer=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;"+

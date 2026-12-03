@@ -58,7 +58,7 @@ public final class FinalUiPolishSourceContractTest {
         String session = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         String free = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/FreeMemActivity.java");
         assertTrue(session.contains("HifzAudioDialog"));
-        assertTrue(session.contains("Écouter"));
+        assertTrue(session.contains("getString(R.string.free_mem_audio)"));
         assertTrue(free.contains("HifzAudioDialog"));
         assertTrue(free.contains("Audio"));
     }
@@ -163,7 +163,7 @@ public final class FinalUiPolishSourceContractTest {
                         .matcher(strings).find());
             }
         }
-        assertTrue(session.contains("\"Écouter\""));
+        assertTrue(session.contains("getString(R.string.free_mem_audio)"));
     }
 
     @Test public void runtimeExceptionsAreLoggedButNotShownRawToLearner() throws Exception {

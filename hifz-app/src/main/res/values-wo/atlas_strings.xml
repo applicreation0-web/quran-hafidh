@@ -62,4 +62,6 @@
   <string name="atlas_clipped_title">Xaaju pàcc bi · %1$s</string>
   <string name="atlas_relation_absent">amul</string>
   <string name="atlas_explanation_295">Juróomi baat yu njëkk yi benn lañu. Wuute gi tàmbalee ci baat bu juróom-benni bi, gannaaw « al-yamm ».</string>
+  <string name="atlas_marker_similarity">Aaya yu niroo</string>
+  <string name="atlas_marker_folio">Màndargay xët wi</string>
 </resources>

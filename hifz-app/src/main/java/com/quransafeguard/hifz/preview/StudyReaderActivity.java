@@ -301,7 +301,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         // their text baselines off the shared row line even though the row itself looks centered.
         // Arabic script does read visually lighter than rubPicker's plain Latin digits/word at an
         // identical size, but that's a much smaller defect than a broken baseline, so it stays.
-        surahPicker = Ui.bookText(this, "Sourate", 13f, true);
+        surahPicker = Ui.bookText(this, getString(R.string.picker_choose_surah), 13f, true);
         surahPicker.setGravity(Gravity.CENTER);
         surahPicker.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         surahPicker.setClickable(true);

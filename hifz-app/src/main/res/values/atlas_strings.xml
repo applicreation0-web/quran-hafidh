@@ -62,4 +62,6 @@
   <string name="atlas_clipped_title">Extrait du passage · %1$s</string>
   <string name="atlas_relation_absent">absent</string>
   <string name="atlas_explanation_295">Les cinq premiers mots sont communs. La différence commence au sixième mot, après « al-yamm ».</string>
+  <string name="atlas_marker_similarity">Similitudes</string>
+  <string name="atlas_marker_folio">Repères du folio</string>
 </resources>

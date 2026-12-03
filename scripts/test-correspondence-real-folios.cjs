@@ -21,7 +21,8 @@ const java=fs.readFileSync(base+'CorrespondenceGutterMarkers.java','utf8');
 const input=java.split('String js=')[1].split('view.evaluateJavascript')[0];
 const script=input.split('\n').filter(l=>!l.trimStart().startsWith('//')).join('\n')
  .replace('+links.toString()+','+ JSON.stringify(links) +')
- .replace('+parallels.toString()+','+ JSON.stringify(parallels) +');
+ .replace('+parallels.toString()+','+ JSON.stringify(parallels) +').replace('+labels.toString()+', '+ JSON.stringify(labels) +');
+const labels=['Aaya yu niroo','Aaya yu méngoo','Màndargay xët wi','Tëj'];
 class Element{
  constructor(tag){this.tag=tag;this.style={};this.children=[];this.attrs={};this.events={};}
  appendChild(x){this.children.push(x);return x;} setAttribute(k,v){this.attrs[k]=v;}
@@ -63,6 +64,8 @@ for(const page of [...pageSet].sort((a,b)=>a-b)){
     b.events.click(event);
     if(b.attrs['aria-haspopup']){
       const d=root.children.find(d=>d.tag==='dialog'&&d.open&&!d.removed);
+      assert.equal(d?.attrs['aria-label'],labels[2]);
+      assert.equal(d?.children[0]?.textContent,labels[3]);
       assert.ok(d&&dialogOpen,'Overflow must open');
       for(const item of d.children.filter(x=>x.attrs['data-verse']))item.events.click(event);
       assert.equal(dialogOpen,false);

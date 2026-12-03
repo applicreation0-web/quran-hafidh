@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const source=fs.readFileSync('hifz-app/src/main/java/com/quransafeguard/hifz/preview/CorrespondenceGutterMarkers.java','utf8');
 const raw=source.split('String js=')[1].split('view.evaluateJavascript')[0];
+const labels=['Aaya yu niroo','Aaya yu méngoo','Màndargay xët wi','Tëj'];
 for(const [links,parallels,marginLeft,marginRight,reserve] of [
   [['55:13'],[], '46px','0px',52],
   [[],['55:13'], '0px','46px',52],
@@ -12,7 +13,7 @@ for(const [links,parallels,marginLeft,marginRight,reserve] of [
 ]){
   const script=raw.split('\n').filter(line=>!line.trimStart().startsWith('//')).join('\n')
     .replace('+links.toString()+', '+ JSON.stringify(links) +')
-    .replace('+parallels.toString()+', '+ JSON.stringify(parallels) +');
+    .replace('+parallels.toString()+', '+ JSON.stringify(parallels) +').replace('+labels.toString()+', '+ JSON.stringify(labels) +');
   class Element {
     constructor(){this.style={};this.children=[];this.attrs={};this.events={};this.clientHeight=600;}
     appendChild(e){this.children.push(e);return e;}

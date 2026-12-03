@@ -369,7 +369,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         timerText.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         meta.addView(timerText);
         if (activeSlot != null) {
-            activeClockAction = Ui.iconButton(this, R.drawable.ic_ui_pause, "Pause", v -> toggleActiveClock());
+            activeClockAction = Ui.iconButton(this, R.drawable.ic_ui_pause, getString(R.string.session_pause_action), v -> toggleActiveClock());
             meta.addView(activeClockAction);
         }
         root.addView(meta);
@@ -408,21 +408,21 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             actionScroll.addView(actions);
             controlBar.addView(actionScroll,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f));
         }else controlBar.addView(actions);
-        discriminantButton=Ui.iconButton(this,R.drawable.ic_ui_atlas_similar,"Similitudes",v->openRevisionDiscriminant());
+        discriminantButton=Ui.iconButton(this,R.drawable.ic_ui_atlas_similar,getString(R.string.atlas_marker_similarity),v->openRevisionDiscriminant());
         discriminantButton.setVisibility(View.GONE);
         controlBar.addView(discriminantButton);
         if(MURAJAAH_ACTIVE.equals(mode)){
-            validatedCorrespondenceButton=Ui.iconButton(this,R.drawable.ic_ui_correspondances,"Correspondances",
+            validatedCorrespondenceButton=Ui.iconButton(this,R.drawable.ic_ui_correspondances,getString(R.string.correspondence_title),
                 v->openValidatedCorrespondence());
             validatedCorrespondenceButton.setVisibility(View.GONE);
             controlBar.addView(validatedCorrespondenceButton);
         }
         if (!MURAJAAH_ACTIVE.equals(mode)) {
-            annotationButton = Ui.iconButton(this, R.drawable.ic_ui_edit, "Annoter", v -> toggleAnnotationMode());
+            annotationButton = Ui.iconButton(this, R.drawable.ic_ui_edit, getString(R.string.reading_annotate), v -> toggleAnnotationMode());
             annotationButton.setSelected(annotationEnabled);
             controlBar.addView(annotationButton);
-            annotationUndoButton = Ui.iconButton(this, R.drawable.ic_ui_undo, "Annuler la note", v -> annotationOverlay.undoLastStroke());
-            annotationClearButton = Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, "Effacer les notes", v -> annotationOverlay.clearCurrentPage());
+            annotationUndoButton = Ui.iconButton(this, R.drawable.ic_ui_undo, getString(R.string.reading_annotation_undo), v -> annotationOverlay.undoLastStroke());
+            annotationClearButton = Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, getString(R.string.reading_annotation_clear), v -> annotationOverlay.clearCurrentPage());
             annotationUndoButton.setVisibility(View.GONE);
             annotationClearButton.setVisibility(View.GONE);
             controlBar.addView(annotationUndoButton);
@@ -430,7 +430,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         // Audio only when the recitation pack is actually installed.
         if (new HifzAudioGate(this).installed()) {
-            generalAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,"Écouter",v->openAudio());
+            generalAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio());
             controlBar.addView(generalAudioButton);
         }
         root.addView(controlBar);
@@ -444,7 +444,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         annotationOverlay.setDrawingEnabled(annotationEnabled);
         annotationButton.setSelected(annotationEnabled);
         Ui.setIconDescription(annotationButton,
-            annotationEnabled ? "Désactiver le crayon" : "Activer le crayon");
+            getString(annotationEnabled ? R.string.reading_pen_disable : R.string.reading_pen_enable));
         annotationUndoButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
         annotationClearButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
     }
