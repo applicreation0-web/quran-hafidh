@@ -169,6 +169,23 @@ public final class AtlasFinalizationSourceContractTest {
         assertTrue(reader.substring(start,end).contains("ayahThemesCues.titleForPassage(active.id)"));
     }
 
+    @Test public void fullAtlasCaptionOpensScrollableNonTruncatedPopup() throws Exception {
+        String reader=read(ROOT+"StudyReaderActivity.java");
+        int start=reader.indexOf("private void showFullAtlasCue()");
+        int end=reader.indexOf("private void updateAtlasCueFooter()",start);
+        String full=reader.substring(start,end);
+        assertTrue(full.contains("SemanticTitlePopup.showEnglishFull(this,caption,semanticTitleDialog)"));
+        assertTrue(full.contains("SemanticTitlePopup.positionAboveIcons(this,semanticTitleDialog,readerActions)"));
+        String popup=read(ROOT+"SemanticTitlePopup.java");
+        int from=popup.indexOf("static Dialog showEnglishFull(");
+        int to=popup.indexOf("static void positionAboveIcons(",from);
+        String fullPopup=popup.substring(from,to);
+        assertTrue(fullPopup.contains("new ScrollView(activity)"));
+        assertFalse(fullPopup.contains("setMaxLines("));
+        assertFalse(fullPopup.contains("setEllipsize("));
+        assertFalse(fullPopup.contains("postDelayed("));
+    }
+
     @Test public void atlasOnlyKeepsSelectedBoundariesAndNoDetachedRelationEntryPoint() throws Exception {
         String reader=read(ROOT+"StudyReaderActivity.java"),map=read(ROOT+"MawdudiMapScreen.java");
         assertFalse(reader.contains("CorrespondenceEntryPoints"));
