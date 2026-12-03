@@ -2,11 +2,11 @@
 <resources>
   <string name="atlas_brief_r007">Yūnus gives Nūḥ’s warning, the rejection and the rescue in brief. Hūd develops the preaching, the ark, the flood and the rescue. Al-Suyūṭī links the two accounts.</string>
   <string name="atlas_brief_r008">11:120 says the stories strengthen the Prophet’s heart. 12:3 introduces Yūsuf’s story through revelation. Al-Suyūṭī notes the link between the surahs. The verses differ.</string>
-  <string name="atlas_brief_r011">17:111 and 18:1 share a formula of praise. One denies partners and offspring. The other introduces the gift of the Book. This is a local link between the end and the opening.</string>
+  <string name="atlas_brief_r011">17:111 and 18:1 share the praise formula al-ḥamdu li-llāhi alladhī. In 17:111 it denies offspring and partners. In 18:1 it introduces the gift of the Book. The formula also appears elsewhere in the Qur’an and the two complete verses differ.</string>
   <string name="atlas_brief_r014">33:73 puts forgiveness before mercy. 34:2 puts mercy before forgiveness. The reversal concerns these two attributes and their grammatical forms.</string>
   <string name="atlas_brief_r015">Both surahs open with praise and mention the heavens and earth. 34:1 speaks of ownership, 35:1 of creation. Jalālayn links the opening praise in 35:1 to Sabaʾ.</string>
-  <string name="atlas_brief_r018">The revelation of the Book from the Almighty is expressed with a shared formula. The formula’s final name changes. In surah 40 this occurs at verse 2.</string>
-  <string name="atlas_brief_r019">Seven consecutive surahs open with Hā-Mīm. Jalālayn gives no known hidden meaning for these letters.</string>
+  <string name="atlas_brief_r018">39:1 and 40:2 share the formula announcing the revelation of the Book from God, the Almighty. The last attribute is the Wise in 39:1 and the All-Knowing in 40:2.</string>
+  <string name="atlas_brief_r019">Seven consecutive surahs, 40 to 46, open with the letters Hā-Mīm. Jalālayn says that God knows their meaning.</string>
   <string name="atlas_brief_r023">The verses share a construction for an event’s arrival and use different names, al-ṭāmmah and al-ṣākhkhah. Jalālayn relates both to the second blowing of the trumpet.</string>
   <string name="atlas_brief_r025">89:17–18 reproaches failing to honour the orphan and to urge feeding the poor. In 90:11–16, crossing the steep pass means freeing someone from bondage or, on a day of hunger, feeding an orphan who is a relative or someone in desperate need.</string>
   <string name="atlas_brief_r026">91:3–4 mentions day then night. 92:1–2 mentions night then day. The reversal concerns those two motifs. 91:1–2 supplies context.</string>
@@ -14,10 +14,10 @@
   <string name="atlas_brief_r028">Surah 105 describes the defeat of the army’s plan. Jalālayn’s note on 106:4 links the fear that was lifted to the army of the Elephant.</string>
   <string name="atlas_brief_r029">Surahs 113 and 114 open by seeking refuge in the Lord. The first lists several harms. The second focuses on whispering in people’s hearts by jinn or human beings.</string>
   <string name="atlas_brief_r030">2:47 and 2:122 match throughout in the verified Arabic witness. 2:40 falls outside that exact match.</string>
-  <string name="atlas_brief_r031">The two complete verses match in the Arabic witness. Jalālayn refers back to the earlier verse at 2:141. The surrounding verses differ.</string>
+  <string name="atlas_brief_r031">2:134 and 2:141 are identical in full in the Arabic text. At 2:141, Jalālayn refers back to 2:134. The surrounding verses differ.</string>
   <string name="atlas_brief_r034">Nūḥ, Hūd, Ṣāliḥ and Shuʿayb repeat the instruction to worship God alone. The full verses and what follows them differ.</string>
   <string name="atlas_brief_r035">In 9:67 hypocrites enjoin evil and forbid good. In 9:71 believers enjoin good and forbid evil. The Fire promised to hypocrites and deniers in 9:68 contrasts with the gardens promised to believers in 9:72.</string>
-  <string name="atlas_brief_r036">The arrival of the command is a turning point in five accounts in surah 11. The wording and what happens next vary, including boarding the ark, rescue and destruction.</string>
+  <string name="atlas_brief_r036">The arrival of the command marks five accounts in surah Hūd. In 11:40, Noah is told to board the ark. In 11:58, 66 and 94, Hūd, Ṣāliḥ and Shuʿayb are saved with the believers. In 11:82, the town of Lot’s people is overturned.</string>
   <string name="atlas_brief_r037">12:4 presents Yūsuf’s vision. 12:100 calls back to that earlier vision and says his Lord fulfilled it. Jalālayn confirms the reference.</string>
   <string name="atlas_brief_r039">The instruction to mention someone in the Book introduces Maryam, Ibrāhīm, Mūsā, Ismāʿīl and Idrīs. The opening formula is what repeats.</string>
   <string name="atlas_brief_r040">The eight pairs share the sign and unbelief wording followed by the names Almighty and Merciful. 26:139 and 26:158 have additional opening words.</string>
@@ -56,7 +56,7 @@
   <string name="atlas_brief_r092">73:1 and 74:1 open with the same call and use different descriptions of being wrapped. Jalālayn identifies the Prophet in both passages.</string>
   <string name="atlas_brief_r093">Both chains of “when” clauses end with what each soul will know: what it has brought in 81:14, and what it has sent ahead and left behind in 82:5. Jalālayn identifies the answer to each chain of conditions.</string>
   <string name="atlas_brief_r094">24:35 describes light upon light in the lamp image. 24:40 contrasts layers of darkness and the absence of light.</string>
-  <string name="atlas_brief_r096">29:2 and 29:10 place declarations of faith in the context of testing. 29:3 and 29:11 repeat wording about knowing the distinct groups.</string>
+  <string name="atlas_brief_r096">29:2 and 29:10 put the declaration of faith to the test. 29:3 distinguishes the truthful from the liars. 29:11 distinguishes believers from hypocrites. Both verses share the formula about God’s knowledge.</string>
   <string name="atlas_brief_r098">47:1 describes the lost deeds of those who deny and turn others away from God’s way. 47:2 contrasts this with God clearing believers’ misdeeds and setting their affairs right. 47:3 says the first group follows falsehood and the second follows truth.</string>
   <string name="atlas_brief_r102">60:8 says God does not forbid kindness and fairness toward those who neither fight you on account of your religion nor drive you from your homes. 60:9 forbids taking as allies those who fight you for that reason, drive you out or help drive you out.</string>
   <string name="atlas_brief_r106">78:21–22 announces Hell as the rebels’ abode, while 78:31–36 describes the delight of the devout. The drinks and outcomes differ. The word for recompense recurs in 78:26 and 78:36.</string>

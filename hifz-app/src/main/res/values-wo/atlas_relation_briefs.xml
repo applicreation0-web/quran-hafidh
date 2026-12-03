@@ -2,11 +2,11 @@
 <resources>
   <string name="atlas_brief_r007">Yūnus tënk na nettalib Nūḥ, artu bi, weddi gi ak mucc gi. Hūd yaatal na ko ci waare wi, tabax gaal gi, mbënn mi ak mucc gi. Al-Suyūṭī lëkkale na ñaari nettali yi.</string>
   <string name="atlas_brief_r008">11:120 wax na ne nettali yi dañuy dëgëral xolu Yonent bi. 12:3 ubbi na nettalib Yūsuf ci waxyu. Al-Suyūṭī won na lëkkalekaayu ñaari saar yi. Aaya yi wuute nañu.</string>
-  <string name="atlas_brief_r011">17:111 ak 18:1 bokk nañu baati cant. Benn bi weddi na bokkaale ak doom, bale ca des di ubbi mayug Téere bi. Lëkkalekaay la ci diggante mujj ak ubbeeku bi.</string>
+  <string name="atlas_brief_r011">17:111 ak 18:1 bokk nañu waxinu cant wi « al-ḥamdu li-llāhi alladhī ». 17:111 weddi na ne Yàlla am doom mbaa bokkaale. 18:1 ubbi na mayug Téere bi. Waxin wi am na it feneen ci Alxuraan te ñaari aaya yi wuute nañu.</string>
   <string name="atlas_brief_r014">33:73 jiital na njéggal bala yërmande. 34:2 jiital na yërmande bala njéggal. Weccante bi aju na ci ñaari melokaan yii ak ni ñu leen binde.</string>
   <string name="atlas_brief_r015">Ñaari saar yi tàmbali nañu ak cant te wax asamaan yi ak suuf. 34:1 wax na ci moomeel, 35:1 ci sàkk. Jalālayn lëkkale na cantu 35:1 ak ubbeeku Sabāʾ.</string>
-  <string name="atlas_brief_r018">Waxin bi ci wàcce Téere bi jóge ci Aji Man ji bokk na. Tur wu mujj wi moo wuute. Ci saar 40 gis nañu ko ci aaya 2.</string>
-  <string name="atlas_brief_r019">Juróom-ñaari saar yu toppante tàmbali nañu ak Hā-Mīm. Jalālayn joxul maanaa bu nëbbu bu ñu xam ci araf yii.</string>
+  <string name="atlas_brief_r018">39:1 ak 40:2 bokk nañu waxin wi ci wàccug Téere bi jóge ci Yàlla, Boroom Kàttan gi. Tur wu mujj wi mooy Ku Xereñ ki ci 39:1 ak Ku Xam ki ci 40:2.</string>
+  <string name="atlas_brief_r019">Juróom-ñaari saar yu toppante, dale ci 40 ba 46, tàmbali nañu ak arafi Hā-Mīm. Jalālayn wax na ne Yàllaa xam seen maanaa.</string>
   <string name="atlas_brief_r023">Aaya yi bokk nañu waxin wi ñuy waxe ag ñëw, te tur yi wuute, al-ṭāmmah ak al-ṣākhkhah. Jalālayn lëkkale na ñaar ñi ak ñaareelu wal mi.</string>
   <string name="atlas_brief_r025">89:17–18 yedd na ñi dul teral jirim te dul ñaax ci lekkal miskin. Ci 90:11–16, jàll jafe-jafe bi mooy goreel jaam walla, ci bisu xiif, lekkal jirim bu la jege ci mbokk walla miskin bu néew doole lool.</string>
   <string name="atlas_brief_r026">91:3–4 jiital na bëccëg, toppale guddi. 92:1–2 jiital na guddi, toppale bëccëg. Weccante bi aju na ci ñaar ñi. 91:1–2 ciy tegtal la.</string>
@@ -14,10 +14,10 @@
   <string name="atlas_brief_r028">Saar 105 netali na ni ñu tasare pexey xarekat yi. Ci 106:4, Jalālayn lëkkale na ragal gi ñu dindi ak xarekati Ñay wi.</string>
   <string name="atlas_brief_r029">Saar 113 ak 114 tàmbali nañu ak sàkku muslaay ci Boroom bi. Bu njëkk bi lim na ay lor. Bu ñaareel bi wax na ci waxu kumpa ci xoli nit ñi, bu bawoo ci jinne walla ci nit.</string>
   <string name="atlas_brief_r030">2:47 ak 2:122 benn lañu lépp ci mbindu araab mi ñu seet. 2:40 du ci bokk.</string>
-  <string name="atlas_brief_r031">Ñaari aaya yi benn lañu lépp ci mbindu araab mi. Jalālayn fàttali na aaya bu jiitu ci 2:141. Aaya yi leen wër wuute nañu.</string>
+  <string name="atlas_brief_r031">2:134 ak 2:141 benn lañu lépp ci mbindu araab mi. Ci 2:141, Jalālayn dellu na ci 2:134. Aaya yi leen wër wuute nañu.</string>
   <string name="atlas_brief_r034">Nūḥ, Hūd, Ṣāliḥ ak Shuʿayb baamtu nañu ndigal li ñuy jaamee Yàlla rekk. Aaya yi ak li leen topp wuute nañu.</string>
   <string name="atlas_brief_r035">Ci 9:67 naaféq yi dañuy digal lu bon te tere lu baax. Ci 9:71 gëmkat yi dañuy digal lu baax te tere lu bon. Safara si ñu dig naaféq yi ak ñi weddi ci 9:68 wuute na ak tóoli Àjjana yi ñu dig gëmkat yi ci 9:72.</string>
-  <string name="atlas_brief_r036">Ci juróomi nettali ci saar 11, ndigal li ñëw di am solo. Waxin wi ak li ci topp wuute nañu, dugg gaal, mucc walla sànku.</string>
+  <string name="atlas_brief_r036">Ndigal li agsi am na solo ci juróomi nettali ci saaru Huud. Ci 11:40, ñu digal Nooh mu dugg gaal gi. Ci 11:58, 66 ak 94, ñu musal Huud, Saalihu ak Suhaybu ak ñi gëm. Ci 11:82, ñu wëlbati dëkku waa Lóot.</string>
   <string name="atlas_brief_r037">12:4 netali na géntub Yūsuf. 12:100 fàttali na gént boobu te wax ne Boroomam dëggal na ko. Jalālayn dëggal na lëkkalekaay bi.</string>
   <string name="atlas_brief_r039">Ndigal li ñuy tudd ci Téere bi jiitu na Maryam, Ibrāhīm, Mūsā, Ismāʿīl ak Idrīs. Waxinu ubbeeku bi moo dellusi.</string>
   <string name="atlas_brief_r040">Juróom-ñetti paar yi bokk nañu waxin wi ci firnde ak ngëmadi, ñu toppale Aji Man ji ak Aji Yërmande ji. 26:139 ak 26:158 am nañu ay baat yu ci yokku ci njàlbéen gi.</string>
@@ -56,7 +56,7 @@
   <string name="atlas_brief_r092">73:1 ak 74:1 tàmbali nañu ak benn woote, te ni ñuy waxe muur gi wuute. Jalālayn xamle na ne Yonent bi lañuy waxal ci ñaar ñi.</string>
   <string name="atlas_brief_r093">Ñaari lim yi baamtu nañu « saa su », ba bakkan bu nekk xam li mu indi ci 81:14, ak li mu jiital ak li mu bàyyi ci gannaaw ci 82:5. Jalālayn wone na tontu bi ci ñaari lim yi.</string>
   <string name="atlas_brief_r094">24:35 wax na ci leer ci kaw leer ci misaalu làmp bi. 24:40 wuute na ci lëndëm yu tegu ak ñàkk leer.</string>
-  <string name="atlas_brief_r096">29:2 ak 29:10 boole nañu waxug ngëm ak natt. 29:3 ak 29:11 baamtu nañu waxin wi ci xam mbooloo yu wuute yi.</string>
+  <string name="atlas_brief_r096">29:2 ak 29:10 boole nañu waxug ngëm ak natt. 29:3 teqale na ñiy dëggal ak ñiy fen. 29:11 teqale na gëmkat yi ak naaféq yi. Ñaari aaya yi baamtu nañu waxin wi ci xam-xamu Yàlla.</string>
   <string name="atlas_brief_r098">47:1 wax na ci jëf yu sànku yu ñi weddi te di tere nit ñi topp yoonu Yàlla. 47:2 wax na ne Yàlla far na ñaawtéefi gëmkat yi te jubal seeni mbir. 47:3 leeral na ne ñi jëkk topp nañu neen, ñi ci des topp dëgg.</string>
   <string name="atlas_brief_r102">60:8 wax na ne Yàlla terewuleen ngeen defal lu baax te jëflante ci njub ak ñi xeexul ak yéen ci seen diine te génnewuñuleen ci seeni kër. 60:9 tere na ngeen xaritoo ak ñi xeex ak yéen ci seen diine, di leen génnee ci seeni kër walla jàppale ñi leen di génnee.</string>
   <string name="atlas_brief_r106">78:21–22 yégle na Safara ni dëkkuwaayu ñi bew. 78:31–36 nettali na xéewali ñi ragal Yàlla. Naan yi ak mujjee yi wuute nañu. Baatu pey dellusi na ci 78:26 ak 78:36.</string>
