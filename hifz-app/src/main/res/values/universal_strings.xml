@@ -197,7 +197,7 @@
   <string name="today_waiting">Séance en attente</string>
   <string name="today_waiting_details">Terminez la séance du jour pour ouvrir la révision cumulative du soir.</string>
   <string name="today_optional">Facultative</string>
-  <string name="today_review_minutes">%1$d min · dont %2$d min pour les fragilités</string>
+  <string name="today_review_minutes">%1$d min de récitation + %2$d min de fragilités</string>
   <string name="today_reported_session_date">Séance reportée du %1$s</string>
   <plurals name="today_lines">
     <item quantity="one">%d ligne</item>

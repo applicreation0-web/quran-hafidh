@@ -197,7 +197,7 @@
   <string name="today_waiting">Jotaay biy xaar</string>
   <string name="today_waiting_details">Jeexal jotaayu bés bi ngir ubbi nafaru guddi bi.</string>
   <string name="today_optional">Warul</string>
-  <string name="today_review_minutes">%1$d simili · %2$d ci pàcc yu jafe yi</string>
+  <string name="today_review_minutes">%1$d simili ci tari bi + %2$d simili ci pàcc yu jafe yi</string>
   <string name="today_reported_session_date">Jotaay bi ñu toxal woon ci %1$s</string>
   <plurals name="today_lines">
     <item quantity="one">%d rëdd</item>

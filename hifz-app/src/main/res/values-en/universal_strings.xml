@@ -197,7 +197,7 @@
   <string name="today_waiting">Waiting for the lesson</string>
   <string name="today_waiting_details">Finish the lesson for this day to open the evening cumulative review.</string>
   <string name="today_optional">Optional</string>
-  <string name="today_review_minutes">%1$d min · including %2$d min for weak passages</string>
+  <string name="today_review_minutes">%1$d min of recall + %2$d min on weak passages</string>
   <string name="today_reported_session_date">Rescheduled from %1$s</string>
   <plurals name="today_lines">
     <item quantity="one">%d line</item>
