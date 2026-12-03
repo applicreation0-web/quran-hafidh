@@ -160,4 +160,10 @@
   <string name="session_feedback_itqan_session_prefix">Session %1$d/4 · %2$s</string>
   <string name="session_feedback_itqan_hizb">%1$s · Repeat one hizb · %2$d readings + %3$d with anchors</string>
   <string name="session_feedback_itqan_forced_promotion">%1$s · Safeguard promotion</string>
+  <string name="review_next_corpus_passage">Next passage in your reviewed range</string>
+  <string name="review_previous_corpus_passage">Previous passage in your reviewed range</string>
+  <string name="review_confirm_through_here">Confirm up to here</string>
+  <string name="review_tap_passage_end">Tap the final verse of this passage first (%1$s).</string>
+  <string name="review_variable_duration">Variable duration</string>
+  <string name="review_duration_minutes">%1$d min</string>
 </resources>

@@ -160,4 +160,10 @@
   <string name="session_feedback_itqan_session_prefix">Jotaay %1$d/4 · %2$s</string>
   <string name="session_feedback_itqan_hizb">%1$s · Baamtu benn hizb · %2$d jàng ak %3$d jàng ak tegtal</string>
   <string name="session_feedback_itqan_forced_promotion">%1$s · Yékkati ngir kaaraange</string>
+  <string name="review_next_corpus_passage">Xaaj bi ci topp ci li ngay nafar</string>
+  <string name="review_previous_corpus_passage">Xaaj bi jiitu ci li ngay nafar</string>
+  <string name="review_confirm_through_here">Dëggal ba fii</string>
+  <string name="review_tap_passage_end">Laalal jëkk aaya bu mujj ci xaaj bii (%1$s).</string>
+  <string name="review_variable_duration">Diir bi mën na soppiku</string>
+  <string name="review_duration_minutes">%1$d simili</string>
 </resources>

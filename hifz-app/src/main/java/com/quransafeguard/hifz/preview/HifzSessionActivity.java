@@ -2333,10 +2333,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             VerseRef jumpTarget = nextSegment;
             MurajaahSegment current = currentIndex >= 0 ? segments.get(currentIndex) : null;
             boolean validated = current == null || murajaahValidatedThroughSegment(segments, currentIndex);
-            LinearLayout jumpAction = Ui.roundAction(this, R.drawable.ic_ui_jump_next, "Passage suivant du corpus", v -> {
+            LinearLayout jumpAction = Ui.roundAction(this, R.drawable.ic_ui_jump_next, getString(R.string.review_next_corpus_passage), v -> {
                 if (current != null && !murajaahValidatedThroughSegment(segments, currentIndex)) {
-                    Toast.makeText(this, "Touchez d’abord le dernier verset de ce passage ("
-                        + murajaahVerseLabel(current.end) + ").", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, getString(R.string.review_tap_passage_end,
+                        murajaahVerseLabel(current.end)), Toast.LENGTH_LONG).show();
                     return;
                 }
                 currentPage = geometry.pageForVerse(jumpTarget);
@@ -2355,7 +2355,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         // "suivant" sits left, pointing left; "précédent" right, pointing right. Navigation only.
         if (currentIndex > 0) {
             VerseRef previousStart = segments.get(currentIndex - 1).start;
-            actions.addView(Ui.roundAction(this, R.drawable.ic_ui_jump_prev, "Passage précédent du corpus", v -> {
+            actions.addView(Ui.roundAction(this, R.drawable.ic_ui_jump_prev, getString(R.string.review_previous_corpus_passage), v -> {
                 currentPage = geometry.pageForVerse(previousStart);
                 currentSelection = Collections.emptyList();
                 currentLineIds = active ? applyActiveLandmarks(currentPage) : Collections.emptyList();
@@ -2364,7 +2364,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 updateMurajaahActions();
             }));
         }
-        LinearLayout validateAction = Ui.roundAction(this, R.drawable.ic_ui_validate, "Valider jusqu’ici", v -> finishMurajaah());
+        LinearLayout validateAction = Ui.roundAction(this, R.drawable.ic_ui_validate, getString(R.string.review_confirm_through_here), v -> finishMurajaah());
         murajaahFinishButton = (Button) validateAction.getChildAt(0);
         murajaahFinishButton.setEnabled(activeSlot == null || timedSessionLimitReached);
         actions.addView(validateAction);

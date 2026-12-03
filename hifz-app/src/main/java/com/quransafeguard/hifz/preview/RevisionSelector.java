@@ -24,18 +24,26 @@ final class RevisionSelector {
         int proposedMinutes = geometry == null ? ActiveReviewSlots.LEGACY_MINUTES
             : MaintenanceCoveragePolicy.minutes(
                 prefs.acquiredLineCountV6(), geometry.lineCount(), speedStore.maintenanceSecondsPerLine());
-        String maintenanceCue = geometry == null ? "durée variable" : proposedMinutes + " min";
+        String maintenanceCue = geometry == null ? activity.getString(R.string.review_variable_duration)
+            : activity.getString(R.string.review_duration_minutes, proposedMinutes);
         for (int i = 0; i < slots.length; i++) {
             ActiveReviewSlots.Slot slot = slots[i];
             boolean done = store.receipt(today, slot) != null;
             int minutes=store.targetMinutes(today, slot, geometry == null ? ActiveReviewSlots.LEGACY_MINUTES : prefs.activeReviewMinutes(geometry));
-            items[i] = slot.title() + " · " + minutes
-                + " min · Fragilités "+ActiveReviewDurationPolicy.fragilityMinutes(minutes)+" min · " + (done ? "fait" : "à faire");
+            String slotTitle = activity.getString(slot == ActiveReviewSlots.Slot.MORNING
+                ? R.string.recall_review_am : R.string.recall_review_pm);
+            String duration = activity.getString(R.string.today_review_minutes, minutes,
+                ActiveReviewDurationPolicy.fragilityMinutes(minutes));
+            items[i] = slotTitle + " · " + duration + " · "
+                + activity.getString(done ? R.string.calendar_done : R.string.calendar_due);
         }
-        if (includePassive) items[slots.length] = "Révision passive · " + maintenanceCue
-            + (today.toString().equals(prefs.lastMurajaahDate()) ? " · fait" : " · facultative");
+        if (includePassive) {
+            boolean done = today.toString().equals(prefs.lastMurajaahDate());
+            items[slots.length] = activity.getString(R.string.calendar_title_passive) + " · " + maintenanceCue
+                + " · " + activity.getString(done ? R.string.calendar_done : R.string.today_optional);
+        }
         new AlertDialog.Builder(activity)
-            .setTitle("Révision")
+            .setTitle(R.string.settings_review)
             .setItems(items, (dialog, which) -> {
                 if (which < slots.length) choice.openActiveRevision(slots[which]);
                 else choice.openPassiveRevision();

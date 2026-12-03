@@ -68,7 +68,7 @@ public final class MaintenanceCoverageWiringSourceContractTest {
                 && selector.contains("prefs.acquiredLineCountV6(), geometry.lineCount(), speedStore.maintenanceSecondsPerLine()"));
         assertTrue("Active slots retain their own computed targets",
             selector.contains("store.targetMinutes(today, slot, geometry == null ? ActiveReviewSlots.LEGACY_MINUTES : prefs.activeReviewMinutes(geometry))")
-                && selector.contains("\"Révision passive · \" + maintenanceCue"));
+                && selector.contains("activity.getString(R.string.calendar_title_passive) + \" · \" + maintenanceCue"));
         assertFalse("The historical 15-minute label must never return to the menu",
             selector.contains("Révision active · 15 min"));
     }

@@ -812,14 +812,14 @@ public final class ClaudeNoGoRegressionSourceContractTest {
     @Test public void murajaahJumpButtonHasItsOwnIconDistinctFromPlainPagination() throws Exception {
         String session = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         assertTrue("the corpus-jump action must not be labelled like a plain pagination control",
-            session.contains("\"Passage suivant du corpus\""));
+            session.contains("getString(R.string.review_next_corpus_passage)"));
         assertTrue("the next corpus jump has a dedicated drawable",
-            session.contains("R.drawable.ic_ui_jump_next, \"Passage suivant du corpus\""));
+            session.contains("R.drawable.ic_ui_jump_next, getString(R.string.review_next_corpus_passage)"));
         assertTrue("Arabic-book order: 'suivant' left of 'précédent'",
-            session.indexOf("\"Passage suivant du corpus\"") < session.indexOf("\"Passage précédent du corpus\""));
+            session.indexOf("getString(R.string.review_next_corpus_passage)") < session.indexOf("getString(R.string.review_previous_corpus_passage)"));
         assertTrue("Révision keeps both corpus jumps (spec UI pass 2: previous AND next)",
-            session.contains("\"Passage précédent du corpus\"")
-                && session.contains("R.drawable.ic_ui_jump_prev, \"Passage précédent du corpus\""));
+            session.contains("getString(R.string.review_previous_corpus_passage)")
+                && session.contains("R.drawable.ic_ui_jump_prev, getString(R.string.review_previous_corpus_passage)"));
     }
 
     /**

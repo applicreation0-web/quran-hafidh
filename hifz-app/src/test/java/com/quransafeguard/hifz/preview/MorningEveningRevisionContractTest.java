@@ -75,7 +75,7 @@ public final class MorningEveningRevisionContractTest {
             .contains("Révision active puis fragilités, matin et soir sauf dimanche soir"));
         assertFalse(settings.contains("Vitesse · Révision passive"));
         assertTrue(settings.contains("getString(R.string.diagnostic_passive_position,prefs.murajaahCursor())"));
-        assertTrue(selector.contains("\"Révision passive · \" + maintenanceCue"));
+        assertTrue(selector.contains("activity.getString(R.string.calendar_title_passive) + \" · \" + maintenanceCue"));
         assertTrue(settings.contains("getString(R.string.calendar_itqan_historical)"));
         assertFalse(settings.contains("Vitesse · Entretien"));
         assertFalse(selector.contains("Entretien"));
