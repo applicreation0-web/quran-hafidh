@@ -373,6 +373,15 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             showTranslationChecksum(state.getString("pendingTranslationChecksum", ""));
     }
 
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (isTafsirOpen() && consultationVerse != null) {
+            // The reader handles rotation in place. Rebuild the consultation
+            // with the new dimensions while keeping the selected verse and tab.
+            showConsultation(consultationVerse);
+        }
+    }
+
     private void loadGeometryForSurahPicker() {
         io.execute(() -> {
             try {
