@@ -116,12 +116,14 @@ if [[ "$reference" == --min-sdk ]]; then
     exit 0
 fi
 
-# The disposable Google APIs image may show an ANR from its idle home app
-# during a density change. Keep application ANR reporting enabled.
-launcher=com.google.android.apps.nexuslauncher
-if [[ -n "$(adb shell pm path "$launcher" | tr -d '\r')" ]]; then
-    adb shell pm disable-user --user 0 "$launcher"
-fi
+# These unused apps have displayed ANR dialogs over Haafidh on the disposable
+# Google APIs image, invalidating accessibility queries and folio screenshots.
+# Leave ANR reporting enabled for Haafidh and the rest of the emulator.
+for package_name in com.google.android.apps.nexuslauncher com.google.android.apps.messaging; do
+    if [[ -n "$(adb shell pm path "$package_name" | tr -d '\r')" ]]; then
+        adb shell pm disable-user --user 0 "$package_name"
+    fi
+done
 
 consultation="$package.ReadingConsultationInstrumentedTest#offlinePanelKeepsVerseAndFontOnRecreationAndClosesOnMask"
 frames=(fragilite-visible fragilite-masquee fragilite-cible fragilite-reprise)
