@@ -1196,13 +1196,19 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         TextView body = tafsirText(getString(chosen == null ? R.string.reading_english_unavailable
             : R.string.reading_loading), consultationFont(prefs), false);
+        // A one-line status has no interline space. Keep a full line in the viewport
+        // even when the system scales the interface typeface.
+        body.setLineSpacing(0f, 1f);
+        body.setMinimumHeight(body.getLineHeight());
         body.setTextIsSelectable(true);
+        boolean[] installed = { false };
         for (int delta : new int[]{-2, 2}) {
             controls.addView(tafsirTextControl(delta < 0 ? "A−" : "A+",
                 getString(delta < 0 ? R.string.reading_font_down : R.string.reading_font_up), v -> {
                     float size = Math.max(TAFSIR_MIN_SP, Math.min(TAFSIR_MAX_SP, consultationFont(prefs) + delta));
                     prefs.edit().putFloat(TAFSIR_FONT_KEY, size).apply();
                     body.setTextSize(size);
+                    if (!installed[0]) body.setMinimumHeight(body.getLineHeight());
                 }));
         }
         TextView details = Ui.text(this, chosen == null ? "" : chosen.title + "\n" + chosen.menuLabel(), 12f, false);
@@ -1210,7 +1216,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         Button importPack = tafsirEditionSelector(getString(R.string.reading_import));
         importPack.setSingleLine(false);
         importPack.setMinimumHeight(Ui.dp(this, 44));
-        boolean[] installed = { false };
         if (chosen != null) {
             importPack.setOnClickListener(v -> selectTranslationFile(chosen));
             controls.addView(Ui.iconButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v -> {
@@ -1251,6 +1256,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     return;
                 }
                 installed[0] = true;
+                body.setMinimumHeight(0);
+                body.setLineSpacing(0f, 1.08f);
                 if (details.getVisibility() != View.VISIBLE) importPack.setVisibility(View.GONE);
                 details.append("\n" + entry.edition + "\n" + entry.provenance);
                 StringBuilder display = new StringBuilder();
