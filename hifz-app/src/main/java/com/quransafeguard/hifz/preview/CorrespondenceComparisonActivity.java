@@ -199,6 +199,9 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
             loc.setMaxLines(2);
             loc.setEllipsize(android.text.TextUtils.TruncateAt.END);
             loc.setMinHeight(dp(24));
+            loc.addOnLayoutChangeListener((v,l,t,right,b,ol,ot,or,ob)->{
+                if(b-t!=ob-ot)fitFoliosToViewport();
+            });
             column.addView(loc,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
             pageLabels[side]=loc;
             Button zoom=booxPortrait
@@ -311,11 +314,12 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
     }
     private void fitFoliosToViewport(){
         if(folioViewport==null||folioViewport.getHeight()<=dp(68))return;
-        // Configuration screenHeightDp includes space outside this ScrollView.
-        // Fit the complete original SVG below the actual 24+44dp pane controls,
-        // after system insets and Tafsir have consumed their measured space.
-        int available=folioViewport.getHeight()-dp(68);
+        // The localized folio caption can occupy two lines, especially at large
+        // font scales. Use its actual measured height instead of a fixed 24dp.
+        // Keep the QCF aspect ratio and the BOOX pane arrangement unchanged.
         for(int i=0;i<2;i++)if(pages[i]!=null&&folioColumns[i].getVisibility()==View.VISIBLE){
+            int captionHeight=Math.max(dp(24),pageLabels[i].getMeasuredHeight());
+            int available=Math.max(dp(1),folioViewport.getHeight()-captionHeight-dp(44));
             android.view.ViewGroup.LayoutParams lp=pages[i].getLayoutParams();
             int desired=Math.min(available,dp(enlarged==i?expandedFolioHeightDp:normalFolioHeightDp));
             if(lp.height!=desired){lp.height=desired;pages[i].setLayoutParams(lp);}
