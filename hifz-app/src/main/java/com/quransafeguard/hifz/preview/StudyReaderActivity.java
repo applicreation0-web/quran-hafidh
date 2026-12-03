@@ -1176,10 +1176,15 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         addVerseNavigation(sources, verse, first, last);
         panel.addView(sources);
 
-        LinearLayout controls = Ui.row(this);
-        controls.setGravity(Gravity.CENTER_VERTICAL);
+        boolean compact = compactLandscapeConsultation() && Ui.windowWidthDp(this) >= 420;
+        LinearLayout controls = compact ? sources : Ui.row(this);
         TextView heading = Ui.bookText(this, verse.toString(), 13.5f, true);
-        controls.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (compact) {
+            heading.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+            controls.addView(heading);
+        } else {
+            controls.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
         TextView body = tafsirText(getString(chosen == null ? R.string.reading_english_unavailable
             : R.string.reading_loading), consultationFont(prefs), false);
         body.setTextIsSelectable(true);
@@ -1206,8 +1211,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             }));
         }
         controls.addView(Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run()));
-        panel.addView(controls);
+        if (!compact) panel.addView(controls);
         LinearLayout text = Ui.column(this);
+        if (compactLandscapeConsultation())
+            text.setPadding(text.getPaddingLeft(), Ui.dp(this, 4), text.getPaddingRight(), text.getPaddingBottom());
         text.addView(details);
         text.addView(body);
         // Keep the text readable when the landscape panel has little vertical space.
