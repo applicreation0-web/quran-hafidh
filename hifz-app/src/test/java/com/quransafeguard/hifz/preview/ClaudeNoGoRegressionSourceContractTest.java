@@ -412,7 +412,13 @@ public final class ClaudeNoGoRegressionSourceContractTest {
         assertTrue("the jump handler must re-check validation before actually navigating",
             updateActions.contains("if (current != null && !murajaahValidatedThroughSegment(segments, currentIndex)) {"));
         assertTrue("an unvalidated jump attempt must explain what to touch instead of silently doing nothing",
-            updateActions.contains("Touchez d’abord le dernier verset de ce passage ("));
+            updateActions.contains("getString(R.string.review_tap_passage_end,\n"
+                + "                        murajaahVerseLabel(current.end))"));
+        for (String locale : new String[]{"values", "values-en", "values-wo"}) {
+            String messages = read("hifz-app/src/main/res/" + locale + "/session_feedback_strings.xml");
+            assertTrue("the message must show the exact verse in " + locale,
+                messages.matches("(?s).*<string name=\"review_tap_passage_end\">[^<]*%1\\$s[^<]*</string>.*"));
+        }
         assertTrue("the segment's own end verse must be proactively highlighted while unvalidated",
             updateActions.contains("mushaf.setSelection(Collections.singletonList(current.end),"));
         String validated = method(session,
