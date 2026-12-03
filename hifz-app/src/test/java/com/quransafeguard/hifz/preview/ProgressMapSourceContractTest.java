@@ -155,7 +155,9 @@ public final class ProgressMapSourceContractTest {
             || activity.contains("done+\"/\"+total+\" lignes\""));
         assertTrue("One page silhouette per Juz and one short visible label",
             activity.contains("JuzProgressBar page=new JuzProgressBar(this);")
-            && activity.contains("Ui.bookText(this,\"Juz \"+j")
+            && activity.contains("String juzLabel = getString(R.string.settings_maintenance_juz_number, j);")
+            && activity.contains("Ui.bookText(this, juzLabel,")
+            && activity.contains("item.setContentDescription(juzLabel);")
             && activity.contains("item.addView(page)")
             && activity.contains("item.addView(label)"));
         assertTrue("The Back button must return to the thirty juz, not close the app",
