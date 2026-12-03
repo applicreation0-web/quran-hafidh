@@ -105,10 +105,13 @@ def verify_atlas_translation_coverage(source: bytes, translation: bytes) -> None
     for level, field in (("UNIT", "units"), ("PASSAGE", "passages"), ("CONTEXT", "contexts")):
         keys = set()
         for row in overlay[field]:
-            if set(row) != {"id", "fr", "en", "wo"} or row["id"] in keys:
+            required = {"id", "fr", "en", "wo"}
+            if set(row) not in (required, required | {"display_en"}) or row["id"] in keys:
                 nogo("identifiant Atlas dupliqué ou langue manquante")
             if any(not valid_text(row[locale], 1000) for locale in ("fr", "en", "wo")):
                 nogo("titre Atlas traduit vide ou illisible")
+            if "display_en" in row and not valid_text(row["display_en"], 1000):
+                nogo("titre Atlas anglais d’affichage vide ou illisible")
             key = row["id"]
             if key in approved_titles[level] and row["en"] != approved_titles[level][key]:
                 nogo(f"titre Atlas anglais modifié : {field}/{key}")
