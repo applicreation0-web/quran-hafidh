@@ -295,7 +295,12 @@ val verifyHifzConvergenceRules by tasks.registering {
         check(session.contains("LinearLayout controlBar = Ui.row(this)")) {
             "Session actions and offline audio must share one compact bottom control row."
         }
-        check(session.contains("Écouter") && session.contains("gate.installed()")) {
+        check(session.contains("R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio()")
+                && session.contains("gate.installed()")
+                && readerLocales.all { locale ->
+                    file("src/main/res/$locale/universal_strings.xml").readText()
+                        .contains("name=\"free_mem_audio\"")
+                }) {
             "Audio control must stay visible and route to Settings until the local pack is installed."
         }
 
