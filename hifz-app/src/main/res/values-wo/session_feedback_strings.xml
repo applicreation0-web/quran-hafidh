@@ -67,6 +67,8 @@
   <string name="session_feedback_remaining_passage">Pàcc bi des</string>
   <string name="session_feedback_continue_reading">Wéyal jàng bi</string>
   <string name="session_feedback_confirm_anyway">Dëggal léegi</string>
+  <string name="session_feedback_correction_remaining">Xët yi ñu jubbanti : %1$d/%2$d · Yi ñuy dellu ci : %3$d</string>
+  <string name="session_feedback_correction_finished">Xët yi ñu jubbanti : %1$d/%2$d · Jubbanti bi jeex na</string>
   <string name="session_feedback_correction_save">Mëneesul denc jubbanti bi.</string>
   <string name="session_feedback_fragilities_finish">Mëneesul tëj pàcc yu jafe yi. Nafar bi denc na.</string>
   <string name="session_feedback_review_save_before_confirm">Mëneesul denc nafar bi bala ñu koy dëggal.</string>

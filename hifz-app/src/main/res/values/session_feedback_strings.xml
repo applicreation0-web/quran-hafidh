@@ -67,6 +67,8 @@
   <string name="session_feedback_remaining_passage">Passage restant</string>
   <string name="session_feedback_continue_reading">Continuer la lecture</string>
   <string name="session_feedback_confirm_anyway">Valider quand même</string>
+  <string name="session_feedback_correction_remaining">Pages corrigées : %1$d/%2$d · À reprendre : %3$d</string>
+  <string name="session_feedback_correction_finished">Pages corrigées : %1$d/%2$d · Correction terminée</string>
   <string name="session_feedback_correction_save">Impossible de sauvegarder la correction.</string>
   <string name="session_feedback_fragilities_finish">Impossible de clôturer les fragilités ; la révision est déjà sauvegardée.</string>
   <string name="session_feedback_review_save_before_confirm">Impossible de sauvegarder la révision avant validation.</string>

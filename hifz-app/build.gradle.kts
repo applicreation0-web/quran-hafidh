@@ -258,8 +258,7 @@ val verifyHifzConvergenceRules by tasks.registering {
             "The canonical schema6 flow must not expose the obsolete reinforcement action."
         }
         val readerLocales = listOf("values", "values-en", "values-wo")
-        check(session.contains("révélations")
-                && session.contains("R.drawable.ic_ui_reveal")
+        check(session.contains("R.drawable.ic_ui_reveal")
                 && session.contains("R.string.itqan_reader_reveal")
                 && readerLocales.all { locale ->
                     file("src/main/res/$locale/universal_strings.xml").readText()

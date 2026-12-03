@@ -1898,19 +1898,16 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void updateItqanProgress(int rep,int reveals){
-        if (universalSession) {
-            int stage = ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan) && rep >= ItqanThirtyRecoveryPolicy.BASE
-                ? R.string.itqan_reader_recovery_progress : R.string.itqan_reader_progress;
-            progress.setText(getString(stage, Math.min(rep + 1, itqanTargetReps),
-                itqanTargetReps, currentMask, reveals));
-            eink.local(progress, prefs);
-            return;
+        boolean recovery = ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan) && rep >= ItqanThirtyRecoveryPolicy.BASE;
+        int current = Math.min(rep + 1, itqanTargetReps);
+        if (!universalSession && ItqanMaintenancePolicy.anchoredRecallRep(itqanUnitPlan, rep)) {
+            int label = recovery
+                ? R.string.itqan_reader_anchored_recovery_progress : R.string.itqan_reader_anchored_progress;
+            progress.setText(getString(label, current, itqanTargetReps, reveals));
+        } else {
+            int label = recovery ? R.string.itqan_reader_recovery_progress : R.string.itqan_reader_progress;
+            progress.setText(getString(label, current, itqanTargetReps, currentMask, reveals));
         }
-        String stage=ItqanMaintenancePolicy.anchoredRecallRep(itqanUnitPlan, rep)
-            ? "rappel avec ancrages" : "masque "+currentMask+"%";
-        String recovery=ItqanThirtyRecoveryPolicy.eligible(itqanUnitPlan) && rep>=30
-            ? " · reprise 5+5" : "";
-        progress.setText(Math.min(rep+1,itqanTargetReps)+"/"+itqanTargetReps+" · "+stage+recovery+" · révélations "+reveals);
         eink.local(progress, prefs);
     }
 
@@ -2531,9 +2528,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             sessionCompleted=true;
             ++correctionRenderGeneration;
             int remaining=completed.pages.size()-corrected;
-            Toast.makeText(this,corrected+" / "+completed.pages.size()+" corrigée(s)"
-                +(remaining>0?" · "+remaining+" à reprendre":" · correction terminée"),
-                Toast.LENGTH_LONG).show();
+            String summary = remaining > 0
+                ? getString(R.string.session_feedback_correction_remaining, corrected, completed.pages.size(), remaining)
+                : getString(R.string.session_feedback_correction_finished, corrected, completed.pages.size());
+            Toast.makeText(this, summary, Toast.LENGTH_LONG).show();
             // Return directly to the existing Parcours; no inert masked end screen.
             finish();
             return;

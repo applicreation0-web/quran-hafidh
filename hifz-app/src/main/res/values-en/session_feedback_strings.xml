@@ -67,6 +67,8 @@
   <string name="session_feedback_remaining_passage">Remaining passage</string>
   <string name="session_feedback_continue_reading">Continue reading</string>
   <string name="session_feedback_confirm_anyway">Confirm anyway</string>
+  <string name="session_feedback_correction_remaining">Pages corrected: %1$d/%2$d · To revisit: %3$d</string>
+  <string name="session_feedback_correction_finished">Pages corrected: %1$d/%2$d · Correction complete</string>
   <string name="session_feedback_correction_save">Could not save the correction.</string>
   <string name="session_feedback_fragilities_finish">Could not finish difficult passages. Your review is already saved.</string>
   <string name="session_feedback_review_save_before_confirm">Could not save the review before confirming.</string>
