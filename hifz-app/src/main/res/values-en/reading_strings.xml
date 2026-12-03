@@ -30,7 +30,7 @@
     <string name="reading_annotation_clear">Clear notes</string>
     <string name="reading_go_surah">Go to a surah</string>
     <string name="reading_go_hizb">Go to a hizb</string>
-    <string name="reading_active_passage">Current Ayah Themes passage on this page</string>
+    <string name="reading_active_passage">Atlas passage on this page</string>
     <string name="reading_pen_disable">Turn off the pen</string>
     <string name="reading_pen_enable">Turn on the pen</string>
     <string name="reading_mask_disable">Turn off the mask · keep openings and anchors</string>

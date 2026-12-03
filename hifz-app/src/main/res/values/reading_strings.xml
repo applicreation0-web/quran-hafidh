@@ -30,7 +30,7 @@
     <string name="reading_annotation_clear">Effacer les notes</string>
     <string name="reading_go_surah">Aller à une sourate</string>
     <string name="reading_go_hizb">Aller à un Hizb</string>
-    <string name="reading_active_passage">Passage Ayah Themes actif sur cette page</string>
+    <string name="reading_active_passage">Passage de l’Atlas sur cette page</string>
     <string name="reading_pen_disable">Désactiver le crayon</string>
     <string name="reading_pen_enable">Activer le crayon</string>
     <string name="reading_mask_disable">Désactiver le masque libre · gommer sauf amorces et repères</string>

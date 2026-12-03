@@ -115,13 +115,11 @@ final class MapJalalaynDialog {
         dialog.show();
         Window window=dialog.getWindow();
         if(window!=null) {
-            // BOOX portrait: a real full-screen reading sheet, no partial overlay
-            // covering the QCF or forcing the user to zoom. Underlying map is
-            // kept in memory, untouched, and restored precisely on dismiss.
+            // Keep the full-width reading sheet and the system status bar.
             window.setGravity(Gravity.CENTER);
             window.setWindowAnimations(0);
-            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND
+                | WindowManager.LayoutParams.FLAG_FULLSCREEN);
             window.setBackgroundDrawableResource(android.R.color.transparent);
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT);

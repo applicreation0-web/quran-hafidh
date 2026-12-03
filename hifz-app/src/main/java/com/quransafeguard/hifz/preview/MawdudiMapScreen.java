@@ -198,7 +198,6 @@ final class MawdudiMapScreen implements MushafView.Listener {
   readerPos.leftMargin=Ui.dp(activity,36);
   icons.addView(Ui.iconButton(activity,R.drawable.ic_ui_reading,activity.getString(R.string.nav_read),v->openReader()),readerPos);
   root.addView(icons);
-  activity.getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,WindowManager.LayoutParams.FLAG_FULLSCREEN);
   activity.setContentView(root);refresh();
  }
  MushafView mushaf(){return mushaf;}
