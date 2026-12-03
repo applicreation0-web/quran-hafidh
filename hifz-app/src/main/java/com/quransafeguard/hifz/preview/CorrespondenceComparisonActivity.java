@@ -369,7 +369,7 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
     private void updateSelection(int side){
         VerseRef verse=selectedVerses[side];
         String name=side==0?"A":"B";
-        pageLabels[side].setText(name+" · "+verse+" · p."+shownPages[side]);
+        pageLabels[side].setText(getString(R.string.session_feedback_page_number, name+" · "+verse, shownPages[side]));
         tafsirLabels[side].setText(name+" · Tafsīr\n"+verse);
         tafsirLabels[side].setContentDescription(getString(R.string.comparison_read_verse,verse,name));
         java.util.List<VerseRef> allowed=navigationVerses(side);
@@ -397,7 +397,7 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
     private void showFolio(int side){
         authenticQcfRendered[side]=false;
         VerseRef target=selectedVerses[side];
-        pageLabels[side].setText((side==0?"A":"B")+" · "+target+" · p."+shownPages[side]);
+        pageLabels[side].setText(getString(R.string.session_feedback_page_number, (side==0?"A":"B")+" · "+target, shownPages[side]));
         pages[side].showPages(shownPages[side],shownPages[side],shownPages[side],
             target.getSurah(),target.getAyah(),target.getAyah(),false);
         updateSelection(side);
