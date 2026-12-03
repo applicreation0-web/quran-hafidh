@@ -37,4 +37,16 @@
     <string name="reading_mask_disable_no_anchors">Dindi nëbbu bi · amul ndégtali ci xët wii</string>
     <string name="reading_mask_enable">Nëbb xët wi · fàttaliku ak ndoorte yi</string>
     <string name="reading_no_anchor">Amul ndégtali ci xët wii</string>
+  <string name="mushaf_page_timeout">Xët %1$d feeñul ci waxtu wi. Dellul te ubbiwaat jàng bi.</string>
+  <string name="mushaf_renderer_restarted">Woneukaay bi tambaliwaat na.</string>
+  <string name="mushaf_visible_geometry_missing">Bérébi bindu xët wi jàppandiluwul.</string>
+  <string name="mushaf_full_mask_missing">Nëbbu xët wépp wi jàppandiluwul.</string>
+  <string name="mushaf_verse_geometry_missing">Bérébi bindu laaya bi jàppandiluwul.</string>
+  <string name="mushaf_page_load_error">Mëneesula wone xët %1$d ci Mus-haf bi. %2$s</string>
+  <string name="mushaf_selection_error">Bérébi bind yi nga tànn jàppandiluwul. %1$s</string>
+  <string name="mushaf_markers_error">Bérébi màndarga yi jàppandiluwul. %1$s</string>
+  <string name="mushaf_error_description">Njuumte ci Mus-haf bi. %1$s</string>
+  <string name="mushaf_page_description">Mus-haf bi, xët %1$d</string>
+  <string name="mushaf_invalid_verse">Laaya %1$d:%2$d baaxul.</string>
+  <string name="mushaf_render_error">Mëneesula wone Mus-haf bi. %1$s</string>
 </resources>

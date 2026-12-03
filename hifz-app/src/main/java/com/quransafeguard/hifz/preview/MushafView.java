@@ -95,7 +95,7 @@ public final class MushafView extends WebView {
                 retried = true;
                 load(requestedPage, lastSelection, lastLineIds, lastMask);
             } else {
-                showFailure("Page " + requestedPage + " non affichée (délai dépassé). Revenez puis rouvrez la lecture.");
+                showFailure(getContext().getString(R.string.mushaf_page_timeout, requestedPage));
             }
         }
     };
@@ -119,7 +119,7 @@ public final class MushafView extends WebView {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return true; }
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 removeCallbacks(watchdog);
-                report("Moteur d’affichage redémarré.");
+                report(getContext().getString(R.string.mushaf_renderer_restarted));
                 Context c = getContext();
                 if (c instanceof Activity && !((Activity) c).isFinishing()) post(((Activity) c)::recreate);
                 return true;
@@ -234,7 +234,7 @@ public final class MushafView extends WebView {
         semanticHighlightEnabled=false;
         retried=false;
         if(lineIds==null||lineIds.isEmpty()){
-            showFailure("Géométrie de la page visible indisponible");
+            showFailure(getContext().getString(R.string.mushaf_visible_geometry_missing));
             return;
         }
         load(page,Collections.emptyList(),lineIds,0);
@@ -264,7 +264,7 @@ public final class MushafView extends WebView {
         semanticHighlightEnabled = false;
         retried = false;
         if(lineIds==null||lineIds.isEmpty()){
-            showFailure("Masque de page complet indisponible");
+            showFailure(getContext().getString(R.string.mushaf_full_mask_missing));
             return;
         }
         load(page,Collections.emptyList(),lineIds,100);
@@ -275,7 +275,7 @@ public final class MushafView extends WebView {
      * updates, which failed on the normal-font BOOX/phone screenshots. */
     public void showCorrectionVersePreparedPage(int page,List<String> lineIds,JSONArray boxes){
         if(lineIds==null||lineIds.isEmpty()||boxes==null||boxes.length()==0){
-            showFailure("Géométrie du verset indisponible");return;
+            showFailure(getContext().getString(R.string.mushaf_verse_geometry_missing));return;
         }
         atomicFreeMaskBoot=false;
         atomicFullMaskBoot=true;
@@ -379,7 +379,7 @@ public final class MushafView extends WebView {
             else loadDataWithBaseURL(null, document, "text/html", "UTF-8", null);
             postDelayed(watchdog, timeoutAfterObservedRender(observedRenderMs));
         } catch (Throwable error) {
-            showFailure("Erreur Mushaf page " + page + " : " + safeMessage(error));
+            showFailure(getContext().getString(R.string.mushaf_page_load_error, page, safeMessage(error)));
         }
     }
 
@@ -423,7 +423,7 @@ public final class MushafView extends WebView {
         try {
             geometry = lineIds.isEmpty() ? null : GeometryRepository.get(getContext()).pageGeometryJson(requestedPage);
         } catch (Throwable error) {
-            report("Géométrie de sélection indisponible : " + safeMessage(error));
+            report(getContext().getString(R.string.mushaf_selection_error, safeMessage(error)));
             return;
         }
         runWhenReady(() -> {
@@ -492,7 +492,7 @@ public final class MushafView extends WebView {
         try {
             geometry = semanticCues.length() == 0 ? null : GeometryRepository.get(getContext()).pageGeometryJson(requestedPage);
         } catch (Throwable error) {
-            report("Géométrie des repères indisponible : " + safeMessage(error));
+            report(getContext().getString(R.string.mushaf_markers_error, safeMessage(error)));
             return;
         }
         String payload = semanticCues.toString();
@@ -628,12 +628,12 @@ public final class MushafView extends WebView {
             pageShown = false;
             pendingActions.clear();
             renderGeneration++;
-            setContentDescription("Erreur Mushaf : " + message);
+            setContentDescription(getContext().getString(R.string.mushaf_error_description, message));
             String html = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                 "<style>html,body{margin:0;width:100%;height:100%;background:#faf8f2;color:#121211;font-family:sans-serif}" +
                 "body{display:flex;align-items:center;justify-content:center;text-align:center}.box{max-width:28em;padding:24px}" +
                 "h2{font-size:18px;margin:0 0 12px}p{font-size:15px;line-height:1.45;margin:0}</style></head>" +
-                "<body><div class=\"box\"><h2>Mushaf indisponible</h2><p>" + escapeHtml(message) + "</p></div></body></html>";
+                "<body><div class=\"box\"><h2>" + escapeHtml(getContext().getString(R.string.atlas_mushaf_unavailable)) + "</h2><p>" + escapeHtml(message) + "</p></div></body></html>";
             markerDialogOpen = false;
             loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
             if (listener != null) listener.onError(message);
@@ -647,7 +647,7 @@ public final class MushafView extends WebView {
         long renderMs=Math.max(1L,SystemClock.elapsedRealtime()-loadStartedAtMs);
         observedRenderMs=updateObservedRender(observedRenderMs,renderMs);
         removeCallbacks(watchdog);
-        setContentDescription("Mushaf page "+page);
+        setContentDescription(getContext().getString(R.string.mushaf_page_description, page));
         eink.page(this,prefs);
         if(listener!=null)listener.onPageShown(page);
     }
@@ -672,7 +672,7 @@ public final class MushafView extends WebView {
             post(() -> {
                 if (listener == null) return;
                 try { listener.onVerseTap(new VerseRef(surah, ayah)); }
-                catch (IllegalArgumentException invalidVerse) { report("Verset invalide ignoré : " + surah + ":" + ayah); }
+                catch (IllegalArgumentException invalidVerse) { report(getContext().getString(R.string.mushaf_invalid_verse, surah, ayah)); }
             });
         }
 
@@ -694,7 +694,7 @@ public final class MushafView extends WebView {
             post(() -> { if (listener != null && passageId != null) listener.onSemanticCueTap(passageId); });
         }
         @JavascriptInterface public void surfaceTap() { post(() -> { if (listener != null) listener.onSurfaceTap(); }); }
-        @JavascriptInterface public void error(String message) { showFailure("Erreur d’affichage Mushaf : " + message); }
+        @JavascriptInterface public void error(String message) { showFailure(getContext().getString(R.string.mushaf_render_error, message)); }
         @JavascriptInterface public void pageShown(int page, long generation) {
             post(() -> {
                 if (generation != renderGeneration || page != requestedPage) return;

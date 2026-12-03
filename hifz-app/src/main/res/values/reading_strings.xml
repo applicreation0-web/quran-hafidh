@@ -37,4 +37,16 @@
     <string name="reading_mask_disable_no_anchors">Désactiver le masque libre · repères indisponibles sur cette page</string>
     <string name="reading_mask_enable">Masque libre · Révision active, gommer sauf amorces</string>
     <string name="reading_no_anchor">Aucune ancre sur cette page</string>
+  <string name="mushaf_page_timeout">La page %1$d n’a pas pu s’afficher à temps. Revenez, puis rouvrez la lecture.</string>
+  <string name="mushaf_renderer_restarted">Le moteur d’affichage a redémarré.</string>
+  <string name="mushaf_visible_geometry_missing">Les coordonnées de la page visible sont indisponibles.</string>
+  <string name="mushaf_full_mask_missing">Le masque complet de la page est indisponible.</string>
+  <string name="mushaf_verse_geometry_missing">Les coordonnées du verset sont indisponibles.</string>
+  <string name="mushaf_page_load_error">Erreur d’affichage de la page %1$d du Muṣḥaf. %2$s</string>
+  <string name="mushaf_selection_error">Les coordonnées de la sélection sont indisponibles. %1$s</string>
+  <string name="mushaf_markers_error">Les coordonnées des repères sont indisponibles. %1$s</string>
+  <string name="mushaf_error_description">Erreur du Muṣḥaf. %1$s</string>
+  <string name="mushaf_page_description">Muṣḥaf, page %1$d</string>
+  <string name="mushaf_invalid_verse">Le verset %1$d:%2$d est invalide.</string>
+  <string name="mushaf_render_error">Erreur d’affichage du Muṣḥaf. %1$s</string>
 </resources>
