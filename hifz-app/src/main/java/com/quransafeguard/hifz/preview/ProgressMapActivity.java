@@ -113,7 +113,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
 
     /** Miniature pages ARE the 30 gauges. Six across on BOOX, three on phones. */
     private void buildJuzOverview() {
-        boolean wide = displayUsesWideLayout(this, 600);
+        boolean wide = HaafidhActivity.displayUsesWideLayout(this, 600);
         int cols = wide ? 6 : 3;
         LinearLayout row=null;
         for(int j=1;j<=30;j++){
@@ -191,7 +191,7 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
         LinearLayout box = Ui.column(this);
         box.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
         LinearLayout line = null;
-        boolean wide = displayUsesWideLayout(this, 600);
+        boolean wide = HaafidhActivity.displayUsesWideLayout(this, 600);
         int[] statuses = {ProgressGridView.ACQUIS, ProgressGridView.STABILISER, ProgressGridView.APPRENTISSAGE, ProgressGridView.VIDE};
         int[] labels = {R.string.progress_acquired, R.string.progress_stabilized, R.string.progress_learned, R.string.progress_not_started};
         for (int i = 0; i < statuses.length; i++) {
