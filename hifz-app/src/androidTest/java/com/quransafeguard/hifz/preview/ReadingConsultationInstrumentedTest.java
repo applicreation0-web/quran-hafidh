@@ -244,17 +244,21 @@ public final class ReadingConsultationInstrumentedTest {
                         && host(activity).getHeight() > 0);
                     scenario.onActivity(activity -> activity.setRequestedOrientation(
                         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+                    // The orientation changes before the offline translation is reloaded.
                     await(scenario, activity -> activity.getResources().getConfiguration().orientation
-                        == android.content.res.Configuration.ORIENTATION_PORTRAIT);
+                        == android.content.res.Configuration.ORIENTATION_PORTRAIT
+                        && SECOND.equals(field(activity, "consultationVerse"))
+                        && bodyLineVisible(host(activity)) && folioVisibleBesidePanel(activity));
                 }
             }
             scenario.onActivity(activity -> {
                 assertEquals(FIRST, field(activity, "selected"));
                 assertEquals(1, field(activity, "page"));
                 assertEquals(source.id, reading.getString("translation_source", ""));
+                TextView body = text(host(activity), BODY);
+                assertNotNull("The selected offline translation must survive the round trip", body);
                 assertEquals(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 20f,
-                        activity.getResources().getDisplayMetrics()),
-                    text(host(activity), BODY).getTextSize(), 0.5f);
+                        activity.getResources().getDisplayMetrics()), body.getTextSize(), 0.5f);
                 enableSyntheticCueIndex(activity);
                 call(activity, "toggleFreeActiveMask");
                 assertEquals(View.GONE, host(activity).getVisibility());

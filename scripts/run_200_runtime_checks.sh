@@ -148,18 +148,20 @@ phone_cases=(
     "$package.FragilityReaderVisualInstrumentedTest#pausedMaintenanceClosesFromReaderWithoutReplacingLaterDeepReceipt"
 )
 phone_tests="$(IFS=,; printf '%s' "${phone_cases[*]}")"
+matrix_status=0
 run_case 720x1600 360 1.0 "$phone_tests" 21 \
     "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en \
     calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo consultation-synthetic \
-    settings-fr settings-en settings-wo diagnostic-fr diagnostic-en diagnostic-wo
-run_case 1080x2400 440 1.0 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
-run_case 900x1200 220 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
-run_case 1404x1872 240 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic
+    settings-fr settings-en settings-wo diagnostic-fr diagnostic-en diagnostic-wo || matrix_status=1
+run_case 1080x2400 440 1.0 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic || matrix_status=1
+run_case 900x1200 220 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic || matrix_status=1
+run_case 1404x1872 240 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic || matrix_status=1
 display_matrix="$package.DisplayProfileInstrumentedTest#localizedPickerPersistsProfileWithoutChangingHifz"
 reader_rotation="$package.DisplayProfileInstrumentedTest#readerConsultationKeepsItsActionsAfterRotation"
 display_shots=(display-profile-fr display-profile-en display-profile-wo)
 HAAFIDH_DISPLAY_MATRIX_PROFILE=SMARTPHONE run_case 720x1280 360 1.35 "$display_matrix,$reader_rotation" 2 \
-    "${display_shots[@]}" consultation-landscape
-HAAFIDH_DISPLAY_MATRIX_PROFILE=BOOX run_case 960x1280 240 1.5 "$display_matrix" 1 "${display_shots[@]}"
-HAAFIDH_DISPLAY_MATRIX_PROFILE=TABLET run_case 1280x1920 240 1.5 "$display_matrix" 1 "${display_shots[@]}"
+    "${display_shots[@]}" consultation-landscape || matrix_status=1
+HAAFIDH_DISPLAY_MATRIX_PROFILE=BOOX run_case 960x1280 240 1.5 "$display_matrix" 1 "${display_shots[@]}" || matrix_status=1
+HAAFIDH_DISPLAY_MATRIX_PROFILE=TABLET run_case 1280x1920 240 1.5 "$display_matrix" 1 "${display_shots[@]}" || matrix_status=1
 adb shell dumpsys activity exit-info "$target" > "$evidence/activity-exits.txt"
+exit "$matrix_status"
