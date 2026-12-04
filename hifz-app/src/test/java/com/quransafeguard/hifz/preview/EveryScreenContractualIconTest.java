@@ -63,7 +63,8 @@ public final class EveryScreenContractualIconTest {
             StandardCharsets.UTF_8);
         assertTrue(ui.contains("button.setText(\"\");"));
         assertTrue(ui.contains("box.addView(iconButton(context, iconRes, label, listener));"));
-        assertTrue(ui.contains("int size = dp(context, 48);"));
+        assertTrue(ui.contains("int size = dp(context, DisplayLayout.MIN_TOUCH_DP);"));
+        assertEquals(48, DisplayLayout.MIN_TOUCH_DP);
         assertTrue(ui.contains("button.setContentDescription(value);"));
     }
 }
