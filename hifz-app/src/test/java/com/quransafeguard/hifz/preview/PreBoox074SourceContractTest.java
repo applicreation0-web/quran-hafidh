@@ -69,7 +69,7 @@ public final class PreBoox074SourceContractTest {
         assertTrue(ui.contains("new int[]{MUTED,PAPER,PAPER,INK}"));
         assertTrue("bar actions are icon-only", ui.contains("box.addView(iconButton(context, iconRes, label, listener));"));
         assertTrue(study.contains("Ui.dp(this, 48)"));
-        assertTrue(study.contains("eink.isEink(this, hifzPrefs)) return"));
+        assertTrue(study.contains("eink.isEink(this, hifzPrefs))) return"));
         assertTrue(free.contains("setLayoutDirection(View.LAYOUT_DIRECTION_RTL)"));
         assertTrue(free.contains("if(count==0)return"));
     }

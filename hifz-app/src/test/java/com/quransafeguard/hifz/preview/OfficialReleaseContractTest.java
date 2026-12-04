@@ -175,8 +175,9 @@ public final class OfficialReleaseContractTest {
         assertTrue("The debug-only private suffix stays isolated from release",
             gradle.contains("applicationIdSuffix = if (private114) \".ayahthemes114private\""));
         assertTrue("Official launcher label must not become Private 114",
-            manifest.contains("android:label=\"Quran Haafidh\"") &&
-            !manifest.contains("Privé 114"));
+            manifest.contains("android:label=\"${haafidhAppName}\"") &&
+            gradle.contains("manifestPlaceholders[\"haafidhAppName\"] = \"Quran Haafidh\"") &&
+            !gradle.substring(gradle.indexOf("getByName(\"release\") {")).contains("Revue FR-WO"));
         assertTrue("Packaging must reject missing or changed private Atlas resources",
             gradle.contains("dependsOn(verifyPrivateReleaseInputs)") &&
             gradle.contains("privateReleaseAssets.forEach") &&

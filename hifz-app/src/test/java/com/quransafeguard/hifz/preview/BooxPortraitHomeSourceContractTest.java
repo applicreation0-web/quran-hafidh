@@ -195,7 +195,7 @@ public final class BooxPortraitHomeSourceContractTest {
             && timeline.contains("if (showSabqi) drawLane(canvas, true")
             && timeline.contains("if (showTail) drawLane(canvas, false")
             && timeline.contains("if (showMaintenance)")
-            && timeline.contains("boolean dual = showSabqi && (showTail || showMaintenance)"));
+            && timeline.contains("private boolean hasTwoLanes() { return showSabqi && (showTail || showMaintenance); }"));
         assertTrue("A future checkpoint must be strictly after the authentic cursor",
             timeline.contains("GeometryRepository.ordinal(point.verse) > cursorOrdinal")
             && timeline.contains("sabqi ? actualSabqiVerse : actualTailVerse"));
