@@ -293,8 +293,14 @@ public final class AtlasDiscriminantSourceContractTest {
 
     @Test public void booxPortraitUsesFullWidthPagesAboveTafsirWithoutReflow() throws Exception {
         String activity=read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/AtlasDiscriminantActivity.java");
-        assertTrue(activity.contains("booxPortraitTafsir=!landscape&&dpWidth>=900"));
-        assertTrue(activity.contains("lateralTafsir=landscape&&dpWidth>=680"));
+        assertTrue(activity.contains("booxPortraitTafsir=isBooxPortraitConfiguration()")
+            && activity.contains("config.orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT")
+            && activity.contains("widthDp>=900"));
+        assertTrue(activity.contains("lateralTafsir=usesLateralTafsir()")
+            && activity.contains("==android.content.res.Configuration.ORIENTATION_LANDSCAPE\n            &&Ui.windowWidthDp(this)>=680"));
+        assertTrue("A resize in the same orientation must re-evaluate both panel placements",
+            activity.contains("lateralTafsir==usesLateralTafsir()")
+                && activity.contains("booxPortraitTafsir==isBooxPortraitConfiguration()"));
         assertTrue(activity.contains("contextualTafsirHeight(available)"));
         assertTrue(activity.contains("Math.round(available*0.30f)"));
         assertTrue(activity.contains("boolean tafsirBelowBothPagesForTest()"));

@@ -148,7 +148,10 @@ public final class AtlasFinalizationSourceContractTest {
         String reader=read(ROOT+"StudyReaderActivity.java");
         assertTrue(reader.contains("state.getString(\"map114SelectedVerse\")"));
         assertTrue(reader.contains("out.putBoolean(\"map114SemanticCues\",semanticCuesEnabled)"));
-        assertTrue(reader.contains("out.putBoolean(\"map114TafsirOpen\",isTafsirOpen())"));
+        assertTrue(reader.contains("out.putBoolean(\"map114TafsirOpen\", restoreAtlasTafsir || isTafsirOpen())"));
+        assertTrue("A second resize before the Mushaf is ready keeps the pending verse",
+            reader.contains("VerseRef selection = selected == null ? pendingJumpVerse : selected;")
+                && reader.contains("out.putString(\"map114SelectedVerse\", selection == null ? null : selection.toString())"));
         assertTrue(reader.contains("if(selected==null||!focus.contains(selected))selected=focus.get(0);"));
     }
 
