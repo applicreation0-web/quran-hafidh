@@ -403,7 +403,7 @@ final class CapHifzTimelineView extends View {
     }
 
     private void goalDiamond(Canvas canvas, float x, float y) {
-        float r = dp(labelScale() > 1f ? 10f : 6f);
+        float r = dp(labelScale(getWidth()) > 1f ? 10f : 6f);
         Path diamond = new Path();
         diamond.moveTo(x, y - r);
         diamond.lineTo(x + r, y);

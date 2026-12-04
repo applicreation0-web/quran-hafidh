@@ -241,7 +241,8 @@ final class Ui {
 
     static TextView text(Context context, String value, float sizeSp, boolean bold) {
         TextView view = new TextView(context);
-        view.setText(value);
+        view.setText(value == null ? null
+            : java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC));
         view.setTextSize(sizeSp);
         view.setTextColor(INK);
         view.setLineSpacing(0f, 1.08f);

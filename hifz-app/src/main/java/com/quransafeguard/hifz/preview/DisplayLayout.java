@@ -28,6 +28,11 @@ final class DisplayLayout {
         return heightDp > 0 && heightDp < SHORT_HEIGHT_DP;
     }
 
+    static boolean sideConsultation(int widthDp, int heightDp) {
+        return widthClass(widthDp) != Width.COMPACT && heightDp >= 600
+            || widthDp >= 720 && heightDp >= 320;
+    }
+
     static boolean dedicatedConsultation(float heightDp) {
         return heightDp < DEDICATED_READING_HEIGHT_DP;
     }

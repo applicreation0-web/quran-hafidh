@@ -191,8 +191,11 @@ final class CapHifzPanel extends LinearLayout {
             + "   ·   " + context.getString(R.string.overview_learned, progress.learned.size()), 13);
         line(context.getString(R.string.overview_stabilized, progress.stabilized.size())
             + "   ·   " + context.getString(R.string.overview_acquired, acquired.size()), 13);
-        if (!forecastQuarters.isEmpty())
+        if (!forecastQuarters.isEmpty()) {
             line(context.getString(R.string.cap_forecast_attendance), 12);
+        } else if (universalRemaining > 0) {
+            line(context.getString(R.string.timeline_unknown_date_access).trim().replaceFirst("^, *", ""), 12);
+        }
         year = Math.max(today.getYear(), Math.min(year, lastForecastYear));
         shownCheckpoints = checkpointsForYear(forecastQuarters, year);
         checkpointIndex = Math.max(0, Math.min(checkpointIndex, shownCheckpoints.size() - 1));

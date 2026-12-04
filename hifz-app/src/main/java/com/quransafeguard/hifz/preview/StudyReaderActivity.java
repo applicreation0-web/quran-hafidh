@@ -375,8 +375,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private boolean usesSideConsultation() {
-        return DisplayLayout.widthClass(Ui.windowWidthDp(this)) != DisplayLayout.Width.COMPACT
-            && Ui.windowHeightDp(this) >= 600;
+        return DisplayLayout.sideConsultation(Ui.windowWidthDp(this), Ui.windowHeightDp(this));
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
@@ -1179,7 +1178,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         addVerseNavigation(sources, verse, first, last);
         panel.addView(sources);
 
-        boolean compact = compactLandscapeConsultation() && Ui.windowWidthDp(this) >= 420;
+        boolean compact = compactLandscapeConsultation() && Ui.windowWidthDp(this) >= 460;
         LinearLayout controls = compact ? sources : Ui.row(this);
         TextView heading = Ui.bookText(this, verse.toString(), 13.5f, true);
         if (compact) {
@@ -1261,7 +1260,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                         .append('–').append(entry.lastAyah).append("\n");
                 display.append(entry.text);
                 for (String note : entry.notes) display.append("\n\n").append(note);
-                body.setText(display);
+                body.setText(java.text.Normalizer.normalize(display, java.text.Normalizer.Form.NFC));
                 eink.local(panel, hifzPrefs);
             });
         });
