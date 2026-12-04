@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
@@ -47,12 +48,22 @@ public final class DisplayProfileInstrumentedTest {
             assertTrue(detected != HaafidhActivity.DisplayProfile.AUTOMATIC);
             assertTrue(HaafidhActivity.setDisplayProfile(context, HaafidhActivity.DisplayProfile.AUTOMATIC));
             assertEquals(detected, HaafidhActivity.appliedDisplayProfile(context));
-            Configuration landscapePhone = new Configuration(context.getResources().getConfiguration());
-            landscapePhone.smallestScreenWidthDp = 393;
-            landscapePhone.screenWidthDp = 820;
-            landscapePhone.screenHeightDp = 393;
+            Configuration landscapeWindow = new Configuration(context.getResources().getConfiguration());
+            landscapeWindow.smallestScreenWidthDp = 393;
+            landscapeWindow.screenWidthDp = 820;
+            landscapeWindow.screenHeightDp = 393;
+            Context resized = context.createConfigurationContext(landscapeWindow);
+            assertEquals(820, Ui.windowWidthDp(resized));
+            HaafidhActivity.DisplayProfile resizedProfile = HaafidhActivity.appliedDisplayProfile(resized);
+            if (Build.VERSION.SDK_INT >= 30 || detected == HaafidhActivity.DisplayProfile.BOOX) {
+                assertEquals("A window configuration override must not change the device profile",
+                    detected, resizedProfile);
+            } else {
+                assertEquals("Older Android uses smallest width when maximum window metrics are unavailable",
+                    HaafidhActivity.DisplayProfile.SMARTPHONE, resizedProfile);
+            }
             assertEquals(HaafidhActivity.DisplayProfile.SMARTPHONE,
-                HaafidhActivity.appliedDisplayProfile(context.createConfigurationContext(landscapePhone)));
+                HaafidhActivity.detectDisplayProfile(393, "Google", "Pixel"));
             assertEquals(HaafidhActivity.DisplayProfile.BOOX,
                 HaafidhActivity.detectDisplayProfile(393, "unknown", "Onyx International"));
             try (ActivityScenario<SettingsActivity> automatic = ActivityScenario.launch(SettingsActivity.class)) {
@@ -240,6 +251,9 @@ public final class DisplayProfileInstrumentedTest {
         assertEquals("The selected profile controls the Juz grid even on a wide screen",
             profile == HaafidhActivity.DisplayProfile.SMARTPHONE ? 560 : 300, juz.getMeasuredHeight());
 
+        Configuration narrowWindow = new Configuration(context.getResources().getConfiguration());
+        narrowWindow.screenWidthDp = 400;
+        assertFalse(HaafidhActivity.displayUsesWideLayout(context.createConfigurationContext(narrowWindow), 600));
         Configuration shortWindow = new Configuration(context.getResources().getConfiguration());
         shortWindow.screenHeightDp = 480;
         assertFalse(HaafidhActivity.displayFitsFixedOverview(context.createConfigurationContext(shortWindow)));
