@@ -344,13 +344,12 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             bottomTafsir.setClickable(true);
             bottomTafsir.setFocusable(true);
             int panelHeight = consultationPanelHeight(getResources().getDisplayMetrics().heightPixels);
-            if(mapPreview) {
-                // Atlas: a real sibling, never an overlay hiding part of the Mushaf.
-                // The weighted QCF pane shrinks, and recovers its full height on close.
+            if (usesStackedConsultation()) {
+                // The QCF viewport and its annotation layer resize together.
                 readerStack.addView(bottomTafsir,new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,panelHeight));
             } else {
-                // Keep the established ordinary reading behavior unchanged.
+                // Preserve the established compact BOOX reader.
                 readerPane.addView(bottomTafsir,new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,panelHeight,Gravity.BOTTOM));
             }
@@ -373,6 +372,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     private boolean usesSideConsultation() {
         return HaafidhActivity.displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600;
+    }
+
+    private boolean usesStackedConsultation() {
+        return mapPreview || !HaafidhActivity.isEinkDisplay(this);
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
@@ -969,7 +972,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         host.setVisibility(View.VISIBLE);
         if (!largeScreen && !mapPreview) {
             hideControls();
-            mushaf.revealSelectionAboveBottomPanel();
+            if (!usesStackedConsultation()) mushaf.revealSelectionAboveBottomPanel();
         } else {
             showControls();
         }

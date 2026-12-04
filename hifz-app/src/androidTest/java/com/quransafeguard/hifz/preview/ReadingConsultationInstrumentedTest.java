@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
@@ -180,7 +181,7 @@ public final class ReadingConsultationInstrumentedTest {
             await(scenario, activity -> FIRST.equals(field(activity, "selected")));
             String storesBefore = hifzStores(context);
             scenario.onActivity(activity -> ((Button) field(activity, "tafsirButton")).performClick());
-            await(scenario, activity -> bodyLineVisible(host(activity)));
+            await(scenario, activity -> bodyLineVisible(host(activity)) && folioVisibleBesidePanel(activity));
             scenario.onActivity(activity -> {
                 TextView tabs = text(host(activity), activity.getString(R.string.reading_translations));
                 assertNotNull(tabs);
@@ -226,6 +227,7 @@ public final class ReadingConsultationInstrumentedTest {
                         == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                         && SECOND.equals(field(activity, "consultationVerse"))
                         && text(host(activity), BODY) != null
+                        && folioVisibleBesidePanel(activity)
                         && host(activity).getHeight() > 0
                         && host(activity).getHeight() <= Math.round(
                             ((View) field(activity, "readerPane")).getHeight() * .65f));
@@ -440,6 +442,23 @@ public final class ReadingConsultationInstrumentedTest {
             || (name.startsWith(source.id + "-") || name.startsWith("bundled-" + source.id + "-"))
                 && name.endsWith(".sqlite"));
         if (files != null) for (File installed : files) Files.deleteIfExists(installed.toPath());
+    }
+
+    private static boolean folioVisibleBesidePanel(StudyReaderActivity activity) {
+        if (HaafidhActivity.isEinkDisplay(activity) && !(Boolean) field(activity, "largeScreen"))
+            return true; // Established compact BOOX uses an overlay and reveals the selected verse.
+        View mushaf = (View) field(activity, "mushaf");
+        View panel = host(activity);
+        Rect folioBounds = measuredScreenBounds(mushaf);
+        Rect panelBounds = measuredScreenBounds(panel);
+        return !folioBounds.isEmpty() && !panelBounds.isEmpty()
+            && !Rect.intersects(folioBounds, panelBounds);
+    }
+
+    private static Rect measuredScreenBounds(View view) {
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        return new Rect(location[0], location[1], location[0] + view.getWidth(), location[1] + view.getHeight());
     }
 
     private static ViewGroup host(StudyReaderActivity activity) {
