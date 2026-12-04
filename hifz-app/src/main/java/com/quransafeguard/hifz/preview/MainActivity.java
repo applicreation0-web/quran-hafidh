@@ -557,7 +557,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     /** Distinguishes the genuinely large 1404px BOOX geometry from the 900px compact screen. */
     private boolean spaciousBooxHome() {
-        return wideBoox() && Ui.windowWidthDp(this) >= 800;
+        return wideBoox() && HaafidhActivity.isEinkDisplay(this) && Ui.windowWidthDp(this) >= 800;
     }
 
     /** BOOX-only text hierarchy for Hifz group labels; leaves modes and icons untouched. */
@@ -588,7 +588,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             // Never consume the entire remaining viewport: on 1404px screens
             // the four symbols previously monopolised 47% of the display.
             // A bounded row reserves real legible space for Cap Hifdh.
-            int rowDp = spaciousBooxHome() && HaafidhActivity.isEinkDisplay(this) ? 148 : 82;
+            int rowDp = spaciousBooxHome() ? 148 : 82;
             root.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, rowDp)));
         } else {
             root.addView(row);
@@ -603,10 +603,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
             Ui.dp(this, 3), Ui.dp(this, (wideBoox() || HaafidhActivity.isEinkDisplay(this)) ? (compactBooxHome() ? 0 : 12) : 3));
         tile.setGravity(Gravity.CENTER);
         int sideDp = wideBoox()
-            ? Math.min(booxIconDp(2, 112), spaciousBooxHome() && HaafidhActivity.isEinkDisplay(this) ? 112 : 52)
+            ? Math.min(booxIconDp(2, 112), spaciousBooxHome() ? 112 : 52)
             : HaafidhActivity.isEinkDisplay(this) ? booxIconDp(2, 112) : 52;
-        if (!wideBoox()) tile.setMinimumHeight(Ui.dp(this, sideDp
-            + (HaafidhActivity.isEinkDisplay(this) ? 36 : 24)));
+        if (!wideBoox()) tile.setMinimumHeight(Ui.dp(this, sideDp + 36));
         if (drawable != 0) {
             ImageView icon = new ImageView(this);
             icon.setImageResource(drawable);
