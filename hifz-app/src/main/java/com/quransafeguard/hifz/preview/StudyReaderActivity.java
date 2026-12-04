@@ -1261,6 +1261,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 if (details.getVisibility() != View.VISIBLE) importPack.setVisibility(View.GONE);
                 details.append("\n" + entry.edition + "\n" + entry.provenance);
                 StringBuilder display = new StringBuilder();
+                if (entry.editorialReview) display.append(getString(R.string.reading_editorial_review)).append("\n\n");
                 if (entry.firstAyah != entry.lastAyah)
                     display.append(verse.getSurah()).append(':').append(entry.firstAyah)
                         .append('–').append(entry.lastAyah).append("\n");

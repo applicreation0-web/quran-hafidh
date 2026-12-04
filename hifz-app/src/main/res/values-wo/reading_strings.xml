@@ -49,4 +49,5 @@
   <string name="mushaf_page_description">Mus-haf bi, xët %1$d</string>
   <string name="mushaf_invalid_verse">Laaya %1$d:%2$d baaxul.</string>
   <string name="mushaf_render_error">Mëneesula wone Mus-haf bi. %1$s</string>
+    <string name="reading_editorial_review">Tekki bii, ñi ngi koy seetlu</string>
 </resources>

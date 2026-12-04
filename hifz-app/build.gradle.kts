@@ -16,6 +16,40 @@ val privateReleaseUpgrade = private114 && System.getenv("HIFZ_PRIVATE_RELEASE_UP
 // Private assets are never uploaded. A separate LOCAL v2 signing step
 // inserts the nine audited private assets and uses historical GitHub signer.
 if (private114) layout.buildDirectory.set(file("build-private114"))
+val translationReviewDirectory = providers.environmentVariable("HAAFIDH_TRANSLATION_REVIEW_DIR").orNull?.let { file(it) }
+val translationReviewHashes = mapOf(
+    "CHIADMI_REVIEW_SHA256" to providers.environmentVariable("HAAFIDH_CHIADMI_REVIEW_SHA256").orElse("").get(),
+    "LOO_NGAABU_REVIEW_SHA256" to providers.environmentVariable("HAAFIDH_WOLOF_REVIEW_SHA256").orElse("").get()
+)
+if (translationReviewDirectory != null) {
+    check(private114 && !privateReleaseUpgrade && System.getenv("HIFZ_KEYSTORE_PATH").isNullOrBlank()
+            && !System.getenv("GITHUB_ACTIONS").equals("true", ignoreCase = true)) {
+        "Editorial review is limited to the isolated private preview"
+    }
+    check(translationReviewHashes.values.all { it.matches(Regex("[a-f0-9]{64}")) }) {
+        "Editorial review requires two SHA-256 values"
+    }
+    val files = mapOf(
+        "reading_review/fr.chiadmi.sqlite" to "CHIADMI_REVIEW_SHA256",
+        "reading_review/wo.loo_ngaabu.sqlite" to "LOO_NGAABU_REVIEW_SHA256"
+    )
+    val staged = translationReviewDirectory.walkTopDown().filter { it.isFile }.associateBy {
+        it.relativeTo(translationReviewDirectory).invariantSeparatorsPath
+    }
+    check(staged.keys == files.keys) { "Unexpected editorial review asset inventory" }
+    files.forEach { (path, hash) ->
+        val asset = staged.getValue(path)
+        check(!Files.isSymbolicLink(asset.toPath()) && asset.length() in 1L..(64L * 1024 * 1024)) {
+            "Invalid editorial review asset"
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(asset.readBytes())
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        check(digest == translationReviewHashes.getValue(hash)) {
+            "Editorial review asset fingerprint mismatch"
+        }
+    }
+}
+
 
 val generatedHifzAssetsDir = layout.buildDirectory.dir("generated/hifzAssets").get().asFile
 val generatedHifzTafsirDir = layout.buildDirectory.dir("generated/hifzTafsir").get().asFile
@@ -400,6 +434,7 @@ android {
     }
 
     sourceSets.getByName("main").assets.srcDir(generatedHifzAssetsDir)
+    if (translationReviewDirectory != null) sourceSets.getByName("debug").assets.srcDir(translationReviewDirectory)
     if (private114) {
         // Isolated debug stays unchanged for parallel BOOX tests.
         sourceSets.getByName("debug").assets.srcDir("src/private114/assets")
@@ -424,6 +459,9 @@ android {
 
     buildTypes {
         getByName("debug") {
+            translationReviewHashes.forEach { (name, hash) ->
+                buildConfigField("String", name, "\"${if (translationReviewDirectory == null) "" else hash}\"")
+            }
             buildConfigField("boolean", "CORRESPONDENCES_CATALOGUE", "true")
             // Non-production editorial preview; never changes a signed private upgrade.
             buildConfigField("boolean", "CORRESPONDENCES_EDITORIAL_PREVIEW",
@@ -435,9 +473,11 @@ android {
             // Isolated personal test install; never overwrites the official 1.17.1 package.
             applicationIdSuffix = if (private114) ".ayahthemes114private" else if (cp08BaqaraPilot) ".mawdudibaqara" else ".ibnkathirtest"
             if (boox1175Preview) applicationIdSuffix = ".boox1175debug"
+            if (translationReviewDirectory != null) applicationIdSuffix = ".translationreview"
             versionNameSuffix = if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
         }
         getByName("release") {
+            translationReviewHashes.keys.forEach { buildConfigField("String", it, "\"\"") }
             buildConfigField("boolean", "CORRESPONDENCES_CATALOGUE", "true")
             buildConfigField("boolean", "CORRESPONDENCES_EDITORIAL_PREVIEW", "false")
             // Private Atlas content is enabled only by an explicit local build flag.

@@ -32,6 +32,7 @@ final class PrivateTranslationStore {
     private static final Object PACK_LOCK = new Object();
     private final File directory;
     private final BundledPacks bundledPacks;
+    private final BundledPacks reviewPacks;
     private final Function<ReadingSource, String> bundledHash;
     private final EnumMap<ReadingSource, VerifiedFile> verifiedFiles = new EnumMap<>(ReadingSource.class);
 
@@ -56,12 +57,19 @@ final class PrivateTranslationStore {
 
     PrivateTranslationStore(Context context) {
         this(context, source -> context.getAssets().open("reading_packs/" + source.id + ".sqlite"),
-            ReadingSource::bundledSha256);
+            ReadingSource::bundledSha256,
+            source -> context.getAssets().open("reading_review/" + source.id + ".sqlite"));
     }
 
     PrivateTranslationStore(Context context, BundledPacks bundledPacks,
             Function<ReadingSource, String> bundledHash) {
+        this(context, bundledPacks, bundledHash, null);
+    }
+
+    private PrivateTranslationStore(Context context, BundledPacks bundledPacks,
+            Function<ReadingSource, String> bundledHash, BundledPacks reviewPacks) {
         directory = new File(context.getNoBackupFilesDir(), "reading_packs");
+        this.reviewPacks = reviewPacks;
         this.bundledPacks = bundledPacks;
         this.bundledHash = bundledHash;
     }
@@ -70,14 +78,16 @@ final class PrivateTranslationStore {
         final String text, edition, provenance;
         final List<String> notes;
         final int firstAyah, lastAyah;
+        final boolean editorialReview;
 
-        Entry(String text, String edition, String provenance, List<String> notes, int firstAyah, int lastAyah) {
+        Entry(String text, String edition, String provenance, List<String> notes, int firstAyah, int lastAyah, boolean editorialReview) {
             this.text = text;
             this.edition = edition;
             this.provenance = provenance;
             this.notes = notes;
             this.firstAyah = firstAyah;
             this.lastAyah = lastAyah;
+            this.editorialReview = editorialReview;
         }
     }
 
@@ -93,7 +103,7 @@ final class PrivateTranslationStore {
     /** Owns the input stream and activates a pack only after the provider has closed it successfully. */
     void install(ReadingSource source, InputStream input, String expectedHash) throws IOException {
         File selection = selectionFile(source);
-        File staging = stagePack(source, input, expectedHash);
+        File staging = stagePack(input, expectedHash, path -> validate(path, source));
         try {
             String hash = expectedHash.toLowerCase(Locale.ROOT);
             synchronized (PACK_LOCK) {
@@ -119,7 +129,11 @@ final class PrivateTranslationStore {
         }
     }
 
-    private File stagePack(ReadingSource source, InputStream input, String expectedHash) throws IOException {
+    private interface PackValidator {
+        void validate(File path) throws IOException;
+    }
+
+    private File stagePack(InputStream input, String expectedHash, PackValidator validator) throws IOException {
         File staging = null;
         boolean complete = false;
         try {
@@ -143,7 +157,7 @@ final class PrivateTranslationStore {
             }
             if (!MessageDigest.isEqual(digest.digest(), decodeHash(expectedHash.toLowerCase(Locale.ROOT))))
                 throw new IOException("Pack checksum mismatch");
-            validate(staging, source);
+            validator.validate(staging);
             complete = true;
             return staging;
         } finally {
@@ -162,14 +176,14 @@ final class PrivateTranslationStore {
             try {
                 if (!selection.isFile()) {
                     File bundled = materializeBundled(source);
-                    return bundled == null ? null : readEntry(bundled, source, verse);
+                    return bundled == null ? loadReview(source, verse) : readEntry(bundled, source, verse, false);
                 }
                 if (selection.length() != 64) throw new IOException("Invalid active translation selection");
                 String hash = new String(Files.readAllBytes(selection.toPath()), StandardCharsets.US_ASCII);
                 if (!isHash(hash)) throw new IOException("Invalid active translation hash");
                 File pack = packFile(source, hash);
                 if (!verifyFile(source, pack, hash)) throw new IOException("Installed pack checksum mismatch");
-                return readEntry(pack, source, verse);
+                return readEntry(pack, source, verse, false);
             } catch (IOException damaged) {
                 throw new IllegalStateException("Invalid installed translation", damaged);
             }
@@ -189,7 +203,7 @@ final class PrivateTranslationStore {
             // Public/test builds do not carry private translation assets.
             return null;
         }
-        File staging = stagePack(source, input, hash);
+        File staging = stagePack(input, hash, path -> validate(path, source));
         try {
             moveAtomically(staging, pack);
             verifiedFiles.put(source, new VerifiedFile(pack));
@@ -217,13 +231,38 @@ final class PrivateTranslationStore {
         return digest.digest();
     }
 
-    private static Entry readEntry(File pack, ReadingSource source, VerseRef verse) {
+    private Entry loadReview(ReadingSource source, VerseRef verse) throws IOException {
+        String hash = source == ReadingSource.CHIADMI ? BuildConfig.CHIADMI_REVIEW_SHA256
+            : source == ReadingSource.LOO_NGAABU ? BuildConfig.LOO_NGAABU_REVIEW_SHA256 : "";
+        if (reviewPacks == null || hash.isEmpty()) return null;
+        if (!isHash(hash)) throw new IOException("Invalid editorial review fingerprint");
+        File pack = new File(directory, "review-" + source.id + "-" + hash + ".sqlite");
+        if (!verifyFile(source, pack, hash)) {
+            File staging = stagePack(reviewPacks.open(source), hash, path -> {
+                try (SQLiteDatabase db = open(path)) {
+                    if (!source.id.equals(metadata(db, "source_id"))
+                            || !"editorial-review".equals(metadata(db, "status")))
+                        throw new IOException("Translation review identity mismatch");
+                }
+            });
+            try {
+                moveAtomically(staging, pack);
+                verifiedFiles.put(source, new VerifiedFile(pack));
+            } finally {
+                staging.delete();
+            }
+        }
+        return readEntry(pack, source, verse, true);
+    }
+
+    private static Entry readEntry(File pack, ReadingSource source, VerseRef verse, boolean review) {
         try (SQLiteDatabase db = open(pack);
              Cursor row = db.rawQuery("SELECT first_ayah,last_ayah,body FROM segments "
                  + "WHERE surah=? AND first_ayah<=? AND last_ayah>=?", new String[]{
                      Integer.toString(verse.getSurah()), Integer.toString(verse.getAyah()),
                      Integer.toString(verse.getAyah())})) {
-            if (!source.id.equals(metadata(db, "source_id")) || !source.author.equals(metadata(db, "author")))
+            if (!source.id.equals(metadata(db, "source_id")) || (review ? !"editorial-review".equals(metadata(db, "status"))
+                        : !source.author.equals(metadata(db, "author"))))
                 throw new IllegalStateException("Installed source identity mismatch");
             if (!row.moveToFirst()) throw new IllegalStateException("Pack coverage damaged");
             int first = row.getInt(0);
@@ -232,9 +271,10 @@ final class PrivateTranslationStore {
                 new String[]{Integer.toString(verse.getSurah()), Integer.toString(first)})) {
                 while (note.moveToNext()) notes.add(note.getString(0));
             }
-            return new Entry(row.getString(2), metadata(db, "edition"),
-                metadata(db, "provenance") + "\n" + metadata(db, "source_url"),
-                notes, first, row.getInt(1));
+            return new Entry(row.getString(2), review ? "" : metadata(db, "edition"),
+                review ? metadata(db, "provenance")
+                    : metadata(db, "provenance") + "\n" + metadata(db, "source_url"),
+                notes, first, row.getInt(1), review);
         }
     }
 
