@@ -113,7 +113,7 @@
   <string name="settings_review_budget">Recall practice duration</string>
   <string name="settings_review_budget_help">For future sessions</string>
   <string name="settings_review_budget_auto">Automatic, based on memorized material</string>
-  <string name="settings_review_budget_minutes">%1$d min of recall and %2$d min on weak spots</string>
+  <string name="settings_review_budget_minutes">%1$d min of recall, then %2$d min on weak passages</string>
   <string name="backup_export">Export</string>
   <string name="backup_export_location">To a file outside the app</string>
   <string name="backup_import">Import</string>

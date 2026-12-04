@@ -126,11 +126,11 @@
   <string name="session_feedback_receipt_subblock_done">Xaaj bu ndaw bi jeex na</string>
   <string name="session_feedback_consolidation_complete">Dëgëralig boole · jotaay bi dëgg na</string>
   <string name="session_feedback_consolidation_coming">Dëgëralig boole · dina ñëw</string>
-  <string name="session_feedback_consolidation_waiting">Dëgëralig boole · mi ngi xaar Itqān</string>
+  <string name="session_feedback_consolidation_waiting">Dëgëralig boole · Itqān</string>
   <string name="session_feedback_strengthening_complete">Ndëgëral · jotaay bi dëgg na</string>
   <string name="session_feedback_strengthening_waiting">Ndëgëral · mi ngi xaar Sabqi</string>
   <string name="session_feedback_cumulative_evening_done">Nafaru guddi ak boole bi jeex na.</string>
-  <string name="session_feedback_itqan_before_consolidation">Dëggalal Itqānu tey bi bala ngay bëgg a dëgëral ak boole.</string>
+  <string name="session_feedback_itqan_before_consolidation">Dëggalal Itqānu tey ji, ba noppi nga man a dëgëral ak boole.</string>
   <string name="session_feedback_maintenance_recalled">Tari nañu pàcci sàmm yu ayubés bii benn yoon ak mbind mi nëbbu.</string>
   <string name="session_feedback_maintenance_after_last">Dina jàppandi gannaaw jotaayu sàmm bu mujj ci ayubés bi.</string>
   <string name="session_feedback_cumulative_page">Xët %1$d/%2$d · 100%% nëbbu · benn yoon</string>

@@ -119,6 +119,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private VerseRef correspondenceSelectorVerse;
     private boolean correspondenceSelectorClockWasRunning;
     private boolean sessionResumed;
+    private boolean waitingForEveningLesson;
     private boolean correspondenceLaunching;
     /** Automatic page correction: visible reread, then 100% masked recall, no flags. */
     private ActiveReviewCorrectionStore correctionStore;
@@ -451,6 +452,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private void renderMode() {
         sessionRenderFailed = false;
+        waitingForEveningLesson = false;
+        timerText.setVisibility(View.VISIBLE);
         if(fragilityVersePicker!=null){fragilityVersePicker.dismiss();fragilityVersePicker=null;}
         closeAudio();
         // Amorces/page-word holes are never carried into another mode or a validation flow by
@@ -1027,6 +1030,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(awaitingNewEveningLesson(
                 ConsolidationCycleEngine.Family.STABILIZATION,"stabilization-")) {
             sessionCompleted=today.equals(prefs.lastStabilizationSnowballEveningDate());
+            waitingForEveningLesson = !sessionCompleted;
+            if (waitingForEveningLesson) timerText.setVisibility(View.GONE);
             clock.pause();
             program.setText(sessionCompleted ? getString(R.string.session_feedback_consolidation_complete) : getString(R.string.session_feedback_consolidation_waiting));
             progress.setText(sessionCompleted ? getString(R.string.session_feedback_cumulative_evening_done)
@@ -1078,6 +1083,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(awaitingNewEveningLesson(
                 ConsolidationCycleEngine.Family.LEARNING,"learning-")) {
             sessionCompleted=today.equals(prefs.lastLearningSnowballEveningDate());
+            waitingForEveningLesson = !sessionCompleted;
+            if (waitingForEveningLesson) timerText.setVisibility(View.GONE);
             clock.pause();
             program.setText(sessionCompleted ? getString(R.string.session_feedback_strengthening_complete) : getString(R.string.session_feedback_strengthening_waiting));
             progress.setText(sessionCompleted ? getString(R.string.session_feedback_cumulative_evening_done)
@@ -3529,6 +3536,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void resumeSessionClock(){
+        if (waitingForEveningLesson) return;
         if (activeSlot != null && !sessionCompleted && correctionState==null
                 && !carryActiveOverMidnight()) { expireActiveReview(); return; }
         if (activeSlot != null && (!activeReaderReady || activeClockPaused || timedSessionLimitReached)) return;

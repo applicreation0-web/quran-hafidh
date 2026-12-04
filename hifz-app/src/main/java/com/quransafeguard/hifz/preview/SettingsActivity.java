@@ -205,8 +205,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         audioSetting=Ui.settingRow(this,"Al-Husary Muʿallim",getString(R.string.settings_choose_audio),v->selectAudioZip());
         audioStatus=Ui.settingValue(audioSetting);audioDisplay.addView(audioSetting);audioDisplay.addView(Ui.divider(this));
         audioDisplay.addView(Ui.settingRow(this, getString(R.string.display_profile),
-            getString(HaafidhActivity.displayProfile(this).label), view -> chooseDisplayProfile(profile ->
-                Ui.settingValue((LinearLayout) view).setText(profile.label))));
+            HaafidhActivity.displayProfileSummary(this), view -> chooseDisplayProfile(profile ->
+                Ui.settingValue((LinearLayout) view).setText(HaafidhActivity.displayProfileSummary(this)))));
 
         backup.addView(Ui.settingRow(this,getString(R.string.backup_export),getString(R.string.backup_export_location),v->exportBackup()));backup.addView(Ui.divider(this));
         backup.addView(Ui.settingRow(this,getString(R.string.backup_import),getString(R.string.backup_import_location),v->confirmImportBackup()));backup.addView(Ui.divider(this));

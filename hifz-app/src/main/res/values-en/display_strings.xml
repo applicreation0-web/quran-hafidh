@@ -6,4 +6,5 @@
     <string name="display_boox">BOOX / E-Ink</string>
     <string name="display_smartphone">Smartphone</string>
     <string name="display_tablet">Tablet</string>
+    <string name="display_automatic_applied">Automatic · %1$s</string>
 </resources>

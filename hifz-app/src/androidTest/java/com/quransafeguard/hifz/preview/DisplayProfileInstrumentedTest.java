@@ -43,10 +43,29 @@ public final class DisplayProfileInstrumentedTest {
         try {
             assertTrue(preferences.edit().remove("display_profile").commit());
             assertEquals(HaafidhActivity.DisplayProfile.AUTOMATIC, HaafidhActivity.displayProfile(context));
-            assertTrue(HaafidhActivity.isEinkDisplay(context, true));
+            HaafidhActivity.DisplayProfile detected = HaafidhActivity.appliedDisplayProfile(context);
+            assertTrue(detected != HaafidhActivity.DisplayProfile.AUTOMATIC);
             assertTrue(HaafidhActivity.setDisplayProfile(context, HaafidhActivity.DisplayProfile.AUTOMATIC));
-            assertEquals("An explicit Automatic choice ignores the legacy override",
-                HaafidhActivity.isEinkDisplay(context, false), HaafidhActivity.isEinkDisplay(context, true));
+            assertEquals(detected, HaafidhActivity.appliedDisplayProfile(context));
+            Configuration landscapePhone = new Configuration(context.getResources().getConfiguration());
+            landscapePhone.smallestScreenWidthDp = 393;
+            landscapePhone.screenWidthDp = 820;
+            landscapePhone.screenHeightDp = 393;
+            assertEquals(HaafidhActivity.DisplayProfile.SMARTPHONE,
+                HaafidhActivity.appliedDisplayProfile(context.createConfigurationContext(landscapePhone)));
+            assertEquals(HaafidhActivity.DisplayProfile.BOOX,
+                HaafidhActivity.detectDisplayProfile(393, "unknown", "Onyx International"));
+            try (ActivityScenario<SettingsActivity> automatic = ActivityScenario.launch(SettingsActivity.class)) {
+                automatic.onActivity(activity -> {
+                    TextView display = text(activity.findViewById(android.R.id.content),
+                        activity.getString(R.string.settings_display));
+                    assertNotNull(display);
+                    assertTrue(clickableAncestor(display).performClick());
+                    assertNotNull(text(activity.findViewById(android.R.id.content),
+                        activity.getString(R.string.display_automatic_applied,
+                            activity.getString(HaafidhActivity.appliedDisplayProfile(activity).label))));
+                });
+            }
             for (int language = 0; language < 3; language++) {
                 String tag = new String[]{"fr", "en", "wo"}[language];
                 assertTrue(HaafidhActivity.setLanguage(context, language));
@@ -202,7 +221,7 @@ public final class DisplayProfileInstrumentedTest {
     private static void verifyPolicy(Context context, HaafidhActivity.DisplayProfile profile, boolean matrix) {
         assertEquals(profile, HaafidhActivity.displayProfile(context));
         assertEquals(profile == HaafidhActivity.DisplayProfile.BOOX,
-            HaafidhActivity.isEinkDisplay(context, false));
+            HaafidhActivity.isEinkDisplay(context));
         if (matrix) {
             int width = Ui.windowWidthDp(context);
             if (profile == HaafidhActivity.DisplayProfile.SMARTPHONE) assertTrue(width < 440);

@@ -56,21 +56,41 @@ public abstract class HaafidhActivity extends Activity {
             .putString(DISPLAY_PROFILE, profile.id).commit();
     }
 
-    static boolean isEinkDisplay(Context context, boolean legacyForced) {
-        DisplayProfile profile = displayProfile(context);
-        if (profile == DisplayProfile.BOOX) return true;
-        if (profile != DisplayProfile.AUTOMATIC) return false;
-        // An upgraded installation retains its previous E-Ink choice until
-        // the user explicitly selects one of the display profiles.
-        if (legacyForced && !context.getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-                .contains(DISPLAY_PROFILE)) return true;
-        String maker = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND)
-            .toLowerCase(Locale.ROOT);
-        return maker.contains("onyx") || maker.contains("boox");
+    static DisplayProfile appliedDisplayProfile(Context context) {
+        DisplayProfile selected = displayProfile(context);
+        if (selected != DisplayProfile.AUTOMATIC) return selected;
+        Configuration config = context.getResources().getConfiguration();
+        int shortSide = config.smallestScreenWidthDp;
+        if (shortSide <= 0) shortSide = Ui.windowShortSideDp(context);
+        return detectDisplayProfile(shortSide, android.os.Build.MANUFACTURER, android.os.Build.BRAND,
+            android.os.Build.MODEL, android.os.Build.PRODUCT);
+    }
+
+    static DisplayProfile detectDisplayProfile(int shortSideDp, String... deviceIdentifiers) {
+        for (String identifier : deviceIdentifiers) {
+            if (identifier == null) continue;
+            String[] tokens = identifier.toLowerCase(Locale.ROOT).split("[^a-z0-9]+");
+            for (String token : tokens) {
+                if ("onyx".equals(token) || "boox".equals(token) || "onyxboox".equals(token))
+                    return DisplayProfile.BOOX;
+            }
+        }
+        return shortSideDp >= 600 ? DisplayProfile.TABLET : DisplayProfile.SMARTPHONE;
+    }
+
+    static String displayProfileSummary(Context context) {
+        DisplayProfile selected = displayProfile(context);
+        String applied = context.getString(appliedDisplayProfile(context).label);
+        return selected == DisplayProfile.AUTOMATIC
+            ? context.getString(R.string.display_automatic_applied, applied) : applied;
+    }
+
+    static boolean isEinkDisplay(Context context) {
+        return appliedDisplayProfile(context) == DisplayProfile.BOOX;
     }
 
     static boolean displayUsesWideLayout(Context context, int minimumWidthDp) {
-        return displayProfile(context) != DisplayProfile.SMARTPHONE
+        return appliedDisplayProfile(context) != DisplayProfile.SMARTPHONE
             && Ui.windowWidthDp(context) >= minimumWidthDp;
     }
 

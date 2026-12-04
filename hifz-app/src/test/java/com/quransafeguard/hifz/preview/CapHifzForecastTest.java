@@ -20,6 +20,22 @@ public final class CapHifzForecastTest {
         return GeometryRepository.fromJson(Files.readString(source));
     }
 
+    @Test public void universalForecastFollowsTheConfiguredOrderAndDatedLearningDays() throws Exception {
+        GeometryRepository geo = geometry();
+        UniversalLearningRoute route = UniversalLearningRoute.of(
+            UniversalLearningRoute.parse("1:1-1:7, 113:1-114:6"), geo);
+        LocalDate today = LocalDate.of(2026, 12, 6);
+        List<CapHifzForecast.Quarter> rows = CapHifzForecast.universalSabqi(geo, today,
+            route, 0, -1, (first, last) -> last,
+            day -> WeeklyProgramPolicy.universalAction(day.getDayOfWeek(), 1 << 2), 90);
+        assertEquals(2, rows.size());
+        assertEquals(LocalDate.of(2026, 12, 9), rows.get(0).date);
+        assertEquals(new VerseRef(1, 7), rows.get(0).sabqi);
+        assertEquals(LocalDate.of(2026, 12, 16), rows.get(1).date);
+        assertEquals(new VerseRef(114, 6), rows.get(1).sabqi);
+        assertTrue(rows.stream().allMatch(row -> row.tailSurahFinishes.isEmpty() && row.itqan == null));
+    }
+
     private static List<CapHifzForecast.Quarter> quarters(GeometryRepository geometry,
             LocalDate date, int sabqi, int page, boolean complete, int days, double attendance) {
         int itqan = geometry.linesForExactIds(geometry.lineIdsOnPage(page)).get(0).globalIndex;

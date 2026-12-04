@@ -99,24 +99,9 @@ final class CapHifzPanel extends LinearLayout {
         line(context.getString(R.string.reading_loading), 13);
     }
 
-    private void renderUniversalProgress(GeometryRepository geometry) {
-        title.setText(R.string.nav_progress);
-        todayShortcut.setVisibility(View.GONE);
-        body.removeAllViews();
-        HifzPrefs.ProgressionSnapshot progress = prefs.progressionSnapshotV6();
-        line(context.getString(R.string.overview_remaining, prefs.sabqiLinesRemaining(geometry)), 16);
-        line(context.getString(R.string.overview_learned, progress.learned.size()), 16);
-        line(context.getString(R.string.overview_stabilized, progress.stabilized.size()), 16);
-        line(context.getString(R.string.overview_acquired, progress.acquired.size()), 16);
-    }
-
     void refresh(GeometryRepository geometry) {
         this.geometry = geometry;
         prefs = HifzPrefs.readOnly(context);
-        if (prefs.universalProfile()) {
-            renderUniversalProgress(geometry);
-            return;
-        }
         title.setText(R.string.cap_heading);
         todayShortcut.setVisibility(View.VISIBLE);
         ledger = DashboardLedger.readOnly(context);
@@ -134,6 +119,7 @@ final class CapHifzPanel extends LinearLayout {
         monday = today.minusDays(today.getDayOfWeek().getValue() - 1);
         try {
             loadEvidence();
+            if (prefs.universalProfile()) loadUniversalForecast();
             render();
         } catch (RuntimeException invalid) {
             unavailable();
@@ -173,8 +159,48 @@ final class CapHifzPanel extends LinearLayout {
         body.removeAllViews();
         // Focus the home on short-term checkpoints, not dashboard attendance
         // or line-count accounting which already exists elsewhere in the app.
-        renderTrajectory();
+        if (prefs.universalProfile()) renderUniversalProgress();
+        else renderTrajectory();
         showHistorySummary();
+    }
+
+    private void loadUniversalForecast() {
+        UniversalLearningRoute route = prefs.universalLearningRoute(geometry);
+        int rangeIndex = prefs.universalLearningRangeIndex();
+        UniversalLearningRoute.Span current = route.at(rangeIndex);
+        int cursor = current == null ? -1 : Math.max(current.first, prefs.sabqiLineCursor());
+        currentSabqiVerse = cursor < 0 || cursor > current.last ? null : geometry.line(cursor).verses.get(0);
+        AnchoringQueue.Entry deep = prefs.universalMaintenanceDue(today)
+            ? null : prefs.currentAnchoringEntry(geometry);
+        currentTailVerse = deep == null ? null : GeometryRepository.parseVerse(deep.start);
+        forecastQuarters = CapHifzForecast.universalSabqi(geometry, today, route, rangeIndex, cursor,
+            (first, last) -> prefs.forecastUniversalSabqiBlock(geometry, first, last).endLineIndex,
+            date -> WeeklyProgramPolicy.actionFor(prefs, date, prefs.defaultLearningDaysPerWeek()),
+            PROJECTION_ATTENDANCE_PERCENT);
+        lastForecastYear = forecastQuarters.isEmpty() ? today.getYear()
+            : forecastQuarters.get(forecastQuarters.size() - 1).date.getYear();
+    }
+
+    private void renderUniversalProgress() {
+        HifzPrefs.ProgressionSnapshot progress = prefs.progressionSnapshotV6();
+        line(context.getString(R.string.overview_remaining, prefs.sabqiLinesRemaining(geometry))
+            + "   ·   " + context.getString(R.string.overview_learned, progress.learned.size()), 13);
+        line(context.getString(R.string.overview_stabilized, progress.stabilized.size())
+            + "   ·   " + context.getString(R.string.overview_acquired, acquired.size()), 13);
+        if (!forecastQuarters.isEmpty())
+            line(context.getString(R.string.cap_forecast_attendance), 12);
+        year = Math.max(today.getYear(), Math.min(year, lastForecastYear));
+        shownCheckpoints = checkpointsForYear(forecastQuarters, year);
+        checkpointIndex = Math.max(0, Math.min(checkpointIndex, shownCheckpoints.size() - 1));
+        timeline = null;
+        renderNavigator(lastForecastYear);
+        if (currentSabqiVerse != null && currentTailVerse != null && todayMode) {
+            TextView itqan = line(context.getString(R.string.cap_mastery_short)
+                + " · " + verseLabel(currentTailVerse) + " ›", 13);
+            itqan.setMinHeight(Ui.dp(context, 48));
+            itqan.setGravity(Gravity.CENTER_VERTICAL);
+            itqan.setOnClickListener(view -> openMushaf(currentTailVerse));
+        }
     }
 
     private void renderWeek() {
@@ -329,10 +355,14 @@ final class CapHifzPanel extends LinearLayout {
                     forecastSabqi && showMastery ? 184 : 108));
             body.addView(timeline, graphLayout);
         }
+        renderNavigator(lastYear);
+    }
+
+    private void renderNavigator(int lastYear) {
         // On a wide display both navigator groups share the same compact row.
         // On a narrow display the milestone text needs the space of its own row.
         // Preserve the original BOOX navigation density. Other profiles need more room.
-        boolean eink = HaafidhActivity.isEinkDisplay(context, false);
+        boolean eink = HaafidhActivity.isEinkDisplay(context);
         boolean largeFont = context.getResources().getConfiguration().fontScale > 1.3f;
         int navigatorMinWidth = eink ? (largeFont ? 600 : 440) : (largeFont ? 720 : 600);
         boolean wrapNavigator = !HaafidhActivity.displayUsesWideLayout(context, navigatorMinWidth);
@@ -364,7 +394,9 @@ final class CapHifzPanel extends LinearLayout {
         TextView nextYear = button(yearGroup, "›", v -> moveForecastYear(1));
         labelNavigator(nextYear, "›", "");
         nextYearNavigator = nextYear;
-        if (wrapNavigator) {
+        if (prefs.universalProfile() && lastYear == today.getYear()) {
+            yearGroup.setVisibility(View.GONE);
+        } else if (wrapNavigator) {
             LinearLayout yearRow = Ui.row(context);
             yearRow.setGravity(Gravity.CENTER);
             yearRow.addView(yearGroup);
@@ -610,7 +642,7 @@ final class CapHifzPanel extends LinearLayout {
                 : verseLabel(currentSabqiVerse);
             String itqan = currentTailVerse == null ? "—"
                 : verseLabel(currentTailVerse);
-            boolean nasActuallyFinished = prefs != null && prefs.itqanPostNasMaintenance();
+            boolean nasActuallyFinished = !prefs.universalProfile() && prefs.itqanPostNasMaintenance();
             checkpointLabel.setText(context.getString(R.string.calendar_today)+" · " + CalendarText.date(context,today)
                 + "\n"+context.getString(R.string.cap_acquisition_short)+" " + sabqi
                 + (nasActuallyFinished ? "" : " · "+context.getString(R.string.cap_mastery_short)+" " + itqan));

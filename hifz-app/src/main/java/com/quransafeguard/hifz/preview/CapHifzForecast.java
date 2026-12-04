@@ -172,6 +172,54 @@ final class CapHifzForecast {
         return Collections.unmodifiableList(rows);
     }
 
+    /** Uses only the configured Sabqi blocks and dated learning weekdays.
+     * Deep Itqān depends on real promotion, so this projection never dates it. */
+    static List<Quarter> universalSabqi(GeometryRepository geometry, LocalDate today,
+            UniversalLearningRoute route, int rangeIndex, int nextLine,
+            java.util.function.IntBinaryOperator blockEnd, WeeklyBilan.Calendar calendar,
+            int attendancePercent) {
+        List<Quarter> rows = new ArrayList<>();
+        List<Milestone> boundaries = surahEndBoundaries(geometry, 1, 114);
+        LocalDate day = today.plusDays(1);
+        LocalDate horizon = today.plusYears(256);
+        int opportunities = 0;
+        LocalDate lastOpportunity = today;
+        int cursor = nextLine;
+        for (var span = route.at(rangeIndex); span != null; span = route.at(++rangeIndex)) {
+            cursor = Math.max(span.first, cursor);
+            int boundary = firstPendingBoundary(geometry, boundaries, cursor);
+            int firstLine = span.first;
+            while (cursor <= span.last) {
+                if (day.isAfter(horizon) || day.isAfter(lastOpportunity.plusYears(1))) return rows;
+                boolean learning = calendar.action(day) == CadenceAction.LEARNING;
+                if (learning) lastOpportunity = day;
+                if (learning && attended(++opportunities, attendancePercent)) {
+                    int end = blockEnd.applyAsInt(cursor, span.last);
+                    if (end < cursor || end > span.last)
+                        throw new IllegalStateException("Invalid projected Sabqi block");
+                    cursor = end + 1;
+                    List<Milestone> points = new ArrayList<>();
+                    boundary = crossings(geometry, boundaries, boundary, cursor, day, points);
+                    // Only label a whole sourate when its start is in this same span.
+                    points.removeIf(point -> geometry.firstLineIndex(new VerseRef(point.verse.getSurah(), 1))
+                        < firstLine);
+                    boolean finished = end == span.last;
+                    VerseRef endpoint = lastCompleteVerse(geometry, end);
+                    if (finished && endpoint != null && points.stream().noneMatch(point -> point.verse.equals(endpoint)))
+                        points.add(new Milestone(day, endpoint, hizb(endpoint)));
+                    if (!points.isEmpty()) {
+                        rows.add(new Quarter(day, endpoint, null, finished, false,
+                            Collections.emptyList(), Collections.emptyList(), points, Collections.emptyList(),
+                            finished ? day : null, null));
+                    }
+                }
+                day = day.plusDays(1);
+            }
+            cursor = -1;
+        }
+        return rows;
+    }
+
     /** Canonical final ayah for EACH sourate in the relevant route; no Fatihah or
      * guessed completion date. A mark is dated only after its final QCF line
      * is actually crossed in the projection. */

@@ -14,7 +14,7 @@ public final class EinkController {
     private int audioChangesSinceFull = 0;
 
     public boolean isEink(Context context, HifzPrefs prefs) {
-        return HaafidhActivity.isEinkDisplay(context, prefs.forceEink());
+        return HaafidhActivity.isEinkDisplay(context);
     }
 
     /**

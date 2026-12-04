@@ -588,7 +588,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             // Never consume the entire remaining viewport: on 1404px screens
             // the four symbols previously monopolised 47% of the display.
             // A bounded row reserves real legible space for Cap Hifdh.
-            int rowDp = spaciousBooxHome() ? 148 : 82;
+            int rowDp = spaciousBooxHome() && HaafidhActivity.isEinkDisplay(this) ? 148 : 82;
             root.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, rowDp)));
         } else {
             root.addView(row);
@@ -599,13 +599,14 @@ public final class MainActivity extends HaafidhNavigationActivity {
     private LinearLayout primaryTile(LinearLayout parent, int drawable, String display,
                                     View.OnClickListener listener) {
         LinearLayout tile = Ui.column(this);
-        tile.setPadding(Ui.dp(this, 3), Ui.dp(this, compactBooxHome() ? 0 : 12),
-            Ui.dp(this, 3), Ui.dp(this, compactBooxHome() ? 0 : 12));
+        tile.setPadding(Ui.dp(this, 3), Ui.dp(this, (wideBoox() || HaafidhActivity.isEinkDisplay(this)) ? (compactBooxHome() ? 0 : 12) : 3),
+            Ui.dp(this, 3), Ui.dp(this, (wideBoox() || HaafidhActivity.isEinkDisplay(this)) ? (compactBooxHome() ? 0 : 12) : 3));
         tile.setGravity(Gravity.CENTER);
         int sideDp = wideBoox()
-            ? Math.min(booxIconDp(2, 112), spaciousBooxHome() ? 112 : 52)
-            : booxIconDp(2, 112);
-        if (!wideBoox()) tile.setMinimumHeight(Ui.dp(this, sideDp + 36));
+            ? Math.min(booxIconDp(2, 112), spaciousBooxHome() && HaafidhActivity.isEinkDisplay(this) ? 112 : 52)
+            : HaafidhActivity.isEinkDisplay(this) ? booxIconDp(2, 112) : 52;
+        if (!wideBoox()) tile.setMinimumHeight(Ui.dp(this, sideDp
+            + (HaafidhActivity.isEinkDisplay(this) ? 36 : 24)));
         if (drawable != 0) {
             ImageView icon = new ImageView(this);
             icon.setImageResource(drawable);
@@ -648,13 +649,14 @@ public final class MainActivity extends HaafidhNavigationActivity {
         LinearLayout tile = Ui.column(this);
         tile.setPadding(Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4));
         tile.setGravity(Gravity.CENTER);
-        int sideDp = wideBoox()?booxPathIconDp():Math.min(80,booxIconDp(2, 124));
+        int sideDp = wideBoox() ? booxPathIconDp()
+            : HaafidhActivity.isEinkDisplay(this) ? Math.min(80,booxIconDp(2, 124)) : 52;
         if(wideBoox()){
             // Keep the original sober six-icon layout, without individual cards.
             // The weighted row still owns the fixed viewport height.
             tile.setBackgroundColor(Ui.PAPER);
             tile.setMinimumHeight(0);
-        } else tile.setMinimumHeight(Ui.dp(this,sideDp+36));
+        } else tile.setMinimumHeight(Ui.dp(this, sideDp + (HaafidhActivity.isEinkDisplay(this) ? 36 : 24)));
         TextView name = Ui.bookText(this, getString(destination.title), wideBoox()?19f:16f, true);
         if (wideBoox()) name.setTextSize(19f);
         name.setGravity(Gravity.CENTER);
