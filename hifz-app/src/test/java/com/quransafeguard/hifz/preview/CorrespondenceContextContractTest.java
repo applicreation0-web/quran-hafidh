@@ -85,16 +85,15 @@ public final class CorrespondenceContextContractTest {
         assertTrue(source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CorrespondenceCases.java")
             .contains("if(!enabled()"));
     }
-    @Test public void correspondenceUsesTheSameLucideLinkInBothSurfaces()throws Exception{
+    @Test public void correspondenceUsesTheSameApprovedLinkInBothSurfaces()throws Exception{
         String glyph=source("hifz-app/src/main/res/drawable/ic_ui_correspondances.xml");
         String gutter=source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CorrespondenceGutterMarkers.java");
         String similarity=source("hifz-app/src/main/res/drawable/ic_ui_atlas_similar.xml");
-        for (String path : new String[]{
-                "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
-                "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"}) {
-            assertTrue(glyph.contains(path));
-            assertTrue(gutter.contains(path));
-        }
+        String prefix = "android:pathData=\"";
+        int start = glyph.indexOf(prefix) + prefix.length();
+        String path = glyph.substring(start, glyph.indexOf('"', start));
+        assertTrue(glyph.contains("REFERENCE_COMMANDES_VALIDEES.png"));
+        assertTrue(gutter.contains(path));
         assertTrue(gutter.contains("M9 17H7A5 5 0 0 1 7 7h2"));
         assertTrue(gutter.contains("M15 7h2a5 5 0 1 1 0 10h-2"));
         assertTrue(gutter.contains("stroke-width=\\\"2\\\""));

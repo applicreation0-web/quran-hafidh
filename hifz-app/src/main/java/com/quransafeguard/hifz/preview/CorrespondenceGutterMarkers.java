@@ -4,7 +4,7 @@ import org.json.JSONArray;
 
 /**
  * Verse-anchored, two-lane contextual affordances on the OUTSIDE of the QCF
- * folio: link-2 for Similitudes, Lucide link for Correspondances.
+ * folio: link-2 for Similitudes, approved link for Correspondances.
  * Reads actual .ayahPolygon coordinates, never inserts inside the SVG.
  * Shared legacy disposal hook ensures masking removes both kinds immediately.
  */
@@ -42,9 +42,9 @@ final class CorrespondenceGutterMarkers {
           "root.style.cssText='position:absolute;inset:0;z-index:9;pointer-events:none';host.appendChild(root);"+
           "var linkIcon='<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"+
           "<path d=\"M9 17H7A5 5 0 0 1 7 7h2\"/><path d=\"M15 7h2a5 5 0 1 1 0 10h-2\"/><line x1=\"8\" x2=\"16\" y1=\"12\" y2=\"12\"/></svg>';"+
-          "var correspondenceIcon='<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"+
-          "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/>"+
-          "<path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/></svg>';"+
+          "var correspondenceIcon='<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"26\" height=\"26\">"+
+          "<path fill=\"currentColor\" fill-rule=\"evenodd\" transform=\"translate(2.000000 22.000000) scale(0.11627907 -0.11627907)\""+
+          " d=\"M99 170 c-14 -4 -20 -8 -32 -20 -7 -7 -8 -10 -6 -15 1 -2 7 -4 10 -3 1 0 6 3 10 7 9 8 16 12 24 14 16 3 33 -4 42 -16 4 -7 8 -18 7 -25 0 -12 -6 -24 -15 -33 -8 -8 -10 -12 -6 -17 2 -2 4 -2 7 -2 4 0 5 0 11 7 15 15 21 27 21 46 0 10 -2 16 -6 25 -5 10 -9 15 -16 20 -15 12 -34 16 -51 12z\"/></svg>';"+
           "function open(item){var p=item.ref.split(':');"+
           "if(item.kind==='similarity')HifzNative.comparisonTap(Number(p[0]),Number(p[1]));"+
           "else HifzNative.correspondenceTap(Number(p[0]),Number(p[1]));}"+
