@@ -50,7 +50,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private static final String TAFSIR_PREFS = "hifz_tafsir_reading";
     private static final String TAFSIR_FONT_KEY = "commentary_font_size_sp";
     private static final String TAFSIR_EDITION_KEY = "edition";
-    private static final String READING_TAB_KEY = "consultation_tab";
     private static final String TRANSLATION_KEY = "translation_source";
     private static final int IMPORT_TRANSLATION = 91;
     /** Jump straight to a page (int extra) and, optionally, highlight one verse on it (string extra, e.g. "2:255"). */
@@ -69,7 +68,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private int page = 1;
     private VerseRef selected;
     private VerseRef pendingJumpVerse;
-    private Button tafsirButton;
+    private Button tafsirButton, translationButton;
+    private ReadingSource.Kind consultationKind = ReadingSource.Kind.TAFSIR;
     private Button semanticButton;
     /** Independent read-only QCF page link; never changes the user's selected Tafsir verse. */
     private VerseRef contextualDiscriminantVerse;
@@ -85,7 +85,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     /** Phone Tafsir: a non-modal bottom panel inside the reader (Mushaf stays tappable above it). */
     private FrameLayout bottomTafsir;
     private LinearLayout topControls, readerActions, pageRail, rootRow, sideTafsir;
-    private FrameLayout readerPane;
+    private FrameLayout readerPane, mushafContainer;
+    private View contextualActions;
     private TextView surahPicker;
     private TextView rubPicker;
     private boolean controlsVisible = true;
@@ -186,6 +187,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             semanticCuesEnabled=ayahThemesCues!=null&&state.getBoolean("map114SemanticCues",semanticCuesEnabled);
             controlsVisible=state.getBoolean("map114ControlsVisible",true);
             restoreAtlasTafsir=state.getBoolean("map114TafsirOpen",false);
+            annotationEnabled=state.getBoolean("readerAnnotationEnabled", false);
+            if (state.getBoolean("readerTranslationOpen", false))
+                consultationKind = ReadingSource.Kind.TRANSLATION;
             consultationVerse=parseConsultationVerse(state.getString("consultationVerse"));
             if (state.containsKey("pendingTranslation")) {
                 pendingImportSource=ReadingSource.translation(state.getString("pendingTranslation"));
@@ -242,7 +246,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         annotationOverlay = new AnnotationOverlayView(this);
         annotationOverlay.setStore(annotationStore);
         annotationOverlay.setDrawingEnabled(annotationEnabled);
-        FrameLayout mushafContainer = new FrameLayout(this);
+        mushafContainer = new FrameLayout(this);
         mushafContainer.addView(mushaf, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         mushafContainer.addView(annotationOverlay, new FrameLayout.LayoutParams(
@@ -256,42 +260,48 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         readerActions.setMinimumHeight(Ui.dp(this, 48));
         tafsirButton = tafsirReaderAction();
         readerActions.addView(tafsirButton);
+        translationButton = Ui.iconButton(this, R.drawable.ic_ui_translations,
+            getString(R.string.reading_translations), v -> openConsultation(ReadingSource.Kind.TRANSLATION));
+        readerActions.addView(translationButton);
         semanticButton = Ui.iconButton(this, R.drawable.ic_ui_semantic_anchor, getString(R.string.reading_anchors_show), v -> toggleSemanticCues());
         semanticButton.setVisibility(ayahThemesCues!=null?View.VISIBLE:View.GONE);
         readerActions.addView(semanticButton);
         // Correspondences are reached through the single contextual QCF margin mark.
         // One discreet access point, using the existing Révision pictogram.
         // The 100% mask only affects the current Lecture surface.
-        freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_palace_torch,getString(R.string.reading_recall),
+        freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.reading_recall),
             v -> toggleFreeActiveMask());
-        Ui.setButtonIcon(freeActiveMaskButton,R.drawable.ic_ui_revision);
         freeActiveMaskButton.setVisibility(ayahThemesCues!=null?View.VISIBLE:View.GONE);
         readerActions.addView(freeActiveMaskButton);
         updateFreeActiveMaskButton();
-        if(mapUnitPreview){
-            atlasPassageUp=Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.reading_passage_previous),v->moveAtlasPassage(-1));
-            atlasPassageDown=Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.reading_passage_next),v->moveAtlasPassage(1));
-            Ui.setButtonIcon(atlasPassageUp,R.drawable.ic_ui_previous);
-            atlasPassageUp.setRotation(90f);
-            Ui.setButtonIcon(atlasPassageDown,R.drawable.ic_ui_previous);
-            atlasPassageDown.setRotation(270f);
-            readerActions.addView(atlasPassageUp);
-            readerActions.addView(atlasPassageDown);
-            updateAtlasPassageButtons();
-        }
         updateSemanticButton();
         annotationButton = Ui.iconButton(this, R.drawable.ic_ui_edit, getString(R.string.reading_annotate), v -> toggleAnnotationMode());
         annotationButton.setSelected(annotationEnabled);
+        Ui.setIconDescription(annotationButton, getString(annotationEnabled
+            ? R.string.reading_pen_disable : R.string.reading_pen_enable));
         readerActions.addView(annotationButton);
         annotationUndoButton = Ui.iconButton(this, R.drawable.ic_ui_undo, getString(R.string.reading_annotation_undo),
             v -> annotationOverlay.undoLastStroke());
         annotationClearButton = Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, getString(R.string.reading_annotation_clear),
             v -> annotationOverlay.clearCurrentPage());
-        annotationUndoButton.setVisibility(View.GONE);
-        annotationClearButton.setVisibility(View.GONE);
-        readerActions.addView(annotationUndoButton);
-        readerActions.addView(annotationClearButton);
         readerStack.addView(readerActions, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout contextRow = Ui.row(this);
+        contextRow.setGravity(Gravity.CENTER);
+        contextualActions = contextRow;
+        if (mapUnitPreview) {
+            atlasPassageUp = Ui.iconButton(this, R.drawable.ic_ui_passage_up,
+                getString(R.string.reading_passage_previous), v -> moveAtlasPassage(-1));
+            atlasPassageDown = Ui.iconButton(this, R.drawable.ic_ui_passage_down,
+                getString(R.string.reading_passage_next), v -> moveAtlasPassage(1));
+            contextRow.addView(atlasPassageUp);
+            contextRow.addView(atlasPassageDown);
+            updateAtlasPassageButtons();
+        }
+        contextRow.addView(annotationUndoButton);
+        contextRow.addView(annotationClearButton);
+        updateContextualActions();
+        readerStack.addView(contextRow, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         pageRail = Ui.row(this);
         pageRail.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 1));
@@ -343,16 +353,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             bottomTafsir.setVisibility(View.GONE);
             bottomTafsir.setClickable(true);
             bottomTafsir.setFocusable(true);
-            int panelHeight = consultationPanelHeight(getResources().getDisplayMetrics().heightPixels);
-            if (usesStackedConsultation()) {
-                // The QCF viewport and its annotation layer resize together.
-                readerStack.addView(bottomTafsir,new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,panelHeight));
-            } else {
-                // Preserve the established compact BOOX reader.
-                readerPane.addView(bottomTafsir,new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,panelHeight,Gravity.BOTTOM));
-            }
+            int panelHeight = consultationPanelHeight(Ui.dp(this, Ui.windowHeightDp(this)));
+            readerStack.addView(bottomTafsir, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, panelHeight));
             readerPane.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                 int height = bottom - top;
                 if (height <= 0 || height == oldBottom - oldTop) return;
@@ -362,6 +365,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     params.height = resized;
                     bottomTafsir.setLayoutParams(params);
                 }
+                if (isTafsirOpen()) showControls();
             });
         }
         scheduleAutoHide();
@@ -371,11 +375,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private boolean usesSideConsultation() {
-        return HaafidhActivity.displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600;
-    }
-
-    private boolean usesStackedConsultation() {
-        return mapPreview || !HaafidhActivity.isEinkDisplay(this);
+        return DisplayLayout.widthClass(Ui.windowWidthDp(this)) != DisplayLayout.Width.COMPACT
+            && Ui.windowHeightDp(this) >= 600;
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
@@ -429,8 +430,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     /** Same icon grammar as Amorces/Annoter; the hint stays in the description/tooltip. */
     private Button tafsirReaderAction() {
-        Button button = Ui.iconButton(this, R.drawable.ic_ui_tafsir, getString(R.string.reading_access), v -> openTafsir());
-        button.setContentDescription(getString(R.string.reading_access));
+        Button button = Ui.iconButton(this, R.drawable.ic_ui_tafsir, getString(R.string.reading_tafsir), v -> openConsultation(ReadingSource.Kind.TAFSIR));
         return button;
     }
 
@@ -497,7 +497,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         mushaf.clearReveal();
         page = next;
         selected = null;
-        tafsirButton.setContentDescription(getString(R.string.reading_access));
+
         if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         updateSurahPickerLabel();
         updateRubPickerLabel();
@@ -533,7 +533,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         selected = verse;
         updateDiscriminantButton();
-        tafsirButton.setContentDescription(getString(R.string.reading_verse, verse.toString()));
+
         if(!mapUnitPreview&&!freeActiveMask)mushaf.setSelection(Collections.singletonList(verse), Collections.emptyList());
         refreshOpenTafsir(verse);
         if (tafsirWasOpen && !largeScreen) hideControls(); else showControls();
@@ -608,8 +608,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         annotationButton.setSelected(annotationEnabled);
         Ui.setIconDescription(annotationButton,
             annotationEnabled ? getString(R.string.reading_pen_disable) : getString(R.string.reading_pen_enable));
-        annotationUndoButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
-        annotationClearButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
+        updateContextualActions();
     }
 
     private void toggleSemanticCues() {
@@ -894,35 +893,43 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void showControls() {
         controlsVisible = true;
-        topControls.setVisibility(View.VISIBLE);
         readerActions.setVisibility(View.VISIBLE);
-        pageRail.setVisibility(View.VISIBLE);
+        boolean shortConsultation = isTafsirOpen() && compactLandscapeConsultation();
+        topControls.setVisibility(shortConsultation ? View.GONE : View.VISIBLE);
+        pageRail.setVisibility(shortConsultation ? View.GONE : View.VISIBLE);
+        boolean dedicated = shortConsultation && isDedicatedConsultation(readerPane.getHeight());
+        mushafContainer.setVisibility(dedicated ? View.GONE : View.VISIBLE);
+        if (atlasCueFooter != null) atlasCueFooter.setVisibility(shortConsultation ? View.GONE : View.VISIBLE);
+        updateContextualActions();
         scheduleAutoHide();
     }
 
     private void hideControls() {
         if (topControls == null || readerActions == null || pageRail == null) return;
+        if (isTafsirOpen()) return;
         controlsVisible = false;
         topControls.setVisibility(View.GONE);
         readerActions.setVisibility(View.GONE);
         pageRail.setVisibility(View.GONE);
+        updateContextualActions();
         if (mushaf != null) mushaf.removeCallbacks(autoHide);
     }
 
     private void scheduleAutoHide() {
         if (mushaf == null) return;
         mushaf.removeCallbacks(autoHide);
-        if (hifzPrefs != null && eink.isEink(this, hifzPrefs)) return;
+        if (isTafsirOpen() || (hifzPrefs != null && eink.isEink(this, hifzPrefs))) return;
         mushaf.postDelayed(autoHide, 3600L);
     }
 
-    private void openTafsir() {
+    private void openConsultation(ReadingSource.Kind kind) {
         if (freeActiveMask) return;
         if (selected == null) {
             Toast.makeText(this, R.string.reading_select_verse, Toast.LENGTH_LONG).show();
             showControls();
             return;
         }
+        consultationKind = kind;
         showConsultation(consultationVerse == null ? selected : consultationVerse);
     }
 
@@ -955,47 +962,22 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if (host == null) return;
         int request = ++consultationRequest;
         Runnable close = this::closeTafsirPanels;
-        SharedPreferences prefs = getSharedPreferences(TAFSIR_PREFS, MODE_PRIVATE);
-        boolean translation = ReadingSource.Kind.TRANSLATION.name().equals(prefs.getString(READING_TAB_KEY, ""));
-        LinearLayout shell = Ui.column(this);
-        addConsultationTabs(shell, prefs, translation, verse);
+        boolean translation = consultationKind == ReadingSource.Kind.TRANSLATION;
         LinearLayout panel = translation ? buildTranslationPanel(verse, first, last, request, close)
             : buildTafsirPanel(verse, first, last, request, close);
-        if (compactLandscapeConsultation()) {
-            // Ui.column applies padding to both levels. Give that vertical space to the text.
-            shell.setPadding(shell.getPaddingLeft(), 0, shell.getPaddingRight(), 0);
-            panel.setPadding(0, 0, 0, 0);
-        }
-        shell.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1f));
+        if (compactLandscapeConsultation()) panel.setPadding(0, 0, 0, 0);
         host.removeAllViews();
-        host.addView(shell, new ViewGroup.LayoutParams(-1, -1));
+        host.addView(panel, new ViewGroup.LayoutParams(-1, -1));
+        if (bottomTafsir != null && readerPane.getHeight() > 0) {
+            ViewGroup.LayoutParams size = bottomTafsir.getLayoutParams();
+            size.height = consultationPanelHeight(readerPane.getHeight());
+            bottomTafsir.setLayoutParams(size);
+        }
         host.setVisibility(View.VISIBLE);
-        if (!largeScreen && !mapPreview) {
-            hideControls();
-            if (!usesStackedConsultation()) mushaf.revealSelectionAboveBottomPanel();
-        } else {
-            showControls();
-        }
+        tafsirButton.setSelected(!translation);
+        translationButton.setSelected(translation);
+        showControls();
         eink.local(host, hifzPrefs);
-    }
-
-    private void addConsultationTabs(LinearLayout shell, SharedPreferences prefs, boolean translation, VerseRef verse) {
-        LinearLayout row = Ui.row(this);
-        for (ReadingSource.Kind kind : ReadingSource.Kind.values()) {
-            boolean isTranslation = kind == ReadingSource.Kind.TRANSLATION;
-            Button tab = tafsirEditionSelector(getString(isTranslation ? R.string.reading_translations : R.string.reading_tafsir));
-            boolean active = translation == isTranslation;
-            tab.setSelected(active);
-            tab.setEnabled(!active);
-            tab.setGravity(Gravity.CENTER);
-            tab.setTypeface(Ui.typeface(this, active ? Typeface.BOLD : Typeface.NORMAL));
-            tab.setOnClickListener(v -> {
-                prefs.edit().putString(READING_TAB_KEY, kind.name()).apply();
-                showConsultation(verse);
-            });
-            row.addView(tab, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
-        }
-        shell.addView(row);
     }
 
     private void addVerseNavigation(LinearLayout row, VerseRef verse, int first, int last) {
@@ -1035,6 +1017,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         consultationRequest++;
         consultationVerse = null;
         activeTafsirTarget = null;
+        if (tafsirButton != null) tafsirButton.setSelected(false);
+        if (translationButton != null) translationButton.setSelected(false);
         closeSideTafsir();
         if (bottomTafsir != null && bottomTafsir.getVisibility() == View.VISIBLE) closeBottomTafsir();
     }
@@ -1271,6 +1255,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 if (details.getVisibility() != View.VISIBLE) importPack.setVisibility(View.GONE);
                 details.append("\n" + entry.edition + "\n" + entry.provenance);
                 StringBuilder display = new StringBuilder();
+                if (entry.editorialReview) display.append(getString(R.string.reading_editorial_review)).append("\n\n");
                 if (entry.firstAyah != entry.lastAyah)
                     display.append(verse.getSurah()).append(':').append(entry.firstAyah)
                         .append('–').append(entry.lastAyah).append("\n");
@@ -1289,16 +1274,25 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private int consultationPanelHeight(int availableHeight) {
-        if (compactLandscapeConsultation()) return Math.round(availableHeight * .65f);
-        int preferred = mapPreview
-            ? Math.max(Ui.dp(this, 150), Math.min(Ui.dp(this, 320), Math.round(availableHeight * .35f)))
-            : Math.max(Ui.dp(this, 220), Math.round(availableHeight * .42f));
-        return Math.min(preferred, Math.round(availableHeight * .65f));
+        return DisplayLayout.consultationHeight(availableHeight,
+            getResources().getDisplayMetrics().density, compactLandscapeConsultation(), mapPreview);
     }
 
     private boolean compactLandscapeConsultation() {
-        return !largeScreen && getResources().getConfiguration().orientation
-            == Configuration.ORIENTATION_LANDSCAPE;
+        return !largeScreen && DisplayLayout.isShort(Ui.windowHeightDp(this));
+    }
+
+    private boolean isDedicatedConsultation(int height) {
+        return height > 0 && DisplayLayout.dedicatedConsultation(
+            height / getResources().getDisplayMetrics().density);
+    }
+
+    private void updateContextualActions() {
+        boolean visible = controlsVisible && !isTafsirOpen();
+        contextualActions.setVisibility(visible && (mapUnitPreview || annotationEnabled)
+            ? View.VISIBLE : View.GONE);
+        annotationUndoButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
+        annotationClearButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
     }
 
     private void selectTranslationFile(ReadingSource source) {
@@ -1564,7 +1558,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                         focus.add(v);
                 if(focus.isEmpty())return false;
                 if(selected==null||!focus.contains(selected))selected=focus.get(0);
-                tafsirButton.setContentDescription(getString(R.string.reading_verse, selected.toString()));
+
                 // The focus veil is the only selection: no unrelated weak-spot outlines.
                 mushaf.setHighlightVerses(java.util.Collections.emptyList());
                 mushaf.show(page,focus,
@@ -1588,8 +1582,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             for(VerseRef verse:MawdudiMapModel.highlightedVerses(passage,page,qcf))
                 if(verse.getAyah()>=first&&verse.getAyah()<=last)focus.add(verse);
             selected=focus.isEmpty()?null:focus.get(0);
-            tafsirButton.setContentDescription(selected==null?getString(R.string.reading_access)
-                :getString(R.string.reading_verse, selected.toString()));
+
             mushaf.setHighlightVerses(focus);
             mushaf.show(page,focus,focus.isEmpty()?Collections.emptyList():qcf.lineIdsForVerseRange(
                 new VerseRef(passage.surah,first),new VerseRef(passage.surah,last)),0,!focus.isEmpty());
@@ -1603,6 +1596,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         out.putString("map114SelectedVerse", selection == null ? null : selection.toString());
         out.putBoolean("map114SemanticCues",semanticCuesEnabled);
         out.putBoolean("readerFreeActiveMask",freeActiveMask);
+        out.putBoolean("readerAnnotationEnabled", annotationEnabled);
+        out.putBoolean("readerTranslationOpen", consultationKind == ReadingSource.Kind.TRANSLATION);
         out.putBoolean("map114ControlsVisible",controlsVisible);
         out.putBoolean("map114TafsirOpen", restoreAtlasTafsir || isTafsirOpen());
         if (consultationVerse != null) out.putString("consultationVerse", consultationVerse.toString());
@@ -1624,7 +1619,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         if (pendingJumpVerse != null) {
             selected = pendingJumpVerse;
-            tafsirButton.setContentDescription(getString(R.string.reading_verse, pendingJumpVerse.toString()));
+
             if(!showMap114Focus()) {
                 if(freeActiveMask)showFreeActiveMaskPage();
                 else mushaf.show(page, Collections.singletonList(pendingJumpVerse), Collections.emptyList(), 0);
@@ -1636,9 +1631,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         if (restoreAtlasTafsir) {
             restoreAtlasTafsir = false;
-            boolean keepControlsHidden = !controlsVisible;
-            if (selected != null) openTafsir();
-            if (keepControlsHidden) hideControls();
+            if (selected != null) openConsultation(consultationKind);
         }
         updateDiscriminantButton();
     }

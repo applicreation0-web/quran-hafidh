@@ -128,3 +128,54 @@ jobs:
           name: haafidh-200-api26-evidence
           path: haafidh-runtime-evidence/api26/
           if-no-files-found: warn
+
+
+  trial-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Install the Android compile SDK
+        run: |
+          set -euo pipefail
+          sdk_manager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdk_manager" --licenses >/dev/null || true
+          "$sdk_manager" "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Compile isolated trial code without private assets
+        env:
+          AYAH_THEMES_PRIVATE_114: '1'
+          HAAFIDH_TRANSLATION_REVIEW_STAGE: '1'
+          HAAFIDH_CHIADMI_REVIEW_SHA256: 20b348f7f746505e5ebaaef305e01b6f2a427716962c54f7241151db1f1210b5
+          HAAFIDH_WOLOF_REVIEW_SHA256: 271da751bff6f738ced7c5b757117b829a5510525e3c6a85879871817e7c3bb0
+        run: |
+          set -euo pipefail
+          test ! -d hifz-app/src/private114/assets
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug
+          python3 - <<'PYCODE'
+          import re
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+
+          apk, = Path('hifz-app/build-private114/outputs/apk/debug').glob('*.apk')
+          with ZipFile(apk) as source, ZipFile('haafidh-trial-code.zip', 'w', ZIP_DEFLATED) as out:
+              for name in source.namelist():
+                  if (name in {'AndroidManifest.xml', 'resources.arsc', 'assets/licenses/lucide.txt'}
+                          or re.fullmatch(r'classes[0-9]*\.dex', name)
+                          or name.startswith('res/')):
+                      out.writestr(name, source.read(name))
+              out.writestr('commit.txt', __import__('os').environ['GITHUB_SHA'] + '\n')
+          PYCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haafidh-trial-code-only
+          path: haafidh-trial-code.zip
+          if-no-files-found: error

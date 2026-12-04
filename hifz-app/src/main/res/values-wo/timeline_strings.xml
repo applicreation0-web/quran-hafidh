@@ -8,7 +8,7 @@
     <string name="timeline_surah_ends">"Jeexitalu saar yi ci %1$d"</string>
     <string name="timeline_unknown_date">"bés —"</string>
     <string name="timeline_goal">"Jubluwaay · %1$s · %2$s"</string>
-    <string name="timeline_today_caption">"Tey · fi nga toll · natt yi →"</string>
+    <string name="timeline_today_caption">"Tolluwaayi at mi"</string>
     <string name="timeline_empty_year">"Amul jeexitalu saar bu ñu séentu ci %1$d"</string>
     <string name="timeline_selected">"Màndarga %1$d/%2$d bi nga tànn · leeral ci suuf"</string>
     <string name="timeline_count">"%1$d jeexitalu saar ci %2$d"</string>
@@ -18,9 +18,9 @@
     <string name="timeline_maintenance_session">"%1$s · v.%2$d · jotaay bi ngay def"</string>
     <string name="timeline_intro">"Nattu yoon wi %1$d. Natt ci 90 ci téeméer teew, du li nga mokkal. "</string>
     <string name="timeline_maintenance_access">"Sàmm : wéyal gannaaw An-Nās, aaya 6. "</string>
-    <string name="timeline_maintenance_projected_access">"Natt rekk, amul jotaayu juz bu ñu ubbi lu jiitu. "</string>
-    <string name="timeline_maintenance_open_access">"Jotaayu juz %1$d ubbeeku ci %2$s. "</string>
-    <string name="timeline_maintenance_empty_access">"Amul jotaayu juz bu bees bu ubbeeku léegi. "</string>
+    <string name="timeline_maintenance_projected_access">"Natt rekk, amul jotaayu jukki bu ñu ubbi lu jiitu. "</string>
+    <string name="timeline_maintenance_open_access">"Jotaayu jukki %1$d ubbeeku ci %2$s. "</string>
+    <string name="timeline_maintenance_empty_access">"Amul jotaayu jukki bu bees bu ubbeeku léegi. "</string>
     <string name="timeline_instructions_access">"Tomb bu ñuul dafay wone jeexitalu saar ci yoon wi. Wërngël wi dafay wone bi nga tànn. Laalal tomb bi ngir tànn ko. Ubbi ci suuf ngir dem ci Mus-haaf. Laalal barab bu féex ngir xool màndarga yi."</string>
     <string name="timeline_today_access">" Tey : fi nga toll, laata rëdd QCF bi topp. Mokkal %1$s"</string>
     <string name="timeline_today_mastery_access">", Dëgëral %1$s"</string>

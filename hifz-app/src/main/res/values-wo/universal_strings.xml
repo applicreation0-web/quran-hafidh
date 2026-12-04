@@ -2,7 +2,7 @@
 <resources>
   <string name="app_language">Làkk</string>
   <string name="setup_title">Tëral sa njàng</string>
-  <string name="setup_ranges_help">Bindal pàcc yi nii: saar:aaya-saar:aaya. Teqale leen ak wirgul. Misaal: 112:1-112:4. Mën nga bind p1–2 ngir xët yi, h1–2 ngir hizb yi, j1–2 ngir juz yi, walla l1–5 ngir rëdd yi dale ko ci ndorteelu musaf bi.</string>
+  <string name="setup_ranges_help">Bindal pàcc yi nii: saar:aaya-saar:aaya. Teqale leen ak wirgul. Misaal: 112:1-112:4. Mën nga bind p1–2 ngir xët yi, h1–2 ngir hizb yi, j1–2 ngir jukki yi, walla l1–5 ngir rëdd yi dale ko ci ndorteelu musaf bi.</string>
   <string name="setup_learning_ranges">Pàcc yi ngay mokkal</string>
   <string name="setup_declared_ranges">Pàcc yi nga mokkal ba noppi (boo bëggee)</string>
   <string name="setup_learning_days">Bési njàng ci ayu-bés bi</string>
@@ -134,9 +134,9 @@
   <string name="backup_import_changed">Li nga jàng soppeeku na. Tambaliwaat dugal dencukaay bi.</string>
   <string name="backup_restored">Dencukaay bi dellu na (%1$d mbir).</string>
   <string name="maintenance_completed">Sàmm li nga mokkal · jotaay bi jeex na</string>
-  <string name="maintenance_no_material">Sàmm li nga mokkal · amul juz bu mat</string>
-  <string name="maintenance_cue">Jàngal benn juz, nga tari ko ci sa xel. Jubbantil xët yi nga wone ci mujj gi.</string>
-  <string name="maintenance_program">Sàmm li nga mokkal · juz %1$d · %2$s</string>
+  <string name="maintenance_no_material">Sàmm li nga mokkal · amul jukki bu mat</string>
+  <string name="maintenance_cue">Jàngal benn jukki, nga tari ko ci sa xel. Jubbantil xët yi nga wone ci mujj gi.</string>
+  <string name="maintenance_program">Sàmm li nga mokkal · jukki %1$d · %2$s</string>
   <string name="maintenance_visible">Jàng xët wi</string>
   <string name="maintenance_hidden">Tari ci sa xel</string>
   <string name="maintenance_correct_read">Jubbanti · jàng xët wi</string>
@@ -236,11 +236,11 @@
   <string name="itqan_reader_validate">Dëggal</string>
   <string name="itqan_reader_reveal">Ubbi</string>
   <string name="itqan_reader_retry_action">Dellu · 5 yu feeñ + 5 yu nëbbu</string>
-  <string name="settings_maintenance_juz">Juz yi ngay wéyal</string>
-  <string name="settings_maintenance_all">Juz yi nga mën a wéyal yépp</string>
-  <string name="settings_maintenance_count">Juz yi nga tànn · %1$d</string>
-  <string name="settings_maintenance_juz_number">Juz %1$d</string>
-  <string name="settings_maintenance_protected">Tànnal lu tollu ak benn juz, te bàyyi juz bi ci jotaay bi nga tàmbali.</string>
+  <string name="settings_maintenance_juz">Jukki yi ngay wéyal</string>
+  <string name="settings_maintenance_all">Jukki yi nga mën a wéyal yépp</string>
+  <string name="settings_maintenance_count">Jukki yi nga tànn · %1$d</string>
+  <string name="settings_maintenance_juz_number">Jukki %1$d</string>
+  <string name="settings_maintenance_protected">Tànnal lu tollu ak benn jukki, te bàyyi jukki bi ci jotaay bi nga tàmbali.</string>
   <string name="session_resume_action">Wéyal</string>
   <string name="session_continue_action">Wéyal</string>
   <string name="session_pause_action">Taxaw tuuti</string>
@@ -302,9 +302,9 @@
   <string name="audio_missing_verse">Déglu jàppandiwul · %1$s</string>
   <string name="audio_playback_error">Mëneesul déglu aaya bi</string>
   <string name="audio_play">Déglu</string>
-  <string name="progress_pages">Xëti juz bi</string>
-  <string name="progress_back_juz">Dellusi ci 30 juz yi</string>
-  <string name="progress_juz_pages">Juz %1$d · xët %2$d ba %3$d</string>
+  <string name="progress_pages">Xëti jukki bi</string>
+  <string name="progress_back_juz">Dellusi ci 30 jukki yi</string>
+  <string name="progress_juz_pages">Jukki %1$d · xët %2$d ba %3$d</string>
   <string name="progress_acquired">Li dëggal</string>
   <string name="progress_stabilized">Li dëgër</string>
   <string name="progress_learned">Li nga jàng</string>

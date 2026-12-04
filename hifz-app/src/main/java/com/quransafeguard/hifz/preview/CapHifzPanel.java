@@ -60,6 +60,8 @@ final class CapHifzPanel extends LinearLayout {
     private List<MilestoneChoice> shownCheckpoints = new ArrayList<>();
     private TextView checkpointLabel;
     private CapHifzTimelineView timeline;
+    private UniversalLearningRoute universalRoute;
+    private int universalRemaining;
     private TextView previousYearNavigator;
     private TextView previousNavigator;
     private TextView nextNavigator;
@@ -169,6 +171,8 @@ final class CapHifzPanel extends LinearLayout {
         int rangeIndex = prefs.universalLearningRangeIndex();
         UniversalLearningRoute.Span current = route.at(rangeIndex);
         int cursor = current == null ? -1 : Math.max(current.first, prefs.sabqiLineCursor());
+        universalRoute = route;
+        universalRemaining = route.remaining(rangeIndex, cursor);
         currentSabqiVerse = cursor < 0 || cursor > current.last ? null : geometry.line(cursor).verses.get(0);
         AnchoringQueue.Entry deep = prefs.universalMaintenanceDue(today)
             ? null : prefs.currentAnchoringEntry(geometry);
@@ -193,6 +197,13 @@ final class CapHifzPanel extends LinearLayout {
         shownCheckpoints = checkpointsForYear(forecastQuarters, year);
         checkpointIndex = Math.max(0, Math.min(checkpointIndex, shownCheckpoints.size() - 1));
         timeline = null;
+        if (!forecastQuarters.isEmpty()) {
+            timeline = new CapHifzTimelineView(context, geometry, forecastQuarters, today,
+                true, false, ignoredYear -> nextCheckpoint(),
+                (sabqi, milestone) -> selectForecastMilestone(sabqi, milestone), year,
+                currentSabqiVerse, null, false, null, -1, false, universalRoute, universalRemaining);
+            addTimeline();
+        }
         renderNavigator(lastForecastYear);
         if (currentSabqiVerse != null && currentTailVerse != null && todayMode) {
             TextView itqan = line(context.getString(R.string.cap_mastery_short)
@@ -348,14 +359,16 @@ final class CapHifzPanel extends LinearLayout {
                 (sabqi, milestone) -> selectForecastMilestone(sabqi, milestone), year,
                 sabqiCurrentVerse, tailCurrentVerse, showEntretien,
                 maintenanceVerse, maintenanceJuz, projectedPostNas);
-            boolean boox = HaafidhActivity.displayFitsFixedOverview(context);
-            LinearLayout.LayoutParams graphLayout = boox
-                ? new LinearLayout.LayoutParams(-1, 0, 1f)
-                : new LinearLayout.LayoutParams(-1, Ui.dp(context,
-                    forecastSabqi && showMastery ? 184 : 108));
-            body.addView(timeline, graphLayout);
+            addTimeline();
         }
         renderNavigator(lastYear);
+    }
+
+    private void addTimeline() {
+        LinearLayout.LayoutParams layout = HaafidhActivity.displayFitsFixedOverview(context)
+            ? new LinearLayout.LayoutParams(-1, 0, 1f)
+            : new LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT);
+        body.addView(timeline, layout);
     }
 
     private void renderNavigator(int lastYear) {
@@ -820,7 +833,8 @@ final class CapHifzPanel extends LinearLayout {
 
     private String position(VerseRef ref) {
         return ref == null ? context.getString(R.string.cap_position_unknown) : QuranSurahNames.name(ref.getSurah()) + " " + ref.getAyah()
-            + " · Juz " + CapHifzForecast.juz(ref) + " · Hizb " + CapHifzForecast.hizb(ref);
+            + " · " + context.getString(R.string.settings_maintenance_juz_number, CapHifzForecast.juz(ref))
+            + " · Hizb " + CapHifzForecast.hizb(ref);
     }
 
     private TextView line(String value, int size) {

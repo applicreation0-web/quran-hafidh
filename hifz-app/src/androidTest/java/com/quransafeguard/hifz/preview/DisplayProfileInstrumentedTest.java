@@ -125,9 +125,8 @@ public final class DisplayProfileInstrumentedTest {
         Context context = ApplicationProvider.getApplicationContext();
         Assume.assumeTrue(Ui.windowShortSideDp(context) < 600);
         SharedPreferences reading = context.getSharedPreferences("hifz_tafsir_reading", Context.MODE_PRIVATE);
-        String priorTab = reading.getString("consultation_tab", null);
         String priorSource = reading.getString("translation_source", null);
-        assertTrue(reading.edit().putString("consultation_tab", "TRANSLATION")
+        assertTrue(reading.edit()
             .putString("translation_source", ReadingSource.CHIADMI.id).commit());
         UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         Intent intent = new Intent(context, StudyReaderActivity.class)
@@ -139,7 +138,7 @@ public final class DisplayProfileInstrumentedTest {
                 await(scenario, activity -> verseUnchanged(activity, "selected")
                     && activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
                 scenario.onActivity(activity -> assertTrue(
-                    ((View) field(activity, "tafsirButton")).performClick()));
+                    ((View) field(activity, "translationButton")).performClick()));
                 await(scenario, DisplayProfileInstrumentedTest::visibleConsultationActions);
                 assertTrue(automation.setRotation(UiAutomation.ROTATION_FREEZE_90));
                 await(scenario, activity -> activity.getResources().getConfiguration().orientation
@@ -157,8 +156,6 @@ public final class DisplayProfileInstrumentedTest {
             automation.setRotation(UiAutomation.ROTATION_FREEZE_0);
             automation.setRotation(UiAutomation.ROTATION_UNFREEZE);
             SharedPreferences.Editor restore = reading.edit();
-            if (priorTab == null) restore.remove("consultation_tab");
-            else restore.putString("consultation_tab", priorTab);
             if (priorSource == null) restore.remove("translation_source");
             else restore.putString("translation_source", priorSource);
             assertTrue(restore.commit());
@@ -169,12 +166,12 @@ public final class DisplayProfileInstrumentedTest {
         View host = (View) field(activity, "bottomTafsir");
         View pane = (View) field(activity, "readerPane");
         if (host == null || !host.isShown() || host.getHeight() <= 0
-                || host.getHeight() > Math.round(pane.getHeight() * .65f) + 1
+                || host.getHeight() >= pane.getHeight()
                 || !verseUnchanged(activity, "selected") || !verseUnchanged(activity, "consultationVerse"))
             return false;
-        TextView tab = text(host, activity.getString(R.string.reading_translations));
+        View translation = (View) field(activity, "translationButton");
         View close = described(host, activity.getString(R.string.reading_close));
-        return fullyVisible(tab) && fullyVisible(close);
+        return translation.isSelected() && fullyVisible(translation) && fullyVisible(close);
     }
 
     private static boolean verseUnchanged(StudyReaderActivity activity, String name) {

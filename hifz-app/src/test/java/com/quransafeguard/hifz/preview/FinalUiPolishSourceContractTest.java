@@ -47,7 +47,7 @@ public final class FinalUiPolishSourceContractTest {
     @Test public void studyTafsirIsAnIconActionInASlimAlwaysClickableBar() throws Exception {
         String study = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java");
         assertFalse("no caption-under-icon action", study.contains("Ui.roundAction(this, R.drawable.ic_ui_tafsir"));
-        assertTrue("Tafsir uses the shared icon grammar", study.contains("Ui.iconButton(this, R.drawable.ic_ui_tafsir, getString(R.string.reading_access), v -> openTafsir())"));
+        assertTrue("Tafsir uses the shared icon grammar", study.contains("Ui.iconButton(this, R.drawable.ic_ui_tafsir, getString(R.string.reading_tafsir), v -> openConsultation(ReadingSource.Kind.TAFSIR))"));
         assertTrue("Tafsir must explain the missing selection instead of being disabled", study.contains("R.string.reading_select_verse"));
         assertFalse("Tafsir action must never be disabled in Lecture", study.contains("tafsirButton.setEnabled(false)"));
         assertTrue("action bar keeps the 48dp touch height only", study.contains("readerActions.setMinimumHeight(Ui.dp(this, 48))"));

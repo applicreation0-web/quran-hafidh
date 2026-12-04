@@ -35,9 +35,7 @@ final class CapHifzTimelineView extends View {
     private static final int INK = Color.rgb(22, 22, 22);
     private static final int MID = Color.rgb(79, 79, 79);
     private static final int FAINT = Color.rgb(161, 158, 150);
-    private static final float SECOND_ROW = 96f;
-    // Keep circular nodes clear of the caption beneath them at BOOX 150%.
-    private static final float TRACK_Y = 34f;
+    private static final float LANE_GAP_DP = 8f;
 
     private final List<CapHifzForecast.Quarter> quarters;
     private final GeometryRepository geometry;
@@ -51,6 +49,11 @@ final class CapHifzTimelineView extends View {
     private final IntConsumer exploreYear;
     private final BiConsumer<Boolean, CapHifzForecast.Milestone> openMilestone;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final UniversalLearningRoute universalRoute;
+    private final int universalRemaining;
+    private final VerseRef universalTerminal;
+    private TimelineSpacing spacing;
     private final int selectedYear;
     private final VerseRef actualSabqiVerse;
     private final VerseRef actualTailVerse;
@@ -69,10 +72,25 @@ final class CapHifzTimelineView extends View {
             VerseRef actualSabqiVerse, VerseRef actualTailVerse,
             boolean showMaintenance, VerseRef maintenanceVerse, int maintenanceJuz,
             boolean projectedMaintenance) {
+        this(context, geometry, quarters, start, showSabqi, showTail, exploreYear, openMilestone,
+            selectedYear, actualSabqiVerse, actualTailVerse, showMaintenance, maintenanceVerse,
+            maintenanceJuz, projectedMaintenance, null, 0);
+    }
+
+    CapHifzTimelineView(Context context, GeometryRepository geometry,
+            List<CapHifzForecast.Quarter> quarters, LocalDate start, boolean showSabqi,
+            boolean showTail, IntConsumer exploreYear,
+            BiConsumer<Boolean, CapHifzForecast.Milestone> openMilestone, int selectedYear,
+            VerseRef actualSabqiVerse, VerseRef actualTailVerse,
+            boolean showMaintenance, VerseRef maintenanceVerse, int maintenanceJuz,
+            boolean projectedMaintenance, UniversalLearningRoute universalRoute, int universalRemaining) {
         super(context);
         if (geometry == null || quarters == null || quarters.isEmpty() || start == null)
             throw new IllegalArgumentException("Real QCF and dated forecast required");
-        CapHifzTimelineOrder.verify(quarters);
+        if (universalRoute == null) CapHifzTimelineOrder.verify(quarters);
+        this.universalRoute = universalRoute;
+        this.universalRemaining = universalRemaining;
+        this.universalTerminal = universalRoute == null ? null : universalRoute.terminalVerse(geometry);
         this.geometry = geometry;
         this.quarters = quarters;
         this.start = start;
@@ -110,64 +128,55 @@ final class CapHifzTimelineView extends View {
     private String label(int id, Object... args) { return getContext().getString(id, args); }
 
     private float dp(float n) { return n * getResources().getDisplayMetrics().density; }
-    private float sp(float n) { return n * getResources().getDisplayMetrics().scaledDensity; }
-    /** Large E-Ink screens need readable labels rather than phone-sized text. */
-    private float labelScale() {
-        // Patrick Hand remains the sole French UI font. At Android 150%
-        // accessibility scaling, the previous 1.55x Canvas multiplier was
-        // another zoom, crushing two actual BOOX rails into each other.
-        float widthDp = getWidth() / getResources().getDisplayMetrics().density;
-        return widthDp >= 720f ? 1.13f : 1f;
+    private float sp(float n) {
+        return android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,
+            n, getResources().getDisplayMetrics());
     }
+
+    private float labelScale(int width) { return width >= dp(720f) ? 1.13f : 1f; }
 
     private boolean soloAcquisition() {
         return showSabqi && !showTail && !showMaintenance;
     }
 
+    private Paint.FontMetrics labelMetrics(float size, boolean bold, float scale) {
+        labelPaint.setTextSize(sp(size * scale));
+        labelPaint.setTypeface(Ui.typeface(getContext(), bold ? Typeface.BOLD : Typeface.NORMAL));
+        return labelPaint.getFontMetrics();
+    }
+
+    private TimelineSpacing layoutSpacing(int width, float heightDp) {
+        boolean solo = soloAcquisition();
+        float scale = labelScale(width);
+        float density = dp(1f);
+        Paint.FontMetrics title = labelMetrics(solo ? 20f : 15f, true, scale);
+        Paint.FontMetrics titleEnd = labelMetrics(solo ? 14.5f : 12f, false, scale);
+        Paint.FontMetrics goal = labelMetrics(solo ? 14f : 11f, false, scale);
+        Paint.FontMetrics caption = labelMetrics(solo ? 15f : 12f, false, scale);
+        return new TimelineSpacing(-Math.min(title.ascent, titleEnd.ascent) / density,
+            Math.max(title.descent, titleEnd.descent) / density,
+            -goal.ascent / density, goal.descent / density, -caption.ascent / density,
+            caption.descent / density, solo, scale > 1f, Math.min(295f, heightDp));
+    }
+
+    @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int width = MeasureSpec.getSize(widthMeasureSpec);
+        TimelineSpacing minimum = layoutSpacing(width, 0f);
+        float minimumHeight = minimum.height + (hasTwoLanes() ? minimum.height + LANE_GAP_DP : 0f);
+        setMeasuredDimension(resolveSize(width, widthMeasureSpec),
+            resolveSize((int) Math.ceil(dp(minimumHeight)), heightMeasureSpec));
+    }
+
+    private boolean hasTwoLanes() { return showSabqi && (showTail || showMaintenance); }
+
     private float laneSeparation() {
-        // Two complete, measured rows that NEVER overlap at 900x1200
-        // and also use the extra vertical room on 1404x1872.
-        float heightDp = getHeight() / getResources().getDisplayMetrics().density;
-        return Math.min(169f, Math.max(0f, heightDp * .50f));
-    }
-
-    /** After An-Nās the missing Maîtrise lane releases real screen space.
-     * Spread solo Acquisition vertically across that SAME graph viewport,
-     * rather than centering a tiny 149dp strip with empty bands above/below.
-     * This is layout-only and never affects forecast QCF positions.
-     */
-    private float soloSpan() {
-        float h = getHeight() / getResources().getDisplayMetrics().density;
-        return Math.max(100f, Math.min(295f, h - 28f));
-    }
-
-    private float titleBaseline() {
-        return soloAcquisition() ? 22f : (labelScale() > 1f ? 22f : 15f);
-    }
-
-    private float globalTrackBaseline() {
-        return soloAcquisition()
-            ? 22f + (soloSpan() - 22f) * .27f
-            : (labelScale() > 1f ? 51f : 31f);
-    }
-
-    private float annualTrackBaseline() {
-        return soloAcquisition()
-            ? 22f + (soloSpan() - 22f) * .72f
-            : (labelScale() > 1f ? 96f : 58f);
-    }
-
-    private float captionBaseline() {
-        return soloAcquisition()
-            ? 22f + (soloSpan() - 22f) * .95f
-            : (labelScale() > 1f ? 127f : 81f);
+        return Math.max(spacing.height + LANE_GAP_DP,
+            Math.min(169f, getHeight() / dp(1f) * .50f));
     }
 
     private float verticalOffset() {
-        float heightDp = getHeight() / getResources().getDisplayMetrics().density;
-        boolean dual = showSabqi && (showTail || showMaintenance);
-        float contentHeight = (dual ? laneSeparation() : 0f) + captionBaseline() + 5f;
-        return Math.max(0f, (heightDp - contentHeight) / 2f);
+        float contentHeight = spacing.height + (hasTwoLanes() ? laneSeparation() : 0f);
+        return Math.max(0f, (getHeight() / dp(1f) - contentHeight) / 2f);
     }
 
     void setSelection(LocalDate date, boolean sabqi) {
@@ -237,6 +246,8 @@ final class CapHifzTimelineView extends View {
     /** Physical route percentage of the LAST completed QCF line before
      * the persisted next-line cursor; never a phantom receipt. */
     private float actualProgress(boolean sabqi) {
+        if (sabqi && universalRoute != null)
+            return 1f - universalRemaining / (float) universalRoute.remaining(0, -1);
         VerseRef next = sabqi ? actualSabqiVerse : actualTailVerse;
         if (next == null) return 0f;
         VerseRef begin = sabqi ? new VerseRef(2, 1) : ItqanRotationPolicy.TAIL_START;
@@ -256,6 +267,7 @@ final class CapHifzTimelineView extends View {
         int first = geometry.firstLineIndex(begin);
         int finalLine = geometry.lastLineIndex(finalVerse);
         int line = geometry.lastLineIndex(selectedVerse);
+        if (sabqi && universalRoute != null) return universalRoute.completionAt(line);
         return Math.max(0f, Math.min(1f,
             (line - first + 1f) / Math.max(1f, finalLine - first + 1f)));
     }
@@ -268,6 +280,11 @@ final class CapHifzTimelineView extends View {
         int first = geometry.firstLineIndex(from);
         int last = geometry.lastLineIndex(to);
         int position = geometry.lastLineIndex(projected);
+        if (sabqi && universalRoute != null) {
+            for (CapHifzForecast.Quarter quarter : quarters)
+                if (quarter.date.getYear() <= selectedYear) return universalRoute.completionAt(position);
+            return actualProgress(true);
+        }
         return Math.max(0f, Math.min(1f,
             (position - first) / (float) Math.max(1, last - first)));
     }
@@ -308,7 +325,17 @@ final class CapHifzTimelineView extends View {
             : label(R.string.timeline_verse, QuranSurahNames.name(verse.getSurah()), verse.getAyah());
     }
 
+    private VerseRef terminal(boolean sabqi) {
+        return sabqi && universalTerminal != null ? universalTerminal
+            : sabqi ? SabqiRoute.ROUTE_END : ItqanRotationPolicy.TAIL_END;
+    }
+
     private LocalDate finish(boolean sabqi) {
+        if (sabqi && universalRoute != null) {
+            for (CapHifzForecast.Quarter quarter : quarters)
+                if (quarter.sabqiComplete && universalTerminal.equals(quarter.sabqi)) return quarter.sabqiFinish;
+            return null;
+        }
         for (CapHifzForecast.Quarter quarter : quarters) {
             LocalDate date = sabqi ? quarter.sabqiFinish : quarter.tailFinish;
             if (date != null) return date;
@@ -324,7 +351,7 @@ final class CapHifzTimelineView extends View {
         for (CapHifzForecast.Milestone point : upcoming)
             spoken.append(label(R.string.timeline_milestone_access, spokenVerse(point.verse),
                 CalendarText.date(getContext(),point.date)));
-        spoken.append(label(R.string.timeline_final_goal_access, sabqi ? "Al-Fatḥ" : "An-Nās"));
+        spoken.append(label(R.string.timeline_final_goal_access, QuranSurahNames.rawName(terminal(sabqi).getSurah())));
         LocalDate end = finish(sabqi);
         if (end != null) spoken.append(label(R.string.timeline_around_access, CalendarText.monthYear(getContext(),end)));
         else spoken.append(label(R.string.timeline_unknown_date_access));
@@ -348,7 +375,7 @@ final class CapHifzTimelineView extends View {
         paint.setAntiAlias(true);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(color);
-        paint.setTextSize(sp(size * labelScale()));
+        paint.setTextSize(sp(size * labelScale(getWidth())));
         paint.setTypeface(Ui.typeface(getContext(), bold ? Typeface.BOLD : Typeface.NORMAL));
         paint.setTextAlign(align);
         String shown = value;
@@ -400,6 +427,7 @@ final class CapHifzTimelineView extends View {
         float left = dp(16);
         float width = getWidth() - dp(32);
         if (width <= dp(140) || getHeight() < dp(78)) return;
+        spacing = layoutSpacing(getWidth(), getHeight() / dp(1f));
         float offset = verticalOffset();
         if (showSabqi) drawLane(canvas, true, offset, left, width);
         if (showTail) drawLane(canvas, false,
@@ -412,11 +440,11 @@ final class CapHifzTimelineView extends View {
     private void drawLane(Canvas canvas, boolean sabqi, float row, float left, float width) {
         float top = dp(row);
         float[] x = stations(left, width);
-        float globalY = top + dp(globalTrackBaseline());
-        float annualY = top + dp(annualTrackBaseline());
+        float globalY = top + dp(spacing.global);
+        float annualY = top + dp(spacing.annual);
         List<CapHifzForecast.Milestone> annual = yearSurahFinishes(sabqi);
         VerseRef yearEnd = projectedPositionAtYear(sabqi);
-        VerseRef terminal = sabqi ? SabqiRoute.ROUTE_END : ItqanRotationPolicy.TAIL_END;
+        VerseRef terminal = terminal(sabqi);
         LocalDate terminalDate = finish(sabqi);
         String track = label(sabqi ? R.string.timeline_track_learning : R.string.timeline_track_mastery);
         String terminalText = QuranSurahNames.rawName(terminal.getSurah())
@@ -426,24 +454,12 @@ final class CapHifzTimelineView extends View {
 
         // Header: real annual projected position. Never mistake a prediction
         // for an acquired lesson, or show today's cursor as the year 2032.
-        drawFitted(canvas, track, left, top + dp(titleBaseline()),
+        drawFitted(canvas, track, left, top + dp(spacing.title),
             soloAcquisition() ? 20f : 15f, INK, Paint.Align.LEFT, true, width * .43f);
         drawFitted(canvas, todayMode ? label(R.string.timeline_today_position)
                 : label(R.string.timeline_year_end, selectedYear, yearEndText),
-            left + width, top + dp(titleBaseline()),
+            left + width, top + dp(spacing.title),
             soloAcquisition() ? 14.5f : 12f, MID, Paint.Align.RIGHT, false, width * .57f);
-
-        // Helpful micro-labels in the extra post-Nās height, keeping the
-        // graphic light enough for e-ink and distinguishing both scales.
-        if (soloAcquisition()) {
-            drawFitted(canvas, label(R.string.timeline_global), left,
-                top + dp(globalTrackBaseline() - 20f), 14f, MID,
-                Paint.Align.LEFT, false, width * .44f);
-            if (annualTrackBaseline() - globalTrackBaseline() >= 73f)
-                drawFitted(canvas, label(R.string.timeline_surah_ends, selectedYear),
-                    left, top + dp(annualTrackBaseline() - 22f), 14f,
-                    MID, Paint.Align.LEFT, false, width * .70f);
-        }
 
         // Global position: continuous real QCF-line progress up to the
         // requested year, 2029 ... 2037. This is NOT the annual pin scale.
@@ -471,10 +487,13 @@ final class CapHifzTimelineView extends View {
         String goalDate = terminalDate == null ? label(R.string.timeline_unknown_date) : CalendarText.date(getContext(),terminalDate);
         // Leave a real gap below/left of the final diamond: the last
         // digit of a four-digit year must never sit underneath the symbol.
-        drawFitted(canvas, label(R.string.timeline_goal, terminalText, goalDate),
-            x[3] - dp(16), globalY + dp(labelScale() > 1f ? 31f : 28f),
-            soloAcquisition() ? 14f : 11f,
-            MID, Paint.Align.RIGHT, false, width * .86f);
+        float goalSize = soloAcquisition() ? 14f : 11f;
+        float goalWidth = width * .86f;
+        String goal = label(R.string.timeline_goal, terminalText, goalDate);
+        labelMetrics(goalSize, false, labelScale(getWidth()));
+        if (labelPaint.measureText(goal) > goalWidth) goal = goalDate;
+        drawFitted(canvas, goal, x[3] - dp(16), top + dp(spacing.goal),
+            goalSize, MID, Paint.Align.RIGHT, false, goalWidth);
 
         // Annual zoom. Every dot is an actual surah FINISH in this year
         // (not arbitrary Juz/Hizb milestones). The three concentric forms
@@ -508,7 +527,7 @@ final class CapHifzTimelineView extends View {
                 : selectedIndex >= 0
                     ? label(R.string.timeline_selected, selectedIndex + 1, annual.size())
                     : label(R.string.timeline_count, annual.size(), selectedYear);
-        drawFitted(canvas, annualCaption, left, top + dp(captionBaseline()),
+        drawFitted(canvas, annualCaption, left, top + dp(spacing.caption),
             soloAcquisition() ? 15f : 12f, MID,
             Paint.Align.LEFT, false, width * .95f);
     }
@@ -519,12 +538,12 @@ final class CapHifzTimelineView extends View {
      * has opened one; neither this view nor a tap creates a credit. */
     private void drawMaintenanceLane(Canvas canvas, float row, float left, float width) {
         float top = dp(row);
-        drawFitted(canvas, label(R.string.timeline_maintenance), left, top + dp(titleBaseline()),
+        drawFitted(canvas, label(R.string.timeline_maintenance), left, top + dp(spacing.title),
             13f, INK, Paint.Align.LEFT, true, width * .46f);
         String description = projectedMaintenance ? label(R.string.timeline_maintenance_forecast)
             : maintenanceVerse == null ? label(R.string.timeline_maintenance_continuous)
             : label(R.string.timeline_maintenance_session, QuranSurahNames.rawName(maintenanceVerse.getSurah()), maintenanceVerse.getAyah());
-        drawFitted(canvas, description, left, top + dp(captionBaseline()),
+        drawFitted(canvas, description, left, top + dp(spacing.caption),
             14f, INK, Paint.Align.LEFT, false, width - dp(16));
         // No future finish date, false milestone, empty diamonds or
         // unnecessary duplicate Maîtrise progression after An-Nās.
@@ -533,14 +552,14 @@ final class CapHifzTimelineView extends View {
     private CapHifzForecast.Milestone touchedMilestone(boolean sabqi,
             float px, float py, float left, float width) {
         float row = verticalOffset() + (showSabqi && !sabqi ? laneSeparation() : 0f);
-        float globalY = dp(row + globalTrackBaseline());
-        float annualY = dp(row + annualTrackBaseline());
+        float globalY = dp(row + spacing.global);
+        float annualY = dp(row + spacing.annual);
         float[] x = stations(left, width);
 
         LocalDate end = finish(sabqi);
         if (end != null && Math.abs(py - globalY) <= dp(15)
                 && Math.abs(px - x[3]) <= dp(15)) {
-            VerseRef verse = sabqi ? SabqiRoute.ROUTE_END : ItqanRotationPolicy.TAIL_END;
+            VerseRef verse = terminal(sabqi);
             return new CapHifzForecast.Milestone(end, verse, CapHifzForecast.hizb(verse));
         }
         if (Math.abs(py - annualY) > dp(17)) return null;
@@ -561,6 +580,7 @@ final class CapHifzTimelineView extends View {
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (event.getAction() == MotionEvent.ACTION_DOWN) return true;
         if (event.getAction() == MotionEvent.ACTION_UP) {
+            if (spacing == null) return false;
             float left = dp(16), width = Math.max(1f, getWidth() - dp(32));
             if (openMilestone != null) {
                 CapHifzForecast.Milestone hit = showSabqi
@@ -583,7 +603,7 @@ final class CapHifzTimelineView extends View {
                 // verse; no fake checkpoint can be selected after An-Nās.
                 float maintRow = verticalOffset() + (showSabqi ? laneSeparation() : 0f);
                 if (event.getX() >= left && event.getX() <= left + width
-                        && Math.abs(event.getY() - dp(maintRow + captionBaseline())) <= dp(26)) {
+                        && Math.abs(event.getY() - dp(maintRow + spacing.caption)) <= dp(26)) {
                     openMilestone.accept(false, new CapHifzForecast.Milestone(
                         start, maintenanceVerse, CapHifzForecast.hizb(maintenanceVerse)));
                     super.performClick();

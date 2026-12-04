@@ -91,7 +91,7 @@ public abstract class HaafidhActivity extends Activity {
                     return DisplayProfile.BOOX;
             }
         }
-        return shortSideDp >= 600 ? DisplayProfile.TABLET : DisplayProfile.SMARTPHONE;
+        return shortSideDp >= DisplayLayout.TABLET_SHORT_SIDE_DP ? DisplayProfile.TABLET : DisplayProfile.SMARTPHONE;
     }
 
     static String displayProfileSummary(Context context) {
@@ -113,7 +113,7 @@ public abstract class HaafidhActivity extends Activity {
     static boolean displayFitsFixedOverview(Context context) {
         Configuration config = context.getResources().getConfiguration();
         return displayUsesWideLayout(context, 600)
-            && config.screenHeightDp >= 650 && config.fontScale <= 1.5f;
+            && Ui.windowHeightDp(context) >= 650 && config.fontScale <= 1.5f;
     }
 
     private int displayedLanguage;

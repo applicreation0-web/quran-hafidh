@@ -141,16 +141,16 @@ public final class BooxPortraitHomeSourceContractTest {
             && home.contains("tile.addView(caption)")
             && home.contains("spaciousBooxHome() ? 112 : 52"));
         assertTrue("Cap Hifdh respects BOOX font 150% without overlapping tracks",
-            panel.contains("LinearLayout.LayoutParams graphLayout = boox")
+            panel.contains("LinearLayout.LayoutParams layout = HaafidhActivity.displayFitsFixedOverview(context)")
             && panel.contains("new LinearLayout.LayoutParams(-1, 0, 1f)")
             && panel.contains("boolean fixedOverview = HaafidhActivity.displayFitsFixedOverview(context)")
             && panel.contains("historyDp = fixedOverview ? 48 : 64")
-            && timeline.contains("widthDp >= 720f ? 1.13f : 1f")
+            && timeline.contains("width >= dp(720f) ? 1.13f : 1f")
             && timeline.contains("float contentHeight")
-            && timeline.contains("heightDp * .50f")
-            && timeline.contains("globalTrackBaseline()")
-            && timeline.contains("annualTrackBaseline()")
-            && timeline.contains("captionBaseline()")
+            && timeline.contains("getHeight() / dp(1f) * .50f")
+            && timeline.contains("spacing.global")
+            && timeline.contains("spacing.annual")
+            && timeline.contains("spacing.caption")
             && timeline.contains("verticalOffset()"));
         assertTrue("Projected An-Nās removes Maîtrise after its final projected year",
             panel.contains("CapHifzForecast.projectedTailFinishedBeforeYear(quarters, year)")
@@ -160,12 +160,8 @@ public final class BooxPortraitHomeSourceContractTest {
         assertTrue("After An-Nās, Acquisition alone takes the extra BOOX room",
             timeline.contains("private boolean soloAcquisition()")
             && timeline.contains("showSabqi && !showTail && !showMaintenance")
-            && timeline.contains("private float soloSpan()")
-            && timeline.contains("Math.max(100f, Math.min(295f, h - 28f))")
-            && timeline.contains("(soloSpan() - 22f) * .27f")
-            && timeline.contains("(soloSpan() - 22f) * .72f")
-            && timeline.contains("(soloSpan() - 22f) * .95f")
-            && panel.contains("forecastSabqi && showMastery ? 184 : 108"));
+            && timeline.contains("layoutSpacing(getWidth(), getHeight() / dp(1f))")
+            && panel.contains("ViewGroup.LayoutParams.WRAP_CONTENT"));
         assertTrue("Maintenance continues in the actual Parcours workflow, never a ghost Cap Hifdh rail",
             panel.contains("prefs.juzMaintenance().read()")
             && timeline.contains("drawMaintenanceLane(")
@@ -173,8 +169,8 @@ public final class BooxPortraitHomeSourceContractTest {
         assertTrue("Global Quran-line progress and annual surah endings are separate",
             timeline.contains("float fraction = todayMode ? actualProgress(sabqi) : projectedProgress(sabqi)")
             && timeline.contains("selectedMilestoneProgress(sabqi)")
-            && timeline.contains("globalTrackBaseline()")
-            && timeline.contains("annualTrackBaseline()")
+            && timeline.contains("spacing.global")
+            && timeline.contains("spacing.annual")
             && timeline.contains("yearSurahFinishes(sabqi)")
             && timeline.contains("goalDiamond(canvas, x[3], globalY)"));
         String forecast = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CapHifzForecast.java");

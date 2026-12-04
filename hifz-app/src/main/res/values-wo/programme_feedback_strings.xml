@@ -13,7 +13,7 @@
   <string name="programme_feedback_rotation_verse_outside">Aaya bii bokkul ci benn diggali dëgëral.</string>
   <string name="programme_feedback_rotation_saved">Ndorteelu wërngal bi denc na. Fi nga tollu léegi soppikuwul.</string>
   <string name="programme_feedback_page_week">1 xët ci ayubés</string>
-  <string name="programme_feedback_juz_visible">1 juz · wone ko, ba noppi nëbb ko</string>
+  <string name="programme_feedback_juz_visible">1 jukki · wone ko, ba noppi nëbb ko</string>
   <string name="programme_feedback_later_maintenance">Gannaaw loolu · sàmm gannaaw An-Nās</string>
   <string name="programme_feedback_not_started">Nas bi tàmbaliwul</string>
   <string name="programme_feedback_unavailable">Nas bi jàppandiwul</string>
@@ -57,7 +57,7 @@
   <string name="programme_feedback_weekly_maintenance">Sàmm bu ayubés bi</string>
   <string name="programme_feedback_once_hidden">×1 ak mbind mi nëbbu</string>
   <string name="programme_feedback_no_new_unit">Amul xaaj bu bees</string>
-  <string name="programme_feedback_maintenance_description">Benn juz bu feeñ, ba noppi nëbb juz boobu. Jubbanti xët yi nga ubbi ci mujj gi.</string>
+  <string name="programme_feedback_maintenance_description">Benn jukki bu feeñ, ba noppi nëbb jukki boobu. Jubbanti xët yi nga ubbi ci mujj gi.</string>
   <string name="programme_feedback_block_number">Xaaj %1$s</string>
   <string name="programme_feedback_page_number">Xët %1$s</string>
   <string name="programme_feedback_then_range">Ba noppi %1$s</string>

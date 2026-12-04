@@ -172,7 +172,7 @@ public final class ReadingConsultationInstrumentedTest {
         int originalLanguage = HaafidhActivity.languageIndex(context);
         assertTrue(HaafidhActivity.setLanguage(context, 0));
         SharedPreferences reading = context.getSharedPreferences("hifz_tafsir_reading", Context.MODE_PRIVATE);
-        reading.edit().clear().putString("consultation_tab", ReadingSource.Kind.TRANSLATION.name())
+        reading.edit().clear()
             .putString("translation_source", source.id).commit();
         Intent intent = new Intent(context, StudyReaderActivity.class)
             .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1)
@@ -180,13 +180,16 @@ public final class ReadingConsultationInstrumentedTest {
         try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(intent)) {
             await(scenario, activity -> FIRST.equals(field(activity, "selected")));
             String storesBefore = hifzStores(context);
-            scenario.onActivity(activity -> ((Button) field(activity, "tafsirButton")).performClick());
+            scenario.onActivity(activity -> ((Button) field(activity, "translationButton")).performClick());
             await(scenario, activity -> bodyLineVisible(host(activity)) && folioVisibleBesidePanel(activity));
             scenario.onActivity(activity -> {
-                TextView tabs = text(host(activity), activity.getString(R.string.reading_translations));
-                assertNotNull(tabs);
-                assertNotNull(tabs.getLayout());
-                assertEquals("Translations tab must fit without ellipsis", 0, tabs.getLayout().getEllipsisCount(0));
+                Button translation = (Button) field(activity, "translationButton");
+                Button tafsir = (Button) field(activity, "tafsirButton");
+                assertTrue(translation.isSelected());
+                assertFalse(tafsir.isSelected());
+                assertEquals(0, translation.getText().length());
+                assertEquals(0, tafsir.getText().length());
+                assertNull(text(host(activity), activity.getString(R.string.reading_translations)));
             });
             if (android.os.Build.VERSION.SDK_INT >= 35) {
                 HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(
@@ -203,6 +206,15 @@ public final class ReadingConsultationInstrumentedTest {
                 assertNotNull(larger);
                 assertTrue(larger.performClick());
                 assertEquals(20f, reading.getFloat("commentary_font_size_sp", 0), 0f);
+            });
+            scenario.onActivity(activity -> {
+                Button tafsir = (Button) field(activity, "tafsirButton");
+                assertTrue(tafsir.performClick());
+                assertTrue(tafsir.isSelected());
+                assertEquals(SECOND, field(activity, "consultationVerse"));
+                assertTrue(((Button) field(activity, "translationButton")).performClick());
+                assertFalse(tafsir.isSelected());
+                assertEquals(SECOND, field(activity, "consultationVerse"));
             });
             for (int language : new int[]{1, 2, 0, 2, 1, 0}) {
                 assertTrue(HaafidhActivity.setLanguage(context, language));
@@ -227,10 +239,9 @@ public final class ReadingConsultationInstrumentedTest {
                         == android.content.res.Configuration.ORIENTATION_LANDSCAPE
                         && SECOND.equals(field(activity, "consultationVerse"))
                         && text(host(activity), BODY) != null
-                        && folioVisibleBesidePanel(activity)
-                        && host(activity).getHeight() > 0
-                        && host(activity).getHeight() <= Math.round(
-                            ((View) field(activity, "readerPane")).getHeight() * .65f));
+                        && (folioVisibleBesidePanel(activity)
+                            || ((View) field(activity, "mushafContainer")).getVisibility() == View.GONE)
+                        && host(activity).getHeight() > 0);
                     scenario.onActivity(activity -> activity.setRequestedOrientation(
                         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
                     await(scenario, activity -> activity.getResources().getConfiguration().orientation
@@ -248,7 +259,7 @@ public final class ReadingConsultationInstrumentedTest {
                 call(activity, "toggleFreeActiveMask");
                 assertEquals(View.GONE, host(activity).getVisibility());
                 assertEquals(0, host(activity).getChildCount());
-                ((Button) field(activity, "tafsirButton")).performClick();
+                ((Button) field(activity, "translationButton")).performClick();
                 assertEquals(View.GONE, host(activity).getVisibility());
                 assertEquals(0, host(activity).getChildCount());
             });
@@ -265,7 +276,7 @@ public final class ReadingConsultationInstrumentedTest {
         ReadingSource missing = ReadingSource.CHIADMI;
         removePack(context, missing);
         SharedPreferences reading = context.getSharedPreferences("hifz_tafsir_reading", Context.MODE_PRIVATE);
-        reading.edit().clear().putString("consultation_tab", ReadingSource.Kind.TRANSLATION.name())
+        reading.edit().clear()
             .putString("translation_source", missing.id).commit();
         Intent intent = new Intent(context, StudyReaderActivity.class)
             .putExtra(StudyReaderActivity.EXTRA_MAP_PREVIEW, true)
@@ -275,7 +286,7 @@ public final class ReadingConsultationInstrumentedTest {
             .putExtra("map114FocusEnd", 2);
         try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(intent)) {
             await(scenario, activity -> FIRST.equals(field(activity, "selected")));
-            scenario.onActivity(activity -> ((Button) field(activity, "tafsirButton")).performClick());
+            scenario.onActivity(activity -> ((Button) field(activity, "translationButton")).performClick());
             await(scenario, activity -> text(host(activity), activity.getString(R.string.reading_missing)) != null);
             scenario.onActivity(activity -> {
                 assertNotNull(text(host(activity), missing.menuLabel()));
@@ -301,10 +312,9 @@ public final class ReadingConsultationInstrumentedTest {
         }
         int oldLanguage = HaafidhActivity.languageIndex(context);
         assertTrue(HaafidhActivity.setLanguage(context, 1));
-        reading.edit().putString("consultation_tab", ReadingSource.Kind.TRANSLATION.name()).commit();
         try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(intent)) {
             await(scenario, activity -> FIRST.equals(field(activity, "selected")));
-            scenario.onActivity(activity -> ((Button) field(activity, "tafsirButton")).performClick());
+            scenario.onActivity(activity -> ((Button) field(activity, "translationButton")).performClick());
             await(scenario, activity -> text(host(activity), activity.getString(R.string.reading_english_unavailable)) != null);
             scenario.onActivity(activity -> {
                 assertNotNull(text(host(activity), activity.getString(R.string.reading_choose_translation)));

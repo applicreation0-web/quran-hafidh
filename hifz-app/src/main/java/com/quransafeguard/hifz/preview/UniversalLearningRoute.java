@@ -118,6 +118,20 @@ final class UniversalLearningRoute {
         return rangeIndex == spans.size() ? null : spans.get(rangeIndex);
     }
 
+    VerseRef terminalVerse(GeometryRepository geometry) {
+        var verses = geometry.line(spans.get(spans.size() - 1).last).verses;
+        return verses.get(verses.size() - 1);
+    }
+
+    float completionAt(int physicalLine) {
+        for (int i = 0; i < spans.size(); i++) {
+            Span span = spans.get(i);
+            if (physicalLine >= span.first && physicalLine <= span.last)
+                return 1f - remaining(i, physicalLine + 1) / (float) remaining(0, -1);
+        }
+        return 0f;
+    }
+
     int remaining(int rangeIndex, int cursor) {
         Span current = at(rangeIndex);
         if (current == null) return 0;

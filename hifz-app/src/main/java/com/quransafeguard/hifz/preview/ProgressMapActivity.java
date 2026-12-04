@@ -114,7 +114,8 @@ public final class ProgressMapActivity extends HaafidhNavigationActivity {
     /** Miniature pages ARE the 30 gauges. Six across on BOOX, three on phones. */
     private void buildJuzOverview() {
         boolean wide = HaafidhActivity.displayUsesWideLayout(this, 600);
-        int cols = wide ? 6 : 3;
+        int cols = DisplayLayout.progressionColumns(Ui.windowWidthDp(this),
+            HaafidhActivity.isEinkDisplay(this), getResources().getConfiguration().fontScale);
         LinearLayout row=null;
         for(int j=1;j<=30;j++){
             if((j-1)%cols==0){

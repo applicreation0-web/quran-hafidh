@@ -101,7 +101,7 @@ final class Ui {
         button.setMinWidth(0);
         button.setMinHeight(0);
         button.setPadding(dp(context, 12), dp(context, 12), dp(context, 12), dp(context, 12));
-        int size = dp(context, 48);
+        int size = dp(context, DisplayLayout.MIN_TOUCH_DP);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
         params.setMargins(dp(context, 1), 0, dp(context, 1), 0);
         button.setLayoutParams(params);
@@ -186,7 +186,7 @@ final class Ui {
         row.addView(copy, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (listener != null) {
             android.widget.ImageView chevron = new android.widget.ImageView(context);
-            chevron.setImageResource(R.drawable.ic_ui_next);
+            chevron.setImageResource(R.drawable.ic_ui_submenu);
             chevron.setColorFilter(INK);
             chevron.setPadding(dp(context, 3), dp(context, 12), dp(context, 3), dp(context, 12));
             chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -273,13 +273,18 @@ final class Ui {
         int width = context.getResources().getConfiguration().screenWidthDp;
         if (width > 0) return width;
         android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-        return Math.round(metrics.widthPixels / metrics.density);
+        return DisplayLayout.dpFromPx(metrics.widthPixels, metrics.density);
+    }
+
+    static int windowHeightDp(Context context) {
+        int height = context.getResources().getConfiguration().screenHeightDp;
+        if (height > 0) return height;
+        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        return DisplayLayout.dpFromPx(metrics.heightPixels, metrics.density);
     }
 
     static int windowShortSideDp(Context context) {
-        int width = windowWidthDp(context);
-        int height = context.getResources().getConfiguration().screenHeightDp;
-        return height > 0 ? Math.min(width, height) : width;
+        return Math.min(windowWidthDp(context), windowHeightDp(context));
     }
 
     static void showFatal(Activity activity, String message) {
