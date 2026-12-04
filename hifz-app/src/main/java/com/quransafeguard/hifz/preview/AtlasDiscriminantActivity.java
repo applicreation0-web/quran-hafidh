@@ -102,6 +102,12 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
             &&widthDp>=900;
     }
 
+    private boolean usesLateralTafsir(){
+        return getResources().getConfiguration().orientation
+            ==android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            &&Ui.windowWidthDp(this)>=680;
+    }
+
     private TextView text(String s,float sp,boolean bold) {
         TextView t=Ui.text(this,s,sp,bold);
         t.setTextColor(Ui.INK);
@@ -119,12 +125,10 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
         int dpHeight=(int)(getResources().getDisplayMetrics().heightPixels/density);
         int dpWidth=(int)(getResources().getDisplayMetrics().widthPixels/density);
         boolean compact=dpHeight<740;
-        boolean landscape=getResources().getConfiguration().orientation==
-            android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         // Portrait BOOX: full-width original 345:550 pages ABOVE Tafsir.
         // Landscape BOOX and phone retain the contextual lateral pane.
-        booxPortraitTafsir=!landscape&&dpWidth>=900;
-        lateralTafsir=landscape&&dpWidth>=680;
+        booxPortraitTafsir=isBooxPortraitConfiguration();
+        lateralTafsir=usesLateralTafsir();
         LinearLayout root=Ui.column(this);
         root.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,3));
         root.setBackgroundColor(Ui.PAPER);
@@ -963,13 +967,13 @@ public final class AtlasDiscriminantActivity extends HaafidhActivity {
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);
         if(disposed||pagePair==null)return;
-        if(config.orientation==builtOrientation){
+        if(config.orientation==builtOrientation && lateralTafsir==usesLateralTafsir()
+                && booxPortraitTafsir==isBooxPortraitConfiguration()){
+            movePivotIntoTafsir(selectedTafsir);
             comparisonScroll.post(this::fitVisiblePages);
             return;
         }
-        // Atlas handles orientation|screenSize itself in the manifest, so the
-        // Activity is NOT automatically recreated on rotation. Rebuild the actual
-        // comparison workspace to replace a stale portrait vertical Tafsir pane.
+        // Rebuild when rotation or a resized window changes the panel placement.
         // Preserve the selected case, both exact Quran references and selected side.
         // Detached Chromium WebViews must never survive into the new orientation.
         detachQcf(left);

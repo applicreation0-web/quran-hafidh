@@ -173,9 +173,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         hifzPrefs = new HifzPrefs(this);
         translationStore = new PrivateTranslationStore(this);
-        // Keep the host stable through rotation. The short side also prevents
-        // an opened smartphone from getting a narrow permanent side panel.
-        largeScreen = HaafidhActivity.displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600;
+        largeScreen = usesSideConsultation();
         // CP02 Lecture-only: 1053 Ayah Themes starts with exact QCF word-1 geometry.
         // No private pack means no markers, NEVER a fallback to old documentary headings.
         ayahThemesCues=AyahThemesCueIndex.load(this);
@@ -373,8 +371,17 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             showTranslationChecksum(state.getString("pendingTranslationChecksum", ""));
     }
 
+    private boolean usesSideConsultation() {
+        return HaafidhActivity.displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600;
+    }
+
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        // A resized window can cross the breakpoint without rotating the device.
+        if (largeScreen != usesSideConsultation()) {
+            recreate();
+            return;
+        }
         if (isTafsirOpen() && consultationVerse != null) {
             // The reader handles rotation in place. Rebuild the consultation
             // with the new dimensions while keeping the selected verse and tab.
@@ -1589,11 +1596,12 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override protected void onSaveInstanceState(Bundle out) {
         // All Lecture entry points consume their Intent jump only once.
         out.putInt("map114ReaderPage",page);
-        out.putString("map114SelectedVerse",selected==null?null:selected.getSurah()+":"+selected.getAyah());
+        VerseRef selection = selected == null ? pendingJumpVerse : selected;
+        out.putString("map114SelectedVerse", selection == null ? null : selection.toString());
         out.putBoolean("map114SemanticCues",semanticCuesEnabled);
         out.putBoolean("readerFreeActiveMask",freeActiveMask);
         out.putBoolean("map114ControlsVisible",controlsVisible);
-        out.putBoolean("map114TafsirOpen",isTafsirOpen());
+        out.putBoolean("map114TafsirOpen", restoreAtlasTafsir || isTafsirOpen());
         if (consultationVerse != null) out.putString("consultationVerse", consultationVerse.toString());
         if (pendingImportSource != null) out.putString("pendingTranslation", pendingImportSource.id);
         if (pendingImportUri != null && pendingChecksum != null) {

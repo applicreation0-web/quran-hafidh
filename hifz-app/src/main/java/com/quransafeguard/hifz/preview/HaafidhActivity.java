@@ -3,6 +3,9 @@ package com.quransafeguard.hifz.preview;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Rect;
+import android.os.Build;
+import android.view.WindowManager;
 
 import java.util.Locale;
 
@@ -59,11 +62,24 @@ public abstract class HaafidhActivity extends Activity {
     static DisplayProfile appliedDisplayProfile(Context context) {
         DisplayProfile selected = displayProfile(context);
         if (selected != DisplayProfile.AUTOMATIC) return selected;
-        Configuration config = context.getResources().getConfiguration();
-        int shortSide = config.smallestScreenWidthDp;
-        if (shortSide <= 0) shortSide = Ui.windowShortSideDp(context);
-        return detectDisplayProfile(shortSide, android.os.Build.MANUFACTURER, android.os.Build.BRAND,
-            android.os.Build.MODEL, android.os.Build.PRODUCT);
+        return detectDisplayProfile(deviceShortSideDp(context), Build.MANUFACTURER, Build.BRAND,
+            Build.MODEL, Build.PRODUCT);
+    }
+
+    private static int deviceShortSideDp(Context context) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowManager windows = context.getSystemService(WindowManager.class);
+            if (windows != null) {
+                // Use the full display for the device profile, even in split-screen.
+                // Layout breakpoints continue to use the activity's available window.
+                Rect bounds = windows.getMaximumWindowMetrics().getBounds();
+                int shortSide = Math.round(Math.min(bounds.width(), bounds.height())
+                    / context.getResources().getDisplayMetrics().density);
+                if (shortSide > 0) return shortSide;
+            }
+        }
+        int smallestWidth = context.getResources().getConfiguration().smallestScreenWidthDp;
+        return smallestWidth > 0 ? smallestWidth : Ui.windowShortSideDp(context);
     }
 
     static DisplayProfile detectDisplayProfile(int shortSideDp, String... deviceIdentifiers) {
