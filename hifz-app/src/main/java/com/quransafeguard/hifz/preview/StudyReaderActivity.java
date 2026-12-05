@@ -1077,7 +1077,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         titleRow.addView(close);
         shell.addView(titleRow, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)));
-        shell.addView(source);
 
         LinearLayout editionRow = Ui.row(this);
         editionRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1090,8 +1089,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         final LinearLayout textColumn = Ui.column(this);
         textColumn.setPadding(0, 0, 0, 0);
         this.activeTafsirTarget = textColumn;
+        // References and the Tafsir share the same scrolling viewport, so a
+        // long source label at large font scales cannot push the reading area
+        // off-screen. Keep textColumn separate: renderTafsir clears only it.
+        LinearLayout readingColumn = Ui.column(this);
+        readingColumn.addView(source);
+        readingColumn.addView(textColumn);
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(textColumn);
+        scroll.addView(readingColumn);
         shell.addView(scroll, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
