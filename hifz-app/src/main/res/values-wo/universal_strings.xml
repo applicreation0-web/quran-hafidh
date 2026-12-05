@@ -70,9 +70,9 @@
   <string name="settings_advanced">Tànneef yeneen</string>
   <string name="settings_about">Ci mbirum tëralin bi</string>
   <string name="settings_plan_intro">Bés yi · njàng yi · waxtu yi</string>
-  <string name="settings_corpus_intro">Mokkal · Itqān · pàcc yi nga mokkal</string>
+  <string name="settings_corpus_intro">Pàcc yi nga mokkal · yi ngay dëgëral · yi ngay mokkal</string>
   <string name="settings_review_intro">Gaawaay · pàcc yi</string>
-  <string name="settings_display_intro">Tari · ekraŋ BOOX</string>
+  <string name="settings_display_intro">Tari · ekraŋ</string>
   <string name="settings_backup_intro">Yóbbu · indi</string>
   <string name="settings_advanced_intro">Seet · jumtukaay yi</string>
   <string name="overview_remaining">Rëdd yi des · %1$d</string>
