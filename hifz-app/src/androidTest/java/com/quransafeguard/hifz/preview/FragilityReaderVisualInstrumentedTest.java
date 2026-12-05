@@ -409,14 +409,49 @@ public final class FragilityReaderVisualInstrumentedTest {
         android.graphics.Rect frame = new android.graphics.Rect();
         activity.getWindow().getDecorView().getGlobalVisibleRect(frame);
         int target = Ui.dp(activity,48);
-        for (int label : new int[]{R.string.fragility_previous,R.string.fragility_hide,R.string.fragility_reveal_verse,
-                R.string.fragility_audio,R.string.fragility_validate,R.string.fragility_defer,R.string.fragility_next}) {
-            View button = control(commands,activity.getString(label));
-            assertNotNull(activity.getString(label),button);
-            android.graphics.Rect bounds = new android.graphics.Rect();
-            assertTrue(button.getGlobalVisibleRect(bounds));
-            assertTrue(bounds.toShortString(),bounds.width() >= target && bounds.height() >= target);
-            assertTrue(bounds.toShortString(),frame.contains(bounds));
+        android.view.ViewParent ancestor = commands.getParent();
+        while (ancestor != null && !(ancestor instanceof android.widget.HorizontalScrollView))
+            ancestor = ancestor.getParent();
+        assertTrue("One horizontal command viewport is required", ancestor instanceof android.widget.HorizontalScrollView);
+        android.widget.HorizontalScrollView viewport = (android.widget.HorizontalScrollView) ancestor;
+        assertTrue("The overflow indicator must not fade", !viewport.isScrollbarFadingEnabled());
+        assertTrue("The command scrollbar must be enabled", viewport.isHorizontalScrollBarEnabled());
+        assertEquals(android.widget.LinearLayout.HORIZONTAL, ((android.widget.LinearLayout) commands).getOrientation());
+        int originalScroll = viewport.getScrollX();
+        int previousRight = Integer.MIN_VALUE;
+        int baselineTop = Integer.MIN_VALUE;
+        viewport.scrollTo(0,0);
+        android.graphics.Rect viewportBounds = new android.graphics.Rect();
+        assertTrue(viewport.getGlobalVisibleRect(viewportBounds));
+        int[] viewportLocation = new int[2];
+        viewport.getLocationOnScreen(viewportLocation);
+        boolean overflow = viewport.getChildAt(0).getWidth() > viewport.getWidth();
+        if (overflow) assertTrue("Overflow must actually be scrollable", viewport.canScrollHorizontally(1));
+        try {
+            for (int label : new int[]{R.string.fragility_previous,R.string.fragility_hide,R.string.fragility_reveal_verse,
+                    R.string.fragility_audio,R.string.fragility_validate,R.string.fragility_defer,R.string.fragility_next}) {
+                View button = control(commands,activity.getString(label));
+                assertNotNull(activity.getString(label),button);
+                assertTrue("Each target must retain at least 48dp", button.getWidth() >= target && button.getHeight() >= target);
+                int[] location = new int[2];
+                button.getLocationOnScreen(location);
+                int logicalLeft = location[0] - viewportLocation[0] + viewport.getScrollX();
+                assertTrue("Commands must not overlap", logicalLeft >= previousRight);
+                previousRight = logicalLeft + button.getWidth();
+                if (baselineTop == Integer.MIN_VALUE) baselineTop = location[1];
+                assertEquals("All seven commands must occupy one horizontal row", baselineTop, location[1]);
+                if (overflow) {
+                    int desired = Math.max(0, logicalLeft + button.getWidth() - viewport.getWidth());
+                    viewport.scrollTo(desired,0);
+                }
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                assertTrue(button.getGlobalVisibleRect(bounds));
+                assertTrue(bounds.toShortString(),bounds.width() >= target && bounds.height() >= target);
+                assertTrue(bounds.toShortString(),frame.contains(bounds) && viewportBounds.contains(bounds));
+                if (!overflow) assertEquals("A fitting bar must not require scrolling",0,viewport.getScrollX());
+            }
+        } finally {
+            viewport.scrollTo(originalScroll,0);
         }
     }
 
