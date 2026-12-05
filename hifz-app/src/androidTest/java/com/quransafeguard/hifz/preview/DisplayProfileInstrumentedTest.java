@@ -260,6 +260,20 @@ public final class DisplayProfileInstrumentedTest {
                 scenario.onActivity(activity -> assertTrue(
                     ((View) field(activity, "translationButton")).performClick()));
                 await(scenario, DisplayProfileInstrumentedTest::visibleConsultationActions);
+                scenario.onActivity(activity -> {
+                    if (HaafidhActivity.appliedDisplayProfile(activity) == HaafidhActivity.DisplayProfile.SMARTPHONE
+                            && Ui.windowHeightDp(activity) >= 600
+                            && Ui.windowHeightDp(activity) > Ui.windowWidthDp(activity)) {
+                        View host = (View) field(activity, "bottomTafsir");
+                        View pane = (View) field(activity, "readerPane");
+                        View mushaf = (View) field(activity, "mushafContainer");
+                        float density = activity.getResources().getDisplayMetrics().density;
+                        int maxPanel = Math.max(Math.round(180 * density), Math.round(pane.getHeight() * .30f));
+                        assertTrue("Phone consultation must leave space for the Mushaf", host.getHeight() <= maxPanel + 1);
+                        assertTrue("Mushaf must be larger than the commentary panel", mushaf.getHeight() > host.getHeight());
+                    }
+                });
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("consultation-portrait.png");
                 assertTrue(automation.setRotation(UiAutomation.ROTATION_FREEZE_90));
                 await(scenario, activity -> activity.getResources().getConfiguration().orientation
                     == Configuration.ORIENTATION_LANDSCAPE && visibleConsultationActions(activity));
