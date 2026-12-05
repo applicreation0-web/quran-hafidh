@@ -402,13 +402,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         controlBar.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,2));
         actions = Ui.row(this);
         actions.setGravity(Gravity.CENTER);
-        if(MURAJAAH_ACTIVE.equals(mode)){
-            android.widget.HorizontalScrollView actionScroll=new android.widget.HorizontalScrollView(this);
-            actionScroll.setHorizontalScrollBarEnabled(false);
-            actionScroll.setFillViewport(true);
-            actionScroll.addView(actions);
-            controlBar.addView(actionScroll,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f));
-        }else controlBar.addView(actions);
+        // Keep the entire command bar on one line, including contextual controls.
+        controlBar.addView(actions);
         discriminantButton=Ui.iconButton(this,R.drawable.ic_ui_atlas_similar,getString(R.string.atlas_marker_similarity),v->openRevisionDiscriminant());
         discriminantButton.setVisibility(View.GONE);
         controlBar.addView(discriminantButton);
@@ -434,7 +429,16 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             generalAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio());
             controlBar.addView(generalAudioButton);
         }
-        root.addView(controlBar);
+        // Preserve the established 48dp touch targets. Only narrow windows that
+        // cannot accommodate every visible command need horizontal scrolling.
+        android.widget.HorizontalScrollView commandScroll=new android.widget.HorizontalScrollView(this);
+        commandScroll.setFillViewport(true);
+        commandScroll.setHorizontalScrollBarEnabled(true);
+        commandScroll.setScrollbarFadingEnabled(true);
+        commandScroll.addView(controlBar,new android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(commandScroll,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
 
         setContentView(root);
         Ui.respectSystemBars(this, root, 0, 0, 0, 0);
@@ -2716,18 +2720,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         progress.setText(getString(R.string.fragility_progress, state.page(), state.pageIndex,
             state.pages.size(), getString(visibility)));
         actions.removeAllViews();
+        // Fragility commands share one row in all window sizes.
         LinearLayout primary = actions;
         LinearLayout secondary = actions;
-        if (Ui.windowShortSideDp(this) < 370) {
-            LinearLayout wrapped = Ui.column(this);
-            primary = Ui.row(this);
-            secondary = Ui.row(this);
-            primary.setGravity(Gravity.CENTER);
-            secondary.setGravity(Gravity.CENTER);
-            wrapped.addView(primary);
-            wrapped.addView(secondary);
-            actions.addView(wrapped);
-        }
         int remaining=state.pages.size()-state.pageIndex;
         Button previous=Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.fragility_previous),v->navigateFragility(generation,-1));
         previous.setEnabled(remaining>1);primary.addView(previous);
