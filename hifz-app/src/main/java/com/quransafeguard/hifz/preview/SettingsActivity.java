@@ -619,6 +619,87 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     private void editUniversalRanges(int title, List<VerseRange> current,
             java.util.function.Predicate<List<VerseRange>> save, Runnable refresh) {
+        // Edits stay in a private draft until the user explicitly saves. In particular,
+        // removing a row here does not erase earned credit, a cursor or a live session.
+        ArrayList<VerseRange> draft = new ArrayList<>(current);
+        LinearLayout form = Ui.column(this);
+        int gap = Ui.dp(this,16);
+        form.setPadding(gap,0,gap,0);
+        LinearLayout rows = Ui.column(this);
+        form.addView(rows);
+        Runnable redraw = () -> renderRangeDraft(rows, draft);
+        redraw.run();
+        form.addView(Ui.button(this,getString(R.string.setup_add_range), view ->
+            QuranRangePicker.show(this, range -> { draft.add(range); redraw.run(); })));
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(form);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(scroll)
+            .setNegativeButton(R.string.settings_cancel,null)
+            .setNeutralButton(R.string.settings_advanced,null)
+            .setPositiveButton(R.string.settings_save_action,null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view ->
+            editUniversalRangesAdvanced(title, new ArrayList<>(draft), save, () -> {
+                dialog.dismiss();
+                refresh.run();
+            }));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            try {
+                if (!save.test(new ArrayList<>(draft))) {
+                    Toast.makeText(this, title == R.string.setup_learning_ranges
+                        ? R.string.setup_keep_finished_ranges : R.string.setup_save_error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+            } catch (IllegalArgumentException invalid) {
+                Toast.makeText(this, R.string.setup_ranges_error, Toast.LENGTH_LONG).show();
+                return;
+            } catch (IllegalStateException protectedState) {
+                Toast.makeText(this, R.string.settings_declared_protected, Toast.LENGTH_LONG).show();
+                return;
+            }
+            dialog.dismiss();
+            refresh.run();
+        });
+    }
+
+    private void renderRangeDraft(LinearLayout rows, ArrayList<VerseRange> draft) {
+        rows.removeAllViews();
+        if (draft.isEmpty()) {
+            rows.addView(Ui.menuSubline(this,getString(R.string.setup_none)));
+            return;
+        }
+        for (int i=0;i<draft.size();i++) {
+            final int index=i;
+            VerseRange range=draft.get(i);
+            LinearLayout row=Ui.row(this);
+            TextView label=Ui.menuSubline(this,QuranSurahNames.range(range.getStart(),range.getEndInclusive()));
+            label.setMaxLines(Integer.MAX_VALUE);
+            label.setEllipsize(null);
+            Ui.weight(label,1);
+            row.addView(label);
+            row.addView(Ui.iconButton(this,R.drawable.ic_ui_edit,getString(R.string.settings_range_edit),view ->
+                chooseVerse(getString(R.string.setup_range_first),range.getStart(),start ->
+                    chooseVerse(getString(R.string.setup_range_last),range.getEndInclusive(),end -> {
+                        if (GeometryRepository.ordinal(start)>GeometryRepository.ordinal(end)) {
+                            Toast.makeText(this,R.string.setup_range_order_error,Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        draft.set(index,new VerseRange(start,end));
+                        renderRangeDraft(rows,draft);
+                    }))));
+            row.addView(Ui.iconButton(this,R.drawable.ic_ui_annotation_erase,
+                getString(R.string.settings_range_delete),view -> {
+                    draft.remove(index);
+                    renderRangeDraft(rows,draft);
+                }));
+            rows.addView(row);
+            rows.addView(Ui.divider(this));
+        }
+    }
+
+    // Retain all existing expert reference formats and the original validation path.
+    private void editUniversalRangesAdvanced(int title, List<VerseRange> current,
+            java.util.function.Predicate<List<VerseRange>> save, Runnable refresh) {
         List<String> ranges = new ArrayList<>();
         for (VerseRange range : current)
             ranges.add(range.getStart()+"-"+range.getEndInclusive());
