@@ -1204,7 +1204,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     if (!installed[0]) body.setMinimumHeight(body.getLineHeight());
                 }));
         }
-        TextView details = Ui.text(this, chosen == null ? "" : chosen.title + "\n" + chosen.menuLabel(), 12f, false);
+        TextView details = Ui.text(this, chosen == null ? "" : chosen.author + "\n" + chosen.title, 12f, false);
         details.setVisibility(View.GONE);
         Button importPack = tafsirEditionSelector(getString(R.string.reading_import));
         importPack.setSingleLine(false);
@@ -1252,7 +1252,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 body.setMinimumHeight(0);
                 body.setLineSpacing(0f, 1.08f);
                 if (details.getVisibility() != View.VISIBLE) importPack.setVisibility(View.GONE);
-                details.append("\n" + entry.edition + "\n" + entry.provenance);
+                // Display only actual bibliographic metadata; review packs may lack an edition.
+                if (entry.edition != null && !entry.edition.trim().isEmpty())
+                    details.append("\n" + entry.edition.trim());
+                if (entry.provenance != null && !entry.provenance.trim().isEmpty())
+                    details.append("\n" + entry.provenance.trim());
                 StringBuilder display = new StringBuilder();
                 if (entry.editorialReview) display.append(getString(R.string.reading_editorial_review)).append("\n\n");
                 if (entry.firstAyah != entry.lastAyah)
