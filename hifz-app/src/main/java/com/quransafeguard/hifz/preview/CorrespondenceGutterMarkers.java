@@ -92,6 +92,13 @@ final class CorrespondenceGutterMarkers {
           "root.style.setProperty('--tap',touch+'px');root.style.setProperty('--glyph',Math.min(26,Math.max(14,q.width*0.05))+'px');"+
           "var l=q.left-f.left,r=f.right-q.right;"+
           "var polys=m.querySelectorAll('.ayahPolygon'),placed={left:[],right:[]};"+
+          // Reserve actual visible page and Hizb badge rectangles, not a guessed
+          // vertical interval. The decorative threads may run behind a marker,
+          // but neither labelled canonical badge may be obscured.
+          "var badges=['pagebadge','rubmark'].map(function(id){return document.getElementById(id);})"+
+          ".filter(function(el){return el&&el.classList.contains('show');})"+
+          ".map(function(el){var b=el.getBoundingClientRect();return {left:b.left-f.left,right:b.right-f.left,top:b.top-f.top,bottom:b.bottom-f.top};});"+
+          "function clearBadges(x,y){return badges.every(function(b){return x+touch+1<=b.left||x>=b.right+1||y+touch+1<=b.top||y>=b.bottom+1;});}"+
           "var overflow={left:[],right:[]},visible={left:[],right:[]};"+
           "var positioned=[];items.forEach(function(item){var p=item.ref.split(':'),anchor=null;"+
           "for(var i=0;i<polys.length;i++){var poly=polys[i];"+
@@ -110,8 +117,8 @@ final class CorrespondenceGutterMarkers {
           "var used=placed[side],pos=null;"+
           // Nearest available tap target; never overlap icons or Quran ink.
           "for(var d=0;d<=maxY+2;d+=2){var up=desired-d,down=desired+d;"+
-          "if(up>=0&&used.every(function(y){return Math.abs(y-up)>=touch;})){pos=up;break;}"+
-          "if(d>0&&down<=maxY&&used.every(function(y){return Math.abs(y-down)>=touch;})){pos=down;break;}}"+
+          "if(up>=0&&clearBadges(Math.round(x),Math.round(up))&&used.every(function(y){return Math.abs(y-up)>=touch;})){pos=up;break;}"+
+          "if(d>0&&down<=maxY&&clearBadges(Math.round(x),Math.round(down))&&used.every(function(y){return Math.abs(y-down)>=touch;})){pos=down;break;}}"+
           "if(pos===null){item.button.style.visibility='hidden';overflow[side].push(item);return;}"+
           "used.push(pos);visible[side].push(item);"+
           "item.button.style.visibility='visible';item.button.style.left=Math.round(x)+'px';"+
