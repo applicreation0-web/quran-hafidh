@@ -1296,7 +1296,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         // On phones in portrait, the scrollable commentary must not take 42% of the window.
         // Keep both control rows and readable text, and leave the rest for the complete QCF page.
         if (!mapPreview && !shortWindow
-                && appliedDisplayProfile(this) == DisplayProfile.SMARTPHONE
+                && HaafidhActivity.appliedDisplayProfile(this) == HaafidhActivity.DisplayProfile.SMARTPHONE
                 && Ui.windowHeightDp(this) >= 600
                 && Ui.windowHeightDp(this) > Ui.windowWidthDp(this)) {
             int compactPanel = Math.max(Math.round(180 * density), Math.round(availableHeight * .30f));
