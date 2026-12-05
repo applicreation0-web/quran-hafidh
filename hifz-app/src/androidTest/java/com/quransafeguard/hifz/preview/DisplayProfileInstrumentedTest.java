@@ -121,6 +121,62 @@ public final class DisplayProfileInstrumentedTest {
         }
     }
 
+    /** Exercise every ordered pair of display profiles in each supported locale. */
+    @Test public void all36LocalizedProfileTransitionsPreserveHifzBackup() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        SharedPreferences preferences = context.getSharedPreferences("haafidh_display", Context.MODE_PRIVATE);
+        String priorLanguage = preferences.getString("language", null);
+        String priorProfile = preferences.getString("display_profile", null);
+        int checked = 0;
+        try {
+            String[] tags = {"fr", "en", "wo"};
+            for (int language = 0; language < tags.length; language++) {
+                String tag = tags[language];
+                assertTrue(HaafidhActivity.setLanguage(context, language));
+                for (HaafidhActivity.DisplayProfile from : HaafidhActivity.DisplayProfile.values()) {
+                    for (HaafidhActivity.DisplayProfile to : HaafidhActivity.DisplayProfile.values()) {
+                        if (from == to) continue;
+                        assertTrue(HaafidhActivity.setDisplayProfile(context, from));
+                        String before = stableBackup(context);
+                        try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(SettingsActivity.class)) {
+                            scenario.onActivity(activity -> {
+                                assertLocale(activity, tag);
+                                assertEquals(from, HaafidhActivity.displayProfile(activity));
+                                AlertDialog chooser = activity.chooseDisplayProfile(selected -> assertEquals(to, selected));
+                                ListView list = chooser.getListView();
+                                assertEquals(activity.getString(to.label), list.getAdapter().getItem(to.ordinal()).toString());
+                                assertTrue(list.performItemClick(list.getChildAt(to.ordinal()),
+                                    to.ordinal(), list.getAdapter().getItemId(to.ordinal())));
+                                assertEquals(to, HaafidhActivity.displayProfile(activity));
+                            });
+                            scenario.recreate();
+                            scenario.onActivity(activity -> {
+                                assertLocale(activity, tag);
+                                assertEquals(to, HaafidhActivity.displayProfile(activity));
+                                if (to == HaafidhActivity.DisplayProfile.AUTOMATIC) {
+                                    assertTrue(HaafidhActivity.appliedDisplayProfile(activity)
+                                        != HaafidhActivity.DisplayProfile.AUTOMATIC);
+                                } else {
+                                    assertEquals(to, HaafidhActivity.appliedDisplayProfile(activity));
+                                }
+                            });
+                            assertEquals(tag + " " + from + " -> " + to, before, stableBackup(context));
+                        }
+                        checked++;
+                    }
+                }
+            }
+            assertEquals(36, checked);
+        } finally {
+            SharedPreferences.Editor restore = preferences.edit();
+            if (priorLanguage == null) restore.remove("language");
+            else restore.putString("language", priorLanguage);
+            if (priorProfile == null) restore.remove("display_profile");
+            else restore.putString("display_profile", priorProfile);
+            assertTrue(restore.commit());
+        }
+    }
+
     /** Render the real dual-rail view with physical QCF geometry and synthetic cursors.
      *  This is an isolated Android Canvas check, not evidence of a physical BOOX.
      */
