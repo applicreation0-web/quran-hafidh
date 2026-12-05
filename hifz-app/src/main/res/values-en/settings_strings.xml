@@ -49,7 +49,7 @@
     <string name="settings_surah_one">"%1$d surah"</string>
     <string name="settings_surah_many">"%1$d surahs"</string>
     <string name="settings_no_ranges">"no range"</string>
-    <string name="settings_work_corpus">"In progress · %1$s\nTo consolidate · %2$s"</string>
+    <string name="settings_work_corpus">"Passages to memorize · %1$s\nPassages to consolidate · %2$s"</string>
     <string name="settings_audio_ready">"✓ ready · 6,236 verses"</string>
     <string name="settings_audio_file">"Choose %1$s"</string>
     <string name="settings_audio_importing">"Importing and checking…"</string>
