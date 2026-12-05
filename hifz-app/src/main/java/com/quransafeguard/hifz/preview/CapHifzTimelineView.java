@@ -152,7 +152,9 @@ final class CapHifzTimelineView extends View {
         Paint.FontMetrics title = labelMetrics(solo ? 20f : 15f, true, scale);
         Paint.FontMetrics titleEnd = labelMetrics(solo ? 14.5f : 12f, false, scale);
         Paint.FontMetrics goal = labelMetrics(solo ? 14f : 11f, false, scale);
-        Paint.FontMetrics caption = labelMetrics(solo ? 15f : 12f, false, scale);
+        // The maintenance lane renders its caption at 14sp. Measure the largest
+        // actual caption, including at elevated system font scales.
+        Paint.FontMetrics caption = labelMetrics(solo ? 15f : showMaintenance ? 14f : 12f, false, scale);
         return new TimelineSpacing(-Math.min(title.ascent, titleEnd.ascent) / density,
             Math.max(title.descent, titleEnd.descent) / density,
             -goal.ascent / density, goal.descent / density, -caption.ascent / density,
@@ -381,7 +383,10 @@ final class CapHifzTimelineView extends View {
         String shown = value;
         while (shown.length() > 2 && paint.measureText(shown) > width)
             shown = value.substring(0, Math.max(1, shown.length() - 2)) + "…";
-        canvas.drawText(shown, x, y, paint);
+        // A single glyph may itself exceed a very narrow column at 200%.
+        // Never let even the final ellipsis cross its allocated rectangle.
+        if (paint.measureText(shown) > width) shown = "…";
+        if (paint.measureText(shown) <= width) canvas.drawText(shown, x, y, paint);
     }
 
     private void filled(Canvas canvas, float x, float y, float radius) {
@@ -454,12 +459,14 @@ final class CapHifzTimelineView extends View {
 
         // Header: real annual projected position. Never mistake a prediction
         // for an acquired lesson, or show today's cursor as the year 2032.
+        float titleGap = dp(8f);
+        float headerWidth = Math.max(0f, width - titleGap);
         drawFitted(canvas, track, left, top + dp(spacing.title),
-            soloAcquisition() ? 20f : 15f, INK, Paint.Align.LEFT, true, width * .43f);
+            soloAcquisition() ? 20f : 15f, INK, Paint.Align.LEFT, true, headerWidth * .43f);
         drawFitted(canvas, todayMode ? label(R.string.timeline_today_position)
                 : label(R.string.timeline_year_end, selectedYear, yearEndText),
             left + width, top + dp(spacing.title),
-            soloAcquisition() ? 14.5f : 12f, MID, Paint.Align.RIGHT, false, width * .57f);
+            soloAcquisition() ? 14.5f : 12f, MID, Paint.Align.RIGHT, false, headerWidth * .57f);
 
         // Global position: continuous real QCF-line progress up to the
         // requested year, 2029 ... 2037. This is NOT the annual pin scale.
@@ -488,7 +495,7 @@ final class CapHifzTimelineView extends View {
         // Leave a real gap below/left of the final diamond: the last
         // digit of a four-digit year must never sit underneath the symbol.
         float goalSize = soloAcquisition() ? 14f : 11f;
-        float goalWidth = width * .86f;
+        float goalWidth = Math.max(0f, Math.min(width * .86f, x[3] - dp(16) - left));
         String goal = label(R.string.timeline_goal, terminalText, goalDate);
         labelMetrics(goalSize, false, labelScale(getWidth()));
         if (labelPaint.measureText(goal) > goalWidth) goal = goalDate;
