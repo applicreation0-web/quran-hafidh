@@ -126,6 +126,31 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         parcours.addView(noLock);
 
 
+        corpus.addView(Ui.settingRow(this, getString(R.string.setup_declared_ranges),
+                getString(R.string.settings_declared_help), view -> editUniversalRanges(
+                    R.string.setup_declared_ranges, prefs.itqanRanges(),
+                    ranges -> prefs.setV6AcquiredRanges(ranges, geometry), this::refreshAll)));
+        if (prefs.universalProfile()) {
+            corpus.addView(Ui.settingRow(this, getString(R.string.settings_maintenance_juz),
+                maintenanceSelectionSummary(), view -> chooseMaintenanceJuz((LinearLayout) view)));
+        }
+
+        section(corpus,getString(R.string.settings_confirmed));
+        acquiredRangesBox=Ui.column(this); // read-only; do not edit physical credits
+        TextView acquiredNote=Ui.menuSubline(this,
+            getString(R.string.settings_confirmed_note));
+        acquiredNote.setPadding(Ui.dp(this,4),Ui.dp(this,5),Ui.dp(this,4),Ui.dp(this,8));
+        corpus.addView(acquiredNote);
+        acquiredStatus=Ui.bookText(this,"",16f,true);
+        acquiredStatus.setPadding(Ui.dp(this,4),Ui.dp(this,7),Ui.dp(this,4),Ui.dp(this,11));
+        corpus.addView(acquiredStatus);
+
+        section(corpus,getString(R.string.settings_stabilize_ranges));
+        stabilizationRangesBox=Ui.column(this);stabilizationRangesBox.setPadding(0,0,0,0);corpus.addView(stabilizationRangesBox);
+        corpus.addView(Ui.divider(this));
+        corpus.addView(Ui.settingRow(this,getString(R.string.settings_add_range),getString(R.string.settings_new_range),v->chooseStabilizationRange(null,-1)));
+
+        if (!prefs.universalProfile()) section(corpus,getString(R.string.setup_learning_ranges));
         sabqiStartRow=Ui.settingRow(this,getString(R.string.settings_learning_start),prefs.sabqiStart().toString(),v->chooseVerse(getString(R.string.settings_learning_start_picker),prefs.sabqiStart(),verse->setSabqiBound(true,verse)));
         corpus.addView(sabqiStartRow);
         sabqiEndRow=Ui.settingRow(this,getString(R.string.settings_learning_end),prefs.sabqiEnd().toString(),v->chooseVerse(getString(R.string.settings_learning_end_picker),prefs.sabqiEnd(),verse->setSabqiBound(false,verse)));
@@ -146,44 +171,20 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         }
         sabqiStatus=Ui.text(this,"",16f,false);sabqiStatus.setTextColor(Ui.MUTED);sabqiStatus.setPadding(Ui.dp(this,4),0,0,Ui.dp(this,4));corpus.addView(sabqiStatus);
 
-        section(corpus,getString(R.string.settings_stabilize_ranges));
-        stabilizationRangesBox=Ui.column(this);stabilizationRangesBox.setPadding(0,0,0,0);corpus.addView(stabilizationRangesBox);
-        corpus.addView(Ui.divider(this));
-        corpus.addView(Ui.settingRow(this,getString(R.string.settings_add_range),getString(R.string.settings_new_range),v->chooseStabilizationRange(null,-1)));
-
-        corpus.addView(Ui.settingRow(this, getString(R.string.setup_declared_ranges),
-                getString(R.string.settings_declared_help), view -> editUniversalRanges(
-                    R.string.setup_declared_ranges, prefs.itqanRanges(),
-                    ranges -> prefs.setV6AcquiredRanges(ranges, geometry), this::refreshAll)));
-        if (prefs.universalProfile()) {
-            corpus.addView(Ui.settingRow(this, getString(R.string.settings_maintenance_juz),
-                maintenanceSelectionSummary(), view -> chooseMaintenanceJuz((LinearLayout) view)));
-        }
-
-        section(corpus,getString(R.string.settings_confirmed));
-        acquiredRangesBox=Ui.column(this); // read-only; do not edit physical credits
-        TextView acquiredNote=Ui.menuSubline(this,
-            getString(R.string.settings_confirmed_note));
-        acquiredNote.setPadding(Ui.dp(this,4),Ui.dp(this,5),Ui.dp(this,4),Ui.dp(this,8));
-        corpus.addView(acquiredNote);
-        acquiredStatus=Ui.bookText(this,"",16f,true);
-        acquiredStatus.setPadding(Ui.dp(this,4),Ui.dp(this,7),Ui.dp(this,4),Ui.dp(this,11));
-        corpus.addView(acquiredStatus);
-
-        section(corpus,getString(R.string.settings_rotation));
-        itqanStatus=Ui.text(this,"",16f,false);itqanStatus.setTextColor(Ui.MUTED);itqanStatus.setPadding(Ui.dp(this,4),Ui.dp(this,4),0,Ui.dp(this,2));corpus.addView(itqanStatus);
+        section(advanced,getString(R.string.settings_rotation));
+        itqanStatus=Ui.text(this,"",16f,false);itqanStatus.setTextColor(Ui.MUTED);itqanStatus.setPadding(Ui.dp(this,4),Ui.dp(this,4),0,Ui.dp(this,2));advanced.addView(itqanStatus);
         rotationSetting=Ui.settingRow(this,getString(R.string.settings_rotation_start),prefs.itqanRotationStart().toString(),
             v->chooseVerse(getString(R.string.settings_rotation_picker),prefs.itqanRotationStart(),this::setRotationStart));
-        corpus.addView(rotationSetting);
-        corpus.addView(Ui.divider(this));
+        advanced.addView(rotationSetting);
+        advanced.addView(Ui.divider(this));
         hardAnchoringSetting=Ui.settingRow(this,getString(R.string.settings_difficult_surahs),getString(R.string.settings_surah_zero),v->showHardAnchoringSelector());
-        corpus.addView(hardAnchoringSetting);
+        advanced.addView(hardAnchoringSetting);
 
-        section(corpus,getString(R.string.settings_effective_corpus));
+        section(advanced,getString(R.string.settings_effective_corpus));
         effectiveCorpusStatus=Ui.text(this,"",16f,false);
         effectiveCorpusStatus.setTextColor(Ui.MUTED);
         effectiveCorpusStatus.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,2));
-        corpus.addView(effectiveCorpusStatus);
+        advanced.addView(effectiveCorpusStatus);
 
         murajaahStatus=Ui.text(this,"",16f,false);murajaahStatus.setPadding(Ui.dp(this,4),Ui.dp(this,4),0,Ui.dp(this,4));revision.addView(murajaahStatus);
         revision.addView(Ui.settingRow(this, getString(R.string.settings_review_budget),
