@@ -30,13 +30,22 @@ final class CorrespondenceGutterMarkers {
           "function append(rows,kind){rows.forEach(function(ref){if(!/^\\d+:\\d+$/.test(ref))return;"+
           "var key=kind+ref;if(seen[key])return;seen[key]=1;items.push({ref:ref,kind:kind});});}"+
           "append(links,'similarity');append(parallels,'correspondence');"+
-          "var leftOnly=links.length>0&&parallels.length===0,rightOnly=parallels.length>0&&links.length===0;"+
+          "var hasLeft=items.some(function(item){return item.kind==='similarity';});"+
+          "var hasRight=items.some(function(item){return item.kind==='correspondence';});"+
           "var touch,gap,lane;function fit(){"+
           "var w=host.clientWidth,h=host.clientHeight;"+
           "touch=w>=480?48:44;gap=2;lane=touch+gap;"+
-          "var reserve=(leftOnly||rightOnly?1:2)*lane+2*gap;"+
-          "m.style.marginLeft=leftOnly?lane+'px':'';m.style.marginRight=rightOnly?lane+'px':'';"+
-          "m.style.width=items.length?Math.max(0,Math.min(w-reserve,(h-4)*345/550))+'px':'';}"+
+          // Preserve the canonical reader's 36px gutters. A one-sided marker lane
+          // must not squeeze the opposite page badge off-screen. Only move the
+          // folio from centre if the natural height-limited gutters are insufficient.
+          "if(!items.length){m.style.marginLeft=m.style.marginRight=m.style.width='';return;}"+
+          "var minLeft=hasLeft?Math.max(36,lane+gap):36;"+
+          "var minRight=hasRight?Math.max(36,lane+gap):36;"+
+          "var width=Math.max(0,Math.min(w-minLeft-minRight,(h-4)*345/550));"+
+          "var free=w-width,left=Math.max(minLeft,Math.min(free-minRight,free/2)),right=free-left;"+
+          "m.style.marginLeft=Math.max(0,left-right)+'px';"+
+          "m.style.marginRight=Math.max(0,right-left)+'px';"+
+          "m.style.width=width+'px';}"+
           "fit();window.dispatchEvent(new Event('resize'));if(!items.length)return;"+
           "var root=document.createElement('div');root.id='atlas-discriminant-marks';"+
           "root.style.cssText='position:absolute;inset:0;z-index:9;pointer-events:none';host.appendChild(root);"+
