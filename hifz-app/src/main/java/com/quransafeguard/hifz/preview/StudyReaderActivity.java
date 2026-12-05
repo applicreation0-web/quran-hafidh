@@ -1450,8 +1450,18 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void applyTafsirIdentity(TextView title, TextView source, VerseRef verse,
                                      TafsirRepository.Entry entry) {
         title.setText(entry.editionName + " · " + verse.getSurah() + ":" + verse.getAyah());
-        String metadata = entry.metadataLine();
-        source.setText(metadata.isEmpty() ? entry.editionName : metadata);
+        // Keep the visible reference bibliographic; the repository retains full provenance.
+        if (TafsirRepository.EDITION_NAME.equals(entry.editionName)) {
+            String bibliography = "Jalāl al-Dīn al-Maḥallī / Jalāl al-Dīn al-Suyūṭī\nTafsīr al-Jalālayn";
+            if ("Feras Hamza".equals(entry.translator)) bibliography += "\nFeras Hamza (2008)";
+            source.setText(bibliography);
+        } else {
+            String author = entry.author == null ? "" : entry.author.trim();
+            String work = entry.work == null ? "" : entry.work.trim();
+            String translator = entry.translator == null ? "" : entry.translator.trim();
+            String bibliography = android.text.TextUtils.join("\n", java.util.Arrays.asList(author, work, translator));
+            source.setText(bibliography.trim().isEmpty() ? entry.editionName : bibliography.trim());
+        }
     }
 
     private void renderTafsir(LinearLayout target, TafsirRepository.Entry entry, float fontSp) {
