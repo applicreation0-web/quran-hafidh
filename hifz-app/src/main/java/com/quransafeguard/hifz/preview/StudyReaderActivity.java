@@ -1176,6 +1176,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     return true;
                 });
             }
+            if (chosen != null) {
+                menu.getMenu().add(R.string.reading_import).setOnMenuItemClickListener(item -> {
+                    if (!canRenderConsultation(request)) return false;
+                    selectTranslationFile(chosen);
+                    return true;
+                });
+            }
             menu.show();
         });
         LinearLayout sources = Ui.row(this);
@@ -1219,7 +1226,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             controls.addView(Ui.iconButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v -> {
                 boolean expanded = details.getVisibility() != View.VISIBLE;
                 details.setVisibility(expanded ? View.VISIBLE : View.GONE);
-                importPack.setVisibility(expanded || !installed[0] ? View.VISIBLE : View.GONE);
             }));
         }
         controls.addView(Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run()));
@@ -1256,12 +1262,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 installed[0] = true;
                 body.setMinimumHeight(0);
                 body.setLineSpacing(0f, 1.08f);
-                if (details.getVisibility() != View.VISIBLE) importPack.setVisibility(View.GONE);
-                // Display only actual bibliographic metadata; review packs may lack an edition.
-                if (entry.edition != null && !entry.edition.trim().isEmpty())
-                    details.append("\n" + entry.edition.trim());
-                if (entry.provenance != null && !entry.provenance.trim().isEmpty())
-                    details.append("\n" + entry.provenance.trim());
+                importPack.setVisibility(View.GONE);
+                // The reference is bibliographic only. Import remains available in the source menu.
+                // Editorial review is deliberately retained until the private corpus is qualified.
                 StringBuilder display = new StringBuilder();
                 if (entry.editorialReview) display.append(getString(R.string.reading_editorial_review)).append("\n\n");
                 if (entry.firstAyah != entry.lastAyah)
