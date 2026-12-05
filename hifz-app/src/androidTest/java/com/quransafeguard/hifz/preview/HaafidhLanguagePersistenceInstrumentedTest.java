@@ -137,7 +137,28 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
             for (int language=0;language<tags.length;language++){
                 assertTrue(HaafidhActivity.setLanguage(context,language));
                 try (ActivityScenario<SettingsActivity> settings=ActivityScenario.launch(SettingsActivity.class)){
-                    settings.onActivity(activity -> clickSettingsRow(activity,R.string.settings_advanced));
+                    settings.onActivity(activity -> {
+                        clickSettingsRow(activity,R.string.settings_advanced);
+                        HifzPrefs prefs=new HifzPrefs(activity);
+                        GeometryRepository geometry=(GeometryRepository)
+                            HifzAndMapRuntimeSmokeInstrumentedTest.reflect(activity,"geometry");
+                        android.widget.TextView summary=(android.widget.TextView)
+                            HifzAndMapRuntimeSmokeInstrumentedTest.reflect(activity,"effectiveCorpusStatus");
+                        assertTrue(summary.isShown());
+                        java.util.List<com.quransafeguard.hifz.core.VerseRange> learning=
+                            SettingsActivity.remainingLearningRanges(prefs,geometry);
+                        java.util.List<com.quransafeguard.hifz.core.VerseRange> pending=
+                            prefs.unconsolidatedPromotedRanges();
+                        String first=learning.isEmpty()?activity.getString(R.string.setup_none):
+                            summarizeRanges(learning);
+                        String second=pending.isEmpty()?activity.getString(R.string.setup_none):
+                            summarizeRanges(pending);
+                        assertEquals(activity.getString(R.string.settings_work_corpus,first,second),
+                            summary.getText().toString());
+                        assertEquals(prefs.sabqiLinesRemaining(geometry)==0,learning.isEmpty());
+                        if(!prefs.universalProfile() && !learning.isEmpty())
+                            assertEquals(prefs.sabqiEnd(),learning.get(learning.size()-1).getEndInclusive());
+                    });
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("settings-"+tags[language]+".png");
                     settings.onActivity(activity -> clickSettingsRow(activity,R.string.settings_diagnostic));
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("diagnostic-"+tags[language]+".png");
@@ -154,6 +175,12 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
             HifzBackup.restore(context,original);
             assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
         }
+    }
+
+    private static String summarizeRanges(java.util.List<com.quransafeguard.hifz.core.VerseRange> ranges) {
+        java.util.List<String> labels=new java.util.ArrayList<>();
+        for(var range:ranges) labels.add(QuranSurahNames.range(range.getStart(),range.getEndInclusive()));
+        return android.text.TextUtils.join("  ·  ",labels);
     }
 
     private static void clickSettingsRow(SettingsActivity activity,int label) {
