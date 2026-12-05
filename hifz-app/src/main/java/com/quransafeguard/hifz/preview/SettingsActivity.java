@@ -1238,13 +1238,45 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     }
 
     private void chooseVerse(String title,VerseRef current,VerseChosen chosen){
-        LinearLayout box=Ui.row(this);box.setPadding(Ui.dp(this,12),Ui.dp(this,8),Ui.dp(this,12),Ui.dp(this,8));
-        NumberPicker surah=new NumberPicker(this);surah.setMinValue(1);surah.setMaxValue(114);surah.setValue(current.getSurah());surah.setWrapSelectorWheel(false);
-        NumberPicker ayah=new NumberPicker(this);ayah.setMinValue(1);ayah.setMaxValue(QuranCanon.INSTANCE.ayahCount(current.getSurah()));ayah.setValue(current.getAyah());ayah.setWrapSelectorWheel(false);
-        surah.setOnValueChangedListener((picker,oldValue,newValue)->{int max=QuranCanon.INSTANCE.ayahCount(newValue);ayah.setMaxValue(max);if(ayah.getValue()>max)ayah.setValue(max);});
-        TextView colon=Ui.text(this," : ",18,true);box.addView(surah);box.addView(colon);box.addView(ayah);
-        new AlertDialog.Builder(this).setTitle(title).setView(box).setNegativeButton(R.string.settings_cancel,null)
-            .setPositiveButton(R.string.settings_choose_action,(d,w)->chosen.accept(new VerseRef(surah.getValue(),ayah.getValue()))).show();
+        LinearLayout form=Ui.column(this);
+        int padding=Ui.dp(this,16);
+        form.setPadding(padding,Ui.dp(this,8),padding,Ui.dp(this,8));
+        String[] names=new String[114];
+        for(int index=0;index<names.length;index++)
+            names[index]=(index+1)+" · "+QuranSurahNames.name(index+1);
+        android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,
+            android.R.layout.simple_spinner_item,names);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        android.widget.Spinner surah=new android.widget.Spinner(this);
+        surah.setAdapter(adapter);
+        surah.setSelection(current.getSurah()-1);
+        surah.setMinimumHeight(Ui.dp(this,48));
+        form.addView(surah,new LinearLayout.LayoutParams(-1,-2));
+        TextView heading=Ui.text(this,getString(R.string.setup_range_ayah),16f,true);
+        form.addView(heading);
+        NumberPicker ayah=new NumberPicker(this);
+        ayah.setContentDescription(getString(R.string.setup_range_ayah));
+        ayah.setMinValue(1);
+        ayah.setMaxValue(QuranCanon.INSTANCE.ayahCount(current.getSurah()));
+        ayah.setValue(current.getAyah());
+        ayah.setWrapSelectorWheel(false);
+        form.addView(ayah,new LinearLayout.LayoutParams(-1,-2));
+        surah.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){
+                ayah.setMaxValue(QuranCanon.INSTANCE.ayahCount(position+1));
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
+        });
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        scroll.addView(form);
+        new AlertDialog.Builder(this).setTitle(title).setView(scroll)
+            .setNegativeButton(R.string.settings_cancel,null)
+            .setPositiveButton(R.string.settings_choose_action,(d,w)->{
+                ayah.clearFocus();
+                int selected=surah.getSelectedItemPosition()+1;
+                int max=QuranCanon.INSTANCE.ayahCount(selected);
+                chosen.accept(new VerseRef(selected,Math.min(max,Math.max(1,ayah.getValue()))));
+            }).show();
     }
 
     private void showDiagnostic(){
