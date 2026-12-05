@@ -309,10 +309,14 @@ public final class DisplayProfileInstrumentedTest {
                 for (HaafidhActivity.DisplayProfile profile : new HaafidhActivity.DisplayProfile[]{
                         HaafidhActivity.DisplayProfile.BOOX, HaafidhActivity.DisplayProfile.TABLET,
                         HaafidhActivity.DisplayProfile.AUTOMATIC, HaafidhActivity.DisplayProfile.SMARTPHONE}) {
+                    java.util.concurrent.atomic.AtomicReference<StudyReaderActivity> previous =
+                        new java.util.concurrent.atomic.AtomicReference<>();
+                    scenario.onActivity(previous::set);
                     scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
                     assertTrue(HaafidhActivity.setDisplayProfile(context, profile));
                     scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
-                    await(scenario, activity -> HaafidhActivity.displayProfile(activity) == profile
+                    await(scenario, activity -> activity != previous.get()
+                        && HaafidhActivity.displayProfile(activity) == profile
                         && translationCursorRestored(activity));
                     assertEquals(ReadingSource.CHIADMI.id, reading.getString("translation_source", null));
                 }
