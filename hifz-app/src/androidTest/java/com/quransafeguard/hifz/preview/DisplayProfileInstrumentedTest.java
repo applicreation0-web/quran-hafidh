@@ -121,6 +121,65 @@ public final class DisplayProfileInstrumentedTest {
         }
     }
 
+    /** Render the real dual-rail view with physical QCF geometry and synthetic cursors.
+     *  This is an isolated Android Canvas check, not evidence of a physical BOOX.
+     */
+    @Test public void capTimelineReservesBothLanesAtLargeFont() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        GeometryRepository geometry = GeometryRepository.get(context);
+        java.time.LocalDate today = java.time.LocalDate.of(2026, 11, 14);
+        com.quransafeguard.hifz.core.VerseRef learning =
+            new com.quransafeguard.hifz.core.VerseRef(2, 125);
+        com.quransafeguard.hifz.core.VerseRef mastery =
+            new com.quransafeguard.hifz.core.VerseRef(53, 35);
+        java.util.List<CapHifzForecast.Quarter> quarters = CapHifzForecast.quarters(
+            geometry, today, geometry.firstLineIndex(learning),
+            geometry.firstLineIndex(mastery), false,
+            day -> WeeklyProgramPolicy.actionFor(day.getDayOfWeek(),
+                HifzPrefs.WeeklyProgram.MANUAL_SEVEN, 3),
+            true, true, java.util.List.of(), java.util.Set.of(), null, .9);
+        java.lang.reflect.Field spacingField =
+            CapHifzTimelineView.class.getDeclaredField("spacing");
+        spacingField.setAccessible(true);
+        for (String language : new String[]{"fr", "en", "wo"}) {
+            for (float scale : new float[]{1.5f, 2f}) {
+                for (int widthDp : new int[]{320, 390, 600, 800, 1024}) {
+                    Configuration config = new Configuration(context.getResources().getConfiguration());
+                    config.setLocale(java.util.Locale.forLanguageTag(language));
+                    config.fontScale = scale;
+                    config.screenWidthDp = widthDp;
+                    Context sized = context.createConfigurationContext(config);
+                    InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                        CapHifzTimelineView view = new CapHifzTimelineView(sized, geometry,
+                            quarters, today, true, true, ignored -> {}, (sabqi, milestone) -> {},
+                            today.getYear(), learning, mastery, false, null, 0, false);
+                        int width = Ui.dp(sized, widthDp);
+                        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                        int height = view.getMeasuredHeight();
+                        assertTrue("Timeline must allocate real height", height > 0);
+                        view.layout(0, 0, width, height);
+                        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+                            width, height, android.graphics.Bitmap.Config.ARGB_8888);
+                        try {
+                            view.draw(new android.graphics.Canvas(bitmap));
+                            TimelineSpacing spacing = (TimelineSpacing) spacingField.get(view);
+                            assertNotNull(spacing);
+                            float density = sized.getResources().getDisplayMetrics().density;
+                            float minimum = (2 * spacing.height + 8f) * density;
+                            assertTrue(language + " / " + scale + " / " + widthDp
+                                + ": both lanes must fit", height + 1f >= minimum);
+                        } catch (IllegalAccessException error) {
+                            throw new AssertionError(error);
+                        } finally {
+                            bitmap.recycle();
+                        }
+                    });
+                }
+            }
+        }
+    }
+
     @Test public void readerConsultationKeepsItsActionsAfterRotation() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         Assume.assumeTrue(Ui.windowShortSideDp(context) < 600);
