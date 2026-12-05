@@ -600,6 +600,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void refreshSabqi(){
         if (prefs.universalProfile()) {
             sabqiStatus.setText(getString(R.string.settings_lines_remaining,prefs.sabqiLinesRemaining(geometry)));
+            refreshEffectiveItqanCorpus();
             return;
         }
         int first=geometry.firstLineIndex(prefs.sabqiStart()),last=geometry.lastLineIndex(prefs.sabqiEnd());
@@ -610,6 +611,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         TextView startValue=Ui.settingValue(sabqiStartRow),endValue=Ui.settingValue(sabqiEndRow);
         if(startValue!=null)startValue.setText(prefs.sabqiStart().toString());
         if(endValue!=null)endValue.setText(prefs.sabqiEnd().toString());
+        refreshEffectiveItqanCorpus();
     }
 
     private void editUniversalLearning() {
@@ -953,11 +955,40 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     }
 
     private void refreshEffectiveItqanCorpus(){
-        List<VerseRange> effective=prefs.effectiveItqanRanges();
+        List<VerseRange> learning=remainingLearningRanges(prefs,geometry);
         List<VerseRange> pending=prefs.unconsolidatedPromotedRanges();
-        String corpus=effective.isEmpty()?getString(R.string.settings_no_ranges):rangeSummary(effective);
-        String waiting=pending.isEmpty()?getString(R.string.setup_none):rangeSummary(pending);
-        effectiveCorpusStatus.setText(getString(R.string.settings_work_corpus,corpus,waiting));
+        String memorize=learning.isEmpty()?getString(R.string.setup_none):rangeSummary(learning);
+        String consolidate=pending.isEmpty()?getString(R.string.setup_none):rangeSummary(pending);
+        effectiveCorpusStatus.setText(getString(R.string.settings_work_corpus,memorize,consolidate));
+    }
+
+    /** Read-only summary of the remaining Sabqi route, not the effective Itqan corpus. */
+    static List<VerseRange> remainingLearningRanges(HifzPrefs prefs, GeometryRepository geometry) {
+        List<VerseRange> result=new ArrayList<>();
+        int cursor=prefs.sabqiLineCursor();
+        if(prefs.universalProfile()){
+            UniversalLearningRoute route=prefs.universalLearningRoute(geometry);
+            int index=prefs.universalLearningRangeIndex();
+            for(UniversalLearningRoute.Span span=route.at(index);span!=null;span=route.at(++index)){
+                int first=Math.max(span.first,cursor);
+                if(first<=span.last){
+                    List<VerseRef> start=geometry.line(first).verses;
+                    List<VerseRef> end=geometry.line(span.last).verses;
+                    result.add(new VerseRange(start.get(0),end.get(end.size()-1)));
+                }
+                cursor=-1;
+            }
+        }else{
+            VerseRef start=prefs.sabqiStart(), end=prefs.sabqiEnd();
+            int first=Math.max(geometry.firstLineIndex(start),cursor);
+            int last=geometry.lastLineIndex(end);
+            if(first>=0 && first<=last){
+                VerseRef remaining=geometry.line(first).verses.get(0);
+                if(GeometryRepository.ordinal(remaining)>GeometryRepository.ordinal(start))start=remaining;
+                if(GeometryRepository.ordinal(start)<=GeometryRepository.ordinal(end))result.add(new VerseRange(start,end));
+            }
+        }
+        return result;
     }
 
     private static String rangeSummary(List<VerseRange> ranges){
