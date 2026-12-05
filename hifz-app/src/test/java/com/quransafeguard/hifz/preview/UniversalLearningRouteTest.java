@@ -119,6 +119,50 @@ public final class UniversalLearningRouteTest {
         assertTrue(prefs.progressionSnapshotV6().acquired.isEmpty());
     }
 
+    @Test public void editingFutureRangesPreservesCompletedPrefixAndOpenLesson() {
+        InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
+        LocalDate day = LocalDate.of(2026, 11, 27);
+        raw.edit().putString("programStartDate", day.toString())
+            .putBoolean(HifzPrefs.UNIVERSAL_SETUP, true)
+            .putInt("sabqiLineCursor", -1).commit();
+        HifzPrefs prefs = new HifzPrefs(raw, geometry);
+        var initial = UniversalLearningRoute.parse("114:1-114:6,1:1-1:7");
+        assertTrue(prefs.configureNewProfile(initial, Collections.emptyList(),
+            Collections.emptyList(), false, false, 3, geometry));
+        var first = prefs.universalLearningRoute(geometry).at(0);
+        int lesson = 0;
+        for (int cursor = first.first; cursor <= first.last;) {
+            var block = geometry.fiveLineBlock(cursor, first.last);
+            assertTrue(MorningProtocolFixture.completeSabqi(prefs, cursor, block.endLineIndex,
+                block.endLineIndex + 1, block.lineIds, day.plusDays(lesson++).toString(), "synthetic"));
+            cursor = block.endLineIndex + 1;
+        }
+        assertEquals(1, prefs.universalLearningRangeIndex());
+        var beforeReject = raw.getAll();
+        assertFalse(prefs.updateUniversalLearning(UniversalLearningRoute.parse("1:1-1:7"), geometry));
+        assertEquals("Rejected edit must be atomic", beforeReject, raw.getAll());
+
+        var learned = new java.util.HashSet<>(prefs.progressionSnapshotV6().learned);
+        var acquired = new java.util.HashSet<>(prefs.progressionSnapshotV6().acquired);
+        var revised = UniversalLearningRoute.parse("114:1-114:6,2:84-2:88");
+        assertTrue(prefs.updateUniversalLearning(revised, geometry));
+        HifzPrefs reopened = new HifzPrefs(raw, geometry);
+        assertEquals(revised, reopened.configuredUniversalLearningRanges());
+        assertEquals(1, reopened.universalLearningRangeIndex());
+        assertEquals(geometry.firstLineIndex(new VerseRef(2,84)), reopened.sabqiLineCursor());
+        assertEquals(learned, reopened.progressionSnapshotV6().learned);
+        assertEquals(acquired, reopened.progressionSnapshotV6().acquired);
+        LocalDate next = day.plusDays(lesson);
+        assertEquals(next, reopened.openSabqiLesson(geometry, next));
+        String token = reopened.sabqiLessonToken();
+        var frozen = raw.getAll();
+        assertFalse(reopened.updateUniversalLearning(initial, geometry));
+        assertEquals("Open session and all receipts must be unchanged", frozen, raw.getAll());
+        assertEquals(token, reopened.sabqiLessonToken());
+        assertEquals(learned, reopened.progressionSnapshotV6().learned);
+        assertEquals(acquired, reopened.progressionSnapshotV6().acquired);
+    }
+
     @Test public void shorterLearningVolumeDoesNotResizeTheOpenPhysicalLesson() {
         InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
         raw.edit().putString("programStartDate","2026-11-27").putBoolean(HifzPrefs.UNIVERSAL_SETUP,true)
