@@ -1579,11 +1579,11 @@ public final class HifzPrefs {
     }
 
     int universalActiveReviewMinutes() {
-        return universalProfile() ? p.getInt(UNIVERSAL_REVIEW_MINUTES, 0) : 0;
+        return p.getInt(UNIVERSAL_REVIEW_MINUTES, 0);
     }
 
     boolean setUniversalActiveReviewMinutes(int minutes) {
-        if (!universalProfile() || !ActiveReviewDurationPolicy.validProfileMinutes(minutes)) return false;
+        if (!ActiveReviewDurationPolicy.validProfileMinutes(minutes)) return false;
         return p.edit().putInt(UNIVERSAL_REVIEW_MINUTES, minutes).commit();
     }
 

@@ -173,9 +173,12 @@ final class HifzBackup {
             if(freeMem!=null){checkValues(freeMem);validateFreeMemory(freeMem);}
             validateReceipts(dashboard);
             validateActiveReview(values);
+            int budget = (Integer) typedUniversalValue(values, HifzPrefs.UNIVERSAL_REVIEW_MINUTES, "i", Integer.class, 0);
+            if (!ActiveReviewDurationPolicy.validProfileMinutes(budget))
+                throw new JSONException("Invalid active review duration");
             if (values.has(HifzPrefs.UNIVERSAL_LEARNING) || values.has(HifzPrefs.UNIVERSAL_LEARNING_INDEX)
                     || values.has(HifzPrefs.UNIVERSAL_SETUP) || values.has(HifzPrefs.UNIVERSAL_DEEP)
-                    || values.has(HifzPrefs.UNIVERSAL_MAINTENANCE) || values.has(HifzPrefs.UNIVERSAL_REVIEW_MINUTES)
+                    || values.has(HifzPrefs.UNIVERSAL_MAINTENANCE)
                     || values.has(HifzPrefs.UNIVERSAL_LEARNING_LINES)
                     || values.has(HifzPrefs.UNIVERSAL_SABQI_REPS)
                     || values.has(HifzPrefs.UNIVERSAL_LEARNING_WEEKS)

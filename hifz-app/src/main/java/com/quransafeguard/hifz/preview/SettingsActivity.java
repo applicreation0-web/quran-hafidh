@@ -133,14 +133,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
 
         sabqiStartRow=Ui.settingRow(this,getString(R.string.settings_learning_start),prefs.sabqiStart().toString(),v->chooseVerse(getString(R.string.settings_learning_start_picker),prefs.sabqiStart(),verse->setSabqiBound(true,verse)));
-        parcours.addView(sabqiStartRow);parcours.addView(Ui.divider(this));
+        corpus.addView(sabqiStartRow);
         sabqiEndRow=Ui.settingRow(this,getString(R.string.settings_learning_end),prefs.sabqiEnd().toString(),v->chooseVerse(getString(R.string.settings_learning_end_picker),prefs.sabqiEnd(),verse->setSabqiBound(false,verse)));
-        parcours.addView(sabqiEndRow);
+        corpus.addView(sabqiEndRow);
         if (prefs.universalProfile()) {
             sabqiStartRow.setVisibility(View.GONE);
             sabqiEndRow.setVisibility(View.GONE);
             weeklyProgramSetting.setVisibility(View.GONE);
-            parcours.addView(Ui.settingRow(this, getString(R.string.setup_learning_ranges), "",
+            corpus.addView(Ui.settingRow(this, getString(R.string.setup_learning_ranges), "",
                 view -> editUniversalLearning()));
             LinearLayout learningVolume = Ui.settingRow(this,getString(R.string.setup_learning_volume),
                 learningVolumeLabel(prefs.learningLinesPerSession()), view -> chooseLearningVolume((LinearLayout)view));
@@ -151,7 +151,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             roadmapModeRow.setVisibility(View.GONE);
             roadmapLimit.setVisibility(View.GONE);
         }
-        sabqiStatus=Ui.text(this,"",16f,false);sabqiStatus.setTextColor(Ui.MUTED);sabqiStatus.setPadding(Ui.dp(this,4),0,0,Ui.dp(this,4));parcours.addView(sabqiStatus);
+        sabqiStatus=Ui.text(this,"",16f,false);sabqiStatus.setTextColor(Ui.MUTED);sabqiStatus.setPadding(Ui.dp(this,4),0,0,Ui.dp(this,4));corpus.addView(sabqiStatus);
 
         section(corpus,getString(R.string.settings_stabilize_ranges));
         stabilizationRangesBox=Ui.column(this);stabilizationRangesBox.setPadding(0,0,0,0);corpus.addView(stabilizationRangesBox);
@@ -193,10 +193,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         corpus.addView(effectiveCorpusStatus);
 
         murajaahStatus=Ui.text(this,"",16f,false);murajaahStatus.setPadding(Ui.dp(this,4),Ui.dp(this,4),0,Ui.dp(this,4));revision.addView(murajaahStatus);
-        if (prefs.universalProfile()) {
-            revision.addView(Ui.settingRow(this, getString(R.string.settings_review_budget),
-                getString(R.string.settings_review_budget_help), view -> chooseReviewBudget()));
-        }
+        revision.addView(Ui.settingRow(this, getString(R.string.settings_review_budget),
+            getString(R.string.settings_review_budget_help), view -> chooseReviewBudget()));
         revision.addView(Ui.divider(this));
         revision.addView(Ui.settingRow(this,getString(R.string.settings_active_target),getString(R.string.settings_active_target_value),null));
         revision.addView(Ui.divider(this));

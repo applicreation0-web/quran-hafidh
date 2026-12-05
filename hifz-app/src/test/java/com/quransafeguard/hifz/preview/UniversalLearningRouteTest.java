@@ -665,7 +665,11 @@ public final class UniversalLearningRouteTest {
         raw.edit().putString("itqanRanges", "[{\"start\":\"1:1\",\"end\":\"1:7\"}]")
             .putString("programStartDate", "2026-11-27").commit();
         HifzPrefs prefs = new HifzPrefs(raw, geometry);
-        assertFalse(prefs.setUniversalActiveReviewMinutes(30));
+        assertEquals(40, prefs.activeReviewMinutes(geometry));
+        assertTrue(prefs.setUniversalActiveReviewMinutes(30));
+        assertEquals(30, new HifzPrefs(raw, geometry).activeReviewMinutes(geometry));
+        assertFalse(prefs.universalProfile());
+        assertTrue(prefs.setUniversalActiveReviewMinutes(0));
         assertEquals(40, prefs.activeReviewMinutes(geometry));
         raw.edit().putBoolean(HifzPrefs.UNIVERSAL_SETUP, true).commit();
         assertTrue(prefs.configureNewProfile(Collections.emptyList(), UniversalLearningRoute.parse("1:1-1:7"),
