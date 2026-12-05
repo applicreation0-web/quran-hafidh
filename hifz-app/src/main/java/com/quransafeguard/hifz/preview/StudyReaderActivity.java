@@ -1165,6 +1165,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 ? chosen.languageName() : chosen.menuLabel();
         }
         Button selector = tafsirEditionSelector(selection + " ▾");
+        final boolean[] editorialReview = {false};
         selector.setContentDescription(chosen == null ? selection : chosen.menuLabel());
         selector.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, selector);
@@ -1175,6 +1176,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     showConsultation(verse);
                     return true;
                 });
+            }
+            if (editorialReview[0]) {
+                menu.getMenu().add(R.string.reading_editorial_review).setEnabled(false);
             }
             if (chosen != null) {
                 menu.getMenu().add(R.string.reading_import).setOnMenuItemClickListener(item -> {
@@ -1264,9 +1268,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 body.setLineSpacing(0f, 1.08f);
                 importPack.setVisibility(View.GONE);
                 // The reference is bibliographic only. Import remains available in the source menu.
-                // Editorial review is deliberately retained until the private corpus is qualified.
+                // Review status stays available in the source menu, without interrupting the Quran text.
+                // The actual corpus qualification and production gate are unchanged.
+                editorialReview[0] = entry.editorialReview;
                 StringBuilder display = new StringBuilder();
-                if (entry.editorialReview) display.append(getString(R.string.reading_editorial_review)).append("\n\n");
                 if (entry.firstAyah != entry.lastAyah)
                     display.append(verse.getSurah()).append(':').append(entry.firstAyah)
                         .append('–').append(entry.lastAyah).append("\n");
@@ -1285,8 +1290,19 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private int consultationPanelHeight(int availableHeight) {
-        return DisplayLayout.consultationHeight(availableHeight,
-            getResources().getDisplayMetrics().density, compactLandscapeConsultation(), mapPreview);
+        float density = getResources().getDisplayMetrics().density;
+        boolean shortWindow = compactLandscapeConsultation();
+        int standard = DisplayLayout.consultationHeight(availableHeight, density, shortWindow, mapPreview);
+        // On phones in portrait, the scrollable commentary must not take 42% of the window.
+        // Keep both control rows and readable text, and leave the rest for the complete QCF page.
+        if (!mapPreview && !shortWindow
+                && appliedDisplayProfile(this) == DisplayProfile.SMARTPHONE
+                && Ui.windowHeightDp(this) >= 600
+                && Ui.windowHeightDp(this) > Ui.windowWidthDp(this)) {
+            int compactPanel = Math.max(Math.round(180 * density), Math.round(availableHeight * .30f));
+            return Math.min(standard, compactPanel);
+        }
+        return standard;
     }
 
     private boolean compactLandscapeConsultation() {
