@@ -28,6 +28,7 @@ import java.util.function.Predicate;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public final class DisplayProfileInstrumentedTest {
@@ -103,9 +104,13 @@ public final class DisplayProfileInstrumentedTest {
                         TextView display = text(root, activity.getString(R.string.settings_display));
                         assertNotNull(display);
                         assertTrue(clickableAncestor(display).performClick());
-                        TextView selected = text(activity.findViewById(android.R.id.content),
-                            activity.getString(profile.label));
-                        assertNotNull("The active profile must be visible in Settings", selected);
+                        String applied = activity.getString(profile.label);
+                        String detectedLabel = activity.getString(detected.label);
+                        TextView summary = text(activity.findViewById(android.R.id.content),
+                            activity.getString(R.string.display_forced_applied_detected,
+                                applied, detectedLabel));
+                        assertNotNull("The applied and detected profiles must both be visible", summary);
+                        assertNull("The profile summary must not be truncated", summary.getEllipsize());
                     });
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("display-profile-" + tag + ".png");
                     assertEquals(backupBefore, stableBackup(context));

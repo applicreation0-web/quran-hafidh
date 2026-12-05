@@ -7,4 +7,5 @@
     <string name="display_smartphone">Smartphone</string>
     <string name="display_tablet">Tablet</string>
     <string name="display_automatic_applied">Automatic · %1$s</string>
+    <string name="display_forced_applied_detected">Applied · %1$s\nDetected · %2$s</string>
 </resources>
