@@ -72,6 +72,47 @@ public final class HifzAndMapRuntimeSmokeInstrumentedTest {
         }
     }
 
+    /** Changing display is not a pedagogical action and must never award repetitions or completion. */
+    @Test public void displayRecreationDoesNotAwardHifzCredit() {
+        Context context = ApplicationProvider.getApplicationContext();
+        android.content.SharedPreferences display = context.getSharedPreferences("haafidh_display", Context.MODE_PRIVATE);
+        String original = display.getString("display_profile", null);
+        HifzPrefs prefs = new HifzPrefs(context);
+        try {
+            for (String mode : new String[]{HifzSessionActivity.SABQI, HifzSessionActivity.ITQAN,
+                    HifzSessionActivity.MURAJAAH}) {
+                assertTrue(HaafidhActivity.setDisplayProfile(context, HaafidhActivity.DisplayProfile.SMARTPHONE));
+                Intent intent = new Intent(context, HifzSessionActivity.class)
+                    .putExtra(HifzSessionActivity.EXTRA_MODE, mode);
+                try (ActivityScenario<HifzSessionActivity> scenario = ActivityScenario.launch(intent)) {
+                    int sabqi = prefs.sabqiRep(), itqan = prefs.itqanRep();
+                    String lastSabqi = prefs.lastSabqiDate(), lastItqan = prefs.lastItqanDate();
+                    for (HaafidhActivity.DisplayProfile target : new HaafidhActivity.DisplayProfile[]{
+                            HaafidhActivity.DisplayProfile.BOOX, HaafidhActivity.DisplayProfile.TABLET,
+                            HaafidhActivity.DisplayProfile.AUTOMATIC}) {
+                        assertTrue(HaafidhActivity.setDisplayProfile(context, target));
+                        scenario.recreate();
+                        scenario.onActivity(activity -> {
+                            assertFalse("Session closed after display change: " + mode, activity.isFinishing());
+                            assertEquals(mode, reflect(activity, "mode"));
+                            assertEquals(target, HaafidhActivity.displayProfile(activity));
+                            HifzPrefs fresh = new HifzPrefs(activity);
+                            assertEquals(sabqi, fresh.sabqiRep());
+                            assertEquals(itqan, fresh.itqanRep());
+                            assertEquals(lastSabqi, fresh.lastSabqiDate());
+                            assertEquals(lastItqan, fresh.lastItqanDate());
+                        });
+                    }
+                }
+            }
+        } finally {
+            android.content.SharedPreferences.Editor restore = display.edit();
+            if (original == null) restore.remove("display_profile");
+            else restore.putString("display_profile", original);
+            assertTrue(restore.commit());
+        }
+    }
+
     @Test public void readingAndGraphicalMapCompleteTheQcfRoundTrip() {
         Context context=ApplicationProvider.getApplicationContext();
         Intent intent=new Intent(context,StudyReaderActivity.class)
