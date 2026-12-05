@@ -5,10 +5,10 @@
     <string name="settings_roadmap_access">Activer la cadence automatique</string>
     <string name="settings_roadmap_limit">"Cadence évolutive après Al-Baqara indisponible."</string>
     <string name="settings_learning_week">"Apprentissage / semaine"</string>
-    <string name="settings_learning_start">"Début Apprentissage"</string>
-    <string name="settings_learning_end">"Fin Apprentissage"</string>
-    <string name="settings_learning_start_picker">"Début de la plage d’Apprentissage"</string>
-    <string name="settings_learning_end_picker">"Fin de la plage d’Apprentissage"</string>
+    <string name="settings_learning_start">"Début de la plage"</string>
+    <string name="settings_learning_end">"Fin de la plage"</string>
+    <string name="settings_learning_start_picker">"Début de la plage à mémoriser"</string>
+    <string name="settings_learning_end_picker">"Fin de la plage à mémoriser"</string>
     <string name="settings_stabilize_ranges">"Passages à consolider"</string>
     <string name="settings_add_range">"Ajouter"</string>
     <string name="settings_new_range">"Nouvelle plage"</string>
