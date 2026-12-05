@@ -855,7 +855,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         boolean[] checked=new boolean[candidates.size()];
         for(int i=0;i<candidates.size();i++){
             int surah=candidates.get(i);
-            labels[i]="Sourate "+surah;
+            labels[i]=surah+" · "+QuranSurahNames.name(surah);
             checked[i]=selected.contains(surah);
         }
         new AlertDialog.Builder(this)
