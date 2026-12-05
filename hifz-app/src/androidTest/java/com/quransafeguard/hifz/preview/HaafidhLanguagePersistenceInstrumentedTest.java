@@ -136,6 +136,15 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
                 .edit().clear().commit());
             for (int language=0;language<tags.length;language++){
                 assertTrue(HaafidhActivity.setLanguage(context,language));
+                final int localeIndex=language;
+                try (ActivityScenario<SettingsActivity> corpus=ActivityScenario.launch(SettingsActivity.class)){
+                    corpus.onActivity(activity -> {
+                        clickSettingsRow(activity,R.string.settings_corpus);
+                        assertVisibleCorpusLabel(activity, new String[]{"Passages à mémoriser","Passages to memorize","Pàcc yi ngay mokkal"}[localeIndex]);
+                        assertVisibleCorpusLabel(activity, new String[]{"Passages à consolider","Passages to consolidate","Pàcc yi ngay dëgëral"}[localeIndex]);
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("corpus-"+tags[language]+".png");
+                }
                 try (ActivityScenario<SettingsActivity> settings=ActivityScenario.launch(SettingsActivity.class)){
                     settings.onActivity(activity -> {
                         clickSettingsRow(activity,R.string.settings_advanced);
@@ -175,6 +184,15 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
             HifzBackup.restore(context,original);
             assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
         }
+    }
+
+    private static void assertVisibleCorpusLabel(SettingsActivity activity, String expected) {
+        var matches=new java.util.ArrayList<android.view.View>();
+        activity.getWindow().getDecorView().findViewsWithText(matches, expected,
+            android.view.View.FIND_VIEWS_WITH_TEXT);
+        assertTrue("Missing corpus label: "+expected, matches.stream().anyMatch(view ->
+            view.isShown() && view instanceof android.widget.TextView
+                && expected.contentEquals(((android.widget.TextView)view).getText())));
     }
 
     private static String summarizeRanges(java.util.List<com.quransafeguard.hifz.core.VerseRange> ranges) {
