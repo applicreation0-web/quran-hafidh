@@ -49,7 +49,7 @@
     <string name="settings_surah_one">"%1$d saar"</string>
     <string name="settings_surah_many">"%1$d saar"</string>
     <string name="settings_no_ranges">"amul xaaj"</string>
-    <string name="settings_work_corpus">"Pàcc yi · %1$s\nYi ngay dëgëral · %2$s"</string>
+    <string name="settings_work_corpus">"Pàcc yi ngay mokkal · %1$s\nPàcc yi ngay dëgëral · %2$s"</string>
     <string name="settings_audio_ready">"✓ pare na · 6 236 aaya"</string>
     <string name="settings_audio_file">"Tànnal %1$s"</string>
     <string name="settings_audio_importing">"Duggal ak saytu…"</string>
