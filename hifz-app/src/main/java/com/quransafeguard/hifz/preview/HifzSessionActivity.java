@@ -434,7 +434,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         android.widget.HorizontalScrollView commandScroll=new android.widget.HorizontalScrollView(this);
         commandScroll.setFillViewport(true);
         commandScroll.setHorizontalScrollBarEnabled(true);
-        commandScroll.setScrollbarFadingEnabled(true);
+        // Keep the overflow cue visible whenever the viewport cannot show all
+        // controls. Android suppresses the scrollbar when the row fits.
+        commandScroll.setScrollbarFadingEnabled(false);
+        commandScroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
         commandScroll.addView(controlBar,new android.widget.FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(commandScroll,new LinearLayout.LayoutParams(
