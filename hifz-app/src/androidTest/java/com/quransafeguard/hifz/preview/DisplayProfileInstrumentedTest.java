@@ -277,6 +277,81 @@ public final class DisplayProfileInstrumentedTest {
         }
     }
 
+    /** Profile changes must restore the consultation cursor, not just the selected Mushaf verse. */
+    @Test public void readerRestoresTranslationCursorAcrossProfileChanges() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        SharedPreferences display = context.getSharedPreferences("haafidh_display", Context.MODE_PRIVATE);
+        SharedPreferences reading = context.getSharedPreferences("hifz_tafsir_reading", Context.MODE_PRIVATE);
+        String priorProfile = display.getString("display_profile", null);
+        String priorLanguage = display.getString("language", null);
+        String priorSource = reading.getString("translation_source", null);
+        SharedPreferences study = context.getSharedPreferences("hifz_study", Context.MODE_PRIVATE);
+        boolean hadPage = study.contains("page");
+        int priorPage = study.getInt("page", 1);
+        try {
+            assertTrue(HaafidhActivity.setLanguage(context, 0));
+            assertTrue(HaafidhActivity.setDisplayProfile(context, HaafidhActivity.DisplayProfile.SMARTPHONE));
+            assertTrue(reading.edit().putString("translation_source", ReadingSource.CHIADMI.id).commit());
+            Intent intent = new Intent(context, StudyReaderActivity.class)
+                .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1)
+                .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE, "1:1");
+            try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(intent)) {
+                await(scenario, activity -> verseUnchanged(activity, "selected"));
+                scenario.onActivity(activity -> assertTrue(
+                    ((View) field(activity, "translationButton")).performClick()));
+                await(scenario, activity -> consultationHost(activity) != null);
+                scenario.onActivity(activity -> {
+                    View next = described(consultationHost(activity), activity.getString(R.string.reading_next));
+                    assertNotNull(next);
+                    assertTrue(next.performClick());
+                });
+                await(scenario, DisplayProfileInstrumentedTest::translationCursorRestored);
+                for (HaafidhActivity.DisplayProfile profile : new HaafidhActivity.DisplayProfile[]{
+                        HaafidhActivity.DisplayProfile.BOOX, HaafidhActivity.DisplayProfile.TABLET,
+                        HaafidhActivity.DisplayProfile.AUTOMATIC, HaafidhActivity.DisplayProfile.SMARTPHONE}) {
+                    scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+                    assertTrue(HaafidhActivity.setDisplayProfile(context, profile));
+                    scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+                    await(scenario, activity -> HaafidhActivity.displayProfile(activity) == profile
+                        && translationCursorRestored(activity));
+                    assertEquals(ReadingSource.CHIADMI.id, reading.getString("translation_source", null));
+                }
+            }
+        } finally {
+            SharedPreferences.Editor restore = display.edit();
+            if (priorProfile == null) restore.remove("display_profile");
+            else restore.putString("display_profile", priorProfile);
+            if (priorLanguage == null) restore.remove("language");
+            else restore.putString("language", priorLanguage);
+            assertTrue(restore.commit());
+            SharedPreferences.Editor source = reading.edit();
+            if (priorSource == null) source.remove("translation_source");
+            else source.putString("translation_source", priorSource);
+            assertTrue(source.commit());
+            SharedPreferences.Editor page = study.edit();
+            if (hadPage) page.putInt("page", priorPage);
+            else page.remove("page");
+            assertTrue(page.commit());
+        }
+    }
+
+    private static View consultationHost(StudyReaderActivity activity) {
+        View side = (View) field(activity, "sideTafsir");
+        if (side != null && side.isShown()) return side;
+        View bottom = (View) field(activity, "bottomTafsir");
+        return bottom != null && bottom.isShown() ? bottom : null;
+    }
+
+    private static boolean translationCursorRestored(StudyReaderActivity activity) {
+        View host = consultationHost(activity);
+        View button = (View) field(activity, "translationButton");
+        return host != null && button != null && button.isSelected()
+            && verseUnchanged(activity, "selected")
+            && "1:2".equals(String.valueOf(field(activity, "consultationVerse")))
+            && Integer.valueOf(1).equals(field(activity, "page"))
+            && described(host, activity.getString(R.string.reading_close)) != null;
+    }
+
     private static boolean visibleConsultationActions(StudyReaderActivity activity) {
         View host = (View) field(activity, "bottomTafsir");
         View pane = (View) field(activity, "readerPane");
