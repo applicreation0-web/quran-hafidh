@@ -163,5 +163,10 @@ HAAFIDH_DISPLAY_MATRIX_PROFILE=SMARTPHONE run_case 720x1280 360 1.35 "$display_m
     "${display_shots[@]}" consultation-landscape || matrix_status=1
 HAAFIDH_DISPLAY_MATRIX_PROFILE=BOOX run_case 960x1280 240 1.5 "$display_matrix" 1 "${display_shots[@]}" || matrix_status=1
 HAAFIDH_DISPLAY_MATRIX_PROFILE=TABLET run_case 1280x1920 240 1.5 "$display_matrix" 1 "${display_shots[@]}" || matrix_status=1
+# Isolated follow-up: new tests use separate evidence folders and synthetic assets.
+all_transitions="$package.DisplayProfileInstrumentedTest#all36LocalizedProfileTransitionsPreserveHifzBackup"
+reader_transition="$package.DisplayProfileInstrumentedTest#readerRestoresTranslationCursorAcrossProfileChanges"
+credit_invariance="$package.HifzAndMapRuntimeSmokeInstrumentedTest#displayRecreationDoesNotAwardHifzCredit"
+run_case 720x1440 360 1.0 "$all_transitions,$reader_transition,$credit_invariance" 3 || matrix_status=1
 adb shell dumpsys activity exit-info "$target" > "$evidence/activity-exits.txt"
 exit "$matrix_status"
