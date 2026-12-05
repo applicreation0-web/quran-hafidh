@@ -31,7 +31,7 @@ public final class PhoneProgrammeSourceContractTest {
         assertTrue(settings.contains("getString(R.string.settings_confirmed_note)"));
         assertFalse(settings.contains("corpus.addView(acquiredRangesBox)"));
         assertTrue(Files.readString(Paths.get("src/main/res/values/settings_strings.xml"),StandardCharsets.UTF_8)
-            .contains("Acquis déterminés par les validations réelles ou une sauvegarde restaurée."));
+            .contains("Lignes validées en séance ou restaurées depuis une sauvegarde."));
     }
     @Test public void programmeChoiceMustBeForwardDatedWithoutAlteredOpenPlan() throws Exception {
         String prefs=source("HifzPrefs.java"),regime=source("ItqanRegimeStore.java");

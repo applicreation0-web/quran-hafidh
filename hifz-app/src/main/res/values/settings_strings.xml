@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_geometry_error">"La géométrie du Mushaf est indisponible. Fermez puis rouvrez l’application."</string>
-    <string name="settings_roadmap_label">"Cadence pré-Al-Baqara · 3/3"</string>
-    <string name="settings_roadmap_access">"Cadence 3/3 avant la fin d’Al-Baqara"</string>
+    <string name="settings_roadmap_label">Cadence automatique</string>
+    <string name="settings_roadmap_access">Activer la cadence automatique</string>
     <string name="settings_roadmap_limit">"Cadence évolutive après Al-Baqara indisponible."</string>
     <string name="settings_learning_week">"Apprentissage / semaine"</string>
     <string name="settings_learning_start">"Début Apprentissage"</string>

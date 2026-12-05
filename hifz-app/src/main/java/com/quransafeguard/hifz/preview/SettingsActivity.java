@@ -86,12 +86,6 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         TextView roadmapModeLabel=Ui.text(this,getString(R.string.settings_roadmap_label),16f,false);Ui.weight(roadmapModeLabel,1);roadmapModeRow.addView(roadmapModeLabel);
         Switch roadmapModeSwitch=new Switch(this);roadmapModeSwitch.setChecked(prefs.roadmapMode()==HifzPrefs.RoadmapMode.AUTO);roadmapModeSwitch.setContentDescription(getString(R.string.settings_roadmap_access));
         roadmapModeRow.addView(roadmapModeSwitch);parcours.addView(roadmapModeRow);parcours.addView(Ui.divider(this));
-        TextView roadmapLimit=Ui.text(this,
-            getString(R.string.settings_roadmap_limit),
-            13f,false);
-        roadmapLimit.setTextColor(Ui.MUTED);
-        parcours.addView(roadmapLimit);
-
         weeklyProgramSetting=Ui.settingRow(this,getString(R.string.calendar_program),
             weeklyProgramSummary(),v->chooseWeeklyProgram());
         if (!prefs.universalProfile()) {
@@ -149,7 +143,6 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 getString(R.string.settings_sabqi_repetitions_value, prefs.configuredSabqiReps()),
                 view -> chooseSabqiRepetitions((LinearLayout)view)));
             roadmapModeRow.setVisibility(View.GONE);
-            roadmapLimit.setVisibility(View.GONE);
         }
         sabqiStatus=Ui.text(this,"",16f,false);sabqiStatus.setTextColor(Ui.MUTED);sabqiStatus.setPadding(Ui.dp(this,4),0,0,Ui.dp(this,4));corpus.addView(sabqiStatus);
 
@@ -158,11 +151,11 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         corpus.addView(Ui.divider(this));
         corpus.addView(Ui.settingRow(this,getString(R.string.settings_add_range),getString(R.string.settings_new_range),v->chooseStabilizationRange(null,-1)));
 
-        if (prefs.universalProfile()) {
-            corpus.addView(Ui.settingRow(this, getString(R.string.setup_declared_ranges),
+        corpus.addView(Ui.settingRow(this, getString(R.string.setup_declared_ranges),
                 getString(R.string.settings_declared_help), view -> editUniversalRanges(
                     R.string.setup_declared_ranges, prefs.itqanRanges(),
                     ranges -> prefs.setV6AcquiredRanges(ranges, geometry), this::refreshAll)));
+        if (prefs.universalProfile()) {
             corpus.addView(Ui.settingRow(this, getString(R.string.settings_maintenance_juz),
                 maintenanceSelectionSummary(), view -> chooseMaintenanceJuz((LinearLayout) view)));
         }
@@ -393,8 +386,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         String base=prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.RECOMMENDED
             ? getString(R.string.cadence_split,3,3)
             : getString(R.string.cadence_split_finals,days,6-days);
-        return prefs.roadmapMode()==HifzPrefs.RoadmapMode.AUTO
-            ? getString(R.string.cadence_legacy_baqara,base) : base;
+        return base;
     }
 
     private void refreshWeeklyCadence(){
@@ -924,7 +916,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         }else{
             murajaahStatus.setText(getString(R.string.programme_feedback_current_review_tier,
                 minutes, ActiveReviewDurationPolicy.fragilityMinutes(minutes)) + "\n"
-                +"0–15 juz · 40 + 5 min\n>15–25 juz · 60 + 10 min\n>25–30 juz · 70 + 15 min\n"+coverage);
+                +coverage);
         }
         murajaahStatus.setTextColor(Ui.MUTED);
     }

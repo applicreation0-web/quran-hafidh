@@ -77,9 +77,10 @@ public final class MaintenanceCoverageWiringSourceContractTest {
         String settings = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java");
         assertFalse(settings.contains("HifzSchedule.MAINTENANCE_MINUTES"));
         assertTrue(settings.contains("int minutes=prefs.activeReviewMinutes(geometry);"));
-        assertTrue(settings.contains("0–15 juz · 40 + 5 min"));
-        assertTrue(settings.contains(">15–25 juz · 60 + 10 min"));
-        assertTrue(settings.contains(">25–30 juz · 70 + 15 min"));
+        String automaticChoice = read("hifz-app/src/main/res/values/universal_strings.xml");
+        assertTrue(automaticChoice.contains("0–15 juz · 40 + 5 min"));
+        assertTrue(automaticChoice.contains("&gt;15–25 juz · 60 + 10 min"));
+        assertTrue(automaticChoice.contains("&gt;25–30 juz · 70 + 15 min"));
         assertTrue(settings.contains("prefs.activeCoverageSummary()"));
         assertFalse(settings.contains("HifzSchedule.ACTIVE_REVIEW_MINUTES"));
     }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_geometry_error">"Mushaf geometry is unavailable. Close and reopen the app."</string>
-    <string name="settings_roadmap_label">"Pace before Al-Baqara · 3/3"</string>
-    <string name="settings_roadmap_access">"3/3 pace before the end of Al-Baqara"</string>
+    <string name="settings_roadmap_label">Automatic pace</string>
+    <string name="settings_roadmap_access">Use automatic pace</string>
     <string name="settings_roadmap_limit">"Adaptive pace after Al-Baqara unavailable."</string>
     <string name="settings_learning_week">"Learning / week"</string>
     <string name="settings_learning_start">"Learning start"</string>

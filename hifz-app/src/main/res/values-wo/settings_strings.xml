@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_geometry_error">"Nattu Mus-haaf bi jàppandiwul. Tëjal te ubbiwaat appli bi."</string>
-    <string name="settings_roadmap_label">"Tëralin laata Al-Baqara · 3/3"</string>
-    <string name="settings_roadmap_access">"Tëralin 3/3 laata jeexitalu Al-Baqara"</string>
+    <string name="settings_roadmap_label">Tëralin bu otomatik</string>
+    <string name="settings_roadmap_access">Tàmbalil tëralin bu otomatik</string>
     <string name="settings_roadmap_limit">"Tëralin bu soppeeku gannaaw Al-Baqara jàppandiwul."</string>
     <string name="settings_learning_week">"Mokkal / ayu-bés"</string>
     <string name="settings_learning_start">"Tambali mokkal"</string>

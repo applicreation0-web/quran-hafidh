@@ -49,7 +49,7 @@
   <string name="calendar_time_hint">Suggested times. Sunday morning may run longer.</string>
   <string name="calendar_sunday_extended">(Sunday can run longer)</string>
   <string name="calendar_program">Weekly programme</string>
-  <string name="calendar_itqan_historical">Itqān · Deep consolidation before An-Nās, maintenance afterwards. Open sessions keep their protocol.</string>
+  <string name="calendar_itqan_historical">Itqān · Consolidation, then maintenance. Sessions in progress keep their settings.</string>
   <string name="calendar_program_default">Standard · 3 Sabqi / 3 Itqān</string>
   <string name="calendar_program_manual">Manual · %1$d Sabqi days · final reviews on Sunday</string>
   <string name="calendar_program_legacy">Historical · 6 days, switches on Monday</string>

@@ -30,14 +30,14 @@ final class CorrespondenceGutterMarkers {
           "function append(rows,kind){rows.forEach(function(ref){if(!/^\\d+:\\d+$/.test(ref))return;"+
           "var key=kind+ref;if(seen[key])return;seen[key]=1;items.push({ref:ref,kind:kind});});}"+
           "append(links,'similarity');append(parallels,'correspondence');"+
-          // The original QCF 345:550 ratio is unchanged. One family needs one 46px
-          // outside lane; two families still reserve both. A one-sided flex margin
-          // shifts the centered folio into the opposite free space on narrow phones.
           "var leftOnly=links.length>0&&parallels.length===0,rightOnly=parallels.length>0&&links.length===0;"+
-          "var reserve=leftOnly||rightOnly?52:96;"+
-          "m.style.marginLeft=leftOnly?'46px':'0px';m.style.marginRight=rightOnly?'46px':'0px';"+
-          "m.style.width=items.length?('min(calc(100vw - '+reserve+'px),calc((100vh - 4px) * 345 / 550))'):'';"+
-          "window.dispatchEvent(new Event('resize'));if(!items.length)return;"+
+          "var touch,gap,lane;function fit(){"+
+          "var w=host.clientWidth,h=host.clientHeight;"+
+          "touch=w>=480?48:44;gap=2;lane=touch+gap;"+
+          "var reserve=(leftOnly||rightOnly?1:2)*lane+2*gap;"+
+          "m.style.marginLeft=leftOnly?lane+'px':'';m.style.marginRight=rightOnly?lane+'px':'';"+
+          "m.style.width=items.length?Math.max(0,Math.min(w-reserve,(h-4)*345/550))+'px':'';}"+
+          "fit();window.dispatchEvent(new Event('resize'));if(!items.length)return;"+
           "var root=document.createElement('div');root.id='atlas-discriminant-marks';"+
           "root.style.cssText='position:absolute;inset:0;z-index:9;pointer-events:none';host.appendChild(root);"+
           "var linkIcon='<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">"+
@@ -63,22 +63,24 @@ final class CorrespondenceGutterMarkers {
           "entry.addEventListener('click',function(e){e.stopPropagation();closeGroup();open(item);});"+
           "dialog.appendChild(entry);});root.appendChild(dialog);dialog.showModal();HifzNative.setMarkerDialogOpen(true);}"+
           "['left','right'].forEach(function(side){var button=document.createElement('button');button.type='button';"+
-          "button.style.cssText='position:absolute;width:44px;height:44px;visibility:hidden;pointer-events:auto;"+
+          "button.style.cssText='position:absolute;box-sizing:border-box;width:var(--tap);height:var(--tap);visibility:hidden;pointer-events:auto;"+
           "border:1px solid #777;border-radius:6px;background:#faf8f2;color:#121211';"+
           "button.setAttribute('aria-haspopup','dialog');"+
           "button.addEventListener('click',function(e){e.stopPropagation();showGroup(side);});"+
           "groups[side]={button:button,rows:[]};root.appendChild(button);});"+
           "items.forEach(function(item){var btn=document.createElement('button');"+
-          "btn.type='button';btn.style.cssText='position:absolute;width:44px;height:44px;margin:0;padding:6px;"+
-          "border:1px solid #777;border-radius:6px;background:#faf8f2;color:#121211;pointer-events:auto;"+
+          "btn.type='button';btn.style.cssText='position:absolute;box-sizing:border-box;width:var(--tap);height:var(--tap);margin:0;padding:0;"+
+          "border:none;background:transparent;color:#121211;pointer-events:auto;"+
           "display:flex;align-items:center;justify-content:center';"+
           "btn.setAttribute('aria-label',label(item));"+
           "btn.setAttribute('title',btn.getAttribute('aria-label'));"+
           "btn.innerHTML=item.kind==='similarity'?linkIcon:correspondenceIcon;"+
+          "btn.firstElementChild.style.cssText='box-sizing:content-box;width:var(--glyph);height:var(--glyph);padding:2px;border:1px solid #777;border-radius:4px;background:#faf8f2';"+
           "btn.addEventListener('click',function(e){e.stopPropagation();open(item);});"+
           "item.button=btn;root.appendChild(btn);});"+
-          "var pending=false;function layout(){pending=false;"+
+          "var disposed=false,pending=false;function layout(){pending=false;if(disposed)return;fit();"+
           "var f=host.getBoundingClientRect(),q=m.getBoundingClientRect();"+
+          "root.style.setProperty('--tap',touch+'px');root.style.setProperty('--glyph',Math.min(26,Math.max(14,q.width*0.05))+'px');"+
           "var l=q.left-f.left,r=f.right-q.right;"+
           "var polys=m.querySelectorAll('.ayahPolygon'),placed={left:[],right:[]};"+
           "var overflow={left:[],right:[]},visible={left:[],right:[]};"+
@@ -91,16 +93,16 @@ final class CorrespondenceGutterMarkers {
           "else item.button.style.visibility='hidden';});"+
           "positioned.sort(function(a,b){return a.y-b.y;});"+
           "positioned.forEach(function(row){var item=row.item,side=item.kind==='similarity'?'left':'right';"+
-          "if(side==='left'&&l<46){side=r>=46?'right':null;}"+
-          "if(side==='right'&&r<46){side=l>=46?'left':null;}"+
+          "if(side==='left'&&l+0.5<lane){side=r+0.5>=lane?'right':null;}"+
+          "if(side==='right'&&r+0.5<lane){side=l+0.5>=lane?'left':null;}"+
           "if(!side){item.button.style.visibility='hidden';return;}"+
-          "var x=side==='left'?l-46:q.right-f.left+2;"+
-          "var maxY=Math.max(0,host.clientHeight-44),desired=Math.max(0,Math.min(maxY,row.y-22));"+
+          "var x=side==='left'?l-lane:q.right-f.left+gap;"+
+          "var maxY=Math.max(0,host.clientHeight-touch),desired=Math.max(0,Math.min(maxY,row.y-touch/2));"+
           "var used=placed[side],pos=null;"+
-          // Nearest available 44px tap target; never overlap icons or Quran ink.
+          // Nearest available tap target; never overlap icons or Quran ink.
           "for(var d=0;d<=maxY+2;d+=2){var up=desired-d,down=desired+d;"+
-          "if(up>=0&&used.every(function(y){return Math.abs(y-up)>=44;})){pos=up;break;}"+
-          "if(d>0&&down<=maxY&&used.every(function(y){return Math.abs(y-down)>=44;})){pos=down;break;}}"+
+          "if(up>=0&&used.every(function(y){return Math.abs(y-up)>=touch;})){pos=up;break;}"+
+          "if(d>0&&down<=maxY&&used.every(function(y){return Math.abs(y-down)>=touch;})){pos=down;break;}}"+
           "if(pos===null){item.button.style.visibility='hidden';overflow[side].push(item);return;}"+
           "used.push(pos);visible[side].push(item);"+
           "item.button.style.visibility='visible';item.button.style.left=Math.round(x)+'px';"+
@@ -116,7 +118,7 @@ final class CorrespondenceGutterMarkers {
           "var observer=typeof ResizeObserver==='function'?new ResizeObserver(schedule):null;"+
           "if(observer){observer.observe(host);observer.observe(m);}"+
           "window.addEventListener('resize',schedule,{passive:true});"+
-          "window.__haafidhAtlasMarkerDispose=function(){if(observer)observer.disconnect();"+
+          "window.__haafidhAtlasMarkerDispose=function(){disposed=true;if(observer)observer.disconnect();m.style.marginLeft=m.style.marginRight=m.style.width='';"+
           "window.removeEventListener('resize',schedule);if(dialog){dialog.remove();HifzNative.setMarkerDialogOpen(false);}};"+
           "schedule();requestAnimationFrame(schedule);"+
           "})();";

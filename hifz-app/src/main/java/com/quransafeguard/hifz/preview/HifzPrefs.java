@@ -1309,13 +1309,13 @@ public final class HifzPrefs {
         ArrayList<VerseRange> effectiveNext = new ArrayList<>(acquiredNormalized);
         effectiveNext.addAll(promotedNext);
         if ((itqanRep() > 0 || itqanBlockIndex() > 0
-                || universalProfile() && p.contains(ItqanPhysicalProof11711.KEY))
+                || p.contains(ItqanPhysicalProof11711.KEY))
                 && itqanUnitStart() != null && itqanUnitEnd() != null
                 && !rangeCoveredBy(effectiveNext, itqanUnitStart(), itqanUnitEnd())) {
             throw new IllegalStateException("Terminez la Stabilisation en cours avant de retirer sa plage.");
         }
 
-        if (universalProfile() && !acquiredNormalized.equals(itqanRanges())) {
+        if (!acquiredNormalized.equals(itqanRanges())) {
             List<VerseRange> review = new ArrayList<>(acquiredNormalized);
             review.addAll(legacyMurajaahPromotedRanges());
             review.addAll(consolidatedPromotions);

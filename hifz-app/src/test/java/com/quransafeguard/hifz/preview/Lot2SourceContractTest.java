@@ -66,7 +66,7 @@ public final class Lot2SourceContractTest {
             assertTrue(labels.contains("name=\"settings_confirmed_note\""));
         }
         assertTrue(read("hifz-app/src/main/res/values/settings_strings.xml").contains(
-            "Acquis déterminés par les validations réelles ou une sauvegarde restaurée. Aucune plage présumée."));
+            "Lignes validées en séance ou restaurées depuis une sauvegarde."));
         assertTrue(settings.contains("chooseAcquiredRange"));
         assertTrue(settings.contains("removeStabilizationRange"));
         assertTrue(settings.contains("removeAcquiredRange"));

@@ -108,7 +108,10 @@ public final class CorrespondenceContextContractTest {
         assertTrue(marker.contains("m.querySelectorAll('.ayahPolygon')"));
         assertTrue(marker.contains("placed={left:[],right:[]}"));
         assertTrue(marker.contains("item.kind==='similarity'?'left':'right'"));
-        assertTrue(marker.contains("width:44px;height:44px"));
+        assertTrue(marker.contains("width:var(--tap);height:var(--tap)"));
+        assertTrue(marker.contains("touch=w>=480?48:44"));
+        assertTrue(marker.contains("Math.abs(y-up)>=touch"));
+        assertTrue(marker.contains("q.width*0.05"));
         assertTrue(marker.contains("HifzNative.comparisonTap"));
         assertTrue(marker.contains("HifzNative.correspondenceTap"));
         assertTrue(marker.contains("__haafidhAtlasMarkerDispose"));
