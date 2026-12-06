@@ -85,12 +85,15 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         LinearLayout roadmapModeRow=Ui.row(this);roadmapModeRow.setPadding(Ui.dp(this,2),Ui.dp(this,3),Ui.dp(this,2),Ui.dp(this,3));roadmapModeRow.setMinimumHeight(Ui.dp(this,48));
         TextView roadmapModeLabel=Ui.text(this,getString(R.string.settings_roadmap_label),16f,false);Ui.weight(roadmapModeLabel,1);roadmapModeRow.addView(roadmapModeLabel);
         Switch roadmapModeSwitch=new Switch(this);roadmapModeSwitch.setChecked(prefs.roadmapMode()==HifzPrefs.RoadmapMode.AUTO);roadmapModeSwitch.setContentDescription(getString(R.string.settings_roadmap_access));
-        roadmapModeRow.addView(roadmapModeSwitch);parcours.addView(roadmapModeRow);parcours.addView(Ui.divider(this));
+        roadmapModeRow.addView(roadmapModeSwitch);
+        if (!prefs.universalProfile()) {
+            advanced.addView(roadmapModeRow);advanced.addView(Ui.divider(this));
+        }
         weeklyProgramSetting=Ui.settingRow(this,getString(R.string.calendar_program),
             weeklyProgramSummary(),v->chooseWeeklyProgram());
         if (!prefs.universalProfile()) {
-            parcours.addView(weeklyProgramSetting);
-            parcours.addView(Ui.divider(this));
+            advanced.addView(weeklyProgramSetting);
+            advanced.addView(Ui.divider(this));
         }
         // Informational only: the real An-Nas latch determines the regime.
         // Never offer a false calendar switch that cannot alter that latch.
@@ -100,7 +103,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             addUniversalDisciplineSwitch(parcours, R.string.setup_deep, true);
             addUniversalDisciplineSwitch(parcours, R.string.setup_maintenance, false);
         } else {
-            parcours.addView(itqanRegimeInfo);
+            advanced.addView(itqanRegimeInfo);
         }
         parcours.addView(Ui.divider(this));
         learningDaysSetting=Ui.settingRow(this,
@@ -115,7 +118,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 || !checked && prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.MANUAL_SEVEN);
             refreshWeeklyCadence();
         });
-        parcours.addView(learningDaysSetting);parcours.addView(Ui.divider(this));
+        LinearLayout cadenceSettings = prefs.universalProfile() ? parcours : advanced;
+        cadenceSettings.addView(learningDaysSetting);cadenceSettings.addView(Ui.divider(this));
         morningTimeSetting=Ui.settingRow(this,getString(R.string.calendar_time_morning),
             suggestedTimeLabel(true),v->chooseSuggestedTime(true));
         parcours.addView(morningTimeSetting);parcours.addView(Ui.divider(this));
