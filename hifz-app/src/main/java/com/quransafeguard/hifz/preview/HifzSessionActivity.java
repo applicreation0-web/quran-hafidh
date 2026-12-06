@@ -431,15 +431,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         // Preserve the established 48dp touch targets. Only narrow windows that
         // cannot accommodate every visible command need horizontal scrolling.
-        android.widget.HorizontalScrollView commandScroll=new android.widget.HorizontalScrollView(this);
-        commandScroll.setFillViewport(true);
-        commandScroll.setHorizontalScrollBarEnabled(true);
-        // Keep the overflow cue visible whenever the viewport cannot show all
-        // controls. Android suppresses the scrollbar when the row fits.
-        commandScroll.setScrollbarFadingEnabled(false);
-        commandScroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
-        commandScroll.addView(controlBar,new android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.HorizontalScrollView commandScroll=Ui.readerActionStrip(this, controlBar);
         root.addView(commandScroll,new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
 
