@@ -112,7 +112,7 @@ if [[ "$reference" == --min-sdk ]]; then
     adb install -r "${app_apk[0]}"
     adb install -r "${test_apk[0]}"
     instrument "$package.ReadingConsultationInstrumentedTest,$package.HaafidhLanguagePersistenceInstrumentedTest,$package.BackupSchemaRejectedInstrumentedTest" \
-        11 "$evidence/api26/result.txt"
+        12 "$evidence/api26/result.txt"
     exit 0
 fi
 
@@ -149,7 +149,7 @@ phone_cases=(
 )
 phone_tests="$(IFS=,; printf '%s' "${phone_cases[*]}")"
 matrix_status=0
-run_case 720x1600 360 1.0 "$phone_tests" 21 \
+run_case 720x1600 360 1.0 "$phone_tests" 22 \
     "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en \
     calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo consultation-synthetic \
     settings-fr settings-en settings-wo corpus-fr corpus-en corpus-wo \
