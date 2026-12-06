@@ -109,6 +109,53 @@ final class Ui {
         return button;
     }
 
+    /**
+     * Shared horizontal reading strip. Keep historical drawables and BOOX
+     * dimensions; reduce horizontal chrome on narrow phones. Overflow remains
+     * reachable by scrolling rather than wrapping or being lost.
+     */
+    static android.widget.HorizontalScrollView readerActionStrip(Context context, LinearLayout row) {
+        android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(context) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                if (HaafidhActivity.appliedDisplayProfile(context)
+                        == HaafidhActivity.DisplayProfile.SMARTPHONE) {
+                    int cell = dp(context, Ui.windowShortSideDp(context) <= 360 ? 44 : 48);
+                    compactReaderActions(row, cell, dp(context, 48));
+                }
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
+        strip.setFillViewport(true);
+        strip.setHorizontalScrollBarEnabled(true);
+        strip.setScrollbarFadingEnabled(false);
+        strip.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
+        strip.addView(row, new android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return strip;
+    }
+
+    private static void compactReaderActions(View view, int width, int height) {
+        if (view instanceof Button) {
+            Button button = (Button) view;
+            android.graphics.drawable.Drawable icon = button.getCompoundDrawables()[0];
+            if (icon == null || button.getText().length() != 0
+                    || !(button.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) button.getLayoutParams();
+            params.width = width;
+            params.height = height;
+            params.leftMargin = params.rightMargin = 0;
+            int left = Math.max(0, (width - icon.getBounds().width()) / 2);
+            int top = Math.max(0, (height - icon.getBounds().height()) / 2);
+            if (button.getPaddingLeft() != left || button.getPaddingRight() != left
+                    || button.getPaddingTop() != top || button.getPaddingBottom() != top)
+                button.setPadding(left, top, left, top);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                compactReaderActions(group.getChildAt(i), width, height);
+        }
+    }
+
     /** Icon-only buttons: spoken label plus the long-press tooltip where the platform has one. */
     static void setIconDescription(Button button, String description) {
         if (button == null) return;
