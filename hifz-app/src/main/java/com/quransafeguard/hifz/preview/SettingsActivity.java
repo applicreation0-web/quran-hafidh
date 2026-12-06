@@ -777,14 +777,19 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void setSabqiBound(boolean isStart,VerseRef verse){
         VerseRef newStart=isStart?verse:prefs.sabqiStart(),newEnd=isStart?prefs.sabqiEnd():verse;
         if(GeometryRepository.ordinal(newStart)>GeometryRepository.ordinal(newEnd)){Toast.makeText(this,R.string.setup_range_order_error,Toast.LENGTH_LONG).show();return;}
-        if(isStart)prefs.setSabqiStart(verse);else prefs.setSabqiEnd(verse);
         int low=geometry.firstLineIndex(newStart),high=geometry.lastLineIndex(newEnd),cursor=prefs.sabqiLineCursor();
         if(cursor>=0&&(cursor<low||cursor>high)){
             new AlertDialog.Builder(this).setTitle(R.string.settings_learning_position_title)
                 .setMessage(getString(R.string.settings_learning_position_warning, newStart.toString()))
-                .setNegativeButton(R.string.settings_keep_position,(d,w)->refreshSabqi())
-                .setPositiveButton(R.string.settings_move_to_start,(d,w)->{prefs.setSabqiLineCursor(low);prefs.setSabqiProgress(0,0);prefs.setElapsedFor(HifzSessionActivity.SABQI,0L);refreshSabqi();}).show();
-        }else refreshSabqi();
+                .setNegativeButton(R.string.settings_cancel,(d,w)->refreshSabqi())
+                .setPositiveButton(R.string.settings_move_to_start,(d,w)->saveHistoricalLearningBounds(newStart,newEnd,true)).show();
+        }else saveHistoricalLearningBounds(newStart,newEnd,false);
+    }
+
+    private void saveHistoricalLearningBounds(VerseRef start, VerseRef end, boolean allowMove) {
+        if(!prefs.updateHistoricalLearningBounds(start,end,allowMove,geometry))
+            Toast.makeText(this,R.string.setup_save_error,Toast.LENGTH_LONG).show();
+        refreshSabqi();
     }
 
     private void refreshRangeLists(){
