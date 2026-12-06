@@ -100,6 +100,7 @@ public final class DisplayProfileInstrumentedTest {
                     scenario.onActivity(activity -> {
                         assertLocale(activity, tag);
                         verifyPolicy(activity, profile, argument != null);
+                        verifyReadingActionStrip(activity, profile);
                         View root = activity.findViewById(android.R.id.content);
                         TextView display = text(root, activity.getString(R.string.settings_display));
                         assertNotNull(display);
@@ -124,6 +125,51 @@ public final class DisplayProfileInstrumentedTest {
             else restore.putString("display_profile", previousProfile);
             assertTrue(restore.commit());
         }
+    }
+
+    private static void verifyReadingActionStrip(Context context, HaafidhActivity.DisplayProfile profile) {
+        android.widget.LinearLayout row = Ui.row(context);
+        row.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout nested = Ui.row(context);
+        row.addView(nested);
+        int[] icons = {R.drawable.ic_ui_previous, R.drawable.ic_ui_hide_page,
+            R.drawable.ic_ui_focus, R.drawable.ic_ui_play, R.drawable.ic_ui_validate,
+            R.drawable.ic_hifz_catchup_clock, R.drawable.ic_ui_next};
+        java.util.List<android.widget.Button> buttons = new java.util.ArrayList<>();
+        java.util.concurrent.atomic.AtomicInteger clicks = new java.util.concurrent.atomic.AtomicInteger();
+        for (int i = 0; i < icons.length; i++) {
+            android.widget.Button action = Ui.iconButton(context, icons[i], "test " + i,
+                v -> clicks.incrementAndGet());
+            (i < 4 ? nested : row).addView(action);
+            buttons.add(action);
+        }
+        android.widget.HorizontalScrollView strip = Ui.readerActionStrip(context, row);
+        int width = Ui.dp(context, 360);
+        strip.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        strip.layout(0, 0, width, strip.getMeasuredHeight());
+        int expectedWidth = Ui.dp(context, profile == HaafidhActivity.DisplayProfile.SMARTPHONE
+            && Ui.windowShortSideDp(context) <= 360 ? 44 : 48);
+        int center = -1;
+        for (android.widget.Button action : buttons) {
+            assertEquals(expectedWidth, action.getMeasuredWidth());
+            assertEquals(Ui.dp(context,48), action.getMeasuredHeight());
+            assertEquals(Ui.dp(context,24), action.getCompoundDrawables()[0].getBounds().width());
+            assertEquals("", action.getText().toString());
+            Rect bounds = new Rect();
+            action.getDrawingRect(bounds);
+            row.offsetDescendantRectToMyCoords(action,bounds);
+            if (center == -1) center = bounds.centerY();
+            assertEquals("All actions must share one horizontal centerline", center, bounds.centerY());
+            assertTrue("Seven commands must fit a 360dp strip",bounds.left >= 0 && bounds.right <= width);
+            assertTrue(action.performClick());
+        }
+        assertEquals(icons.length,clicks.get());
+        int narrow = Ui.dp(context,280);
+        strip.measure(View.MeasureSpec.makeMeasureSpec(narrow, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        strip.layout(0,0,narrow,strip.getMeasuredHeight());
+        assertTrue("Overflow must remain reachable",strip.canScrollHorizontally(1));
     }
 
     /** Exercise every ordered pair of display profiles in each supported locale. */
