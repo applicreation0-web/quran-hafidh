@@ -86,7 +86,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private FrameLayout bottomTafsir;
     private LinearLayout topControls, readerActions, pageRail, rootRow, sideTafsir;
     private FrameLayout readerPane, mushafContainer;
-    private View contextualActions;
+    private View contextualActions, readerActionStrip;
     private TextView surahPicker;
     private TextView rubPicker;
     private boolean controlsVisible = true;
@@ -284,8 +284,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             v -> annotationOverlay.undoLastStroke());
         annotationClearButton = Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, getString(R.string.reading_annotation_clear),
             v -> annotationOverlay.clearCurrentPage());
-        readerStack.addView(readerActions, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout contextRow = Ui.row(this);
         contextRow.setGravity(Gravity.CENTER);
         contextualActions = contextRow;
@@ -301,7 +299,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         contextRow.addView(annotationUndoButton);
         contextRow.addView(annotationClearButton);
         updateContextualActions();
-        readerStack.addView(contextRow, new LinearLayout.LayoutParams(
+        readerActions.addView(contextRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        readerActionStrip = Ui.readerActionStrip(this, readerActions);
+        readerStack.addView(readerActionStrip, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         pageRail = Ui.row(this);
         pageRail.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 1));
@@ -893,6 +894,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void showControls() {
         controlsVisible = true;
         readerActions.setVisibility(View.VISIBLE);
+        readerActionStrip.setVisibility(View.VISIBLE);
         boolean shortConsultation = isTafsirOpen() && compactLandscapeConsultation();
         topControls.setVisibility(shortConsultation ? View.GONE : View.VISIBLE);
         pageRail.setVisibility(shortConsultation ? View.GONE : View.VISIBLE);
@@ -909,6 +911,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         controlsVisible = false;
         topControls.setVisibility(View.GONE);
         readerActions.setVisibility(View.GONE);
+        readerActionStrip.setVisibility(View.GONE);
         pageRail.setVisibility(View.GONE);
         updateContextualActions();
         if (mushaf != null) mushaf.removeCallbacks(autoHide);
