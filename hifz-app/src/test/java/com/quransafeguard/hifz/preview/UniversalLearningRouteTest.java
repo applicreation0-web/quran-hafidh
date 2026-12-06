@@ -674,6 +674,41 @@ public final class UniversalLearningRouteTest {
         assertThrows(org.json.JSONException.class, () -> HifzBackup.validateUniversalProfile(values, geometry));
     }
 
+    @Test public void generatedIndependentRoutesValidateTheirJsonCheckpoints() throws Exception {
+        java.util.Random random = new java.util.Random(640206L);
+        java.util.List<com.quransafeguard.hifz.core.VerseRange> pages = new java.util.ArrayList<>();
+        for (int page=1; page<=604; page++) {
+            try {
+                var range = UniversalLearningRoute.parse("p"+page,geometry);
+                UniversalLearningRoute.of(range,geometry);
+                pages.addAll(range);
+            } catch (IllegalArgumentException splitVerse) {
+                // A valid physical range must not cut a verse or composite line.
+            }
+        }
+        assertTrue(pages.size() > 50);
+        for (int sample=0; sample<120; sample++) {
+            var shuffled = new java.util.ArrayList<>(pages);
+            java.util.Collections.shuffle(shuffled,random);
+            var ranges = shuffled.subList(0,1+random.nextInt(6));
+            var route = UniversalLearningRoute.of(ranges,geometry);
+            int index=random.nextInt(ranges.size());
+            var span=route.at(index);
+            int cursor=span.first+random.nextInt(span.last-span.first+1);
+            var array=new org.json.JSONArray();
+            for (var range:ranges)
+                array.put(new org.json.JSONObject().put("start",range.getStart().toString())
+                    .put("end",range.getEndInclusive().toString()));
+            var values=new org.json.JSONObject()
+                .put(HifzPrefs.UNIVERSAL_LEARNING,new org.json.JSONObject().put("t","s").put("v",array.toString()))
+                .put(HifzPrefs.UNIVERSAL_LEARNING_INDEX,new org.json.JSONObject().put("t","i").put("v",index))
+                .put("sabqiLineCursor",new org.json.JSONObject().put("t","i").put("v",cursor));
+            HifzBackup.validateUniversalProfile(new org.json.JSONObject(values.toString()),geometry);
+            values.getJSONObject("sabqiLineCursor").put("v",span.last+1);
+            assertThrows(org.json.JSONException.class,()->HifzBackup.validateUniversalProfile(values,geometry));
+        }
+    }
+
     @Test public void historicalBoundsRejectCancelledMovesAndProtectFrozenLessons() {
         InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
         raw.edit().putString("sabqiStart","1:1").putString("sabqiEnd","114:6")
