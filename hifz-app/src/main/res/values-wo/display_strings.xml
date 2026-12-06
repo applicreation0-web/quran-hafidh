@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="display_profile">Tanninu wone</string>
-    <string name="display_audio_and_profile">Tari · tanninu wone</string>
+    <string name="display_profile">Xoolu</string>
+    <string name="display_audio_and_profile">Déglu ak xoolu</string>
     <string name="display_automatic">Ci boppam</string>
     <string name="display_boox">BOOX / E-Ink</string>
     <string name="display_smartphone">Telefon</string>
     <string name="display_tablet">Tableet</string>
     <string name="display_automatic_applied">Ci boppam · %1$s</string>
+    <string name="display_forced_applied_detected">Liy dox · %1$s\nLi ñu ràññee · %2$s</string>
 </resources>

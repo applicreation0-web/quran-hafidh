@@ -1174,6 +1174,37 @@ public final class HifzPrefs {
     public void setSabqiStart(VerseRef value) { putRef("sabqiStart", value); }
     public void setSabqiEnd(VerseRef value) { putRef("sabqiEnd", value); }
 
+    /**
+     * User-facing historical range edits are transactional. In particular, declining
+     * a cursor move must not leave the saved bounds incompatible with that cursor.
+     * An already frozen physical lesson is never resized or silently reset.
+     */
+    boolean updateHistoricalLearningBounds(VerseRef start, VerseRef end, boolean allowMove,
+                                            GeometryRepository geometry) {
+        synchronized (V6_STATE_LOCK) {
+            if (universalProfile() || start == null || end == null
+                    || GeometryRepository.ordinal(start) > GeometryRepository.ordinal(end)) return false;
+            if (start.equals(sabqiStart()) && end.equals(sabqiEnd())) return true;
+            if (!p.getString(SABQI_LESSON_SNAPSHOT, "").isEmpty()) return false;
+            int low = geometry.firstLineIndex(start), high = geometry.lastLineIndex(end);
+            if (low < 0 || high < low || high >= geometry.lineCount()) return false;
+            int cursor = sabqiLineCursor();
+            boolean move = cursor >= 0 && (cursor < low || cursor > high);
+            if (move && !allowMove) return false;
+            SharedPreferences.Editor editor = p.edit().putString("sabqiStart", start.toString())
+                .putString("sabqiEnd", end.toString());
+            if (move) {
+                // Do not erase a partially completed legacy session.
+                if (sabqiRep() != 0 || sabqiAssisted() != 0
+                        || elapsedFor(HifzSessionActivity.SABQI) != 0L) return false;
+                editor.putInt("sabqiLineCursor", low).putInt("sabqiRep", 0)
+                    .putInt("sabqiAssisted", 0);
+            }
+            return editor.commit();
+        }
+    }
+
+
     public List<VerseRange> itqanRanges() { return parseRangesAllowEmpty("itqanRanges"); }
     public List<VerseRange> promotedRanges() { return parseRangesAllowEmpty("promotedRanges"); }
     public List<VerseRange> unconsolidatedPromotedRanges() { return parseRangesAllowEmpty("unconsolidatedPromotedRanges"); }

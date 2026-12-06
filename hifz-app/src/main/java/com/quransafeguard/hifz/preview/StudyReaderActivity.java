@@ -86,7 +86,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private FrameLayout bottomTafsir;
     private LinearLayout topControls, readerActions, pageRail, rootRow, sideTafsir;
     private FrameLayout readerPane, mushafContainer;
-    private View contextualActions;
+    private View contextualActions, readerActionStrip;
     private TextView surahPicker;
     private TextView rubPicker;
     private boolean controlsVisible = true;
@@ -284,8 +284,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             v -> annotationOverlay.undoLastStroke());
         annotationClearButton = Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, getString(R.string.reading_annotation_clear),
             v -> annotationOverlay.clearCurrentPage());
-        readerStack.addView(readerActions, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout contextRow = Ui.row(this);
         contextRow.setGravity(Gravity.CENTER);
         contextualActions = contextRow;
@@ -301,7 +299,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         contextRow.addView(annotationUndoButton);
         contextRow.addView(annotationClearButton);
         updateContextualActions();
-        readerStack.addView(contextRow, new LinearLayout.LayoutParams(
+        readerActions.addView(contextRow, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        readerActionStrip = Ui.readerActionStrip(this, readerActions);
+        readerStack.addView(readerActionStrip, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         pageRail = Ui.row(this);
         pageRail.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 1));
@@ -893,6 +894,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void showControls() {
         controlsVisible = true;
         readerActions.setVisibility(View.VISIBLE);
+        readerActionStrip.setVisibility(View.VISIBLE);
         boolean shortConsultation = isTafsirOpen() && compactLandscapeConsultation();
         topControls.setVisibility(shortConsultation ? View.GONE : View.VISIBLE);
         pageRail.setVisibility(shortConsultation ? View.GONE : View.VISIBLE);
@@ -909,6 +911,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         controlsVisible = false;
         topControls.setVisibility(View.GONE);
         readerActions.setVisibility(View.GONE);
+        readerActionStrip.setVisibility(View.GONE);
         pageRail.setVisibility(View.GONE);
         updateContextualActions();
         if (mushaf != null) mushaf.removeCallbacks(autoHide);
@@ -980,14 +983,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private void addVerseNavigation(LinearLayout row, VerseRef verse, int first, int last) {
-        Button previous = Ui.iconButton(this, R.drawable.ic_ui_previous, getString(R.string.reading_previous),
+        Button previous = Ui.readerActionButton(this, R.drawable.ic_ui_previous, getString(R.string.reading_previous),
             v -> showConsultation(new VerseRef(verse.getSurah(), MapJalalaynDialog.stepAyah(first, last, verse.getAyah(), -1))));
-        Button next = Ui.iconButton(this, R.drawable.ic_ui_next, getString(R.string.reading_next),
+        Button next = Ui.readerActionButton(this, R.drawable.ic_ui_next, getString(R.string.reading_next),
             v -> showConsultation(new VerseRef(verse.getSurah(), MapJalalaynDialog.stepAyah(first, last, verse.getAyah(), 1))));
         previous.setEnabled(verse.getAyah() > first);
         next.setEnabled(verse.getAyah() < last);
-        row.addView(previous, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
-        row.addView(next, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        row.addView(previous);
+        row.addView(next);
     }
 
     private boolean canRenderConsultation(int request) {
@@ -1068,23 +1071,22 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             readingPrefs.edit().putFloat(TAFSIR_FONT_KEY, fontSize[0]).apply();
             if (loaded[0] != null) renderTafsirText(loaded[0], fontSize[0]);
         });
-        Button info = Ui.iconButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v ->
+        Button info = Ui.readerActionButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v ->
             source.setVisibility(source.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
-        Button close = Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run());
-        titleRow.addView(minus);
-        titleRow.addView(plus);
-        titleRow.addView(info);
-        titleRow.addView(close);
+        Button close = Ui.readerActionButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run());
+        LinearLayout editionChoice = Ui.column(this);
+        titleRow.addView(editionChoice, new LinearLayout.LayoutParams(0, -2, 1f));
+        editionChoice.setVisibility(View.GONE);
         shell.addView(titleRow, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)));
-
-        LinearLayout editionRow = Ui.row(this);
-        editionRow.setGravity(Gravity.CENTER_VERTICAL);
-        editionRow.setPadding(0, Ui.dp(this, 1), 0, Ui.dp(this, 2));
-        LinearLayout editionChoice = Ui.column(this);
-        editionRow.addView(editionChoice, new LinearLayout.LayoutParams(0, -2, 1f));
-        addVerseNavigation(editionRow, verse, first, last);
-        shell.addView(editionRow);
+        LinearLayout controls = Ui.row(this);
+        controls.setGravity(Gravity.CENTER);
+        addVerseNavigation(controls, verse, first, last);
+        controls.addView(minus);
+        controls.addView(plus);
+        controls.addView(info);
+        controls.addView(close);
+        shell.addView(Ui.readerActionStrip(this, controls));
 
         final LinearLayout textColumn = Ui.column(this);
         textColumn.setPadding(0, 0, 0, 0);
@@ -1118,7 +1120,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     currentEdition[0] = resolved;
 
                     if (available.isEmpty() || available.get(resolved) == null) {
-                        editionChoice.setVisibility(View.INVISIBLE);
+                        editionChoice.setVisibility(View.GONE);
                         title.setText(getString(R.string.reading_tafsir) + " · " + verse);
                         source.setText("");
                         textColumn.addView(tafsirText(getString(R.string.reading_tafsir_missing), fontSize[0], false));
@@ -1131,7 +1133,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     renderTafsir(textColumn, entry, fontSize[0]);
 
                     if (available.size() <= 1) {
-                        editionChoice.setVisibility(View.INVISIBLE);
+                        editionChoice.setVisibility(View.GONE);
                     } else {
                         editionChoice.setVisibility(View.VISIBLE);
                         Button selector = tafsirEditionSelector(currentEdition[0].displayName + " ▾");
@@ -1145,7 +1147,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             } catch (Throwable error) {
                 runOnUiThread(() -> {
                     if (!canRenderConsultation(request)) return;
-                    editionChoice.setVisibility(View.INVISIBLE);
+                    editionChoice.setVisibility(View.GONE);
                     textColumn.removeAllViews();
                     textColumn.addView(tafsirText(getString(R.string.reading_tafsir_missing), fontSize[0], false));
                 });
@@ -1165,6 +1167,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 ? chosen.languageName() : chosen.menuLabel();
         }
         Button selector = tafsirEditionSelector(selection + " ▾");
+        final boolean[] editorialReview = {false};
         selector.setContentDescription(chosen == null ? selection : chosen.menuLabel());
         selector.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, selector);
@@ -1176,22 +1179,29 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     return true;
                 });
             }
+            if (editorialReview[0]) {
+                menu.getMenu().add(R.string.reading_editorial_review).setEnabled(false);
+            }
+            if (chosen != null) {
+                menu.getMenu().add(R.string.reading_import).setOnMenuItemClickListener(item -> {
+                    if (!canRenderConsultation(request)) return false;
+                    selectTranslationFile(chosen);
+                    return true;
+                });
+            }
             menu.show();
         });
         LinearLayout sources = Ui.row(this);
         sources.addView(selector, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
-        addVerseNavigation(sources, verse, first, last);
         panel.addView(sources);
 
         boolean compact = compactLandscapeConsultation() && Ui.windowWidthDp(this) >= 460;
         LinearLayout controls = compact ? sources : Ui.row(this);
+        if (!compact) controls.setGravity(Gravity.CENTER);
         TextView heading = Ui.bookText(this, verse.toString(), 13.5f, true);
-        if (compact) {
-            heading.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
-            controls.addView(heading);
-        } else {
-            controls.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
-        }
+        heading.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+        sources.addView(heading);
+        addVerseNavigation(controls, verse, first, last);
         TextView body = tafsirText(getString(chosen == null ? R.string.reading_english_unavailable
             : R.string.reading_loading), consultationFont(prefs), false);
         // A one-line status has no interline space. Keep a full line in the viewport
@@ -1216,14 +1226,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         importPack.setMinimumHeight(Ui.dp(this, 44));
         if (chosen != null) {
             importPack.setOnClickListener(v -> selectTranslationFile(chosen));
-            controls.addView(Ui.iconButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v -> {
+            controls.addView(Ui.readerActionButton(this, R.drawable.ic_ui_info, getString(R.string.reading_reference), v -> {
                 boolean expanded = details.getVisibility() != View.VISIBLE;
                 details.setVisibility(expanded ? View.VISIBLE : View.GONE);
-                importPack.setVisibility(expanded || !installed[0] ? View.VISIBLE : View.GONE);
             }));
         }
-        controls.addView(Ui.iconButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run()));
-        if (!compact) panel.addView(controls);
+        controls.addView(Ui.readerActionButton(this, R.drawable.ic_ui_close, getString(R.string.reading_close), v -> closeAction.run()));
+        if (!compact) panel.addView(Ui.readerActionStrip(this, controls));
         LinearLayout text = Ui.column(this);
         if (compactLandscapeConsultation())
             text.setPadding(text.getPaddingLeft(), Ui.dp(this, 4), text.getPaddingRight(), text.getPaddingBottom());
@@ -1256,14 +1265,12 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 installed[0] = true;
                 body.setMinimumHeight(0);
                 body.setLineSpacing(0f, 1.08f);
-                if (details.getVisibility() != View.VISIBLE) importPack.setVisibility(View.GONE);
-                // Display only actual bibliographic metadata; review packs may lack an edition.
-                if (entry.edition != null && !entry.edition.trim().isEmpty())
-                    details.append("\n" + entry.edition.trim());
-                if (entry.provenance != null && !entry.provenance.trim().isEmpty())
-                    details.append("\n" + entry.provenance.trim());
+                importPack.setVisibility(View.GONE);
+                // The reference is bibliographic only. Import remains available in the source menu.
+                // Review status stays available in the source menu, without interrupting the Quran text.
+                // The actual corpus qualification and production gate are unchanged.
+                editorialReview[0] = entry.editorialReview;
                 StringBuilder display = new StringBuilder();
-                if (entry.editorialReview) display.append(getString(R.string.reading_editorial_review)).append("\n\n");
                 if (entry.firstAyah != entry.lastAyah)
                     display.append(verse.getSurah()).append(':').append(entry.firstAyah)
                         .append('–').append(entry.lastAyah).append("\n");
@@ -1282,8 +1289,19 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private int consultationPanelHeight(int availableHeight) {
-        return DisplayLayout.consultationHeight(availableHeight,
-            getResources().getDisplayMetrics().density, compactLandscapeConsultation(), mapPreview);
+        float density = getResources().getDisplayMetrics().density;
+        boolean shortWindow = compactLandscapeConsultation();
+        int standard = DisplayLayout.consultationHeight(availableHeight, density, shortWindow, mapPreview);
+        // On phones in portrait, the scrollable commentary must not take 42% of the window.
+        // Keep both control rows and readable text, and leave the rest for the complete QCF page.
+        if (!mapPreview && !shortWindow
+                && HaafidhActivity.appliedDisplayProfile(this) == HaafidhActivity.DisplayProfile.SMARTPHONE
+                && Ui.windowHeightDp(this) >= 600
+                && Ui.windowHeightDp(this) > Ui.windowWidthDp(this)) {
+            int compactPanel = Math.max(Math.round(180 * density), Math.round(availableHeight * .30f));
+            return Math.min(standard, compactPanel);
+        }
+        return standard;
     }
 
     private boolean compactLandscapeConsultation() {
@@ -1387,7 +1405,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         button.setMinimumWidth(0);
         button.setMinimumHeight(0);
         button.setPadding(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
-        button.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        button.setLayoutParams(new LinearLayout.LayoutParams(Ui.readerActionWidth(this), Ui.dp(this, 48)));
         return button;
     }
 
@@ -1447,8 +1465,18 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void applyTafsirIdentity(TextView title, TextView source, VerseRef verse,
                                      TafsirRepository.Entry entry) {
         title.setText(entry.editionName + " · " + verse.getSurah() + ":" + verse.getAyah());
-        String metadata = entry.metadataLine();
-        source.setText(metadata.isEmpty() ? entry.editionName : metadata);
+        // Keep the visible reference bibliographic; the repository retains full provenance.
+        if (TafsirRepository.EDITION_NAME.equals(entry.editionName)) {
+            String bibliography = "Jalāl al-Dīn al-Maḥallī / Jalāl al-Dīn al-Suyūṭī\nTafsīr al-Jalālayn";
+            if ("Feras Hamza".equals(entry.translator)) bibliography += "\nFeras Hamza (2008)";
+            source.setText(bibliography);
+        } else {
+            String author = entry.author == null ? "" : entry.author.trim();
+            String work = entry.work == null ? "" : entry.work.trim();
+            String translator = entry.translator == null ? "" : entry.translator.trim();
+            String bibliography = android.text.TextUtils.join("\n", java.util.Arrays.asList(author, work, translator));
+            source.setText(bibliography.trim().isEmpty() ? entry.editionName : bibliography.trim());
+        }
     }
 
     private void renderTafsir(LinearLayout target, TafsirRepository.Entry entry, float fontSp) {

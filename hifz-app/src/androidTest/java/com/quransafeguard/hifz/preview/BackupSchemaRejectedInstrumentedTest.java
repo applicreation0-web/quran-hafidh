@@ -74,6 +74,34 @@ public final class BackupSchemaRejectedInstrumentedTest {
   }
   for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
  }
+ @Test public void variedValidBackupsRoundTripTwiceWithoutChangingOtherStores() throws Exception {
+  Context context=ApplicationProvider.getApplicationContext();
+  new HifzPrefs(context);new DashboardLedger(context);
+  JSONObject original=HifzBackup.export(context);
+  String[] sections={"values","dashboard","j10","legacy_gates","free_mem"};
+  int[] budgets={0,30,40,45,60,70};
+  java.util.Random random=new java.util.Random(640206L);
+  try {
+   for(int n=0;n<24;n++){
+    JSONObject fixture=new JSONObject(original.toString());
+    fixture.getJSONObject("values").put(HifzPrefs.UNIVERSAL_REVIEW_MINUTES,
+      new JSONObject().put("t","i").put("v",budgets[n%budgets.length]));
+    fixture.getJSONObject("free_mem").put("page",
+      new JSONObject().put("t","i").put("v",1+random.nextInt(604)));
+    HifzBackup.restore(context,fixture);
+    JSONObject first=HifzBackup.export(context);
+    HifzBackup.restore(context,new JSONObject(first.toString()));
+    JSONObject second=HifzBackup.export(context);
+    for(String section:sections){
+     assertEquals(section,first.getJSONObject(section).toString(),second.getJSONObject(section).toString());
+     if(!section.equals("values") && !section.equals("free_mem") && !section.equals("dashboard"))
+      assertEquals(section,original.getJSONObject(section).toString(),second.getJSONObject(section).toString());
+    }
+    assertEquals(budgets[n%budgets.length],second.getJSONObject("values")
+      .getJSONObject(HifzPrefs.UNIVERSAL_REVIEW_MINUTES).getInt("v"));
+   }
+  } finally { HifzBackup.restore(context,original); }
+ }
  @Test public void backupImportLimitsRejectOversizedInputWithoutChangingProgress() throws Exception {
   byte[] exact=new byte[16*1024*1024];
   byte[] oversized=new byte[16*1024*1024+1];

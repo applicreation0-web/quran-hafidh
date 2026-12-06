@@ -28,6 +28,7 @@ import java.util.function.Predicate;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public final class DisplayProfileInstrumentedTest {
@@ -99,13 +100,18 @@ public final class DisplayProfileInstrumentedTest {
                     scenario.onActivity(activity -> {
                         assertLocale(activity, tag);
                         verifyPolicy(activity, profile, argument != null);
+                        verifyReadingActionStrip(activity, profile);
                         View root = activity.findViewById(android.R.id.content);
                         TextView display = text(root, activity.getString(R.string.settings_display));
                         assertNotNull(display);
                         assertTrue(clickableAncestor(display).performClick());
-                        TextView selected = text(activity.findViewById(android.R.id.content),
-                            activity.getString(profile.label));
-                        assertNotNull("The active profile must be visible in Settings", selected);
+                        String applied = activity.getString(profile.label);
+                        String detectedLabel = activity.getString(detected.label);
+                        TextView summary = text(activity.findViewById(android.R.id.content),
+                            activity.getString(R.string.display_forced_applied_detected,
+                                applied, detectedLabel));
+                        assertNotNull("The applied and detected profiles must both be visible", summary);
+                        assertNull("The profile summary must not be truncated", summary.getEllipsize());
                     });
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("display-profile-" + tag + ".png");
                     assertEquals(backupBefore, stableBackup(context));
@@ -117,6 +123,106 @@ public final class DisplayProfileInstrumentedTest {
             else restore.putString("language", previousLanguage);
             if (previousProfile == null) restore.remove("display_profile");
             else restore.putString("display_profile", previousProfile);
+            assertTrue(restore.commit());
+        }
+    }
+
+    private static void verifyReadingActionStrip(Context context, HaafidhActivity.DisplayProfile profile) {
+        android.widget.LinearLayout row = Ui.row(context);
+        row.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout nested = Ui.row(context);
+        row.addView(nested);
+        int[] icons = {R.drawable.ic_ui_previous, R.drawable.ic_ui_hide_page,
+            R.drawable.ic_ui_focus, R.drawable.ic_ui_play, R.drawable.ic_ui_validate,
+            R.drawable.ic_hifz_catchup_clock, R.drawable.ic_ui_next};
+        java.util.List<android.widget.Button> buttons = new java.util.ArrayList<>();
+        java.util.concurrent.atomic.AtomicInteger clicks = new java.util.concurrent.atomic.AtomicInteger();
+        for (int i = 0; i < icons.length; i++) {
+            android.widget.Button action = Ui.iconButton(context, icons[i], "test " + i,
+                v -> clicks.incrementAndGet());
+            (i < 4 ? nested : row).addView(action);
+            buttons.add(action);
+        }
+        android.widget.HorizontalScrollView strip = Ui.readerActionStrip(context, row);
+        int width = Ui.dp(context, 360);
+        strip.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        strip.layout(0, 0, width, strip.getMeasuredHeight());
+        int expectedWidth = Ui.dp(context,48);
+        int center = -1;
+        for (android.widget.Button action : buttons) {
+            assertEquals(expectedWidth, action.getMeasuredWidth());
+            assertEquals(Ui.dp(context,48), action.getMeasuredHeight());
+            assertEquals(Ui.dp(context,24), action.getCompoundDrawables()[0].getBounds().width());
+            assertEquals("", action.getText().toString());
+            Rect bounds = new Rect();
+            action.getDrawingRect(bounds);
+            row.offsetDescendantRectToMyCoords(action,bounds);
+            if (center == -1) center = bounds.centerY();
+            assertEquals("All actions must share one horizontal centerline", center, bounds.centerY());
+            assertTrue("Seven commands must fit a 360dp strip",bounds.left >= 0 && bounds.right <= width);
+            assertTrue(action.performClick());
+        }
+        assertEquals(icons.length,clicks.get());
+        int narrow = Ui.dp(context,280);
+        strip.measure(View.MeasureSpec.makeMeasureSpec(narrow, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        strip.layout(0,0,narrow,strip.getMeasuredHeight());
+        assertTrue("Overflow must remain reachable",strip.canScrollHorizontally(1));
+    }
+
+    /** Exercise every ordered pair of display profiles in each supported locale. */
+    @Test public void all36LocalizedProfileTransitionsPreserveHifzBackup() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        SharedPreferences preferences = context.getSharedPreferences("haafidh_display", Context.MODE_PRIVATE);
+        String priorLanguage = preferences.getString("language", null);
+        String priorProfile = preferences.getString("display_profile", null);
+        int checked = 0;
+        try {
+            String[] tags = {"fr", "en", "wo"};
+            for (int language = 0; language < tags.length; language++) {
+                String tag = tags[language];
+                assertTrue(HaafidhActivity.setLanguage(context, language));
+                for (HaafidhActivity.DisplayProfile from : HaafidhActivity.DisplayProfile.values()) {
+                    for (HaafidhActivity.DisplayProfile to : HaafidhActivity.DisplayProfile.values()) {
+                        if (from == to) continue;
+                        assertTrue(HaafidhActivity.setDisplayProfile(context, from));
+                        String before = stableBackup(context);
+                        try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(SettingsActivity.class)) {
+                            scenario.onActivity(activity -> {
+                                assertLocale(activity, tag);
+                                assertEquals(from, HaafidhActivity.displayProfile(activity));
+                                AlertDialog chooser = activity.chooseDisplayProfile(selected -> assertEquals(to, selected));
+                                ListView list = chooser.getListView();
+                                assertEquals(activity.getString(to.label), list.getAdapter().getItem(to.ordinal()).toString());
+                                assertTrue(list.performItemClick(list.getChildAt(to.ordinal()),
+                                    to.ordinal(), list.getAdapter().getItemId(to.ordinal())));
+                                assertEquals(to, HaafidhActivity.displayProfile(activity));
+                            });
+                            scenario.recreate();
+                            scenario.onActivity(activity -> {
+                                assertLocale(activity, tag);
+                                assertEquals(to, HaafidhActivity.displayProfile(activity));
+                                if (to == HaafidhActivity.DisplayProfile.AUTOMATIC) {
+                                    assertTrue(HaafidhActivity.appliedDisplayProfile(activity)
+                                        != HaafidhActivity.DisplayProfile.AUTOMATIC);
+                                } else {
+                                    assertEquals(to, HaafidhActivity.appliedDisplayProfile(activity));
+                                }
+                            });
+                            assertEquals(tag + " " + from + " -> " + to, before, stableBackup(context));
+                        }
+                        checked++;
+                    }
+                }
+            }
+            assertEquals(36, checked);
+        } finally {
+            SharedPreferences.Editor restore = preferences.edit();
+            if (priorLanguage == null) restore.remove("language");
+            else restore.putString("language", priorLanguage);
+            if (priorProfile == null) restore.remove("display_profile");
+            else restore.putString("display_profile", priorProfile);
             assertTrue(restore.commit());
         }
     }
@@ -199,6 +305,20 @@ public final class DisplayProfileInstrumentedTest {
                 scenario.onActivity(activity -> assertTrue(
                     ((View) field(activity, "translationButton")).performClick()));
                 await(scenario, DisplayProfileInstrumentedTest::visibleConsultationActions);
+                scenario.onActivity(activity -> {
+                    if (HaafidhActivity.appliedDisplayProfile(activity) == HaafidhActivity.DisplayProfile.SMARTPHONE
+                            && Ui.windowHeightDp(activity) >= 600
+                            && Ui.windowHeightDp(activity) > Ui.windowWidthDp(activity)) {
+                        View host = (View) field(activity, "bottomTafsir");
+                        View pane = (View) field(activity, "readerPane");
+                        View mushaf = (View) field(activity, "mushafContainer");
+                        float density = activity.getResources().getDisplayMetrics().density;
+                        int maxPanel = Math.max(Math.round(180 * density), Math.round(pane.getHeight() * .30f));
+                        assertTrue("Phone consultation must leave space for the Mushaf", host.getHeight() <= maxPanel + 1);
+                        assertTrue("Mushaf must be larger than the commentary panel", mushaf.getHeight() > host.getHeight());
+                    }
+                });
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("consultation-portrait.png");
                 assertTrue(automation.setRotation(UiAutomation.ROTATION_FREEZE_90));
                 await(scenario, activity -> activity.getResources().getConfiguration().orientation
                     == Configuration.ORIENTATION_LANDSCAPE && visibleConsultationActions(activity));
@@ -219,6 +339,85 @@ public final class DisplayProfileInstrumentedTest {
             else restore.putString("translation_source", priorSource);
             assertTrue(restore.commit());
         }
+    }
+
+    /** Profile changes must restore the consultation cursor, not just the selected Mushaf verse. */
+    @Test public void readerRestoresTranslationCursorAcrossProfileChanges() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        SharedPreferences display = context.getSharedPreferences("haafidh_display", Context.MODE_PRIVATE);
+        SharedPreferences reading = context.getSharedPreferences("hifz_tafsir_reading", Context.MODE_PRIVATE);
+        String priorProfile = display.getString("display_profile", null);
+        String priorLanguage = display.getString("language", null);
+        String priorSource = reading.getString("translation_source", null);
+        SharedPreferences study = context.getSharedPreferences("hifz_study", Context.MODE_PRIVATE);
+        boolean hadPage = study.contains("page");
+        int priorPage = study.getInt("page", 1);
+        try {
+            assertTrue(HaafidhActivity.setLanguage(context, 0));
+            assertTrue(HaafidhActivity.setDisplayProfile(context, HaafidhActivity.DisplayProfile.SMARTPHONE));
+            assertTrue(reading.edit().putString("translation_source", ReadingSource.CHIADMI.id).commit());
+            Intent intent = new Intent(context, StudyReaderActivity.class)
+                .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1)
+                .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE, "1:1");
+            try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(intent)) {
+                await(scenario, activity -> verseUnchanged(activity, "selected"));
+                scenario.onActivity(activity -> assertTrue(
+                    ((View) field(activity, "translationButton")).performClick()));
+                await(scenario, activity -> consultationHost(activity) != null);
+                scenario.onActivity(activity -> {
+                    View next = described(consultationHost(activity), activity.getString(R.string.reading_next));
+                    assertNotNull(next);
+                    assertTrue(next.performClick());
+                });
+                await(scenario, DisplayProfileInstrumentedTest::translationCursorRestored);
+                for (HaafidhActivity.DisplayProfile profile : new HaafidhActivity.DisplayProfile[]{
+                        HaafidhActivity.DisplayProfile.BOOX, HaafidhActivity.DisplayProfile.TABLET,
+                        HaafidhActivity.DisplayProfile.AUTOMATIC, HaafidhActivity.DisplayProfile.SMARTPHONE}) {
+                    java.util.concurrent.atomic.AtomicReference<StudyReaderActivity> previous =
+                        new java.util.concurrent.atomic.AtomicReference<>();
+                    scenario.onActivity(previous::set);
+                    scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+                    assertTrue(HaafidhActivity.setDisplayProfile(context, profile));
+                    scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+                    await(scenario, activity -> activity != previous.get()
+                        && HaafidhActivity.displayProfile(activity) == profile
+                        && translationCursorRestored(activity));
+                    assertEquals(ReadingSource.CHIADMI.id, reading.getString("translation_source", null));
+                }
+            }
+        } finally {
+            SharedPreferences.Editor restore = display.edit();
+            if (priorProfile == null) restore.remove("display_profile");
+            else restore.putString("display_profile", priorProfile);
+            if (priorLanguage == null) restore.remove("language");
+            else restore.putString("language", priorLanguage);
+            assertTrue(restore.commit());
+            SharedPreferences.Editor source = reading.edit();
+            if (priorSource == null) source.remove("translation_source");
+            else source.putString("translation_source", priorSource);
+            assertTrue(source.commit());
+            SharedPreferences.Editor page = study.edit();
+            if (hadPage) page.putInt("page", priorPage);
+            else page.remove("page");
+            assertTrue(page.commit());
+        }
+    }
+
+    private static View consultationHost(StudyReaderActivity activity) {
+        View side = (View) field(activity, "sideTafsir");
+        if (side != null && side.isShown()) return side;
+        View bottom = (View) field(activity, "bottomTafsir");
+        return bottom != null && bottom.isShown() ? bottom : null;
+    }
+
+    private static boolean translationCursorRestored(StudyReaderActivity activity) {
+        View host = consultationHost(activity);
+        View button = (View) field(activity, "translationButton");
+        return host != null && button != null && button.isSelected()
+            && verseUnchanged(activity, "selected")
+            && "1:2".equals(String.valueOf(field(activity, "consultationVerse")))
+            && Integer.valueOf(1).equals(field(activity, "page"))
+            && described(host, activity.getString(R.string.reading_close)) != null;
     }
 
     private static boolean visibleConsultationActions(StudyReaderActivity activity) {

@@ -11,7 +11,7 @@
     <string name="settings_learning_end_picker">"Jeexitalu xaaju mokkal"</string>
     <string name="settings_stabilize_ranges">"Pàcc yi ngay dëgëral"</string>
     <string name="settings_add_range">"Yokk"</string>
-    <string name="settings_new_range">"Xaaj bu bees"</string>
+    <string name="settings_new_range">"Pàcc bu ngay dëgëral"</string>
     <string name="settings_confirmed">"Li ñu wóoral"</string>
     <string name="settings_confirmed_note">"Rëdd yi ñu wóoral ci jotaay yi walla delloo ci dencukaay bi."</string>
     <string name="settings_rotation">"Fi nga toll"</string>
@@ -23,7 +23,7 @@
     <string name="settings_active_target">"Jubluwaayu nafar gumba"</string>
     <string name="settings_active_target_value">"10 fan · 8 saa ci rëdd"</string>
     <string name="settings_consolidation_speed">"Gaawaay · Ndëgëral"</string>
-    <string name="settings_choose_audio">"Tànnal pak bi"</string>
+    <string name="settings_choose_audio">"Tànnal pàcc bi"</string>
     <string name="settings_eink">"Teg E‑Ink / BOOX"</string>
     <string name="settings_glossary">"Baatu Hifz yi"</string>
     <string name="settings_glossary_sabaq">"Sabaq (سبق) · njàng mu bees"</string>
@@ -49,10 +49,10 @@
     <string name="settings_surah_one">"%1$d saar"</string>
     <string name="settings_surah_many">"%1$d saar"</string>
     <string name="settings_no_ranges">"amul xaaj"</string>
-    <string name="settings_work_corpus">"Pàcc yi · %1$s\nYi ngay dëgëral · %2$s"</string>
+    <string name="settings_work_corpus">"Pàcc yi ngay mokkal · %1$s\nPàcc yi ngay dëgëral · %2$s"</string>
     <string name="settings_audio_ready">"✓ pare na · 6 236 aaya"</string>
     <string name="settings_audio_file">"Tànnal %1$s"</string>
     <string name="settings_audio_importing">"Duggal ak saytu…"</string>
-    <string name="settings_audio_installed">"Duggal nañu audio bi."</string>
+    <string name="settings_audio_installed">"Duggal nañu pàccu déglu bi."</string>
     <string name="settings_review_no_passages">"Amul pàcc bu pare ngir nafar gumba."</string>
 </resources>

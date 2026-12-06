@@ -3,7 +3,7 @@
   <string name="app_language">Langue</string>
   <string name="setup_title">Configurer le parcours</string>
   <string name="setup_ranges_help">Indiquez chaque passage au format sourate:verset-sourate:verset, séparé par une virgule. Exemple : 112:1-112:4. Autres formats : p1–2 pour les pages, h1–2 pour les hizb, j1–2 pour les juz, l1–5 pour les lignes depuis le début du Mushaf.</string>
-  <string name="setup_learning_ranges">Passages à apprendre</string>
+  <string name="setup_learning_ranges">Passages à mémoriser</string>
   <string name="setup_declared_ranges">Passages déjà mémorisés (facultatif)</string>
   <string name="setup_learning_days">Jours d’apprentissage par semaine</string>
   <string name="setup_save">Enregistrer le parcours</string>

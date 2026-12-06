@@ -61,7 +61,10 @@ public abstract class HaafidhActivity extends Activity {
 
     static DisplayProfile appliedDisplayProfile(Context context) {
         DisplayProfile selected = displayProfile(context);
-        if (selected != DisplayProfile.AUTOMATIC) return selected;
+        return selected == DisplayProfile.AUTOMATIC ? detectedDisplayProfile(context) : selected;
+    }
+
+    private static DisplayProfile detectedDisplayProfile(Context context) {
         return detectDisplayProfile(deviceShortSideDp(context), Build.MANUFACTURER, Build.BRAND,
             Build.MODEL, Build.PRODUCT);
     }
@@ -96,9 +99,12 @@ public abstract class HaafidhActivity extends Activity {
 
     static String displayProfileSummary(Context context) {
         DisplayProfile selected = displayProfile(context);
-        String applied = context.getString(appliedDisplayProfile(context).label);
-        return selected == DisplayProfile.AUTOMATIC
-            ? context.getString(R.string.display_automatic_applied, applied) : applied;
+        String detected = context.getString(detectedDisplayProfile(context).label);
+        if (selected == DisplayProfile.AUTOMATIC) {
+            return context.getString(R.string.display_automatic_applied, detected);
+        }
+        return context.getString(R.string.display_forced_applied_detected,
+            context.getString(selected.label), detected);
     }
 
     static boolean isEinkDisplay(Context context) {

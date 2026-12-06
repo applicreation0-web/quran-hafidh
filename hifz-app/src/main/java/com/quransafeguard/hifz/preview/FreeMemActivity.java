@@ -71,7 +71,7 @@ public final class FreeMemActivity extends HaafidhActivity implements MushafView
         Ui.setButtonIcon(increment,R.drawable.ic_ui_add);reps.addView(increment);
         resetButton=Ui.iconButton(this,R.drawable.ic_ui_reset,getString(R.string.free_mem_reset),v->{count=0;save();updateCounter();mushaf.localCounterChanged();});
         reps.addView(resetButton);
-        root.addView(reps);
+        root.addView(Ui.readerActionStrip(this,reps));
 
         // Compact segmented mask selector "0 | 25 | 50 | 75 | 100": plain figures, no boxes.
         LinearLayout masks=Ui.row(this);masks.setGravity(Gravity.CENTER);
@@ -95,7 +95,7 @@ public final class FreeMemActivity extends HaafidhActivity implements MushafView
         nav.addView(Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.fragility_previous),v->go(-1)));
         nav.addView(Ui.iconButton(this,R.drawable.ic_ui_surah_list,getString(R.string.reading_go_surah),v->showSurahPicker()));
         nav.addView(Ui.iconButton(this,R.drawable.ic_ui_hizb,getString(R.string.reading_go_hizb),v->showRubPicker()));
-        root.addView(nav);
+        root.addView(Ui.readerActionStrip(this,nav));
         setContentView(root);
         Ui.respectSystemBars(this, root, 0, 0, 0, 0);
         updateSelectionLabel();

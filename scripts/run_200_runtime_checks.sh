@@ -112,7 +112,7 @@ if [[ "$reference" == --min-sdk ]]; then
     adb install -r "${app_apk[0]}"
     adb install -r "${test_apk[0]}"
     instrument "$package.ReadingConsultationInstrumentedTest,$package.HaafidhLanguagePersistenceInstrumentedTest,$package.BackupSchemaRejectedInstrumentedTest" \
-        11 "$evidence/api26/result.txt"
+        12 "$evidence/api26/result.txt"
     exit 0
 fi
 
@@ -149,10 +149,11 @@ phone_cases=(
 )
 phone_tests="$(IFS=,; printf '%s' "${phone_cases[*]}")"
 matrix_status=0
-run_case 720x1600 360 1.0 "$phone_tests" 21 \
+run_case 720x1600 360 1.0 "$phone_tests" 22 \
     "${frames[@]}" fragility-fr fragility-en fragility-wo setup-summary-en \
     calendar-fr calendar-en calendar-wo parcours-fr parcours-en parcours-wo consultation-synthetic \
-    settings-fr settings-en settings-wo diagnostic-fr diagnostic-en diagnostic-wo || matrix_status=1
+    settings-fr settings-en settings-wo corpus-fr corpus-en corpus-wo \
+    diagnostic-fr diagnostic-en diagnostic-wo || matrix_status=1
 run_case 1080x2400 440 1.0 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic || matrix_status=1
 run_case 900x1200 220 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic || matrix_status=1
 run_case 1404x1872 240 1.5 "$fragility,$consultation" 2 "${frames[@]}" consultation-synthetic || matrix_status=1
@@ -160,8 +161,13 @@ display_matrix="$package.DisplayProfileInstrumentedTest#localizedPickerPersistsP
 reader_rotation="$package.DisplayProfileInstrumentedTest#readerConsultationKeepsItsActionsAfterRotation"
 display_shots=(display-profile-fr display-profile-en display-profile-wo)
 HAAFIDH_DISPLAY_MATRIX_PROFILE=SMARTPHONE run_case 720x1280 360 1.35 "$display_matrix,$reader_rotation" 2 \
-    "${display_shots[@]}" consultation-landscape || matrix_status=1
+    "${display_shots[@]}" consultation-portrait consultation-landscape || matrix_status=1
 HAAFIDH_DISPLAY_MATRIX_PROFILE=BOOX run_case 960x1280 240 1.5 "$display_matrix" 1 "${display_shots[@]}" || matrix_status=1
 HAAFIDH_DISPLAY_MATRIX_PROFILE=TABLET run_case 1280x1920 240 1.5 "$display_matrix" 1 "${display_shots[@]}" || matrix_status=1
+# Isolated follow-up: new tests use separate evidence folders and synthetic assets.
+all_transitions="$package.DisplayProfileInstrumentedTest#all36LocalizedProfileTransitionsPreserveHifzBackup"
+reader_transition="$package.DisplayProfileInstrumentedTest#readerRestoresTranslationCursorAcrossProfileChanges"
+credit_invariance="$package.HifzAndMapRuntimeSmokeInstrumentedTest#displayRecreationDoesNotAwardHifzCredit"
+run_case 720x1440 360 1.0 "$all_transitions,$reader_transition,$credit_invariance" 3 || matrix_status=1
 adb shell dumpsys activity exit-info "$target" > "$evidence/activity-exits.txt"
 exit "$matrix_status"

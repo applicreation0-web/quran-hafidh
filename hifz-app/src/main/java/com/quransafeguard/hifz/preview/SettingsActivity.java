@@ -85,12 +85,15 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         LinearLayout roadmapModeRow=Ui.row(this);roadmapModeRow.setPadding(Ui.dp(this,2),Ui.dp(this,3),Ui.dp(this,2),Ui.dp(this,3));roadmapModeRow.setMinimumHeight(Ui.dp(this,48));
         TextView roadmapModeLabel=Ui.text(this,getString(R.string.settings_roadmap_label),16f,false);Ui.weight(roadmapModeLabel,1);roadmapModeRow.addView(roadmapModeLabel);
         Switch roadmapModeSwitch=new Switch(this);roadmapModeSwitch.setChecked(prefs.roadmapMode()==HifzPrefs.RoadmapMode.AUTO);roadmapModeSwitch.setContentDescription(getString(R.string.settings_roadmap_access));
-        roadmapModeRow.addView(roadmapModeSwitch);parcours.addView(roadmapModeRow);parcours.addView(Ui.divider(this));
+        roadmapModeRow.addView(roadmapModeSwitch);
+        if (!prefs.universalProfile()) {
+            advanced.addView(roadmapModeRow);advanced.addView(Ui.divider(this));
+        }
         weeklyProgramSetting=Ui.settingRow(this,getString(R.string.calendar_program),
             weeklyProgramSummary(),v->chooseWeeklyProgram());
         if (!prefs.universalProfile()) {
-            parcours.addView(weeklyProgramSetting);
-            parcours.addView(Ui.divider(this));
+            advanced.addView(weeklyProgramSetting);
+            advanced.addView(Ui.divider(this));
         }
         // Informational only: the real An-Nas latch determines the regime.
         // Never offer a false calendar switch that cannot alter that latch.
@@ -100,7 +103,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             addUniversalDisciplineSwitch(parcours, R.string.setup_deep, true);
             addUniversalDisciplineSwitch(parcours, R.string.setup_maintenance, false);
         } else {
-            parcours.addView(itqanRegimeInfo);
+            advanced.addView(itqanRegimeInfo);
         }
         parcours.addView(Ui.divider(this));
         learningDaysSetting=Ui.settingRow(this,
@@ -115,7 +118,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 || !checked && prefs.weeklyProgramMode()==HifzPrefs.WeeklyProgram.MANUAL_SEVEN);
             refreshWeeklyCadence();
         });
-        parcours.addView(learningDaysSetting);parcours.addView(Ui.divider(this));
+        LinearLayout cadenceSettings = prefs.universalProfile() ? parcours : advanced;
+        cadenceSettings.addView(learningDaysSetting);cadenceSettings.addView(Ui.divider(this));
         morningTimeSetting=Ui.settingRow(this,getString(R.string.calendar_time_morning),
             suggestedTimeLabel(true),v->chooseSuggestedTime(true));
         parcours.addView(morningTimeSetting);parcours.addView(Ui.divider(this));
@@ -196,9 +200,13 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
         audioSetting=Ui.settingRow(this,"Al-Husary Muʿallim",getString(R.string.settings_choose_audio),v->selectAudioZip());
         audioStatus=Ui.settingValue(audioSetting);audioDisplay.addView(audioSetting);audioDisplay.addView(Ui.divider(this));
-        audioDisplay.addView(Ui.settingRow(this, getString(R.string.display_profile),
+        LinearLayout profileRow = Ui.settingRow(this, getString(R.string.display_profile),
             HaafidhActivity.displayProfileSummary(this), view -> chooseDisplayProfile(profile ->
-                Ui.settingValue((LinearLayout) view).setText(HaafidhActivity.displayProfileSummary(this)))));
+                Ui.settingValue((LinearLayout) view).setText(HaafidhActivity.displayProfileSummary(this))));
+        TextView profileSummary = Ui.settingValue(profileRow);
+        profileSummary.setMaxLines(Integer.MAX_VALUE);
+        profileSummary.setEllipsize(null);
+        audioDisplay.addView(profileRow);
 
         backup.addView(Ui.settingRow(this,getString(R.string.backup_export),getString(R.string.backup_export_location),v->exportBackup()));backup.addView(Ui.divider(this));
         backup.addView(Ui.settingRow(this,getString(R.string.backup_import),getString(R.string.backup_import_location),v->confirmImportBackup()));backup.addView(Ui.divider(this));
@@ -600,6 +608,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void refreshSabqi(){
         if (prefs.universalProfile()) {
             sabqiStatus.setText(getString(R.string.settings_lines_remaining,prefs.sabqiLinesRemaining(geometry)));
+            refreshEffectiveItqanCorpus();
             return;
         }
         int first=geometry.firstLineIndex(prefs.sabqiStart()),last=geometry.lastLineIndex(prefs.sabqiEnd());
@@ -610,6 +619,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         TextView startValue=Ui.settingValue(sabqiStartRow),endValue=Ui.settingValue(sabqiEndRow);
         if(startValue!=null)startValue.setText(prefs.sabqiStart().toString());
         if(endValue!=null)endValue.setText(prefs.sabqiEnd().toString());
+        refreshEffectiveItqanCorpus();
     }
 
     private void editUniversalLearning() {
@@ -771,14 +781,19 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void setSabqiBound(boolean isStart,VerseRef verse){
         VerseRef newStart=isStart?verse:prefs.sabqiStart(),newEnd=isStart?prefs.sabqiEnd():verse;
         if(GeometryRepository.ordinal(newStart)>GeometryRepository.ordinal(newEnd)){Toast.makeText(this,R.string.setup_range_order_error,Toast.LENGTH_LONG).show();return;}
-        if(isStart)prefs.setSabqiStart(verse);else prefs.setSabqiEnd(verse);
         int low=geometry.firstLineIndex(newStart),high=geometry.lastLineIndex(newEnd),cursor=prefs.sabqiLineCursor();
         if(cursor>=0&&(cursor<low||cursor>high)){
             new AlertDialog.Builder(this).setTitle(R.string.settings_learning_position_title)
                 .setMessage(getString(R.string.settings_learning_position_warning, newStart.toString()))
-                .setNegativeButton(R.string.settings_keep_position,(d,w)->refreshSabqi())
-                .setPositiveButton(R.string.settings_move_to_start,(d,w)->{prefs.setSabqiLineCursor(low);prefs.setSabqiProgress(0,0);prefs.setElapsedFor(HifzSessionActivity.SABQI,0L);refreshSabqi();}).show();
-        }else refreshSabqi();
+                .setNegativeButton(R.string.settings_cancel,(d,w)->refreshSabqi())
+                .setPositiveButton(R.string.settings_move_to_start,(d,w)->saveHistoricalLearningBounds(newStart,newEnd,true)).show();
+        }else saveHistoricalLearningBounds(newStart,newEnd,false);
+    }
+
+    private void saveHistoricalLearningBounds(VerseRef start, VerseRef end, boolean allowMove) {
+        if(!prefs.updateHistoricalLearningBounds(start,end,allowMove,geometry))
+            Toast.makeText(this,R.string.setup_save_error,Toast.LENGTH_LONG).show();
+        refreshSabqi();
     }
 
     private void refreshRangeLists(){
@@ -953,11 +968,40 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     }
 
     private void refreshEffectiveItqanCorpus(){
-        List<VerseRange> effective=prefs.effectiveItqanRanges();
+        List<VerseRange> learning=remainingLearningRanges(prefs,geometry);
         List<VerseRange> pending=prefs.unconsolidatedPromotedRanges();
-        String corpus=effective.isEmpty()?getString(R.string.settings_no_ranges):rangeSummary(effective);
-        String waiting=pending.isEmpty()?getString(R.string.setup_none):rangeSummary(pending);
-        effectiveCorpusStatus.setText(getString(R.string.settings_work_corpus,corpus,waiting));
+        String memorize=learning.isEmpty()?getString(R.string.setup_none):rangeSummary(learning);
+        String consolidate=pending.isEmpty()?getString(R.string.setup_none):rangeSummary(pending);
+        effectiveCorpusStatus.setText(getString(R.string.settings_work_corpus,memorize,consolidate));
+    }
+
+    /** Read-only summary of the remaining Sabqi route, not the effective Itqan corpus. */
+    static List<VerseRange> remainingLearningRanges(HifzPrefs prefs, GeometryRepository geometry) {
+        List<VerseRange> result=new ArrayList<>();
+        int cursor=prefs.sabqiLineCursor();
+        if(prefs.universalProfile()){
+            UniversalLearningRoute route=prefs.universalLearningRoute(geometry);
+            int index=prefs.universalLearningRangeIndex();
+            for(UniversalLearningRoute.Span span=route.at(index);span!=null;span=route.at(++index)){
+                int first=Math.max(span.first,cursor);
+                if(first<=span.last){
+                    List<VerseRef> start=geometry.line(first).verses;
+                    List<VerseRef> end=geometry.line(span.last).verses;
+                    result.add(new VerseRange(start.get(0),end.get(end.size()-1)));
+                }
+                cursor=-1;
+            }
+        }else{
+            VerseRef start=prefs.sabqiStart(), end=prefs.sabqiEnd();
+            int first=Math.max(geometry.firstLineIndex(start),cursor);
+            int last=geometry.lastLineIndex(end);
+            if(first>=0 && first<=last){
+                VerseRef remaining=geometry.line(first).verses.get(0);
+                if(GeometryRepository.ordinal(remaining)>GeometryRepository.ordinal(start))start=remaining;
+                if(GeometryRepository.ordinal(start)<=GeometryRepository.ordinal(end))result.add(new VerseRange(start,end));
+            }
+        }
+        return result;
     }
 
     private static String rangeSummary(List<VerseRange> ranges){
