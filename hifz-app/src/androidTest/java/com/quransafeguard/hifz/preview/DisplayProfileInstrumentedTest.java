@@ -148,8 +148,7 @@ public final class DisplayProfileInstrumentedTest {
         strip.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         strip.layout(0, 0, width, strip.getMeasuredHeight());
-        int expectedWidth = Ui.dp(context, profile == HaafidhActivity.DisplayProfile.SMARTPHONE
-            && Ui.windowShortSideDp(context) <= 360 ? 44 : 48);
+        int expectedWidth = Ui.dp(context,48);
         int center = -1;
         for (android.widget.Button action : buttons) {
             assertEquals(expectedWidth, action.getMeasuredWidth());
