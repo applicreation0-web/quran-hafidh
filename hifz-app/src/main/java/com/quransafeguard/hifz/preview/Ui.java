@@ -114,12 +114,24 @@ final class Ui {
      * dimensions; reduce horizontal chrome on narrow phones. Overflow remains
      * reachable by scrolling rather than wrapping or being lost.
      */
+    static int readerActionWidth(Context context) {
+        return dp(context, HaafidhActivity.appliedDisplayProfile(context)
+            == HaafidhActivity.DisplayProfile.SMARTPHONE && windowShortSideDp(context) <= 360 ? 44 : 48);
+    }
+
+    static Button readerActionButton(Context context, int iconRes, String label, View.OnClickListener listener) {
+        Button button = iconButton(context, iconRes, label, listener);
+        if (HaafidhActivity.appliedDisplayProfile(context) == HaafidhActivity.DisplayProfile.SMARTPHONE)
+            compactReaderActions(button, readerActionWidth(context), dp(context,48));
+        return button;
+    }
+
     static android.widget.HorizontalScrollView readerActionStrip(Context context, LinearLayout row) {
         android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(context) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
                 if (HaafidhActivity.appliedDisplayProfile(context)
                         == HaafidhActivity.DisplayProfile.SMARTPHONE) {
-                    int cell = dp(context, Ui.windowShortSideDp(context) <= 360 ? 44 : 48);
+                    int cell = readerActionWidth(context);
                     compactReaderActions(row, cell, dp(context, 48));
                 }
                 super.onMeasure(widthSpec, heightSpec);
