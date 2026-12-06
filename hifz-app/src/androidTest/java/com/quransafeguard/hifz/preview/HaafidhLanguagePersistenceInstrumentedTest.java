@@ -142,6 +142,9 @@ public final class HaafidhLanguagePersistenceInstrumentedTest {
                         clickSettingsRow(activity,R.string.settings_corpus);
                         assertVisibleCorpusLabel(activity, new String[]{"Passages à mémoriser","Passages to memorize","Pàcc yi ngay mokkal"}[localeIndex]);
                         assertVisibleCorpusLabel(activity, new String[]{"Passages à consolider","Passages to consolidate","Pàcc yi ngay dëgëral"}[localeIndex]);
+                        assertVisibleCorpusLabel(activity, new String[]{
+                            "Passage à consolider", "Passage to consolidate", "Pàcc bu ngay dëgëral"
+                        }[localeIndex]);
                     });
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("corpus-"+tags[language]+".png");
                 }

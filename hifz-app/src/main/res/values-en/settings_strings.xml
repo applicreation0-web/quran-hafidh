@@ -11,7 +11,7 @@
     <string name="settings_learning_end_picker">"End of learning range"</string>
     <string name="settings_stabilize_ranges">"Passages to consolidate"</string>
     <string name="settings_add_range">"Add"</string>
-    <string name="settings_new_range">"New range"</string>
+    <string name="settings_new_range">"Passage to consolidate"</string>
     <string name="settings_confirmed">"Confirmed progress"</string>
     <string name="settings_confirmed_note">"Lines confirmed in a session or restored from a backup."</string>
     <string name="settings_rotation">"Current positions"</string>

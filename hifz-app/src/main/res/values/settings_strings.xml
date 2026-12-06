@@ -11,7 +11,7 @@
     <string name="settings_learning_end_picker">"Fin de la plage à mémoriser"</string>
     <string name="settings_stabilize_ranges">"Passages à consolider"</string>
     <string name="settings_add_range">"Ajouter"</string>
-    <string name="settings_new_range">"Nouvelle plage"</string>
+    <string name="settings_new_range">"Passage à consolider"</string>
     <string name="settings_confirmed">"Progression confirmée"</string>
     <string name="settings_confirmed_note">"Lignes validées en séance ou restaurées depuis une sauvegarde."</string>
     <string name="settings_rotation">"Positions"</string>
