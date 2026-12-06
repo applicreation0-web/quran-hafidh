@@ -129,7 +129,7 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
     }
     private int dp(int n){return Ui.dp(this,n);}
     private Button action(int iconRes,String label,Runnable runnable){
-        return Ui.iconButton(this,iconRes,label,v->runnable.run());
+        return Ui.readerActionButton(this,iconRes,label,v->runnable.run());
     }
     private void build(){
         int width=Ui.windowWidthDp(this);
@@ -208,8 +208,8 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
                 ?Ui.smallButton(this,0,getString(R.string.comparison_enlarge,side==0?"A":"B"),v->toggleEnlarge(pane))
                 :action(R.drawable.ic_ui_focus,getString(R.string.comparison_enlarge_mushaf,side==0?"A":"B"),()->toggleEnlarge(pane));
             focusActions[side]=zoom;
-            bar.addView(zoom,new LinearLayout.LayoutParams(dp(booxPortrait?110:44),dp(44)));
-            column.addView(bar,new LinearLayout.LayoutParams(-1,dp(44)));
+            bar.addView(zoom,new LinearLayout.LayoutParams(dp(booxPortrait?110:48),dp(48)));
+            column.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));
             MapQcfThumbnails surface=new MapQcfThumbnails(this,new MapQcfThumbnails.Listener(){
                 @Override public void onPageChosen(int page){/* Fixed relation folio. */}
                 @Override public void onRendered(int page,boolean success){
@@ -236,10 +236,10 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         tafsirHead=Ui.row(this);tafsirHead.setGravity(Gravity.CENTER_VERTICAL);
         tafsirHeading=caption(tafsirOpen?getString(R.string.comparison_tafsir_open):getString(R.string.comparison_tafsir_closed),14,true);
         tafsirHeading.setPadding(dp(8),0,0,0);
-        tafsirHead.addView(tafsirHeading,new LinearLayout.LayoutParams(0,dp(42),1));
+        tafsirHead.addView(tafsirHeading,new LinearLayout.LayoutParams(0,dp(48),1));
         tafsirHead.addView(action(R.drawable.ic_ui_tafsir,getString(R.string.comparison_tafsir_toggle),()->setTafsirOpen(!tafsirOpen)),
-            new LinearLayout.LayoutParams(dp(44),dp(42)));
-        root.addView(tafsirHead,new LinearLayout.LayoutParams(-1,dp(42)));
+            new LinearLayout.LayoutParams(dp(48),dp(48)));
+        root.addView(tafsirHead,new LinearLayout.LayoutParams(-1,dp(48)));
         tafsirPanel=Ui.row(this);
         for(int side=0;side<2;side++){
             final int pane=side;
@@ -248,14 +248,14 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
             String sideName=side==0?"A":"B";
             previousVerses[side]=action(R.drawable.ic_ui_previous,getString(R.string.comparison_previous_verse,sideName),()->stepVerse(pane,-1));
             nextVerses[side]=action(R.drawable.ic_ui_next,getString(R.string.comparison_next_verse,sideName),()->stepVerse(pane,1));
-            header.addView(previousVerses[side],new LinearLayout.LayoutParams(dp(44),dp(44)));
+            header.addView(previousVerses[side],new LinearLayout.LayoutParams(dp(48),dp(48)));
             TextView label=caption("",booxPortrait?14:12,true);
             label.setGravity(Gravity.CENTER);label.setMaxLines(2);
             label.setOnClickListener(v->openReading(pane));
             tafsirLabels[side]=label;
-            header.addView(label,new LinearLayout.LayoutParams(0,dp(44),1));
-            header.addView(nextVerses[side],new LinearLayout.LayoutParams(dp(44),dp(44)));
-            part.addView(header,new LinearLayout.LayoutParams(-1,dp(44)));
+            header.addView(label,new LinearLayout.LayoutParams(0,dp(48),1));
+            header.addView(nextVerses[side],new LinearLayout.LayoutParams(dp(48),dp(48)));
+            part.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
             ScrollView scroll=new ScrollView(this);
             TextView commentary=caption("",booxPortrait?18:14,false);commentary.setPadding(dp(8),0,dp(8),dp(8));
             commentaries[side]=commentary;
@@ -319,7 +319,7 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         // Keep the QCF aspect ratio and the BOOX pane arrangement unchanged.
         for(int i=0;i<2;i++)if(pages[i]!=null&&folioColumns[i].getVisibility()==View.VISIBLE){
             int captionHeight=Math.max(dp(24),pageLabels[i].getMeasuredHeight());
-            int available=Math.max(dp(1),folioViewport.getHeight()-captionHeight-dp(44));
+            int available=Math.max(dp(1),folioViewport.getHeight()-captionHeight-dp(48));
             android.view.ViewGroup.LayoutParams lp=pages[i].getLayoutParams();
             int desired=Math.min(available,dp(enlarged==i?expandedFolioHeightDp:normalFolioHeightDp));
             if(lp.height!=desired){lp.height=desired;pages[i].setLayoutParams(lp);}
