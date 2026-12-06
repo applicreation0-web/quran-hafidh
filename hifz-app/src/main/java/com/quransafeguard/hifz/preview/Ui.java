@@ -115,8 +115,7 @@ final class Ui {
      * reachable by scrolling rather than wrapping or being lost.
      */
     static int readerActionWidth(Context context) {
-        return dp(context, HaafidhActivity.appliedDisplayProfile(context)
-            == HaafidhActivity.DisplayProfile.SMARTPHONE && windowShortSideDp(context) <= 360 ? 44 : 48);
+        return dp(context, DisplayLayout.MIN_TOUCH_DP);
     }
 
     static Button readerActionButton(Context context, int iconRes, String label, View.OnClickListener listener) {
