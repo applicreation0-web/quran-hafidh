@@ -674,6 +674,37 @@ public final class UniversalLearningRouteTest {
         assertThrows(org.json.JSONException.class, () -> HifzBackup.validateUniversalProfile(values, geometry));
     }
 
+    @Test public void historicalBoundsRejectCancelledMovesAndProtectFrozenLessons() {
+        InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
+        raw.edit().putString("sabqiStart","1:1").putString("sabqiEnd","114:6")
+            .putInt("sabqiLineCursor",geometry.firstLineIndex(new VerseRef(1,1)))
+            .putInt("sabqiRep",0).putInt("sabqiAssisted",0).commit();
+        HifzPrefs prefs = new HifzPrefs(raw, geometry);
+        VerseRef start = new VerseRef(114,1), end = new VerseRef(114,6);
+        var original = raw.getAll();
+        assertFalse(prefs.updateHistoricalLearningBounds(start,end,false,geometry));
+        assertEquals(original,raw.getAll());
+        raw.edit().putString(HifzPrefs.SABQI_LESSON_SNAPSHOT,"frozen").commit();
+        var frozen = raw.getAll();
+        assertFalse(prefs.updateHistoricalLearningBounds(start,end,true,geometry));
+        assertEquals(frozen,raw.getAll());
+        raw.edit().remove(HifzPrefs.SABQI_LESSON_SNAPSHOT).putInt("sabqiRep",1).commit();
+        var partial = raw.getAll();
+        assertFalse(prefs.updateHistoricalLearningBounds(start,end,true,geometry));
+        assertEquals(partial,raw.getAll());
+        raw.edit().putInt("sabqiRep",0).commit();
+        assertTrue(prefs.updateHistoricalLearningBounds(start,end,true,geometry));
+        HifzPrefs reopened = new HifzPrefs(raw,geometry);
+        assertEquals(start,reopened.sabqiStart());
+        assertEquals(end,reopened.sabqiEnd());
+        assertEquals(geometry.firstLineIndex(start),reopened.sabqiLineCursor());
+        var saved = raw.getAll();
+        for (String key : original.keySet()) {
+            if (!java.util.Set.of("sabqiStart","sabqiEnd","sabqiLineCursor").contains(key))
+                assertEquals(key,original.get(key),saved.get(key));
+        }
+    }
+
     @Test public void reviewSettingsHandleAnEmptyOrPartiallyCreditedCorpus() {
         InMemoryPrefs raw = LongHorizonHifzPersistenceStressTest.freshV6Disk();
         raw.edit().putString("itqanRanges", "[]").putString("legacyMurajaahPromotedRanges", "[]")
