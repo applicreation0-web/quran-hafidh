@@ -36,4 +36,7 @@
     <string name="voice_other_page">Another page</string>
     <string name="voice_next_segment">Passage finished. Tap the microphone to continue at the next passage.</string>
     <string name="voice_retain_selected">Retain selected errors</string>
+    <string name="voice_stats_reports">Voice reports: %1$d · Manual: %2$d</string>
+    <string name="voice_stats_autocorrected">Self-corrected</string>
+    <string name="voice_stats_recordings">Available local recordings: %1$d complete · %2$d partial · %3$d unevaluated · %4$d distinct observed pages</string>
 </resources>
