@@ -533,7 +533,7 @@ public final class MushafView extends WebView {
         if(page!=requestedPage||!pageShown)throw new IllegalStateException("Reader not ready");
         java.util.Set<RecitationJournal.Word> result=new java.util.HashSet<>();
         if(lastMask<100||landmarkStartLineId!=null||landmarkEndLineId!=null){
-            result.addAll(scope.words());return result;
+            result.addAll(scope.wordsOnPage(page));return result;
         }
         if(!semanticAnchorMaskMode)return result;
         java.util.Set<String> hints=new java.util.HashSet<>();
@@ -547,10 +547,10 @@ public final class MushafView extends WebView {
                 JSONArray b=boxes.optJSONArray(j);if(b!=null)hints.add(b.toString());
             }
         }
-        for(RecitationJournal.Word w:scope.words())
-            if(scope.visibleBoxes(page,java.util.Collections.singleton(w)).length()==1
-                &&hints.contains(scope.visibleBoxes(page,java.util.Collections.singleton(w)).optJSONArray(0).toString()))
-                result.add(w);
+        for(RecitationJournal.Word w:scope.wordsOnPage(page)){
+            JSONArray box=scope.boxFor(w);
+            if(box!=null&&hints.contains(box.toString()))result.add(w);
+        }
         return result;
     }
 
