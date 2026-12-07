@@ -75,13 +75,13 @@ final class MapJalalaynDialog {
         controls.setGravity(Gravity.CENTER_VERTICAL);
         controls.addView(Ui.readerActionButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.reading_back),v->close()),
             new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
-        previous=Ui.readerActionButton(activity,R.drawable.ic_ui_previous,activity.getString(R.string.reading_previous),v->move(-1));
-        controls.addView(previous,new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
+        next=Ui.readerActionButton(activity,R.drawable.ic_ui_previous,activity.getString(R.string.reading_next),v->move(1));
+        controls.addView(next,new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
         heading=Ui.text(activity,"",14f,true);
         heading.setGravity(Gravity.CENTER);
         controls.addView(heading,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1));
-        next=Ui.readerActionButton(activity,R.drawable.ic_ui_next,activity.getString(R.string.reading_next),v->move(1));
-        controls.addView(next,new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
+        previous=Ui.readerActionButton(activity,R.drawable.ic_ui_next,activity.getString(R.string.reading_previous),v->move(-1));
+        controls.addView(previous,new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
         shell.addView(controls);
 
         scroll=new ScrollView(activity);
