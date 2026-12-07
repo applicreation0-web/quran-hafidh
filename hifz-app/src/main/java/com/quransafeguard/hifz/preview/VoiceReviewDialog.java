@@ -160,8 +160,10 @@ final class VoiceReviewDialog {
             for(int i=0;i<rows.size();i++){
                 VoiceTakeStore.Take t=rows.get(i);
                 String date=java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(t.started));
-                String pages=t.observedPages.isEmpty()?"":(" · "+t.observedPages.stream().min(Integer::compare).get()+"–"+t.observedPages.stream().max(Integer::compare).get());
-                labels[i]=date+pages+" · "+activity.getString(t.evaluated&&t.complete?R.string.voice_recording_evaluated:R.string.voice_recording_partial);
+                String pages=t.observedPages.isEmpty()?"":(" · "+android.text.TextUtils.join(", ",t.observedPages));
+                int status=!t.evaluated||t.observedPages.isEmpty()?R.string.voice_recording_unevaluated
+                    :t.complete?R.string.voice_recording_evaluated:R.string.voice_recording_partial;
+                labels[i]=date+pages+" · "+activity.getString(status);
             }
             dialog.setItems(labels,(d,i)->recordingActions(reports,reportId,rows.get(i)));
         }
