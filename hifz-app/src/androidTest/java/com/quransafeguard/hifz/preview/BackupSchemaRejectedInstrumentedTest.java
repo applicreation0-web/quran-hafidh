@@ -91,6 +91,24 @@ public final class BackupSchemaRejectedInstrumentedTest {
    HifzBackup.restore(context,backup,HifzBackup.restoreRevision(context));
   }
   for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
+  // Even a direct call to the durable timed-review completion cannot credit a Joker day.
+  java.time.LocalDate jokerDay=java.time.LocalDate.of(2026,12,7);
+  try{
+   HifzClock.setClockForTests(java.time.Clock.fixed(jokerDay.atTime(6,0).toInstant(java.time.ZoneOffset.UTC),java.time.ZoneOffset.UTC));
+   HifzPrefs prefs=new HifzPrefs(context);
+   assertTrue(prefs.reserveJoker(jokerDay));
+   Map<String,?> frozen=context.getSharedPreferences(names[0],0).getAll();
+   assertFalse(prefs.completeSabqiTodayReview(jokerDay.toString(),"Joker must not credit"));
+   assertEquals(frozen,context.getSharedPreferences(names[0],0).getAll());
+   assertFalse(JokerSessionPolicy.suspended(HifzSessionActivity.MURAJAAH_ACTIVE));
+   assertFalse(JokerSessionPolicy.suspended(HifzSessionActivity.MURAJAAH));
+   HifzClock.setClockForTests(java.time.Clock.fixed(jokerDay.plusWeeks(1).atTime(6,0).toInstant(java.time.ZoneOffset.UTC),java.time.ZoneOffset.UTC));
+   assertFalse(prefs.isJoker(HifzClock.today()));
+   assertTrue(prefs.completeSabqiTodayReview(jokerDay.plusWeeks(1).toString(),"Normal review"));
+  }finally{
+   HifzClock.resetClockForTests();
+   HifzBackup.restore(context,backup);
+  }
  }
  @Test public void variedValidBackupsRoundTripTwiceWithoutChangingOtherStores() throws Exception {
   Context context=ApplicationProvider.getApplicationContext();
