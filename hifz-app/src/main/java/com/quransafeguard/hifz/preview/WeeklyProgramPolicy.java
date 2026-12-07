@@ -49,6 +49,7 @@ final class WeeklyProgramPolicy {
 
     /** Lesson eligibility for receipt counts. Generic calendar slots may exist with no enabled lesson. */
     static CadenceAction lessonActionFor(HifzPrefs prefs, LocalDate date, int learningDays) {
+        if (prefs.isJoker(date)) return null; // no lesson opportunity or debt
         CadenceAction action = actionFor(prefs, date, learningDays);
         if (action == CadenceAction.STABILIZATION && !prefs.itqanDisciplineScheduled(date)) return null;
         return action;
@@ -75,7 +76,7 @@ final class WeeklyProgramPolicy {
             throw new IllegalArgumentException("dated cadence required");
         if(today.isBefore(from))return null;
         for(LocalDate day=from;!day.isAfter(today);day=day.plusDays(1)) {
-            if(completed.contains(day))continue;
+            if(completed.contains(day) || prefs.isJoker(day))continue;
             return new ScheduledCadence(day,actionFor(prefs,day,classicLearningDays),day.isBefore(today));
         }
         return null;

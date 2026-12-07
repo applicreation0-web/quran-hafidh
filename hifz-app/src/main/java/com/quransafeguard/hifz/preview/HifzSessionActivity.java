@@ -164,6 +164,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 && !POST_FINAL_RECALL.equals(mode)
                 && !MURAJAAH.equals(mode) && !MURAJAAH_ACTIVE.equals(mode)) mode = SABQI;
         prefs = new HifzPrefs(this);
+        if (prefs.isJoker(HifzClock.today()) && JokerSessionPolicy.suspended(mode)) {
+            new AlertDialog.Builder(this).setTitle(R.string.joker_title)
+                .setMessage(R.string.joker_suspended)
+                .setPositiveButton(R.string.ui_close,(dialog,which)->finish())
+                .setOnCancelListener(dialog->finish()).show();
+            return;
+        }
         correctionStore = new ActiveReviewCorrectionStore(this);
         postFinalStore = new PostFinalRecallStore(this);
         requestedPostFinalFamily=getIntent().getStringExtra(EXTRA_POST_FINAL_FAMILY);
@@ -3201,6 +3208,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private void runValidationSafely(Runnable validation) {
         if (validation == null) return;
+        if (prefs.isJoker(HifzClock.today()) && JokerSessionPolicy.suspended(mode)) {
+            onError(getString(R.string.joker_suspended));
+            return;
+        }
         try {
             validation.run();
         } catch (RuntimeException error) {
@@ -3425,6 +3436,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     @Override protected void onResume(){
         super.onResume();
         sessionResumed=true;
+        if (prefs != null && prefs.isJoker(HifzClock.today()) && JokerSessionPolicy.suspended(mode)) {
+            if(clock!=null)clock.pause();
+            finish();
+            return;
+        }
         boolean returningFromComparison=correspondenceLaunching;
         correspondenceLaunching=false;
         // BOOX may return before the choice dialog has finished dismissing. A

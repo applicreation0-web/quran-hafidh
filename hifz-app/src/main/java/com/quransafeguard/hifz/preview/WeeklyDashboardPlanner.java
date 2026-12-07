@@ -133,7 +133,14 @@ final class WeeklyDashboardPlanner {
             CadenceAction action=WeeklyProgramPolicy.actionFor(prefs,date,prefs.learningDaysPerWeek());
             String morning="—",evening="—";
             State state=State.DUE;
-            switch(action){
+            if(prefs.isJoker(date)) {
+                morning="Joker";
+                state=State.NO_SESSION;
+                DashboardLedger.Record learning=ledger.find(date,HifzSessionActivity.SABQI);
+                DashboardLedger.Record stabilization=ledger.find(date,HifzSessionActivity.ITQAN);
+                if(learning!=null)morning=joinSessions(morning,"✓ "+compact(learning.label));
+                if(stabilization!=null)morning=joinSessions(morning,"✓ "+compact(stabilization.label));
+            } else switch(action){
                 case LEARNING:{
                     DashboardLedger.Record morningActual=ledger.find(date,HifzSessionActivity.SABQI);
                     DashboardLedger.Record snowballActual=ledger.find(date,HifzSessionActivity.LEARNING_CONSOLIDATION);

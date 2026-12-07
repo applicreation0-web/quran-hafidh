@@ -110,6 +110,30 @@ public final class HifzPrefs {
         return new HifzPrefs(context.getSharedPreferences(NAME, Context.MODE_PRIVATE));
     }
 
+    static final String JOKER_CALENDAR = "jokerCalendarV1";
+
+    JokerCalendar jokerCalendar() { return JokerCalendar.decode(p.getString(JOKER_CALENDAR, "")); }
+
+    boolean isJoker(LocalDate date) { return jokerCalendar().isJoker(date); }
+
+    boolean reserveJoker(LocalDate date) {
+        synchronized (V6_STATE_LOCK) {
+            return p.edit().putString(JOKER_CALENDAR, jokerCalendar().reserve(date, HifzClock.today()).encode()).commit();
+        }
+    }
+
+    boolean cancelJoker(LocalDate date) {
+        synchronized (V6_STATE_LOCK) {
+            return p.edit().putString(JOKER_CALENDAR, jokerCalendar().cancel(date, HifzClock.today()).encode()).commit();
+        }
+    }
+
+    boolean setJokerQuota(int quota) {
+        synchronized (V6_STATE_LOCK) {
+            return p.edit().putString(JOKER_CALENDAR, jokerCalendar().withQuota(quota).encode()).commit();
+        }
+    }
+
     String dailyLessonReceiptsJson() { return p.getString(DAILY_LESSON_RECEIPTS, "[]"); }
 
     int forecastItqanLine(GeometryRepository geometry) {

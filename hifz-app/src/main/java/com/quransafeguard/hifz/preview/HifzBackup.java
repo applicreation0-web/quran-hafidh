@@ -170,6 +170,15 @@ final class HifzBackup {
             checkValues(values);checkValues(dashboard);
             checkValues(j10);checkValues(gates);
             validateProgression(values);
+            if (values.has(HifzPrefs.JOKER_CALENDAR)) {
+                try {
+                    String raw = (String) typedUniversalValue(values, HifzPrefs.JOKER_CALENDAR,
+                        "s", String.class, "");
+                    JokerCalendar.decode(raw);
+                } catch (RuntimeException invalid) {
+                    throw new JSONException("Invalid Joker calendar");
+                }
+            }
             if(freeMem!=null){checkValues(freeMem);validateFreeMemory(freeMem);}
             validateReceipts(dashboard);
             validateActiveReview(values);

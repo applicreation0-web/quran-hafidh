@@ -949,6 +949,11 @@ public final class MainActivity extends HaafidhNavigationActivity {
     private void openMode(String mode) { openMode(mode,HifzClock.today()); }
 
     private void openMode(String mode,LocalDate scheduledDate) {
+        if (prefs.isJoker(HifzClock.today()) && JokerSessionPolicy.suspended(mode)) {
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.joker_title)
+                .setMessage(R.string.joker_suspended).setPositiveButton(R.string.ui_close,null).show();
+            return;
+        }
         if (prefs.universalProfile() && HifzSessionActivity.SABQI.equals(mode)
                 && prefs.sabqiLinesRemaining(geometry)==0) {
             showSetupMessage(R.string.setup_no_lesson);
@@ -1084,6 +1089,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
     }
 
     private boolean cadenceComplete(LocalDate date){
+        if(prefs.isJoker(date))return true;
         if(recommendedSunday(date)){
             // Sunday is reserved for finals; a missed ordinary Sunday Itqan must
             // not keep Monday's six-day calendar in backlog forever.
@@ -1126,11 +1132,13 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     /** Evening Renforcement and Consolidation never re-schedule the morning revisions. */
     private String eveningLearningMode(LocalDate today){
+        if(prefs.isJoker(today))return null;
         return prefs.snowballEveningPending(ConsolidationCycleEngine.Family.LEARNING,today)
             ?HifzSessionActivity.LEARNING_CONSOLIDATION:null;
     }
 
     private String eveningStabilizationMode(LocalDate today){
+        if(prefs.isJoker(today))return null;
         return prefs.snowballEveningPending(ConsolidationCycleEngine.Family.STABILIZATION,today)
             ?HifzSessionActivity.RECENT_SABQI_REVIEW:null;
     }
@@ -1192,6 +1200,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
     }
 
     private String nextCadenceMode(LocalDate date,LocalDate today,CadenceAction action){
+        if(prefs.isJoker(today) || prefs.isJoker(date))return null;
         boolean isToday=date.equals(today);
         if (recommendedSunday(date) || action==CadenceAction.REVISION) {
             if (!isToday) return null;
@@ -1381,6 +1390,13 @@ public final class MainActivity extends HaafidhNavigationActivity {
         CadenceAction action=WeeklyProgramPolicy.actionFor(prefs,today,effectiveLearningDaysPerWeek());
         ActiveReviewSlots reviews = prefs.activeReviewSlots();
         addActiveReviewToday(out,today,ActiveReviewSlots.Slot.MORNING,reviews,nextMode);
+        if(prefs.isJoker(today)){
+            addActiveReviewToday(out,today,ActiveReviewSlots.Slot.EVENING,reviews,nextMode);
+            if(!prefs.universalProfile() || prefs.hasUniversalReviewMaterial())
+                addToday(out,getString(R.string.calendar_title_passive),HifzSessionActivity.MURAJAAH,
+                    today,modeComplete(today,HifzSessionActivity.MURAJAAH),nextMode);
+            return out;
+        }
         if(recommendedSunday(today)){
             // No seventh ordinary Itqan lesson on Sunday.
             if(!prefs.learningSnowballFinalUnits(today).isEmpty()||todayStr.equals(prefs.lastLearningConsolidationDate()))
