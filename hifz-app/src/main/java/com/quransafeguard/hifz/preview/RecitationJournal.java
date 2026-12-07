@@ -117,11 +117,12 @@ final class RecitationJournal {
         Map<String,Verdict> verdicts=new LinkedHashMap<>();
         Map<String,Instant> retainedAt=new HashMap<>();
         Map<String,String> retainedSession=new HashMap<>();
-        Map<Word,List<Event>> exposures=new HashMap<>();
+        Map<Word,Map<String,Instant>> exposures=new HashMap<>();
         for(Event e:ordered){
             if(e.at.isAfter(now))continue;
             if(e.type==Type.ASSISTED_EXPOSURE){
-                exposures.computeIfAbsent(e.word,k->new ArrayList<>()).add(e);
+                exposures.computeIfAbsent(e.word,k->new HashMap<>()).merge(e.session,e.at,
+                    (a,b)->a.isAfter(b)?a:b);
             }else if(e.type==Type.REPORT){
                 reports.put(e.id,e);verdicts.put(e.id,e.verdict);
                 if(e.verdict==Verdict.RETAINED){retainedAt.put(e.id,e.at);retainedSession.put(e.id,e.session);}
@@ -156,15 +157,25 @@ final class RecitationJournal {
         for(Map.Entry<Word,List<Event>> entry:retainedByWord.entrySet()){
             int left=0;
             // Multiple legitimate incidents on a word coexist. Revoking one cannot erase another.
+            Map<String,Instant> latest=exposures.getOrDefault(entry.getKey(),Collections.emptyMap());
+            List<Instant> times=new ArrayList<>(latest.values());
+            Collections.sort(times);
             for(Event r:entry.getValue()){
-                Set<String> sessions=new HashSet<>();
                 Instant activated=retainedAt.get(r.id);
-                for(Event e:exposures.getOrDefault(entry.getKey(),Collections.emptyList())){
-                    if(!e.at.isAfter(activated)
-                            ||e.session.equals(r.session)||e.session.equals(retainedSession.get(r.id)))continue;
-                    sessions.add(e.session);
+                int lo=0,hi=times.size();
+                while(lo<hi){
+                    int mid=(lo+hi)>>>1;
+                    if(times.get(mid).isAfter(activated))hi=mid;else lo=mid+1;
                 }
-                left=Math.max(left,Math.max(0,3-sessions.size()));
+                int count=times.size()-lo;
+                // A retained incident's source and decision sessions cannot consume
+                // their own assistance; subtract each at most once.
+                String decision=retainedSession.get(r.id);
+                Instant sourceTime=latest.get(r.session),decisionTime=latest.get(decision);
+                if(sourceTime!=null&&sourceTime.isAfter(activated))count--;
+                if(!r.session.equals(decision)&&decisionTime!=null&&decisionTime.isAfter(activated))count--;
+                left=Math.max(left,Math.max(0,3-count));
+                if(left==3)break;
             }
             if(left>0)assistance.put(entry.getKey(),left);
         }
