@@ -52,8 +52,8 @@ final class VoiceReviewDialog {
         AlertDialog.Builder d=new AlertDialog.Builder(activity).setTitle(R.string.voice_report)
             .setNegativeButton(R.string.ui_close,null);
         List<VoiceTakeStore.Take> recordings=sessionId==null?Collections.emptyList():takes.forSession(sessionId);
-        boolean evaluated=false;
-        for(VoiceTakeStore.Take t:recordings)if(t.evaluated&&t.complete)evaluated=true;
+        boolean evaluated=!recordings.isEmpty();
+        for(VoiceTakeStore.Take t:recordings)if(!t.evaluated||!t.complete)evaluated=false;
         if(labels.length==0)d.setMessage(evaluated?R.string.voice_no_reports:R.string.voice_no_final_report);
         else d.setItems(labels,(dialog,i)->details(ordered,ordered.get(i)));
         List<Event> eligible=new ArrayList<>();
@@ -61,7 +61,7 @@ final class VoiceReviewDialog {
             if(snapshot.verdicts.get(report.id)==Verdict.SIGNALLED)eligible.add(report);
         if(!eligible.isEmpty())
             d.setPositiveButton(R.string.voice_retain_selected,(dialog,which)->retainSelected(reports,eligible));
-        if(!recordings.isEmpty())
+        if(takes.hasAnyRecording())
             d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
         d.show();
     }
@@ -150,7 +150,7 @@ final class VoiceReviewDialog {
     private void chooseRecording(List<Event> reports,String reportId){
         closeAudio();
         List<VoiceTakeStore.Take> rows=new ArrayList<>();
-        if(sessionId!=null)for(VoiceTakeStore.Take t:takes.forSession(sessionId))
+        for(VoiceTakeStore.Take t:takes.forSession(reportId==null?null:sessionId))
             if(reportId==null||t.reports.contains(reportId))rows.add(t);
         AlertDialog.Builder dialog=new AlertDialog.Builder(activity)
             .setTitle(R.string.voice_own_recordings).setNegativeButton(R.string.ui_close,null);
@@ -160,7 +160,8 @@ final class VoiceReviewDialog {
             for(int i=0;i<rows.size();i++){
                 VoiceTakeStore.Take t=rows.get(i);
                 String date=java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(t.started));
-                labels[i]=date+" · "+activity.getString(t.complete?R.string.voice_recording_evaluated:R.string.voice_recording_partial);
+                String pages=t.observedPages.isEmpty()?"":(" · "+t.observedPages.stream().min(Integer::compare).get()+"–"+t.observedPages.stream().max(Integer::compare).get());
+                labels[i]=date+pages+" · "+activity.getString(t.evaluated&&t.complete?R.string.voice_recording_evaluated:R.string.voice_recording_partial);
             }
             dialog.setItems(labels,(d,i)->recordingActions(reports,reportId,rows.get(i)));
         }
