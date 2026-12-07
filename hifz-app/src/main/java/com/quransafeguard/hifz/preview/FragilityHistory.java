@@ -50,6 +50,12 @@ final class FragilityHistory {
             if(at==null||at.isAfter(now))continue;
             retained.add(r);
             if(!at.isBefore(recent))pages.computeIfAbsent(r.word.page,k->new ArrayList<>()).add(r);
+            // Assistance conditions describe the actual retained reports, not just
+            // the chosen representative of a deduplicated incident.
+            boolean exact=r.category==Category.WRONG_WORD||r.category==Category.OMITTED_WORD;
+            if(exact&&!at.isBefore(cutoff)&&r.origin==Origin.VOICE){
+                if(r.assisted)assisted.add(r.word);else autonomous.add(r.word);
+            }
             // Preserve all decisions for inspection, but count a retried session incident once.
             Event prior=incidents.get(incidentKey(r));
             if(prior==null||at.isAfter(snapshot.confirmedAt.get(prior.id)))incidents.put(incidentKey(r),r);
@@ -65,8 +71,7 @@ final class FragilityHistory {
             months.merge(YearMonth.from(day),1,Integer::sum);
             if(exact){
                 sessions.computeIfAbsent(r.word,k->new HashSet<>()).add(r.session);
-                if(r.assisted)assisted.add(r.word);
-                else if(r.origin==Origin.VOICE)autonomous.add(r.word);
+
             }
         }
         int recurring=0,fresh=0;
