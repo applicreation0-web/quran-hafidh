@@ -30,6 +30,8 @@ final class OfflineTilawa {
     private static final String HOST="appassets.androidplatform.net";
     private static final String PREFIX="/voice/";
     private static final int RATE=16000;
+    // Activity recreation must not race the preceding native microphone worker.
+    private static final java.util.concurrent.atomic.AtomicBoolean MIC_WORKER=new java.util.concurrent.atomic.AtomicBoolean();
     interface Listener {
         void onStarted();
         void onEvent(JSONObject event);
@@ -180,7 +182,9 @@ final class OfflineTilawa {
         @JavascriptInterface public void finished(int id,String json){
             main.post(()->{if(current(id)&&endSent){
                 clearBridgeTimeout();active=false;inFlight=false;main.removeCallbacks(pump);
+                String completedTake=takeId;
                 try{listener.onFinished(new JSONArray(json));}catch(Exception invalid){listener.onFailure();}
+                finally{takeStore.releaseFinalization(completedTake);}
             }});
         }
         @JavascriptInterface public void failed(String ignored){main.post(()->{if(!closed&&epoch==webEpoch)fail();});}
@@ -188,10 +192,14 @@ final class OfflineTilawa {
 
     private void startRecording(int id){
         if(!current(id)||!recordEnded||recordStarted)return;
+        if(!MIC_WORKER.compareAndSet(false,true)){fail();return;}
         recordStarted=true;capturing=true;recordEnded=false;
         final String take=takeId,session=sessionId;
+        takeStore.reserveFinalization(take);
         recorder=new Thread(()->record(id,session,take),"haafidh-pcm");
-        recorder.start();
+        try{recorder.start();}catch(RuntimeException failed){
+            recordEnded=true;MIC_WORKER.set(false);fail();return;
+        }
         listener.onStarted();main.post(pump);
     }
 
@@ -241,13 +249,14 @@ final class OfflineTilawa {
             if(audio!=null)try{audio.close();}catch(java.io.IOException failed){captureFailed=true;}
             takeStore.ended(take);
             recordEnded=true;
+            MIC_WORKER.set(false);
             main.post(()->{if(current(id))main.post(pump);});
         }
     }
 
     private static void releaseRecord(AudioRecord record){
         try{record.stop();}catch(Exception ignored){}
-        record.release();
+        try{record.release();}catch(RuntimeException ignored){}
     }
 
     private void pump(){
@@ -282,6 +291,7 @@ final class OfflineTilawa {
 
     void cancel(){
         awaitingPermission=false;active=false;generation++;webEpoch++;
+        if(takeId!=null)takeStore.releaseFinalization(takeId);
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
         frames.clear();main.removeCallbacks(pump);clearBridgeTimeout();
