@@ -15,6 +15,7 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.Event;
 final class VoiceTakeStore {
     private static final Object LOCK=new Object();
     private static final Set<String> LIVE=new HashSet<>();
+    private static final long MIN_FREE_BYTES=16L*1024*1024;
     private final File root;
     VoiceTakeStore(Context context){root=new File(context.getNoBackupFilesDir(),"haafidh-voice-v1");}
 
@@ -41,6 +42,8 @@ final class VoiceTakeStore {
         synchronized(LOCK){
             File dir=directory(id);
             if(!root.isDirectory()&&!root.mkdirs())throw new IOException("Audio root");
+            pruneEmptyTakes();
+            requireFreeSpace(root.getUsableSpace());
             if(!dir.mkdir())throw new IOException("Recording already exists");
             write(dir,new Take(id,session,System.currentTimeMillis(),false,false,Collections.emptySet(),Collections.emptySet()));
             VoicePcmSegments writer=new VoicePcmSegments(dir);
@@ -64,6 +67,7 @@ final class VoiceTakeStore {
         }
     }
 
+    /** A null session explicitly requests the local recording inventory. */
     List<Take> forSession(String session){
         synchronized(LOCK){
             File[] dirs=root.listFiles(File::isDirectory);
@@ -71,12 +75,46 @@ final class VoiceTakeStore {
             if(dirs!=null)for(File dir:dirs){
                 try{
                     Take t=read(dir);
-                    if(t.session.equals(session)&&!LIVE.contains(t.id)&&hasPcm(dir))out.add(t);
+                    if((session==null||t.session.equals(session))&&!LIVE.contains(t.id)&&hasPcm(dir))out.add(t);
                 }catch(Exception malformed){ /* keep original bytes; never delete silently */ }
             }
             out.sort(Comparator.comparingLong((Take t)->t.started).reversed());
             return out;
         }
+    }
+
+    static void requireFreeSpace(long usable)throws IOException{
+        if(usable<MIN_FREE_BYTES)throw new IOException("Insufficient local recording storage");
+    }
+
+    boolean hasAnyRecording(){
+        synchronized(LOCK){
+            File[] dirs=root.listFiles(File::isDirectory);
+            if(dirs!=null)for(File dir:dirs)try{
+                Take t=read(dir);
+                if(!LIVE.contains(t.id)&&hasPcm(dir))return true;
+            }catch(Exception ignored){}
+            return false;
+        }
+    }
+
+    /** Reclaim only abandoned metadata-only takes. No actual recording,
+     * including an interrupted partial WAV, is ever silently removed.
+     */
+    private void pruneEmptyTakes(){
+        File[] dirs=root.listFiles(File::isDirectory);
+        if(dirs==null)return;
+        for(File dir:dirs)try{
+            Take t=read(dir);
+            if(LIVE.contains(t.id)||t.evaluated||!t.reports.isEmpty()
+                    ||System.currentTimeMillis()-t.started<86400000L)continue;
+            File[] children=dir.listFiles();
+            if(children==null)continue;
+            boolean metadataOnly=true;
+            for(File child:children)if(!child.isFile()||!child.getName().equals("take.json"))
+                metadataOnly=false;
+            if(metadataOnly)delete(t.id);
+        }catch(Exception ignored){}
     }
 
     File[] playable(String id)throws IOException{
