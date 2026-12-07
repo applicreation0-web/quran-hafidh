@@ -33,4 +33,17 @@ public final class FragilityHistoryTest{
         assertEquals(3,h.events);assertEquals(2,h.distinctWords);assertEquals(1,h.recurringWords);assertEquals(1,h.newWords);
         assertEquals(4,history(Arrays.asList(a,b,c,d),90).events);
     }
+    @Test public void retainedRetriesCountOnceButRemainIndividuallyInspectable(){
+        Event a=Event.manual("a","s1","ACTIVE_REVIEW",ago(5),word,Category.WRONG_WORD);
+        Event b=Event.manual("b","s1","ACTIVE_REVIEW",ago(4),word,Category.WRONG_WORD);
+        Event c=Event.manual("c","s2","ACTIVE_REVIEW",ago(3),word,Category.WRONG_WORD);
+        List<Event> rows=Arrays.asList(a,b,c);
+        FragilityHistory h=history(rows,14);
+        assertEquals(3,h.retained.size());
+        assertEquals(2,h.events);
+        assertEquals(2,FragilityHistory.incidentCount(h.recentPages.get(17)));
+        assertEquals(project(rows,now).categories,h.categories);
+        assertEquals(Integer.valueOf(2),h.categories.get(Category.WRONG_WORD));
+        assertEquals(1,h.recurringWords);
+    }
 }
