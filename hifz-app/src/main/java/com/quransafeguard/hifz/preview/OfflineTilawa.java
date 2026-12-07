@@ -47,7 +47,8 @@ final class OfflineTilawa {
     private JSONObject passage;
     private String takeId,sessionId;
     private final VoiceTakeStore takeStore;
-    private boolean ready,awaitingPermission,active,inFlight,endSent,closed;
+    private boolean ready,awaitingPermission,active,inFlight,endSent,closed,recordStarted;
+    private int webEpoch;
     private volatile boolean capturing,recordEnded=true,captureFailed;
     private volatile boolean pauseRequested,capturePaused;
     private final Object captureGate=new Object();
@@ -101,6 +102,7 @@ final class OfflineTilawa {
     }
 
     @SuppressLint("SetJavaScriptEnabled") private void createWeb(){
+        final int epoch=++webEpoch;
         web=new WebView(activity);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -124,7 +126,7 @@ final class OfflineTilawa {
                 }catch(java.io.IOException missing){return denied();}
             }
         });
-        web.addJavascriptInterface(new Bridge(),"HaafidhVoice");
+        web.addJavascriptInterface(new Bridge(epoch),"HaafidhVoice");
         web.setAlpha(0f);web.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         host.addView(web,0,new FrameLayout.LayoutParams(1,1));
         web.loadUrl("https://"+HOST+PREFIX+"index.html");
@@ -145,12 +147,12 @@ final class OfflineTilawa {
     private void begin(){
         if(closed||active)return;
         if(!recordEnded){listener.onFailure();return;}
-        generation++;active=true;inFlight=false;endSent=false;captureFailed=false;frames.clear();
+        generation++;active=true;inFlight=false;endSent=false;recordStarted=false;captureFailed=false;frames.clear();
         pauseRequested=false;capturePaused=false;pausedCallback=null;
         if(web==null)createWeb();
         if(ready)launch();
         final int id=generation;
-        main.postDelayed(()->{if(current(id)&&!capturing&&!endSent&&recordEnded)fail();},95000);
+        main.postDelayed(()->{if(current(id)&&!recordStarted&&!endSent)fail();},95000);
     }
     private void launch(){
         if(active&&web!=null)web.evaluateJavascript("window.voiceStart("+generation+","+passage.toString()+")",null);
@@ -158,7 +160,9 @@ final class OfflineTilawa {
 
     private boolean current(int id){return active&&!closed&&id==generation;}
     private final class Bridge {
-        @JavascriptInterface public void ready(){main.post(()->{if(!closed){ready=true;launch();}});}
+        private final int epoch;
+        Bridge(int epoch){this.epoch=epoch;}
+        @JavascriptInterface public void ready(){main.post(()->{if(!closed&&epoch==webEpoch){ready=true;launch();}});}
         @JavascriptInterface public void started(int id){main.post(()->{if(current(id)&&!endSent)startRecording(id);});}
         @JavascriptInterface public void event(int id,String json){
             if(json==null||json.length()>256000)return;
@@ -171,12 +175,12 @@ final class OfflineTilawa {
                 try{listener.onFinished(new JSONArray(json));}catch(Exception invalid){listener.onFailure();}
             }});
         }
-        @JavascriptInterface public void failed(String ignored){main.post(()->{if(!closed)fail();});}
+        @JavascriptInterface public void failed(String ignored){main.post(()->{if(!closed&&epoch==webEpoch)fail();});}
     }
 
     private void startRecording(int id){
-        if(!current(id)||!recordEnded)return;
-        capturing=true;recordEnded=false;
+        if(!current(id)||!recordEnded||recordStarted)return;
+        recordStarted=true;capturing=true;recordEnded=false;
         final String take=takeId,session=sessionId;
         recorder=new Thread(()->record(id,session,take),"haafidh-pcm");
         recorder.start();
@@ -263,13 +267,13 @@ final class OfflineTilawa {
         pausedCallback=null;
         if(active&&recordEnded&&!endSent){
             // During model preparation no PCM has been accepted. Cancel rather than start later.
-            if(!inFlight&&frames.isEmpty()){cancel();return;}
+            if(!recordStarted){cancel();return;}
             main.post(pump);
         }
     }
 
     void cancel(){
-        awaitingPermission=false;active=false;generation++;
+        awaitingPermission=false;active=false;generation++;webEpoch++;
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
         frames.clear();main.removeCallbacks(pump);
