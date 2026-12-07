@@ -42,6 +42,11 @@ final class TilawaEvidenceAdapter {
         return (Integer)value;
     }
 
+    // Voice Lab 0.7.1 uses the pair (id, occurrence) as the issue identity.
+    private static String issueIdentity(JSONObject event)throws JSONException {
+        return event.getString("id")+":"+event.optInt("occurrence",1);
+    }
+
     private static Category category(String name){
         switch(name){
             case "wrong_word":return Category.WRONG_WORD;
@@ -62,13 +67,13 @@ final class TilawaEvidenceAdapter {
         for(int i=0;i<lastCheckerEvents.length();i++){
             JSONObject event=lastCheckerEvents.getJSONObject(i);
             if("checker".equals(event.optString("type")))
-                latest.put(event.getString("id"),event);
+                latest.put(issueIdentity(event),event);
         }
         Map<String,JSONObject> selected=new LinkedHashMap<>();
         for(int i=0;i<mistakes.length();i++){
             JSONObject issue=mistakes.getJSONObject(i);
             if(!"confirmed".equals(issue.optString("state")))continue;
-            String id=issue.getString("id");
+            String id=issueIdentity(issue);
             JSONObject last=latest.get(id);
             if(last!=null&&!"confirmed".equals(last.optString("state")))continue;
             selected.put(id,issue);

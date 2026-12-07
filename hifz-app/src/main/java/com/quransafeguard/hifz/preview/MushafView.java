@@ -163,12 +163,13 @@ public final class MushafView extends WebView {
             float dx = event.getX() - touchDownX;
             float dy = event.getY() - touchDownY;
             float threshold = 60f * getResources().getDisplayMetrics().density;
-            if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.35f) {
+            int delta = MushafNavigationPolicy.swipeDelta(dx,dy,threshold);
+            if (delta != 0) {
                 MotionEvent cancel = MotionEvent.obtain(event);
                 cancel.setAction(MotionEvent.ACTION_CANCEL);
                 super.onTouchEvent(cancel);
                 cancel.recycle();
-                if (listener != null) listener.onPageSwipe(dx > 0 ? 1 : -1);
+                if (listener != null) listener.onPageSwipe(delta);
                 return true;
             }
         }

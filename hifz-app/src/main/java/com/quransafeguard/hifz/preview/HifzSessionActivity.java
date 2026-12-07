@@ -2738,8 +2738,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         LinearLayout primary = actions;
         LinearLayout secondary = actions;
         int remaining=state.pages.size()-state.pageIndex;
-        Button previous=Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.fragility_previous),v->navigateFragility(generation,-1));
-        previous.setEnabled(remaining>1);primary.addView(previous);
+        // Mushaf navigation is RTL even when the app UI is French, English or Wolof.
+        // Use the same validated glyph family, but next points left and previous right.
+        Button next=Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.fragility_next),v->navigateFragility(generation,1));
+        next.setEnabled(remaining>1);primary.addView(next);
         boolean hidingPage = currentMask == 0 || state.assisted;
         fragilityMaskButton=Ui.iconButton(this,hidingPage ? R.drawable.ic_ui_hide_page : R.drawable.ic_ui_reveal,
             getString(hidingPage ? R.string.fragility_hide : R.string.fragility_show),v->{
@@ -2772,8 +2774,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             }
             correctionState=correctionStore.pending();renderActiveCorrection();
         }));
-        Button next=Ui.iconButton(this,R.drawable.ic_ui_next,getString(R.string.fragility_next),v->navigateFragility(generation,1));
-        next.setEnabled(remaining>1);secondary.addView(next);
+        Button previous=Ui.iconButton(this,R.drawable.ic_ui_next,getString(R.string.fragility_previous),v->navigateFragility(generation,-1));
+        previous.setEnabled(remaining>1);secondary.addView(previous);
         showCurrent();
     }
 

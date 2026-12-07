@@ -37,6 +37,18 @@ public final class TilawaEvidenceAdapterTest {
         assertEquals(1,reports.size());assertEquals(Verdict.UNCERTAIN,reports.get(0).verdict);
         assertTrue(project(reports,t).assistance.isEmpty());
     }
+    @Test public void repeatedSdkIdKeepsDistinctOccurrences()throws Exception{
+        JSONObject first=event("1","confirmed","wrong_word",1).put("occurrence",1);
+        JSONObject second=event("1","confirmed","omitted_word",6).put("occurrence",2);
+        JSONArray mistakes=new JSONArray().put(first).put(second);
+        List<Event> reports=adapter().finalReports(mistakes,new JSONArray());
+        assertEquals(2,reports.size());
+        assertNotEquals(reports.get(0).id,reports.get(1).id);
+        JSONArray last=new JSONArray().put(event("1","resolved","wrong_word",1).put("occurrence",1));
+        reports=adapter().finalReports(mistakes,last);
+        assertEquals(1,reports.size());assertEquals(b,reports.get(0).word);
+    }
+
     @Test public void unsupportedAndOutOfScopeNeverEnterJournal()throws Exception{
         JSONArray mistakes=new JSONArray().put(event("1","confirmed","short_vowel",1))
             .put(event("2","confirmed","wrong_word",99)).put(event("3","suspected","wrong_word",1));
