@@ -21,8 +21,8 @@
     <string name="voice_permission_retry">Autorisation accordée. Appuyez de nouveau sur le microphone.</string>
     <string name="voice_own_recordings">Mes enregistrements</string>
     <string name="voice_recording_missing">Aucun enregistrement associé disponible.</string>
-    <string name="voice_recording_evaluated">Évalué</string>
-    <string name="voice_recording_partial">Interrompu ou non évalué</string>
+    <string name="voice_recording_evaluated">Passage couvert</string>
+    <string name="voice_recording_partial">Couverture partielle</string>
     <string name="voice_play_recording">Réécouter la prise</string>
     <string name="voice_delete_recording">Supprimer la prise</string>
     <string name="voice_delete_recording_confirm">Supprimer uniquement cet audio local ? L’historique des erreurs est conservé.</string>
@@ -39,4 +39,5 @@
     <string name="voice_stats_reports">Signalements vocaux : %1$d · Manuels : %2$d</string>
     <string name="voice_stats_autocorrected">Autocorrigés</string>
     <string name="voice_stats_recordings">Prises locales disponibles : %1$d complètes · %2$d partielles · %3$d non évaluées · %4$d pages observées distinctes</string>
+    <string name="voice_recording_unevaluated">Non évalué</string>
 </resources>
