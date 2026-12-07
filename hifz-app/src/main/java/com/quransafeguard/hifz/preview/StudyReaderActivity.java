@@ -560,7 +560,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(readingReport==null)return;
         try{
             String session=currentReadingReportSession();
-            boolean available=!readingReports(session).isEmpty()||!new VoiceTakeStore(this).forSession(session).isEmpty();
+            boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();
             readingReport.setVisibility(available||readingVoice!=null&&readingVoice.busy()?View.VISIBLE:View.GONE);
         }catch(RuntimeException invalid){readingReport.setVisibility(View.GONE);}
     }
