@@ -66,13 +66,17 @@ final class VoiceObservationWindow {
             &&(!(o instanceof Number)||((Number)o).doubleValue()!=0);
     }
     boolean contains(Word w){int i=scope.indexOf(w);return i>=0&&covered().get(i);}
-    boolean hasEvidence(){return !observed.isEmpty();}
+    boolean hasEvidence(){return !covered().isEmpty();}
     boolean complete(){
         List<Word> words=scope.words();
         return covered().nextClearBit(0)>=words.size()&&observed.containsKey(words.get(words.size()-1));
     }
     int lastReachedPage(){int last=covered().length()-1;return last<0?0:scope.words().get(last).page;}
     Set<Integer> observedPages(){
-        Set<Integer> pages=new TreeSet<>();for(Word w:observed.keySet())pages.add(w.page);return pages;
+        Set<Integer> pages=new TreeSet<>();
+        BitSet evidence=covered();
+        for(int i=evidence.nextSetBit(0);i>=0;i=evidence.nextSetBit(i+1))
+            pages.add(scope.words().get(i).page);
+        return pages;
     }
 }
