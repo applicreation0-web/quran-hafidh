@@ -46,4 +46,14 @@ public final class FragilityHistoryTest{
         assertEquals(Integer.valueOf(2),h.categories.get(Category.WRONG_WORD));
         assertEquals(1,h.recurringWords);
     }
+    @Test public void retryConditionsRemainVisibleWithoutCountingTheSameIncidentTwice(){
+        Event a=Event.voice("a","s1","ACTIVE_REVIEW",ago(3),word,Category.WRONG_WORD,false,true);
+        Event b=Event.voice("b","s1","ACTIVE_REVIEW",ago(2),word,Category.WRONG_WORD,false,false);
+        Event c=Event.decision("c","s1","ACTIVE_REVIEW",ago(3).plusSeconds(1),"a",Verdict.RETAINED);
+        Event d=Event.decision("d","s1","ACTIVE_REVIEW",ago(2).plusSeconds(1),"b",Verdict.RETAINED);
+        FragilityHistory h=history(Arrays.asList(a,b,c,d),14);
+        assertEquals(1,h.events);assertEquals(1,h.distinctWords);
+        assertEquals(1,h.assistedWords);assertEquals(1,h.autonomousWords);
+        assertEquals(0,h.recurringWords);
+    }
 }
