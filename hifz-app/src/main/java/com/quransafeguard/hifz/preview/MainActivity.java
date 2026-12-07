@@ -1236,6 +1236,13 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     private void openToday() {
         LocalDate current=HifzClock.today();
+        if(prefs.isJoker(current)){
+            List<TodaySession> rows=todaySessions(current,nextMode(null),current);
+            if(rows.isEmpty()) new android.app.AlertDialog.Builder(this).setTitle(R.string.joker_title)
+                .setMessage(R.string.joker_suspended).setPositiveButton(R.string.ui_close,null).show();
+            else showTodayWindow(rows);
+            return;
+        }
         // Frozen prior-day work is always accessible, even if a cadence check fails.
         // This allows the 25 October Sunday finals to be resumed on Monday 26 without
         // overwriting their original dated receipts or forcing an unrelated lesson.
@@ -1286,6 +1293,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
      * Finale Itqan is shown after the regime switch ONLY if already frozen OPEN. */
     private List<TodaySession> unfinishedWeekendSessions(LocalDate today) {
         ArrayList<TodaySession> out=new ArrayList<>();
+        if(prefs.isJoker(today))return out; // defer rather than delete frozen prior work
         String learningEvening=prefs.unfinishedConsolidationSessionDate(
             ConsolidationCycleEngine.Family.LEARNING,"learning-");
         if(learningEvening!=null) {
@@ -1621,6 +1629,11 @@ public final class MainActivity extends HaafidhNavigationActivity {
         LocalDate current=HifzClock.today();
         if(todayHeading!=null) {
             todayHeading.setText(getString(R.string.today_title)+" · "+CalendarText.dateWithWeekday(this,current,false));
+        }
+        if(prefs.isJoker(current)){
+            setToday(getString(R.string.joker_active),true,R.string.today_show_sessions,false);
+            if(todayObjective!=null)todayObjective.setText(getString(R.string.joker_suspended));
+            return;
         }
         // A past OPEN finale/renforcement outranks the new day's timetable.
         // Do not redirect the learner into Settings because an old due-day

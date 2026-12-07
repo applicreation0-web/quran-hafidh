@@ -106,6 +106,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             advanced.addView(itqanRegimeInfo);
         }
         parcours.addView(Ui.divider(this));
+        LinearLayout jokerRow=Ui.settingRow(this,getString(R.string.joker_title),jokerSummary(),
+            v->showJokerSettings((LinearLayout)v));
+        parcours.addView(jokerRow);
+        parcours.addView(Ui.divider(this));
         learningDaysSetting=Ui.settingRow(this,
             prefs.universalProfile() ? getString(R.string.setup_learning_days) : getString(R.string.settings_learning_week),
             learningDaysSummary(),v->chooseLearningDaysPerWeek());
@@ -343,6 +347,67 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     }
 
     /** Weekday abbreviations (Mon..Sat) currently assigned to the given cadence action, e.g. "Lun/Mer/Ven". */
+    private String jokerSummary() {
+        JokerCalendar calendar=prefs.jokerCalendar();
+        LocalDate today=HifzClock.today();
+        int year=JokerCalendar.isoYear(today);
+        return getString(R.string.joker_available,calendar.remaining(year),calendar.quota())
+            +(calendar.isJoker(today)?" · "+getString(R.string.joker_active):"");
+    }
+
+    private void showJokerSettings(LinearLayout row) {
+        LocalDate today=HifzClock.today();
+        JokerCalendar calendar=prefs.jokerCalendar();
+        java.util.ArrayList<String> choices=new java.util.ArrayList<>();
+        choices.add(getString(R.string.joker_activate));
+        choices.add(getString(R.string.joker_schedule));
+        choices.add(getString(R.string.joker_quota));
+        java.util.ArrayList<LocalDate> future=new java.util.ArrayList<>();
+        for(LocalDate week:calendar.reservations().keySet())
+            if(week.isAfter(JokerCalendar.monday(today))){
+                future.add(week);
+                choices.add(getString(R.string.joker_cancel_week,week.toString()));
+            }
+        new AlertDialog.Builder(this).setTitle(getString(R.string.joker_title)+" · "+jokerSummary())
+            .setItems(choices.toArray(new String[0]),(dialog,index)->{
+                if(index==0){
+                    new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
+                        .setMessage(R.string.joker_suspended)
+                        .setPositiveButton(android.R.string.ok,(d,w)->applyJokerChange(row,()->prefs.reserveJoker(today)))
+                        .setNegativeButton(android.R.string.cancel,null).show();
+                }else if(index==1){
+                    LocalDate earliest=JokerCalendar.monday(today).plusWeeks(1);
+                    android.app.DatePickerDialog picker=new android.app.DatePickerDialog(this,(view,y,m,day)->{
+                        LocalDate selected=LocalDate.of(y,m+1,day);
+                        applyJokerChange(row,()->prefs.reserveJoker(selected));
+                    },earliest.getYear(),earliest.getMonthValue()-1,earliest.getDayOfMonth());
+                    picker.getDatePicker().setMinDate(earliest.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
+                    picker.show();
+                }else if(index==2){
+                    android.widget.NumberPicker picker=new android.widget.NumberPicker(this);
+                    picker.setMinValue(0);picker.setMaxValue(53);picker.setValue(calendar.quota());
+                    new AlertDialog.Builder(this).setTitle(R.string.joker_quota).setView(picker)
+                        .setPositiveButton(android.R.string.ok,(d,w)->applyJokerChange(row,()->prefs.setJokerQuota(picker.getValue())))
+                        .setNegativeButton(android.R.string.cancel,null).show();
+                }else{
+                    LocalDate week=future.get(index-3);
+                    new AlertDialog.Builder(this).setTitle(getString(R.string.joker_cancel_week,week.toString()))
+                        .setPositiveButton(android.R.string.ok,(d,w)->applyJokerChange(row,()->prefs.cancelJoker(week)))
+                        .setNegativeButton(android.R.string.cancel,null).show();
+                }
+            }).setNegativeButton(R.string.ui_close,null).show();
+    }
+
+    private void applyJokerChange(LinearLayout row,java.util.function.BooleanSupplier change){
+        try{
+            if(!change.getAsBoolean())throw new IllegalStateException("Joker save failed");
+            Ui.settingValue(row).setText(jokerSummary());
+        }catch(RuntimeException problem){
+            new AlertDialog.Builder(this).setTitle(R.string.joker_title).setMessage(R.string.joker_change_error)
+                .setPositiveButton(R.string.ui_close,null).show();
+        }
+    }
+
     private String daysFor(CadenceAction action){
         if (prefs.universalProfile()) {
             LocalDate monday = HifzClock.today().with(DayOfWeek.MONDAY);

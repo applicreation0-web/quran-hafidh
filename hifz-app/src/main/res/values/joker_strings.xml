@@ -2,4 +2,11 @@
 <resources>
     <string name="joker_title">Semaines Joker</string>
     <string name="joker_suspended">Apprentissage et consolidation suspendus. Les révisions des acquis restent disponibles.</string>
+    <string name="joker_active">Joker en cours</string>
+    <string name="joker_available">%1$d / %2$d semaines disponibles</string>
+    <string name="joker_activate">Activer cette semaine</string>
+    <string name="joker_schedule">Programmer une semaine</string>
+    <string name="joker_quota">Quota annuel</string>
+    <string name="joker_cancel_week">Annuler la semaine du %1$s</string>
+    <string name="joker_change_error">Modification impossible. Vérifiez le quota et les semaines déjà commencées.</string>
 </resources>

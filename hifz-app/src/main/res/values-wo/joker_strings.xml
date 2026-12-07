@@ -2,4 +2,11 @@
 <resources>
     <string name="joker_title">Ayubésu Joker</string>
     <string name="joker_suspended">Jàng bu bees ak dëgëral taxaw nañu. Mën nga baamtu li nga jàng ba noppi.</string>
+    <string name="joker_active">Joker bi tàmbali na</string>
+    <string name="joker_available">%1$d / %2$d ayubés ñoo des</string>
+    <string name="joker_activate">Tambali Joker ayubés bii</string>
+    <string name="joker_schedule">Tëral ayubésu Joker</string>
+    <string name="joker_quota">Limu Joker ci at mi</string>
+    <string name="joker_cancel_week">Neenal Joker bu %1$s</string>
+    <string name="joker_change_error">Mëneesul soppi. Seetal limu Joker yi ak ayubés yi tàmbali.</string>
 </resources>

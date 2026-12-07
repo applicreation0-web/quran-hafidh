@@ -2,4 +2,11 @@
 <resources>
     <string name="joker_title">Joker weeks</string>
     <string name="joker_suspended">Learning and consolidation are paused. Review of acquired passages remains available.</string>
+    <string name="joker_active">Joker active</string>
+    <string name="joker_available">%1$d / %2$d weeks available</string>
+    <string name="joker_activate">Activate this week</string>
+    <string name="joker_schedule">Schedule a week</string>
+    <string name="joker_quota">Annual allowance</string>
+    <string name="joker_cancel_week">Cancel week of %1$s</string>
+    <string name="joker_change_error">Unable to change. Check the allowance and weeks already started.</string>
 </resources>
