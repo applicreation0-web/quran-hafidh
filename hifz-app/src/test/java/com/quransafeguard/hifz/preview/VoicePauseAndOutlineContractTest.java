@@ -57,4 +57,18 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(runtime.contains("onRenderProcessGone"));
         assertTrue(runtime.contains("if(epoch==webEpoch&&v==web){if(active)fail();else cancel();}"));
     }
+    @Test public void ordinaryReadingVoiceRemainsOptionalAndIndependentOfProgression()throws Exception{
+        String reading=source("StudyReaderActivity.java"),controller=source("ActiveVoiceController.java");
+        assertTrue(reading.contains("!mapPreview&&voiceInspectionWord==null&&OfflineTilawa.assetsAvailable(this)"));
+        assertTrue(reading.contains("ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio))"));
+        assertTrue(reading.contains("readingVoice.start(passage,visible,readingVoiceSession,\"READING\")"));
+        assertTrue(reading.contains("if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.words())"));
+        assertTrue(reading.contains("readingResumed=false;stopReadingVoice();"));
+        assertTrue(reading.contains("if(readingVoice!=null)readingVoice.close();"));
+        assertTrue(controller.contains("start(passage,preVisible,sessionId,\"ACTIVE_REVIEW\")"));
+        String voice=reading.substring(reading.indexOf("private String readingSession("),reading.indexOf("    /** With the Tafsir open"));
+        assertFalse(voice.contains("setActiveMurajaahCursor"));
+        assertFalse(voice.contains("completeMurajaah"));
+        assertFalse(voice.contains("setElapsedFor"));
+    }
 }
