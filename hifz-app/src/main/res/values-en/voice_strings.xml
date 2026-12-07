@@ -21,8 +21,8 @@
     <string name="voice_permission_retry">Permission granted. Tap the microphone again.</string>
     <string name="voice_own_recordings">My recordings</string>
     <string name="voice_recording_missing">No associated recording available.</string>
-    <string name="voice_recording_evaluated">Evaluated</string>
-    <string name="voice_recording_partial">Interrupted or not evaluated</string>
+    <string name="voice_recording_evaluated">Passage covered</string>
+    <string name="voice_recording_partial">Partial coverage</string>
     <string name="voice_play_recording">Replay recording</string>
     <string name="voice_delete_recording">Delete recording</string>
     <string name="voice_delete_recording_confirm">Delete only this local audio? Error history is kept.</string>
@@ -39,4 +39,5 @@
     <string name="voice_stats_reports">Voice reports: %1$d · Manual: %2$d</string>
     <string name="voice_stats_autocorrected">Self-corrected</string>
     <string name="voice_stats_recordings">Available local recordings: %1$d complete · %2$d partial · %3$d unevaluated · %4$d distinct observed pages</string>
+    <string name="voice_recording_unevaluated">Not evaluated</string>
 </resources>
