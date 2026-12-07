@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_microphone">Microphone</string>
+    <string name="voice_assistance">Assistance des mots fragiles</string>
+    <string name="voice_report">Bilan vocal</string>
+    <string name="voice_no_reports">Aucun signalement du moteur. La vocalisation n’est pas évaluée.</string>
+    <string name="voice_retain">Retenir l’erreur</string>
+    <string name="voice_reject">Rejeter le signalement</string>
+    <string name="voice_open_page">Ouvrir la page</string>
+    <string name="voice_husary">Écouter Al-Husary (verset)</string>
+    <string name="voice_error">Fonction vocale indisponible. La révision habituelle reste possible.</string>
+    <string name="voice_omitted">Mot omis</string>
+    <string name="voice_added">Mot ajouté</string>
+    <string name="voice_skipped">Passage sauté</string>
+    <string name="voice_wrong">Mot différent</string>
+    <string name="voice_word_reference">Page %1$d · %2$d:%3$d · mot %4$d</string>
+    <string name="voice_retained">Retenue</string>
+    <string name="voice_rejected">Rejeté</string>
+    <string name="voice_uncertain">Incertain</string>
+    <string name="voice_unverified">Non vérifié</string>
+</resources>

@@ -37,19 +37,19 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
 
     boolean busy(){return runtime.busy();}
     boolean tracking(){return tracking;}
-    void start(ActiveVoicePassage passage,Collection<Word> preVisible){
+    void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId){
         if(busy())return;
         this.passage=passage;
         tracker=new VoiceTrackerProjection(passage.scope);
         checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
-        adapter=new TilawaEvidenceAdapter(UUID.randomUUID().toString(),"ACTIVE_REVIEW",Instant.now(),
+        adapter=new TilawaEvidenceAdapter(sessionId,UUID.randomUUID().toString(),"ACTIVE_REVIEW",Instant.now(),
             passage.scope.words(),preVisible);
         runtime.start(passage.request);
         host.recordingChanged(runtime.busy());
     }
     void permissionResult(int[] grants){runtime.permissionResult(grants);}
-    void stop(){runtime.stop();if(!runtime.busy())host.recordingChanged(false);}
+    void stop(){runtime.stop();if(!runtime.busy()){tracking=false;host.recordingChanged(false);}}
     void close(){runtime.close();tracking=false;}
     void cancel(){runtime.cancel();tracking=false;host.recordingChanged(false);}
     JSONArray visibleBoxes(int page){

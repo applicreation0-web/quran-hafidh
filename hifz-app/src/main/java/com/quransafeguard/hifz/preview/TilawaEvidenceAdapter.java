@@ -17,12 +17,18 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 final class TilawaEvidenceAdapter {
     private final Map<String,Word> scope=new HashMap<>();
     private final Set<Word> assisted;
-    private final String session,mode;
+    private final String session,mode,take;
     private final Instant started;
 
     TilawaEvidenceAdapter(String session,String mode,Instant started,Collection<Word> words,
                           Collection<Word> preVisible){
+        this(session,session,mode,started,words,preVisible);
+    }
+
+    TilawaEvidenceAdapter(String session,String take,String mode,Instant started,Collection<Word> words,
+                          Collection<Word> preVisible){
         this.session=Objects.requireNonNull(session);
+        this.take=Objects.requireNonNull(take);
         this.mode=Objects.requireNonNull(mode);
         this.started=Objects.requireNonNull(started);
         this.assisted=new HashSet<>(preVisible);
@@ -92,7 +98,7 @@ final class TilawaEvidenceAdapter {
             Word word=scope.get(key(integer(location,"surah"),integer(location,"ayah"),integer(location,"word")));
             if(word==null)continue;
             // Stable across retransmission and independent of final report ordering.
-            String id=UUID.nameUUIDFromBytes((session+"|tilawa|"+row.getKey()).getBytes(StandardCharsets.UTF_8)).toString();
+            String id=UUID.nameUUIDFromBytes((take+"|tilawa|"+row.getKey()).getBytes(StandardCharsets.UTF_8)).toString();
             result.add(Event.voice(id,session,mode,started,word,category,
                 "uncertain".equals(issue.getString("state")),assisted.contains(word)));
         }

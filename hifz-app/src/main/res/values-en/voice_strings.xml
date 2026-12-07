@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_microphone">Microphone</string>
+    <string name="voice_assistance">Weak-word assistance</string>
+    <string name="voice_report">Voice report</string>
+    <string name="voice_no_reports">No engine report. Vowel pronunciation is not assessed.</string>
+    <string name="voice_retain">Retain the error</string>
+    <string name="voice_reject">Reject report</string>
+    <string name="voice_open_page">Open page</string>
+    <string name="voice_husary">Listen to Al-Husary (verse)</string>
+    <string name="voice_error">Voice function unavailable. Ordinary review is still possible.</string>
+    <string name="voice_omitted">Omitted word</string>
+    <string name="voice_added">Added word</string>
+    <string name="voice_skipped">Skipped passage</string>
+    <string name="voice_wrong">Different word</string>
+    <string name="voice_word_reference">Page %1$d · %2$d:%3$d · word %4$d</string>
+    <string name="voice_retained">Retained</string>
+    <string name="voice_rejected">Rejected</string>
+    <string name="voice_uncertain">Uncertain</string>
+    <string name="voice_unverified">Unreviewed</string>
+</resources>

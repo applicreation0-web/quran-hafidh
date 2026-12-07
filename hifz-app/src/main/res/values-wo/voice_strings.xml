@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_microphone">Mikro</string>
+    <string name="voice_assistance">Ndimbal ci baat yu jafe</string>
+    <string name="voice_report">Nettali tari bi</string>
+    <string name="voice_no_reports">Moteer bi waxul dara. Seetluwuñu melokaanu tari bi.</string>
+    <string name="voice_retain">Dëggal njuumte li</string>
+    <string name="voice_reject">Bañ signal bi</string>
+    <string name="voice_open_page">Ubbi xët wi</string>
+    <string name="voice_husary">Déglu Al-Husary (aaya)</string>
+    <string name="voice_error">Mëneesul jëfandikoo mikro bi. Mën nga wéy ci nafar bi.</string>
+    <string name="voice_omitted">Baat bu ñu bàyyi</string>
+    <string name="voice_added">Baat bu ñu yokk</string>
+    <string name="voice_skipped">Pàcc bu ñu tëb</string>
+    <string name="voice_wrong">Baat bu wuute</string>
+    <string name="voice_word_reference">Xët %1$d · %2$d:%3$d · baat %4$d</string>
+    <string name="voice_retained">Dëggal nañu</string>
+    <string name="voice_rejected">Bañ nañu</string>
+    <string name="voice_uncertain">Wóorul</string>
+    <string name="voice_unverified">Seetluwuñu</string>
+</resources>
