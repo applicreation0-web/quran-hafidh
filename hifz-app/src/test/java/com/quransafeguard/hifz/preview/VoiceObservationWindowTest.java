@@ -31,9 +31,31 @@ public final class VoiceObservationWindowTest {
         assertFalse(w.contains(a));assertFalse(w.complete());assertEquals(Collections.singleton(3),w.observedPages());
     }
     @Test public void terminalWithdrawalPreventsCompleteAssessment()throws Exception{
-        VoiceObservationWindow w=window();w.accept(lock(a,a,a));w.accept(lock(d,c,d));assertTrue(w.complete());
+        VoiceObservationWindow w=window();w.accept(lock(b,a,b));w.accept(lock(d,c,d));assertTrue(w.complete());
         w.accept(new JSONObject().put("type","position").put("state","searching").put("withdrawn",new JSONArray().put(loc(d))));
-        assertFalse(w.complete());
+        assertFalse(w.complete());assertFalse(w.contains(d));assertFalse(w.contains(c));
+        assertEquals(2,w.lastReachedPage());
+        w.accept(lock(d,c,d));assertTrue(w.complete());
+    }
+    @Test public void separatedSpansNeverFillAnUnobservedGap()throws Exception{
+        VoiceObservationWindow w=window();
+        w.accept(lock(a,a,a));w.accept(lock(d,c,d));
+        assertTrue(w.contains(a));assertFalse(w.contains(b));assertTrue(w.contains(c));
+        assertTrue(w.contains(d));assertFalse(w.complete());
+        w.accept(lock(b,b,b));assertTrue(w.complete());
+    }
+    @Test public void withdrawingAnInteriorAnchorCannotLeaveStaleCoverage()throws Exception{
+        VoiceObservationWindow w=window();
+        w.accept(lock(b,a,b));w.accept(lock(d,c,d));assertTrue(w.complete());
+        w.accept(new JSONObject().put("type","position").put("state","searching").put("withdrawn",new JSONArray().put(loc(b))));
+        assertFalse(w.contains(a));assertFalse(w.contains(b));assertTrue(w.contains(c));assertFalse(w.complete());
+    }
+    @Test public void overlappingSupportedSpansRemainAfterWithdrawal()throws Exception{
+        VoiceObservationWindow w=window();
+        w.accept(lock(b,a,b));w.accept(lock(c,b,c));w.accept(lock(d,d,d));
+        w.accept(new JSONObject().put("type","position").put("state","searching").put("withdrawn",new JSONArray().put(loc(b))));
+        assertFalse(w.contains(a));assertFalse(w.contains(b));assertTrue(w.contains(c));assertTrue(w.contains(d));assertFalse(w.complete());
+        w.accept(lock(b,a,b));assertTrue(w.complete());
     }
     @Test public void silenceAndHeldPositionAreNotEvaluation()throws Exception{
         VoiceObservationWindow w=window();w.accept(lock(d,a,d).put("hold",true));
