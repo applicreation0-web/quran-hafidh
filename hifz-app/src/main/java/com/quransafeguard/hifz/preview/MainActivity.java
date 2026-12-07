@@ -905,6 +905,11 @@ public final class MainActivity extends HaafidhNavigationActivity {
     }
 
     private void showFragilityQueue(){
+        startActivity(new Intent(this,FragilityHistoryActivity.class));
+    }
+
+    // Legacy reader remains intact for migration and historic test coverage.
+    private void showLegacyFragilityQueue(){
         try{
             ActiveReviewSlots slots=prefs.activeReviewSlots();
             LocalDate date=HifzClock.today();

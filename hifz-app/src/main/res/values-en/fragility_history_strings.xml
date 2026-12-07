@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fr_history_pages">Pages</string>
+    <string name="fr_history_errors">Errors</string>
+    <string name="fr_history_evolution">Progress</string>
+    <string name="fr_history_archive">Archive</string>
+    <string name="fr_history_recent">Last 14 days</string>
+    <string name="fr_history_empty">No retained errors in this view.</string>
+    <string name="fr_history_page_count">Page %1$d · %2$d events</string>
+    <string name="fr_history_legacy">Legacy weak spots (no reliable date)</string>
+    <string name="fr_history_legacy_open">Browse older pages</string>
+    <string name="fr_history_all">All categories</string>
+    <string name="fr_history_manual">Add an error</string>
+    <string name="fr_history_manual_origin">Manual</string>
+    <string name="fr_history_voice_origin">Voice, retained</string>
+    <string name="fr_history_reject_note">Remove this error from weak spots and assistance? Its history is retained.</string>
+    <string name="fr_history_days">%1$d d</string>
+    <string name="fr_history_stats_note">Descriptive counts of retained errors, not a success rate. Unevaluated sessions are not counted as successful.</string>
+    <string name="fr_history_no_data">No retained data in this period. No rate calculated.</string>
+    <string name="fr_history_events">Retained events: %1$d</string>
+    <string name="fr_history_words">Distinct words: %1$d · recurring: %2$d · new: %3$d</string>
+    <string name="fr_history_aided">Words in error with aid: %1$d · voice without aid: %2$d</string>
+    <string name="fr_history_weeks">By week</string>
+    <string name="fr_history_months">By month</string>
+</resources>
