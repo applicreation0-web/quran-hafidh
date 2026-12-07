@@ -73,6 +73,8 @@ final class VoiceWordScope {
     }
     private static String key(int s,int a,int w){return s+":"+a+":"+w;}
     List<Word> words(){return ordered;}
+    List<Word> wordsOnPage(int page){return Collections.unmodifiableList(byPage.getOrDefault(page,Collections.emptyList()));}
+    JSONArray boxFor(Word word){WordGeometryRepository.WordBox box=boxes.get(word);return box==null?null:box.boxJson();}
     Word resolve(int s,int a,int w){return keys.get(key(s,a,w));}
     int indexOf(Word word){return indices.getOrDefault(word,-1);}
 
