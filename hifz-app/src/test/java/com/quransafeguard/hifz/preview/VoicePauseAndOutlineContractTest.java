@@ -110,4 +110,26 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(controller.contains("int reached=coverage.lastReachedPage()"));
         assertTrue(controller.contains("hints.removeIf(w->w.page!=page||coverage.contains(w))"));
     }
+    @Test public void incompleteVoiceSegmentRemainsPendingAndDoesNotRestartMicrophone()throws Exception{
+        String session=source("HifzSessionActivity.java"),passage=source("ActiveVoicePassage.java");
+        assertTrue(passage.contains("final int firstRouteIndex,lastRouteIndex;"));
+        assertTrue(session.contains("voiceNextSegment=route.get(passage.firstRouteIndex);"));
+        assertTrue(session.contains("if(last>=0&&murajaahPlan!=null&&!voiceManualBrowse)"));
+        assertTrue(session.contains("voiceNextSegment=last+1<murajaahPlan.traversalVerses.size()"));
+        assertTrue(source("ActiveVoiceController.java").contains("if(coverage.complete())lastCompletedSegmentIndex=passage.lastRouteIndex;"));
+        String permission=session.substring(session.indexOf("public void onRequestPermissionsResult"),session.indexOf("private void toggleAnnotationMode"));
+        assertFalse(permission.contains("voiceController.start("));
+    }
+    @Test public void recordingsRemainAccessibleAndPartialTakesDoNotBecomeComplete()throws Exception{
+        String store=source("VoiceTakeStore.java"),review=source("VoiceReviewDialog.java");
+        assertTrue(store.contains("session==null||t.session.equals(session)"));
+        assertTrue(store.contains("if(metadataOnly)delete(t.id);"));
+        assertTrue(store.contains("!child.getName().equals(\"take.json\")"));
+        assertTrue(review.contains("takes.forSession(reportId==null?null:sessionId)"));
+        assertTrue(review.contains("if(!t.evaluated||!t.complete)evaluated=false"));
+        assertTrue(source("VoicePcmSegments.java").contains("VoiceTakeStore.requireFreeSpace(directory.getUsableSpace())"));
+        VoiceTakeStore.requireFreeSpace(17L*1024*1024);
+        try{VoiceTakeStore.requireFreeSpace(1);fail("Low storage not guarded");}
+        catch(java.io.IOException expected){}
+    }
 }
