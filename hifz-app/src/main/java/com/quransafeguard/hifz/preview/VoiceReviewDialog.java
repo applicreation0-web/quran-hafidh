@@ -56,10 +56,40 @@ final class VoiceReviewDialog {
         for(VoiceTakeStore.Take t:recordings)if(t.evaluated&&t.complete)evaluated=true;
         if(labels.length==0)d.setMessage(evaluated?R.string.voice_no_reports:R.string.voice_no_final_report);
         else d.setItems(labels,(dialog,i)->details(ordered,ordered.get(i)));
+        List<Event> eligible=new ArrayList<>();
+        for(Event report:ordered)
+            if(snapshot.verdicts.get(report.id)==Verdict.SIGNALLED)eligible.add(report);
+        if(!eligible.isEmpty())
+            d.setPositiveButton(R.string.voice_retain_selected,(dialog,which)->retainSelected(reports,eligible));
         if(!recordings.isEmpty())
             d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
         d.show();
     }
+    /** No preselection and no implicit retention of uncertain signals. */
+    private void retainSelected(List<Event> reports,List<Event> eligible){
+        String[] labels=new String[eligible.size()];
+        for(int i=0;i<labels.length;i++)labels[i]=label(eligible.get(i));
+        Set<String> selected=new LinkedHashSet<>();
+        AlertDialog dialog=new AlertDialog.Builder(activity)
+            .setTitle(R.string.voice_retain_selected)
+            .setMultiChoiceItems(labels,null,(d,i,checked)->{
+                String id=eligible.get(i).id;
+                if(checked)selected.add(id);else selected.remove(id);
+                ((AlertDialog)d).getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!selected.isEmpty());
+            })
+            .setPositiveButton(R.string.voice_retain_selected,(d,w)->{
+                if(selected.isEmpty())return;
+                try{
+                    Event first=eligible.get(0);
+                    if(!journal.retainExamined(selected,first.session,first.mode,Instant.now()))
+                        throw new IllegalStateException("Save failed");
+                    show(reports);
+                }catch(RuntimeException failed){error();}
+            }).setNegativeButton(android.R.string.cancel,null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false));
+        dialog.show();
+    }
+
     /** Read-only snapshot during a paused take. No retain/reject actions before finalization. */
     void showInterim(List<Event> reports,Set<Integer> observedPages,int page,Runnable resume,Runnable finish){
         if(activity.isFinishing()||activity.isDestroyed())return;
