@@ -13,6 +13,7 @@ final class VoiceWordScope {
     private final Map<Word,WordGeometryRepository.WordBox> boxes;
     private final Map<String,Word> keys;
     private final Map<Word,Integer> indices;
+    private final Map<Integer,List<Word>> byPage;
 
     private VoiceWordScope(List<Word> ordered,Map<Word,WordGeometryRepository.WordBox> boxes) {
         if(ordered.isEmpty())throw new IllegalArgumentException("Empty voice scope");
@@ -20,11 +21,13 @@ final class VoiceWordScope {
         this.boxes=Collections.unmodifiableMap(new LinkedHashMap<>(boxes));
         this.keys=new HashMap<>();
         this.indices=new HashMap<>();
+        this.byPage=new HashMap<>();
         for(int i=0;i<ordered.size();i++){
             Word word=ordered.get(i);
             if(keys.putIfAbsent(key(word.surah,word.ayah,word.index),word)!=null)
                 throw new IllegalArgumentException("Duplicate canonical word");
             indices.put(word,i);
+            byPage.computeIfAbsent(word.page,k->new ArrayList<>()).add(word);
         }
     }
 
@@ -75,10 +78,11 @@ final class VoiceWordScope {
 
     /** Do not mirror coordinates or leak words on a different displayed page. */
     JSONArray visibleBoxes(int displayedPage,Collection<Word> visible){
-        Set<Word> selected=new HashSet<>(visible);
+        Collection<Word> selected=visible instanceof Set?visible:new HashSet<>(visible);
         JSONArray result=new JSONArray();
-        for(Word w:ordered)
-            if(w.page==displayedPage&&selected.contains(w))result.put(boxes.get(w).boxJson());
+        // Only inspect the displayed folio, even for a long multi-page capture.
+        for(Word w:byPage.getOrDefault(displayedPage,Collections.emptyList()))
+            if(selected.contains(w))result.put(boxes.get(w).boxJson());
         return result;
     }
 }
