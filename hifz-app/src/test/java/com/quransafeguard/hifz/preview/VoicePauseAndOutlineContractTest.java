@@ -30,4 +30,20 @@ public final class VoicePauseAndOutlineContractTest{
         assertFalse(outline.contains("scale(-1"));
         assertTrue(source("StudyReaderActivity.java").contains("if(voiceInspectionWord!=null&&!freeActiveMask)"));
     }
+    @Test public void stopAfterCaptureEndedDrainsInsteadOfDiscardingTheTake()throws Exception{
+        String runtime=source("OfflineTilawa.java");
+        String stop=runtime.substring(runtime.indexOf("void stop()"),runtime.indexOf("void cancel()"));
+        assertTrue(stop.contains("if(!recordStarted){cancel();return;}"));
+        assertFalse(stop.contains("if(!inFlight&&frames.isEmpty()){cancel();return;}"));
+        assertTrue(stop.contains("main.post(pump)"));
+        assertTrue(runtime.contains("recordStarted=true;capturing=true;recordEnded=false;"));
+    }
+    @Test public void staleWebViewCallbacksCannotStartOrCancelANewCapture()throws Exception{
+        String runtime=source("OfflineTilawa.java");
+        assertTrue(runtime.contains("final int epoch=++webEpoch"));
+        assertTrue(runtime.contains("new Bridge(epoch)"));
+        assertTrue(runtime.contains("if(!closed&&epoch==webEpoch){ready=true;launch();}"));
+        assertTrue(runtime.contains("if(!closed&&epoch==webEpoch)fail();"));
+        assertTrue(runtime.contains("generation++;webEpoch++;"));
+    }
 }
