@@ -298,8 +298,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(!mapPreview&&voiceInspectionWord==null&&OfflineTilawa.assetsAvailable(this)){
             readingVoiceReview=new VoiceReviewDialog(this);
             readingMic=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleReadingVoice());
-            readingReport=Ui.iconButton(this,R.drawable.ic_ui_stop,getString(R.string.voice_report),v->openReadingVoiceReport());
-            Ui.setButtonIcon(readingReport,R.drawable.ic_ui_revision);
+            readingReport=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.voice_report),v->openReadingVoiceReport());
             readerActions.addView(readingMic);readerActions.addView(readingReport);
             refreshReadingVoiceReport();
         }
@@ -626,6 +625,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     if(readingMic!=null){
                         readingMic.setSelected(recording);
                         Ui.setButtonIcon(readingMic,recording?R.drawable.ic_ui_stop:R.drawable.ic_ui_voice_mic);
+                        Ui.setIconDescription(readingMic,getString(recording?R.string.voice_finish:R.string.voice_microphone));
                     }
                     if(readingResumed&&!isFinishing()&&!isDestroyed()){
                         updateReadingVoiceDisplay();refreshReadingVoiceReport();showControls();
@@ -1076,7 +1076,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void scheduleAutoHide() {
         if (mushaf == null) return;
         mushaf.removeCallbacks(autoHide);
-        if (isTafsirOpen() || (hifzPrefs != null && eink.isEink(this, hifzPrefs))) return;
+        if (isTafsirOpen() || readingVoice!=null&&readingVoice.busy() || (hifzPrefs != null && eink.isEink(this, hifzPrefs))) return;
         mushaf.postDelayed(autoHide, 3600L);
     }
 
