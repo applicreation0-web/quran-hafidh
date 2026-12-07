@@ -28,8 +28,9 @@ public final class HifzBacklogScreenContractTest {
             assertTrue(home.contains("R.drawable.ic_haafidh_"+s));
         assertTrue(home.contains("booxIconDp(2, 124)"));
         assertTrue(home.contains("architectural.setBounds(0, 0, Ui.dp(this, sideDp), Ui.dp(this, sideDp))"));
-        assertTrue(home.contains("backlogParcoursRow = backlogRow()"));
-        assertTrue(home.contains("backlogHomeRow = backlogRow()"));
+        assertFalse(home.contains("backlogParcoursRow"));
+        assertFalse(home.contains("backlogHomeRow"));
+        assertFalse(home.contains("showBacklog("));
     }
     @Test public void noRetroactiveSundayPromotion()throws Exception {
         String home=file("MainActivity.java");
