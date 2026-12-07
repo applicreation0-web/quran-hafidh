@@ -1,0 +1,162 @@
+package com.quransafeguard.hifz.preview;
+
+import java.time.Instant;
+import java.time.Duration;
+import java.util.*;
+
+/**
+ * Pure, append-only evidence projection. A machine verdict is NOT a human decision.
+ * No dependency on audio, UI, learning receipts, cursor or scheduling.
+ * Consumers must provide exact canonical word references verified by WordGeometryRepository.
+ */
+final class RecitationJournal {
+    enum Category { WRONG_WORD, OMITTED_WORD, ADDED_WORD, SKIPPED_PASSAGE }
+    enum Origin { VOICE, MANUAL }
+    enum Verdict { SIGNALLED, UNCERTAIN, RETAINED, REJECTED, AUTOCORRECTED }
+    enum Type { REPORT, DECISION, ASSISTED_EXPOSURE }
+
+    static final class Word {
+        final int page, surah, ayah, index;
+        Word(int page,int surah,int ayah,int index) {
+            if(page<1||page>604||surah<1||surah>114||ayah<1||ayah>286||index<1)
+                throw new IllegalArgumentException("Invalid canonical word reference");
+            this.page=page;this.surah=surah;this.ayah=ayah;this.index=index;
+        }
+        @Override public boolean equals(Object other) {
+            if(!(other instanceof Word))return false;
+            Word w=(Word)other;
+            return page==w.page&&surah==w.surah&&ayah==w.ayah&&index==w.index;
+        }
+        @Override public int hashCode(){return Objects.hash(page,surah,ayah,index);}
+    }
+
+    static final class Event {
+        final String id, session, report, mode;
+        final Instant at;
+        final Type type;
+        final Word word;
+        final Category category;
+        final Origin origin;
+        final Verdict verdict;
+        final boolean assisted;
+        private Event(String id,String session,String report,String mode,Instant at,Type type,
+                Word word,Category category,Origin origin,Verdict verdict,boolean assisted) {
+            this.id=required(id);this.session=required(session);this.report=report;this.mode=required(mode);
+            this.at=Objects.requireNonNull(at);this.type=Objects.requireNonNull(type);
+            this.word=word;this.category=category;this.origin=origin;this.verdict=verdict;
+            this.assisted=assisted;
+        }
+        static Event voice(String id,String session,String mode,Instant at,Word word,
+                Category category,boolean uncertain,boolean assisted){
+            return new Event(id,session,null,mode,at,Type.REPORT,Objects.requireNonNull(word),
+                Objects.requireNonNull(category),Origin.VOICE,uncertain?Verdict.UNCERTAIN:Verdict.SIGNALLED,assisted);
+        }
+        static Event manual(String id,String session,String mode,Instant at,Word word,Category category){
+            return new Event(id,session,null,mode,at,Type.REPORT,Objects.requireNonNull(word),
+                Objects.requireNonNull(category),Origin.MANUAL,Verdict.RETAINED,false);
+        }
+        /** Only explicit human decisions use RETAINED or REJECTED. Uncertainty is never implicitly retained. */
+        static Event decision(String id,String session,String mode,Instant at,String report,Verdict verdict){
+            if(verdict!=Verdict.RETAINED&&verdict!=Verdict.REJECTED&&verdict!=Verdict.AUTOCORRECTED)
+                throw new IllegalArgumentException("Not a final decision");
+            return new Event(id,session,required(report),mode,at,Type.DECISION,null,null,null,verdict,false);
+        }
+        /** Actual covered word, pre-visible via assistance in active review. Never call on page display alone. */
+        static Event exposure(String id,String session,Instant at,Word word){
+            return new Event(id,session,null,"ACTIVE_REVIEW",at,Type.ASSISTED_EXPOSURE,
+                Objects.requireNonNull(word),null,null,null,true);
+        }
+        private static String required(String s){
+            if(s==null||s.trim().isEmpty()||s.length()>256)throw new IllegalArgumentException("Missing evidence identity");
+            return s;
+        }
+        boolean same(Event e){
+            return id.equals(e.id)&&session.equals(e.session)&&Objects.equals(report,e.report)&&mode.equals(e.mode)
+                &&at.equals(e.at)&&type==e.type&&Objects.equals(word,e.word)&&category==e.category
+                &&origin==e.origin&&verdict==e.verdict&&assisted==e.assisted;
+        }
+    }
+
+    static final class Snapshot {
+        final List<Event> reports;
+        final Map<String,Verdict> verdicts;
+        final Map<Word,Integer> assistance;
+        final Map<Category,Integer> categories;
+        final Set<Integer> recentPages;
+        final int unverified;
+        private Snapshot(List<Event> reports,Map<String,Verdict> verdicts,Map<Word,Integer> assistance,
+                Map<Category,Integer> categories,Set<Integer> recentPages,int unverified){
+            this.reports=Collections.unmodifiableList(new ArrayList<>(reports));
+            this.verdicts=Collections.unmodifiableMap(new LinkedHashMap<>(verdicts));
+            this.assistance=Collections.unmodifiableMap(new LinkedHashMap<>(assistance));
+            this.categories=Collections.unmodifiableMap(new EnumMap<>(categories));
+            this.recentPages=Collections.unmodifiableSet(new TreeSet<>(recentPages));this.unverified=unverified;
+        }
+    }
+
+    private RecitationJournal(){}
+
+    static Snapshot project(List<Event> raw,Instant now){
+        Objects.requireNonNull(now);
+        LinkedHashMap<String,Event> unique=new LinkedHashMap<>();
+        for(Event e:raw){
+            Event prior=unique.putIfAbsent(e.id,e);
+            if(prior!=null&&!prior.same(e))throw new IllegalArgumentException("Conflicting event identity");
+        }
+        List<Event> ordered=new ArrayList<>(unique.values());
+        // Stable input order resolves equal timestamp events; never alphabetically reorder decisions.
+        ordered.sort(Comparator.comparing(e->e.at));
+        Map<String,Event> reports=new LinkedHashMap<>();
+        Map<String,Verdict> verdicts=new LinkedHashMap<>();
+        Map<String,Instant> retainedAt=new HashMap<>();
+        Map<String,String> retainedSession=new HashMap<>();
+        for(Event e:ordered){
+            if(e.type==Type.REPORT){
+                reports.put(e.id,e);verdicts.put(e.id,e.verdict);
+                if(e.verdict==Verdict.RETAINED){retainedAt.put(e.id,e.at);retainedSession.put(e.id,e.session);}
+            }else if(e.type==Type.DECISION){
+                Event report=reports.get(e.report);
+                if(report==null)throw new IllegalArgumentException("Decision without earlier report");
+                if(e.verdict==Verdict.RETAINED && verdicts.get(e.report)!=Verdict.RETAINED){
+                    retainedAt.put(e.report,e.at);retainedSession.put(e.report,e.session);
+                }
+                verdicts.put(e.report,e.verdict);
+            }
+        }
+        Map<Category,Integer> categories=new EnumMap<>(Category.class);
+        Map<Word,List<Event>> retainedByWord=new LinkedHashMap<>();
+        Set<Integer> pages=new TreeSet<>();
+        Set<String> seenIncidents=new HashSet<>();
+        int unverified=0;
+        Instant cutoff=now.minus(Duration.ofDays(14));
+        for(Event r:reports.values()){
+            Verdict verdict=verdicts.get(r.id);
+            if(verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN){unverified++;continue;}
+            if(verdict!=Verdict.RETAINED)continue;
+            String incident=r.session+"|"+r.word.page+"|"+r.word.surah+"|"+r.word.ayah+"|"+r.word.index+"|"+r.category;
+            if(seenIncidents.add(incident))categories.merge(r.category,1,Integer::sum);
+            if(!r.at.isBefore(cutoff)&&!r.at.isAfter(now))pages.add(r.word.page);
+            // An addition has no expected word of its own. Do not reveal its anchor.
+            if(r.category!=Category.ADDED_WORD)
+                retainedByWord.computeIfAbsent(r.word,k->new ArrayList<>()).add(r);
+        }
+        Map<Word,Integer> assistance=new LinkedHashMap<>();
+        for(Map.Entry<Word,List<Event>> entry:retainedByWord.entrySet()){
+            int left=0;
+            // Multiple legitimate incidents on a word coexist. Revoking one cannot erase another.
+            for(Event r:entry.getValue()){
+                Set<String> sessions=new HashSet<>();
+                Instant activated=retainedAt.get(r.id);
+                for(Event e:ordered){
+                    if(e.type!=Type.ASSISTED_EXPOSURE||!entry.getKey().equals(e.word)
+                            ||!e.at.isAfter(activated)||e.at.isAfter(now)
+                            ||e.session.equals(r.session)||e.session.equals(retainedSession.get(r.id)))continue;
+                    sessions.add(e.session);
+                }
+                left=Math.max(left,Math.max(0,3-sessions.size()));
+            }
+            if(left>0)assistance.put(entry.getKey(),left);
+        }
+        return new Snapshot(new ArrayList<>(reports.values()),verdicts,assistance,categories,pages,unverified);
+    }
+}
