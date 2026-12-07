@@ -52,8 +52,9 @@ public final class Haafidh11715VisualSourceContractTest {
         assertTrue(main.contains("weekDayPanel.addView(morning);"));
         assertTrue(main.contains("weekDayPanel.addView(evening);"));
         assertTrue(main.contains("showTodayWindow(unfinished);"));
-        assertTrue("No missed-session message on home",main.contains("if(label==backlogHomeRow) {"));
-        assertTrue(main.contains("label.setVisibility(View.GONE);"));
+        assertFalse("No missed-session counter on any profile",main.contains("backlogHomeRow")||main.contains("backlogParcoursRow"));
+        assertFalse(main.contains("showBacklog("));
+        assertTrue("Preserve real next eligible lesson",main.contains("HifzBacklog.onDate(slots,today)"));
     }
     @Test public void qcfAndEinkUpdatePathRemainPassive()throws Exception{
         String html=source("hifz-app/src/main/assets/hifzreader/index.html");
