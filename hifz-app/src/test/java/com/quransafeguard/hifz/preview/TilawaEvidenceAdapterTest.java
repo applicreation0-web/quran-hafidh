@@ -1,0 +1,45 @@
+package com.quransafeguard.hifz.preview;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+import java.time.Instant;
+import java.util.*;
+import static org.junit.Assert.*;
+import static com.quransafeguard.hifz.preview.RecitationJournal.*;
+
+public final class TilawaEvidenceAdapterTest {
+    private final Instant t=Instant.parse("2026-12-07T06:00:00Z");
+    private final Word a=new Word(2,2,1,1),b=new Word(3,2,6,1);
+    private JSONObject event(String id,String state,String kind,int ayah)throws Exception{
+        return new JSONObject().put("type","checker").put("id",id).put("state",state)
+            .put("errorClass",kind).put("location",new JSONObject().put("surah",2).put("ayah",ayah).put("word",1));
+    }
+    private TilawaEvidenceAdapter adapter(){
+        return new TilawaEvidenceAdapter("s1","ACTIVE_REVIEW",t,Arrays.asList(a,b),Collections.singletonList(b));
+    }
+    @Test public void reportsAreNotValidatedAndCanCrossPages()throws Exception{
+        JSONArray finalMistakes=new JSONArray().put(event("1","confirmed","wrong_word",1))
+            .put(event("2","confirmed","omitted_word",6));
+        List<Event> reports=adapter().finalReports(finalMistakes,new JSONArray());
+        assertEquals(2,reports.size());assertEquals(a,reports.get(0).word);
+        assertEquals(b,reports.get(1).word);assertTrue(reports.get(1).assisted);
+        assertEquals(Verdict.SIGNALLED,reports.get(0).verdict);
+        assertEquals(2,project(reports,t).unverified);assertTrue(project(reports,t).recentPages.isEmpty());
+        assertEquals(reports.get(0).id,adapter().finalReports(finalMistakes,new JSONArray()).get(0).id);
+    }
+    @Test public void resolvedAndUncertainOverrideStaleConfirmed()throws Exception{
+        JSONArray finalMistakes=new JSONArray().put(event("1","confirmed","wrong_word",1))
+            .put(event("2","confirmed","omitted_word",6));
+        JSONArray observed=new JSONArray().put(event("1","resolved","wrong_word",1))
+            .put(event("2","uncertain","omitted_word",6));
+        List<Event> reports=adapter().finalReports(finalMistakes,observed);
+        assertEquals(1,reports.size());assertEquals(Verdict.UNCERTAIN,reports.get(0).verdict);
+        assertTrue(project(reports,t).assistance.isEmpty());
+    }
+    @Test public void unsupportedAndOutOfScopeNeverEnterJournal()throws Exception{
+        JSONArray mistakes=new JSONArray().put(event("1","confirmed","short_vowel",1))
+            .put(event("2","confirmed","wrong_word",99)).put(event("3","suspected","wrong_word",1));
+        assertTrue(adapter().finalReports(mistakes,new JSONArray()).isEmpty());
+    }
+}
