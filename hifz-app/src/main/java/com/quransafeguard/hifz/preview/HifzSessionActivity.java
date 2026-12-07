@@ -339,6 +339,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 onTimedSessionLimit(elapsed);
             }
         });
+        // Restore only display preferences of this exact active-review session.
+        // Never restore an active microphone or manufacture a new review receipt.
+        if(state!=null&&MURAJAAH_ACTIVE.equals(mode)&&activeSlot!=null&&!standaloneFragility
+                &&ActiveAidSession.session(sessionDate,activeSlot).equals(state.getString("voiceUiSession"))){
+            voiceAidEnabled=state.getBoolean("voiceAidEnabled");
+            voiceManualBrowse=state.getBoolean("voiceManualBrowse");
+            voiceNextSegment=readAtlasVerse(state,"voiceNextSegment");
+        }
         buildUi();
         renderMode();
         if(state!=null){
@@ -397,6 +405,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceReviewDialog=new VoiceReviewDialog(this);
             try{voiceAidSession.reconcile();reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
             voiceAidButton=Ui.iconButton(this,R.drawable.ic_ui_reveal,getString(R.string.voice_assistance),v->toggleVoiceAid());
+            voiceAidButton.setSelected(voiceAidEnabled);
             meta.addView(voiceAidButton);
             if(OfflineTilawa.assetsAvailable(this)){
                 voiceMicButton=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleVoiceMicrophone());
@@ -827,6 +836,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             state.putBoolean("correspondenceSelectorClockWasRunning",correspondenceSelectorClockWasRunning);
         }
         if (activeSlot != null) state.putString("activeSessionDate", sessionDate.toString());
+        if(MURAJAAH_ACTIVE.equals(mode)&&activeSlot!=null&&!standaloneFragility){
+            state.putString("voiceUiSession",ActiveAidSession.session(sessionDate,activeSlot));
+            state.putBoolean("voiceAidEnabled",voiceAidEnabled);
+            state.putBoolean("voiceManualBrowse",voiceManualBrowse);
+            if(voiceNextSegment!=null)state.putString("voiceNextSegment",voiceNextSegment.toString());
+        }
         if (universalSession && ITQAN.equals(mode)) {
             state.putBoolean(STATE_ITQAN_MAINTENANCE, itqanMaintenanceSession);
             state.putString(STATE_ITQAN_DATE, sessionDate.toString());
@@ -3687,6 +3702,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     @Override protected void onResume(){
         super.onResume();
         sessionResumed=true;
+        if(voiceReviewDialog!=null&&(voiceController==null||!voiceController.busy())){
+            try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
+        }
         if (prefs != null && prefs.isJoker(HifzClock.today()) && JokerSessionPolicy.suspended(mode)) {
             if(clock!=null)clock.pause();
             finish();
