@@ -15,4 +15,22 @@ public final class VoiceSegmentPlanTest{
         List<VerseRef> r=Arrays.asList(new VerseRef(114,5),new VerseRef(114,6),new VerseRef(49,1));
         VoiceSegmentPlan a=VoiceSegmentPlan.at(r,0);assertEquals(2,a.next(r));assertEquals(new VerseRef(49,1),VoiceSegmentPlan.at(r,2).verses.get(0));
     }
+    @Test public void physicalPageScopesNeverClaimPartialBoundaryVerses()throws Exception{
+        java.nio.file.Path p=java.nio.file.Path.of("app/src/main/assets/reader109/geometry.json");
+        if(!java.nio.file.Files.isRegularFile(p))p=java.nio.file.Path.of("..").resolve(p);
+        GeometryRepository geometry=GeometryRepository.fromJson(java.nio.file.Files.readString(p));
+        int partial=0,complete=0;
+        for(int page=1;page<=604;page++){
+            List<String> lines=geometry.lineIdsOnPage(page);
+            List<VerseRef> touching=geometry.versesOnLines(lines);
+            List<VerseRef> exact=ActiveVoicePassage.completeVerses(geometry,lines);
+            for(VerseRef verse:touching){
+                boolean onPage=geometry.line(geometry.firstLineIndex(verse)).page==page
+                    &&geometry.line(geometry.lastLineIndex(verse)).page==page;
+                assertEquals("Physical verse ownership "+verse+" page "+page,onPage,exact.contains(verse));
+                if(onPage)complete++;else partial++;
+            }
+        }
+        assertTrue("Exercise both complete and split verses",complete>0&&partial>0);
+    }
 }
