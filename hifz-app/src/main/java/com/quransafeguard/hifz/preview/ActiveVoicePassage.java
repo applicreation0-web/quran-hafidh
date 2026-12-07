@@ -18,6 +18,24 @@ final class ActiveVoicePassage {
         this.scope=scope;this.request=request;this.lastRouteIndex=lastRouteIndex;
     }
 
+    /** Native line ownership, not merely a verse touching a selected line.
+     * The official API cannot evaluate half a verse as a full verse. Exclude any
+     * verse crossing a boundary of the real lesson before building its scope.
+     */
+    static List<VerseRef> completeVerses(GeometryRepository geometry,List<String> ownedLines){
+        if(ownedLines.isEmpty())return Collections.emptyList();
+        Set<String> owned=new HashSet<>(ownedLines);
+        List<VerseRef> result=new ArrayList<>();
+        for(VerseRef verse:geometry.versesOnLines(ownedLines)){
+            boolean complete=true;
+            for(int i=geometry.firstLineIndex(verse);i<=geometry.lastLineIndex(verse);i++){
+                if(!owned.contains(geometry.line(i).id)){complete=false;break;}
+            }
+            if(complete)result.add(verse);
+        }
+        return Collections.unmodifiableList(result);
+    }
+
     static ActiveVoicePassage create(GeometryRepository geometry,WordGeometryRepository words,
             List<VerseRef> traversal,int currentPage)throws JSONException{
         for(int i=0;i<traversal.size();i++){
