@@ -116,6 +116,12 @@ public final class FragilityReaderVisualInstrumentedTest {
             Intent intent=new Intent(context,HifzSessionActivity.class).putExtra(HifzSessionActivity.EXTRA_MODE,slot.mode);
             try(ActivityScenario<HifzSessionActivity> activity=ActivityScenario.launch(intent)) {
                 HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Paused timed review");
+                activity.onActivity(a->{
+                    assertFalse((Boolean)field(a,"voiceAidEnabled"));
+                    assertNull(field(a,"voiceController"));
+                    assertTrue(((View)field(a,"voiceAidButton")).performClick());
+                    assertTrue((Boolean)field(a,"voiceAidEnabled"));
+                });
                 String[] locales={"fr","en","wo"};
                 for(int language:new int[]{1,2,0,2,1,0}) {
                     activity.onActivity(a->chooseLanguage(a,language));
@@ -125,6 +131,9 @@ public final class FragilityReaderVisualInstrumentedTest {
                         assertEquals(locales[language],a.getResources().getConfiguration().getLocales().get(0).getLanguage());
                         assertTrue(((TextView)field(a,"program")).getText().toString()
                             .startsWith(a.getString(R.string.recall_review_am)));
+                        assertTrue((Boolean)field(a,"voiceAidEnabled"));
+                        assertTrue(((View)field(a,"voiceAidButton")).isSelected());
+                        assertNull("Recreation must never activate the microphone",field(a,"voiceController"));
                         assertTrue((Boolean)field(a,"activeClockPaused"));
                         assertEquals(elapsed,((SessionClock)field(a,"clock")).elapsedMs());
                         assertEquals(100,((Integer)field(a,"currentMask")).intValue());
