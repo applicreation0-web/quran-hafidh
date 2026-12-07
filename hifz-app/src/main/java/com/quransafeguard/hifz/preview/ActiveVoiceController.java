@@ -80,7 +80,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     void close(){runtime.close();tracking=false;}
     void cancel(){runtime.cancel();tracking=false;host.recordingChanged(false);}
     JSONArray visibleBoxes(int page){
-        return tracking&&tracker!=null?passage.scope.visibleBoxes(page,tracker.visible()):new JSONArray();
+        return tracking&&tracker!=null?passage.scope.visibleBoxes(page,tracker.visibleForRender()):new JSONArray();
     }
     @Override public void onStarted(){tracking=true;host.recordingChanged(true);}
     @Override public void onEvent(JSONObject event){
@@ -91,11 +91,11 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         }
         if(!"position".equals(event.optString("type")))return;
         coverage.accept(event);
-        Set<Word> before=tracker.visible();
+        long before=tracker.revision();
         Word at=tracker.accept(event);
         int next=at!=null&&at.page>lastFollowPage?at.page:0;
         if(next>0)lastFollowPage=next;
-        if(next>0||!before.equals(tracker.visible()))host.displayChanged(next);
+        if(next>0||before!=tracker.revision())host.displayChanged(next);
     }
     @Override public void onFinished(JSONArray mistakes){
         tracking=false;host.recordingChanged(false);
