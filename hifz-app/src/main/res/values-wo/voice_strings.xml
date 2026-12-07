@@ -21,8 +21,8 @@
     <string name="voice_permission_retry">May nañu ndigal. Bësaat mikro bi.</string>
     <string name="voice_own_recordings">Sama dencukaayi baat</string>
     <string name="voice_recording_missing">Amul dencukaay bu ñu jàppale ak lii.</string>
-    <string name="voice_recording_evaluated">Seetlu nañu ko</string>
-    <string name="voice_recording_partial">Taxaw na walla seetluwuñu ko</string>
+    <string name="voice_recording_evaluated">Pàcc bi ñu seetlu ba mu mat</string>
+    <string name="voice_recording_partial">Pàcc bi ñu seetlu ba mu matul</string>
     <string name="voice_play_recording">Déglu tari bi</string>
     <string name="voice_delete_recording">Màbb dencukaay bi</string>
     <string name="voice_delete_recording_confirm">Màbb baat bi rekk? Dañuy denc jaar-jaaru njuumte yi.</string>
@@ -39,4 +39,5 @@
     <string name="voice_stats_reports">Signal yu joge ci tari : %1$d · Yu ñu bind : %2$d</string>
     <string name="voice_stats_autocorrected">Yi ñu jubbanti</string>
     <string name="voice_stats_recordings">Dencukaay yi am ci aparey bi : %1$d yu mat · %2$d yu matul · %3$d yu ñu seetluwul · %4$d xët yu wuute yu ñu seetlu</string>
+    <string name="voice_recording_unevaluated">Seetluwuñu ko</string>
 </resources>
