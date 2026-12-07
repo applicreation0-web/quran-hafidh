@@ -27,6 +27,11 @@ final class FragilityHistory {
         this.assistedWords=assistedWords;this.autonomousWords=autonomousWords;
         this.weeks=Collections.unmodifiableMap(weeks);this.months=Collections.unmodifiableMap(months);this.events=events;
     }
+    static int incidentCount(Collection<Event> reports){
+        Set<String> incidents=new HashSet<>();
+        for(Event report:reports)incidents.add(incidentKey(report));
+        return incidents.size();
+    }
     static FragilityHistory build(Snapshot snapshot,Instant now,int days,ZoneId zone){
         if(days!=14&&days!=30&&days!=90)throw new IllegalArgumentException("Unsupported interval");
         Instant cutoff=now.minus(Duration.ofDays(days)),recent=now.minus(Duration.ofDays(14));
@@ -38,12 +43,19 @@ final class FragilityHistory {
         Map<LocalDate,Integer> weeks=new TreeMap<>();
         Map<YearMonth,Integer> months=new TreeMap<>();
         int count=0;
+        Map<String,Event> incidents=new LinkedHashMap<>();
         for(Event r:snapshot.reports){
             if(snapshot.verdicts.get(r.id)!=Verdict.RETAINED)continue;
             Instant at=snapshot.confirmedAt.get(r.id);
             if(at==null||at.isAfter(now))continue;
             retained.add(r);
             if(!at.isBefore(recent))pages.computeIfAbsent(r.word.page,k->new ArrayList<>()).add(r);
+            // Preserve all decisions for inspection, but count a retried session incident once.
+            Event prior=incidents.get(incidentKey(r));
+            if(prior==null||at.isAfter(snapshot.confirmedAt.get(prior.id)))incidents.put(incidentKey(r),r);
+        }
+        for(Event r:incidents.values()){
+            Instant at=snapshot.confirmedAt.get(r.id);
             // Additions and skipped passages have an anchor, not a confirmed exact word.
             boolean exact=r.category==Category.WRONG_WORD||r.category==Category.OMITTED_WORD;
             if(at.isBefore(cutoff)){if(exact)earlier.add(r.word);continue;}
