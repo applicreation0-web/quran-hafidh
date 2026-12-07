@@ -12,6 +12,8 @@ final class VoiceTrackerProjection {
     private final VoiceWordScope scope;
     private final Set<Word> terminal=new HashSet<>(), visible=new LinkedHashSet<>();
     private Word previous,current;
+    private long revision;
+    private final Set<Word> visibleView=Collections.unmodifiableSet(visible);
 
     VoiceTrackerProjection(VoiceWordScope scope){
         this.scope=scope;
@@ -40,7 +42,7 @@ final class VoiceTrackerProjection {
         if(w!=null)for(int i=0;i<w.length();i++){
             Word item=word(w.optJSONObject(i));if(item!=null)withdrawn.add(item);
         }
-        visible.removeAll(withdrawn);
+        if(visible.removeAll(withdrawn))revision++;
         JSONArray observed=event.optJSONArray("observed");
         JSONObject candidate=observed==null?null:observed.optJSONObject(0);
         Word key=candidate==null?null:word(candidate.optJSONObject("word"));
@@ -54,11 +56,14 @@ final class VoiceTrackerProjection {
         boolean relocated=moved!=null&&!Objects.equals(word(moved.optJSONObject("from")),word(moved.optJSONObject("to")));
         if(previous!=null&&scope.indexOf(key)>scope.indexOf(previous)&&start>=0
                 &&start<=scope.indexOf(previous)&&!relocated&&!withdrawn.contains(previous))
-            visible.add(previous);
-        if(terminal.contains(key))visible.add(key);
+            if(visible.add(previous))revision++;
+        if(terminal.contains(key)&&visible.add(key))revision++;
         previous=key;current=key;return key;
     }
 
     Set<Word> visible(){return Collections.unmodifiableSet(new LinkedHashSet<>(visible));}
+    // Main-thread-only view for immediate rendering; callers must not retain it as a snapshot.
+    Set<Word> visibleForRender(){return visibleView;}
+    long revision(){return revision;}
     Word current(){return current;}
 }
