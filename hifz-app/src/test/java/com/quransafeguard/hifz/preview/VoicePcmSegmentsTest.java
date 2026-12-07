@@ -37,4 +37,33 @@ public final class VoicePcmSegmentsTest{
         try(RandomAccessFile f=new RandomAccessFile(recovered[0],"r")){f.seek(40);assertEquals(2560,le32(f));}
         assertEquals(1,VoicePcmSegments.recover(dir).length);
     }
+    @Test public void fullHourKeepsEverySampleIn120IndependentSegments()throws Exception{
+        File dir=folder.newFolder();
+        byte[] pcm=new byte[VoicePcmSegments.SEGMENT_BYTES];
+        try(VoicePcmSegments writer=new VoicePcmSegments(dir)){
+            for(int i=0;i<120;i++){
+                Arrays.fill(pcm,(byte)i);
+                writer.append(pcm);
+                if(i%10==0)writer.checkpoint();
+            }
+            assertEquals(0L,writer.remainingBytes());
+            try{writer.append(new byte[2]);fail("Capture limit not enforced");}
+            catch(IOException expected){}
+        }
+        File[] wav=VoicePcmSegments.recover(dir);
+        assertEquals(120,wav.length);
+        long total=0;
+        for(int i=0;i<wav.length;i++){
+            assertEquals(VoicePcmSegments.SEGMENT_BYTES+44L,wav[i].length());
+            try(RandomAccessFile f=new RandomAccessFile(wav[i],"r")){
+                f.seek(40);
+                assertEquals(VoicePcmSegments.SEGMENT_BYTES,le32(f));
+                assertEquals(i,f.readUnsignedByte());
+                f.seek(f.length()-1);
+                assertEquals(i,f.readUnsignedByte());
+            }
+            total+=wav[i].length()-44;
+        }
+        assertEquals(VoicePcmSegments.MAX_BYTES,total);
+    }
 }
