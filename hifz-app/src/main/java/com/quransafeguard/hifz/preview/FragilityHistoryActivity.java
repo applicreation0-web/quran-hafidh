@@ -73,7 +73,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
         try{
             Instant now=Instant.now();snapshot=journal.snapshot(now);
             history=FragilityHistory.build(snapshot,now,days,ZoneId.systemDefault());
-            if(tab==0)pages();else if(tab==1)errors();else evolution();
+            if(tab==0)pages();else if(tab==1)errors();else evolution(now);
         }catch(RuntimeException invalid){line(getString(R.string.home_fragility_queue_error),false);}
     }
     private void line(String text,boolean strong){
@@ -230,13 +230,22 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             }).setNegativeButton(R.string.ui_close,null).show();
         }).setNegativeButton(R.string.ui_close,null).show();
     }
-    private void evolution(){
+    private void evolution(Instant now){
         LinearLayout periods=Ui.row(this);
         for(int interval:new int[]{14,30,90}){
             Button b=Ui.smallButton(this,0,getString(R.string.fr_history_days,interval),v->{days=interval;refresh();});
             b.setSelected(days==interval);periods.addView(b,new LinearLayout.LayoutParams(0,-2,1f));
         }
         content.addView(periods);
+        VoiceStatistics voice=VoiceStatistics.build(snapshot,new VoiceTakeStore(this).forSession(null),now,days);
+        line(getString(R.string.voice_stats_reports,voice.automatic,voice.manual),true);
+        line(getString(R.string.voice_unverified)+" : "+voice.count(Verdict.SIGNALLED),false);
+        line(getString(R.string.voice_uncertain)+" : "+voice.count(Verdict.UNCERTAIN),false);
+        line(getString(R.string.voice_retained)+" : "+voice.count(Verdict.RETAINED),false);
+        line(getString(R.string.voice_rejected)+" : "+voice.count(Verdict.REJECTED),false);
+        line(getString(R.string.voice_stats_autocorrected)+" : "+voice.count(Verdict.AUTOCORRECTED),false);
+        line(getString(R.string.voice_stats_recordings,voice.complete,voice.partial,voice.unevaluated,voice.observedPages.size()),false);
+        content.addView(Ui.divider(this));
         line(getString(R.string.fr_history_stats_note),false);
         if(history.events==0){line(getString(R.string.fr_history_no_data),true);return;}
         line(getString(R.string.fr_history_events,history.events),true);
