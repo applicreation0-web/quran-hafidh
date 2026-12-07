@@ -35,4 +35,5 @@
     <string name="voice_finish">Finish recording</string>
     <string name="voice_other_page">Another page</string>
     <string name="voice_next_segment">Passage finished. Tap the microphone to continue at the next passage.</string>
+    <string name="voice_retain_selected">Retain selected errors</string>
 </resources>
