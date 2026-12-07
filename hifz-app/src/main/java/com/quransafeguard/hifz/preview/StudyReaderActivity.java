@@ -997,14 +997,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private void addVerseNavigation(LinearLayout row, VerseRef verse, int first, int last) {
-        Button previous = Ui.readerActionButton(this, R.drawable.ic_ui_previous, getString(R.string.reading_previous),
+        Button previous = Ui.readerActionButton(this, R.drawable.ic_ui_next, getString(R.string.reading_previous),
             v -> showConsultation(new VerseRef(verse.getSurah(), MapJalalaynDialog.stepAyah(first, last, verse.getAyah(), -1))));
-        Button next = Ui.readerActionButton(this, R.drawable.ic_ui_next, getString(R.string.reading_next),
+        Button next = Ui.readerActionButton(this, R.drawable.ic_ui_previous, getString(R.string.reading_next),
             v -> showConsultation(new VerseRef(verse.getSurah(), MapJalalaynDialog.stepAyah(first, last, verse.getAyah(), 1))));
         previous.setEnabled(verse.getAyah() > first);
         next.setEnabled(verse.getAyah() < last);
-        row.addView(previous);
         row.addView(next);
+        row.addView(previous);
     }
 
     private boolean canRenderConsultation(int request) {
