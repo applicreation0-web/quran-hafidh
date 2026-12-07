@@ -49,7 +49,7 @@ final class VoiceReviewDialog {
             .setNegativeButton(R.string.ui_close,null);
         List<VoiceTakeStore.Take> recordings=sessionId==null?Collections.emptyList():takes.forSession(sessionId);
         boolean evaluated=false;
-        for(VoiceTakeStore.Take t:recordings)if(t.evaluated)evaluated=true;
+        for(VoiceTakeStore.Take t:recordings)if(t.evaluated&&t.complete)evaluated=true;
         if(labels.length==0)d.setMessage(evaluated?R.string.voice_no_reports:R.string.voice_no_final_report);
         else d.setItems(labels,(dialog,i)->details(reports,reports.get(i)));
         if(!recordings.isEmpty())
@@ -93,7 +93,7 @@ final class VoiceReviewDialog {
             for(int i=0;i<rows.size();i++){
                 VoiceTakeStore.Take t=rows.get(i);
                 String date=java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(t.started));
-                labels[i]=date+" · "+activity.getString(t.evaluated?R.string.voice_recording_evaluated:R.string.voice_recording_partial);
+                labels[i]=date+" · "+activity.getString(t.complete?R.string.voice_recording_evaluated:R.string.voice_recording_partial);
             }
             dialog.setItems(labels,(d,i)->recordingActions(reports,reportId,rows.get(i)));
         }

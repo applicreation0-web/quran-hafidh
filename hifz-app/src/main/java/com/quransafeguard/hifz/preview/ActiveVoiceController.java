@@ -26,6 +26,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private final Host host;
     private ActiveVoicePassage passage;
     private VoiceTrackerProjection tracker;
+    private VoiceObservationWindow coverage;
+    private int lastCompletedSegmentIndex=-1;
     private TilawaEvidenceAdapter adapter;
     private final Map<String,JSONObject> checker=new LinkedHashMap<>();
     private boolean tracking;
@@ -40,10 +42,13 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
 
     boolean busy(){return runtime.busy();}
     boolean tracking(){return tracking;}
+    int completedRouteIndex(){return lastCompletedSegmentIndex;}
     void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId){
         if(busy())return;
         this.passage=passage;
         tracker=new VoiceTrackerProjection(passage.scope);
+        coverage=new VoiceObservationWindow(passage.scope);
+        lastCompletedSegmentIndex=-1;
         checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
         takeId=UUID.randomUUID().toString();
@@ -67,6 +72,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             if(!id.isEmpty())checker.put(id+":"+event.optInt("occurrence",1),event);
         }
         if(!"position".equals(event.optString("type")))return;
+        coverage.accept(event);
         Set<Word> before=tracker.visible();
         Word at=tracker.accept(event);
         int next=at!=null&&at.page>lastFollowPage?at.page:0;
@@ -77,9 +83,13 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         tracking=false;host.recordingChanged(false);
         try{
             JSONArray observed=new JSONArray();for(JSONObject e:checker.values())observed.put(e);
-            List<Event> reports=adapter.finalReports(mistakes,observed);
+            List<Event> reports=new ArrayList<>();
+            for(Event r:adapter.finalReports(mistakes,observed))
+                if(coverage.contains(r.word))reports.add(r);
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");
-            takeStore.evaluated(takeId,reports);
+            // A silence/partial take cannot become a zero-error completed evaluation.
+            takeStore.finalized(takeId,reports,coverage.hasEvidence(),coverage.complete(),coverage.observedPages());
+            if(coverage.complete())lastCompletedSegmentIndex=passage.lastRouteIndex;
             host.reportAvailable(reports);
         }catch(Exception invalid){host.failure();}
     }

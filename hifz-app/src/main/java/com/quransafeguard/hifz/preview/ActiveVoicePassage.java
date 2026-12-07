@@ -12,24 +12,26 @@ import org.json.JSONException;
 final class ActiveVoicePassage {
     final VoiceWordScope scope;
     final JSONObject request;
+    final int lastRouteIndex;
 
-    private ActiveVoicePassage(VoiceWordScope scope,JSONObject request){this.scope=scope;this.request=request;}
+    private ActiveVoicePassage(VoiceWordScope scope,JSONObject request,int lastRouteIndex){
+        this.scope=scope;this.request=request;this.lastRouteIndex=lastRouteIndex;
+    }
 
     static ActiveVoicePassage create(GeometryRepository geometry,WordGeometryRepository words,
             List<VerseRef> traversal,int currentPage)throws JSONException{
-        List<VerseRef> eligible=new ArrayList<>();
-        for(VerseRef verse:traversal){
-            int first=geometry.pageForVerse(verse);
-            if(eligible.isEmpty()){
-                if(first<currentPage)continue;
-                if(first>currentPage)break;
-            }else{
-                VerseRef previous=eligible.get(eligible.size()-1);
-                if(verse.getSurah()!=previous.getSurah()||verse.getAyah()!=previous.getAyah()+1)break;
-            }
-            eligible.add(verse);
+        for(int i=0;i<traversal.size();i++){
+            VerseRef verse=traversal.get(i);
+            if(geometry.pageForVerse(verse)==currentPage)return createAt(geometry,words,traversal,i);
         }
-        if(eligible.isEmpty())throw new IllegalArgumentException("No complete eligible verse on current page");
+        throw new IllegalArgumentException("No complete eligible verse on current page");
+    }
+
+    static ActiveVoicePassage createAt(GeometryRepository geometry,WordGeometryRepository words,
+            List<VerseRef> traversal,int index)throws JSONException{
+        VoiceSegmentPlan segment=VoiceSegmentPlan.at(traversal,index);
+        List<VerseRef> eligible=segment.verses;
+        int currentPage=geometry.pageForVerse(eligible.get(0));
         VerseRef first=eligible.get(0),last=eligible.get(eligible.size()-1);
         int lastPage=geometry.line(geometry.lastLineIndex(last)).page;
         Set<VerseRef> allowed=new HashSet<>(eligible);
@@ -49,6 +51,6 @@ final class ActiveVoicePassage {
         VoiceWordScope scope=VoiceWordScope.freeze(pages,keys);
         JSONObject request=new JSONObject().put("surah",first.getSurah())
             .put("fromAyah",first.getAyah()).put("toAyah",last.getAyah());
-        return new ActiveVoicePassage(scope,request);
+        return new ActiveVoicePassage(scope,request,segment.last);
     }
 }

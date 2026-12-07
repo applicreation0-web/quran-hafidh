@@ -21,11 +21,13 @@ final class VoiceTakeStore {
     static final class Take {
         final String id,session;
         final long started;
-        final boolean evaluated;
+        final boolean evaluated,complete;
         final Set<String> reports;
-        Take(String id,String session,long started,boolean evaluated,Set<String> reports){
-            this.id=id;this.session=session;this.started=started;this.evaluated=evaluated;
+        final Set<Integer> observedPages;
+        Take(String id,String session,long started,boolean evaluated,boolean complete,Set<String> reports,Set<Integer> observedPages){
+            this.id=id;this.session=session;this.started=started;this.evaluated=evaluated;this.complete=complete;
             this.reports=Collections.unmodifiableSet(new HashSet<>(reports));
+            this.observedPages=Collections.unmodifiableSet(new TreeSet<>(observedPages));
         }
     }
     private File directory(String id){
@@ -40,7 +42,7 @@ final class VoiceTakeStore {
             File dir=directory(id);
             if(!root.isDirectory()&&!root.mkdirs())throw new IOException("Audio root");
             if(!dir.mkdir())throw new IOException("Recording already exists");
-            write(dir,new Take(id,session,System.currentTimeMillis(),false,Collections.emptySet()));
+            write(dir,new Take(id,session,System.currentTimeMillis(),false,false,Collections.emptySet(),Collections.emptySet()));
             VoicePcmSegments writer=new VoicePcmSegments(dir);
             LIVE.add(id);
             return writer;
@@ -52,13 +54,13 @@ final class VoiceTakeStore {
     }
 
     /** Only finalized checker results are marked evaluated. Failed/partial takes remain playable. */
-    void evaluated(String id,List<Event> reports)throws Exception{
+    void finalized(String id,List<Event> reports,boolean evaluated,boolean complete,Set<Integer> observedPages)throws Exception{
         synchronized(LOCK){
             File dir=directory(id);
             Take old=read(dir);
             Set<String> ids=new HashSet<>();
             for(Event e:reports)ids.add(e.id);
-            write(dir,new Take(id,old.session,old.started,true,ids));
+            write(dir,new Take(id,old.session,old.started,evaluated,complete,ids,observedPages));
         }
     }
 
@@ -107,12 +109,20 @@ final class VoiceTakeStore {
         Set<String> ids=new HashSet<>();
         JSONArray a=o.getJSONArray("reports");
         for(int i=0;i<a.length();i++)ids.add(a.getString(i));
-        return new Take(id,o.getString("session"),o.getLong("started"),o.getBoolean("evaluated"),ids);
+        Set<Integer> pages=new TreeSet<>();
+        JSONArray observed=o.optJSONArray("observedPages");
+        if(observed!=null)for(int i=0;i<observed.length();i++){
+            int page=observed.getInt(i);if(page>=1&&page<=604)pages.add(page);
+        }
+        // Legacy takes did not record coverage. Do not invent full evaluation.
+        return new Take(id,o.getString("session"),o.getLong("started"),o.getBoolean("evaluated"),
+            o.optBoolean("complete",false),ids,pages);
     }
 
     private void write(File dir,Take t)throws Exception{
         JSONObject o=new JSONObject().put("id",t.id).put("session",t.session).put("started",t.started)
-            .put("evaluated",t.evaluated).put("reports",new JSONArray(new TreeSet<>(t.reports)));
+            .put("evaluated",t.evaluated).put("complete",t.complete)
+            .put("observedPages",new JSONArray(t.observedPages)).put("reports",new JSONArray(new TreeSet<>(t.reports)));
         AtomicFile file=metadata(dir);
         FileOutputStream out=file.startWrite();
         try{out.write(o.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
