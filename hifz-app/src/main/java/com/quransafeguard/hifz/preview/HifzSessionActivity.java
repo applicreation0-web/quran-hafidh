@@ -404,7 +404,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 if(voiceController!=null&&voiceController.busy())return;
                 try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,ActiveAidSession.session(sessionDate,activeSlot));}catch(RuntimeException invalid){voiceNotice();}
             });
-            reloadVoiceReports();
+            voiceReportButton.setVisibility(View.GONE);
+            try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
             meta.addView(voiceReportButton);
         }
         root.addView(meta);
@@ -3454,6 +3455,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void updateRevealButton(){if(revealButton!=null)revealButton.setEnabled(currentMask>0);}
 
     private void openAudio(){
+        if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
         if(voiceController!=null&&voiceController.busy()){
             voiceController.stop();
             return; // never play a reference into the still-draining microphone

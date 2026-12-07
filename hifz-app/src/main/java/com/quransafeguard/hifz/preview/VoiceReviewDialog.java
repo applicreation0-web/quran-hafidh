@@ -47,9 +47,12 @@ final class VoiceReviewDialog {
         }
         AlertDialog.Builder d=new AlertDialog.Builder(activity).setTitle(R.string.voice_report)
             .setNegativeButton(R.string.ui_close,null);
-        if(labels.length==0)d.setMessage(R.string.voice_no_reports);
+        List<VoiceTakeStore.Take> recordings=sessionId==null?Collections.emptyList():takes.forSession(sessionId);
+        boolean evaluated=false;
+        for(VoiceTakeStore.Take t:recordings)if(t.evaluated)evaluated=true;
+        if(labels.length==0)d.setMessage(evaluated?R.string.voice_no_reports:R.string.voice_no_final_report);
         else d.setItems(labels,(dialog,i)->details(reports,reports.get(i)));
-        if(sessionId!=null&&!takes.forSession(sessionId).isEmpty())
+        if(!recordings.isEmpty())
             d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
         d.show();
     }

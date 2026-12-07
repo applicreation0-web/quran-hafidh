@@ -25,6 +25,8 @@ final class VoicePcmSegments implements Closeable {
         if(list(directory).length!=0)throw new IOException("Take already exists");
     }
 
+    long remainingBytes(){return MAX_BYTES-total;}
+
     void append(byte[] frame)throws IOException{
         if(frame==null||frame.length==0||frame.length%2!=0)throw new IOException("Invalid PCM");
         if(total+frame.length>MAX_BYTES)throw new IOException("Capture limit reached");

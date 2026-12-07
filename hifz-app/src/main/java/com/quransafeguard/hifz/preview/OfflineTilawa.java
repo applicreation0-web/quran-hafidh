@@ -185,8 +185,13 @@ final class OfflineTilawa {
                 if(count<=0||count%2!=0)throw new IllegalStateException("Audio read failed");
                 if(!capturing)break;
                 if(count!=frame.length)frame=java.util.Arrays.copyOf(frame,count);
-                audio.append(frame);
-                if(!frames.offer(frame))throw new IllegalStateException("Audio queue overrun");
+                if(frame.length>audio.remainingBytes())
+                    frame=java.util.Arrays.copyOf(frame,(int)audio.remainingBytes());
+                if(frame.length>0){
+                    audio.append(frame);
+                    if(!frames.offer(frame))throw new IllegalStateException("Audio queue overrun");
+                }
+                if(audio.remainingBytes()==0)break; // finalize a full 60-minute take normally
             }
         }catch(Exception invalid){captureFailed=true;}
         finally{

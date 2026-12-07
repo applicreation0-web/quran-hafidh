@@ -27,4 +27,5 @@
     <string name="voice_delete_recording">Supprimer la prise</string>
     <string name="voice_delete_recording_confirm">Supprimer uniquement cet audio local ? L’historique des erreurs est conservé.</string>
     <string name="voice_whole_recording">Lecture de la prise complète. Le minutage exact du mot n’est pas disponible.</string>
+    <string name="voice_no_final_report">Aucun bilan vocal final disponible. Une prise interrompue ne vaut pas une évaluation.</string>
 </resources>

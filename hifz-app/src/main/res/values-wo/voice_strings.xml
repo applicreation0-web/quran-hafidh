@@ -27,4 +27,5 @@
     <string name="voice_delete_recording">Màbb dencukaay bi</string>
     <string name="voice_delete_recording_confirm">Màbb baat bi rekk? Dañuy denc jaar-jaaru njuumte yi.</string>
     <string name="voice_whole_recording">Dañuy déglu tari bi yépp. Xamunu jamonoy baat bi.</string>
+    <string name="voice_no_final_report">Amul nettali tari bu mujj. Tari bu taxaw du seetlu.</string>
 </resources>
