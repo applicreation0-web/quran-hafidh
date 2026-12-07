@@ -61,4 +61,55 @@ public final class RecitationJournalTest {
         Snapshot s=project(Arrays.asList(a,c),at.plusSeconds(2));
         assertTrue(s.assistance.isEmpty());assertTrue(s.categories.isEmpty());assertEquals(0,s.unverified);
     }
+    @Test public void twoYearAssistanceStressAgainstIndependentReplayOracle(){
+        Random random=new Random(210);
+        List<Event> events=new ArrayList<>();
+        List<Event> errors=new ArrayList<>();
+        Map<String,Event> lastDecision=new HashMap<>();
+        for(int day=0;day<730;day++){
+            Instant time=later(day);
+            String session="active-"+day;
+            for(int k=0;k<8;k++){
+                Word w=new Word(2,2,1,k+1);
+                if(random.nextInt(3)==0){
+                    Event exposure=Event.exposure("ex-"+day+"-"+k,session,time,w);
+                    events.add(exposure);events.add(exposure);
+                    events.add(Event.exposure("retry-"+day+"-"+k,session,time.plusSeconds(1),w));
+                }
+                if(random.nextInt(8)==0){
+                    Event report=Event.manual("err-"+day+"-"+k,session,"ACTIVE_REVIEW",time.plusSeconds(2),w,Category.WRONG_WORD);
+                    events.add(report);errors.add(report);
+                }
+            }
+            if(!errors.isEmpty()&&random.nextInt(3)==0){
+                Event report=errors.get(random.nextInt(errors.size()));
+                Event prior=lastDecision.get(report.id);
+                Verdict verdict=prior==null||prior.verdict==Verdict.RETAINED?Verdict.REJECTED:Verdict.RETAINED;
+                Event decision=Event.decision("decision-"+day,session,"ACTIVE_REVIEW",time.plusSeconds(3),report.id,verdict);
+                events.add(decision);lastDecision.put(report.id,decision);
+            }
+            if(day==29||day==179||day==364||day==729){
+                Map<Word,Integer> oracle=new HashMap<>();
+                for(Event report:errors){
+                    Event decision=lastDecision.get(report.id);
+                    if(decision!=null&&decision.verdict!=Verdict.RETAINED)continue;
+                    Instant activated=decision==null?report.at:decision.at;
+                    String decisionSession=decision==null?report.session:decision.session;
+                    Set<String> consumed=new HashSet<>();
+                    for(Event exposure:events){
+                        if(exposure.type==Type.ASSISTED_EXPOSURE&&report.word.equals(exposure.word)
+                                &&exposure.at.isAfter(activated)&&!exposure.session.equals(report.session)
+                                &&!exposure.session.equals(decisionSession))consumed.add(exposure.session);
+                    }
+                    int remaining=Math.max(0,3-consumed.size());
+                    if(remaining>0)oracle.merge(report.word,remaining,Math::max);
+                }
+                Instant now=time.plusSeconds(10);
+                Snapshot actual=project(events,now);
+                assertEquals("Day "+day,oracle,actual.assistance);
+                assertEquals("Roundtrip day "+day,oracle,
+                    project(RecitationJournalStore.decode(RecitationJournalStore.encode(events)),now).assistance);
+            }
+        }
+    }
 }
