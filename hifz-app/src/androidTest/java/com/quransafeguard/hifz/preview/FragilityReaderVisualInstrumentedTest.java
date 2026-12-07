@@ -861,10 +861,12 @@ public final class FragilityReaderVisualInstrumentedTest {
                         scenario.onActivity(a->{
                             assertEquals(boundary==1?2:603,field(a,"page"));
                             assertNull(field(a,"readingVoice"));
+                            a.onPageSwipe(0);
                             View mushaf=(View)field(a,"mushaf");
                             android.graphics.Rect rect=new android.graphics.Rect();
                             assertTrue("Reader must occupy a visible area",mushaf.getGlobalVisibleRect(rect));
                             assertTrue(rect.width()>0&&rect.height()>0);
+                            assertReaderCommandsReachable(a,rect);
                         });
                         HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(
                             "adversarial-reader-"+profiles[k].name()+"-"+tags[k]+"-"+boundary+".png");
@@ -888,5 +890,36 @@ public final class FragilityReaderVisualInstrumentedTest {
     private static int kForProfile(HaafidhActivity.DisplayProfile[] values,HaafidhActivity.DisplayProfile selected){
         for(int k=0;k<values.length;k++)if(values[k]==selected)return k;
         throw new AssertionError("Unexpected applied profile "+selected);
+    }
+
+    private static void assertReaderCommandsReachable(StudyReaderActivity a,android.graphics.Rect page){
+        android.widget.HorizontalScrollView strip=(android.widget.HorizontalScrollView)field(a,"readerActionStrip");
+        ViewGroup row=(ViewGroup)field(a,"readerActions");
+        assertTrue("Reader command strip must be visible after explicit wake",strip.isShown());
+        assertEquals(android.widget.LinearLayout.HORIZONTAL,((android.widget.LinearLayout)row).getOrientation());
+        assertTrue(strip.isHorizontalScrollBarEnabled());
+        assertFalse(strip.isScrollbarFadingEnabled());
+        android.graphics.Rect bounds=new android.graphics.Rect();
+        assertTrue(strip.getGlobalVisibleRect(bounds));
+        assertTrue("Command bar overlaps Quran page",bounds.top>=page.bottom);
+        int target=Ui.dp(a,48),oldScroll=strip.getScrollX(),lastRight=Integer.MIN_VALUE;
+        try{
+            strip.scrollTo(0,0);
+            if(row.getWidth()>strip.getWidth())assertTrue("Hidden actions must remain scrollable",strip.canScrollHorizontally(1));
+            for(int j=0;j<row.getChildCount();j++){
+                View button=row.getChildAt(j);
+                if(!(button instanceof android.widget.Button)||button.getVisibility()!=View.VISIBLE)continue;
+                assertTrue("Clipped or undersized command",button.getWidth()>=target&&button.getHeight()>=target);
+                assertNotNull("Missing accessible command name",button.getContentDescription());
+                assertFalse(button.getContentDescription().toString().trim().isEmpty());
+                assertTrue("Unexpected permanent text on pictogram",((android.widget.Button)button).getText().length()==0);
+                assertTrue("Overlapping icon targets",button.getLeft()>=lastRight);
+                lastRight=button.getRight();
+                strip.scrollTo(Math.max(0,button.getRight()-strip.getWidth()),0);
+                android.graphics.Rect actual=new android.graphics.Rect();
+                assertTrue("Off-screen command unreachable",button.getGlobalVisibleRect(actual));
+                assertTrue("Command remains horizontally clipped after scroll",actual.width()>=target-1);
+            }
+        }finally{strip.scrollTo(oldScroll,0);}
     }
 }
