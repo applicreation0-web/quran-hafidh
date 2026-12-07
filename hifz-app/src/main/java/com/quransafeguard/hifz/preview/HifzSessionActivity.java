@@ -521,7 +521,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 reports.add(e);
         voiceReports=reports;
         if(voiceReportButton!=null){
-            boolean recorded=!new VoiceTakeStore(this).forSession(session).isEmpty();
+            boolean recorded=new VoiceTakeStore(this).hasAnyRecording();
             voiceReportButton.setVisibility(reports.isEmpty()&&!recorded?View.GONE:View.VISIBLE);
         }
     }
@@ -750,10 +750,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 }
                 @Override public void reportAvailable(java.util.List<RecitationJournal.Event> reports){
                     int last=voiceController.completedRouteIndex();
-                    if(last>=0&&murajaahPlan!=null&&last+1<murajaahPlan.traversalVerses.size()){
-                        voiceNextSegment=murajaahPlan.traversalVerses.get(last+1);
+                    if(last>=0&&murajaahPlan!=null&&!voiceManualBrowse){
+                        voiceNextSegment=last+1<murajaahPlan.traversalVerses.size()
+                            ?murajaahPlan.traversalVerses.get(last+1):null;
+                        if(voiceNextSegment!=null){
                         if(sessionResumed&&!sessionCompleted)
                             Toast.makeText(HifzSessionActivity.this,R.string.voice_next_segment,Toast.LENGTH_SHORT).show();
+                        }
                     }
                     try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
                 }
@@ -765,9 +768,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             java.util.Set<RecitationJournal.Word> hints=new java.util.HashSet<>(voicePaintedAid);
             hints.retainAll(passage.scope.words());
             voiceManualBrowse=false;
-            // A permission prompt must not consume the pending exact route continuation.
-            if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)
-                voiceNextSegment=null;
+            // Keep the exact pending segment until full supported coverage confirms completion.
+            // Permission prompts, silence, partial captures and failed engines cannot consume it.
+            voiceNextSegment=route.get(passage.lastRouteIndex-passage.request.optInt("toAyah")+passage.request.optInt("fromAyah"));
             voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot));
         }catch(Exception invalid){voiceNotice();}
     }
