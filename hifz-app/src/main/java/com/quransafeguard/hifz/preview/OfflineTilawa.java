@@ -45,6 +45,8 @@ final class OfflineTilawa {
     private WebView web;
     private int generation;
     private JSONObject passage;
+    private String takeId,sessionId;
+    private final VoiceTakeStore takeStore;
     private boolean ready,awaitingPermission,active,inFlight,endSent,closed;
     private volatile boolean capturing,recordEnded=true,captureFailed;
     private Thread recorder;
@@ -52,6 +54,7 @@ final class OfflineTilawa {
 
     OfflineTilawa(Activity activity,FrameLayout host,Listener listener){
         this.activity=activity;this.host=host;this.listener=listener;
+        this.takeStore=new VoiceTakeStore(activity);
     }
 
     static boolean assetsAvailable(Activity activity){
@@ -62,10 +65,10 @@ final class OfflineTilawa {
 
     boolean busy(){return awaitingPermission||active;}
 
-    void start(JSONObject passage){
+    void start(JSONObject passage,String sessionId,String takeId){
         if(closed||busy())return;
         if(!assetsAvailable(activity)){listener.onFailure();return;}
-        this.passage=passage;
+        this.passage=passage;this.sessionId=sessionId;this.takeId=takeId;
         if(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             awaitingPermission=true;
             activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},PERMISSION);
@@ -158,13 +161,15 @@ final class OfflineTilawa {
     private void startRecording(int id){
         if(!current(id)||!recordEnded)return;
         capturing=true;recordEnded=false;
-        recorder=new Thread(()->record(id),"haafidh-pcm");
+        final String take=takeId,session=sessionId;
+        recorder=new Thread(()->record(id,session,take),"haafidh-pcm");
         recorder.start();
         listener.onStarted();main.post(pump);
     }
 
-    @SuppressLint("MissingPermission") private void record(int id){
+    @SuppressLint("MissingPermission") private void record(int id,String session,String take){
         AudioRecord record=null;
+        VoicePcmSegments audio=null;
         try{
             int min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(min<=0)throw new IllegalStateException("No audio input");
@@ -172,6 +177,7 @@ final class OfflineTilawa {
             record=new AudioRecord(MediaRecorder.AudioSource.MIC,RATE,AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,Math.max(min,bytes*4));
             if(record.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("Audio unavailable");
+            audio=takeStore.begin(take,session);
             record.startRecording();
             while(capturing){
                 byte[] frame=new byte[bytes];
@@ -179,12 +185,15 @@ final class OfflineTilawa {
                 if(count<=0||count%2!=0)throw new IllegalStateException("Audio read failed");
                 if(!capturing)break;
                 if(count!=frame.length)frame=java.util.Arrays.copyOf(frame,count);
+                audio.append(frame);
                 if(!frames.offer(frame))throw new IllegalStateException("Audio queue overrun");
             }
         }catch(Exception invalid){captureFailed=true;}
         finally{
             capturing=false;
             if(record!=null){try{record.stop();}catch(Exception ignored){}record.release();}
+            if(audio!=null)try{audio.close();}catch(java.io.IOException failed){captureFailed=true;}
+            takeStore.ended(take);
             recordEnded=true;
             main.post(()->{if(current(id))main.post(pump);});
         }

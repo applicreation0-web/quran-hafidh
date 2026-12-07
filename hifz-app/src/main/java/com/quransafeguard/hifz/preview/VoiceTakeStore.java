@@ -1,0 +1,121 @@
+package com.quransafeguard.hifz.preview;
+
+import android.content.Context;
+import android.util.AtomicFile;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import static com.quransafeguard.hifz.preview.RecitationJournal.Event;
+
+/** Private audio inventory, separate from portable Hifz backups.
+ * Keep the actual capture even if Android destroys the process before Checker finishes.
+ */
+final class VoiceTakeStore {
+    private static final Object LOCK=new Object();
+    private static final Set<String> LIVE=new HashSet<>();
+    private final File root;
+    VoiceTakeStore(Context context){root=new File(context.getNoBackupFilesDir(),"haafidh-voice-v1");}
+
+    static final class Take {
+        final String id,session;
+        final long started;
+        final boolean evaluated;
+        final Set<String> reports;
+        Take(String id,String session,long started,boolean evaluated,Set<String> reports){
+            this.id=id;this.session=session;this.started=started;this.evaluated=evaluated;
+            this.reports=Collections.unmodifiableSet(new HashSet<>(reports));
+        }
+    }
+    private File directory(String id){
+        if(id==null||!id.matches("[a-f0-9-]{36}")||!UUID.fromString(id).toString().equals(id))
+            throw new IllegalArgumentException("Invalid recording ID");
+        return new File(root,id);
+    }
+    private AtomicFile metadata(File dir){return new AtomicFile(new File(dir,"take.json"));}
+
+    VoicePcmSegments begin(String id,String session)throws Exception{
+        synchronized(LOCK){
+            File dir=directory(id);
+            if(!root.isDirectory()&&!root.mkdirs())throw new IOException("Audio root");
+            if(!dir.mkdir())throw new IOException("Recording already exists");
+            write(dir,new Take(id,session,System.currentTimeMillis(),false,Collections.emptySet()));
+            VoicePcmSegments writer=new VoicePcmSegments(dir);
+            LIVE.add(id);
+            return writer;
+        }
+    }
+
+    void ended(String id){
+        synchronized(LOCK){LIVE.remove(id);}
+    }
+
+    /** Only finalized checker results are marked evaluated. Failed/partial takes remain playable. */
+    void evaluated(String id,List<Event> reports)throws Exception{
+        synchronized(LOCK){
+            File dir=directory(id);
+            Take old=read(dir);
+            Set<String> ids=new HashSet<>();
+            for(Event e:reports)ids.add(e.id);
+            write(dir,new Take(id,old.session,old.started,true,ids));
+        }
+    }
+
+    List<Take> forSession(String session){
+        synchronized(LOCK){
+            File[] dirs=root.listFiles(File::isDirectory);
+            List<Take> out=new ArrayList<>();
+            if(dirs!=null)for(File dir:dirs){
+                try{
+                    Take t=read(dir);
+                    if(t.session.equals(session)&&!LIVE.contains(t.id)&&hasPcm(dir))out.add(t);
+                }catch(Exception malformed){ /* keep original bytes; never delete silently */ }
+            }
+            out.sort(Comparator.comparingLong((Take t)->t.started).reversed());
+            return out;
+        }
+    }
+
+    File[] playable(String id)throws IOException{
+        synchronized(LOCK){
+            if(LIVE.contains(id))throw new IOException("Capture in progress");
+            return VoicePcmSegments.recover(directory(id));
+        }
+    }
+
+    boolean delete(String id){
+        synchronized(LOCK){
+            if(LIVE.contains(id))return false;
+            File dir=directory(id);
+            File[] children=dir.listFiles();
+            if(children==null)return false;
+            for(File child:children)if(!child.isFile()||!child.delete())return false;
+            return dir.delete();
+        }
+    }
+
+    private static boolean hasPcm(File dir){
+        File[] audio=dir.listFiles(f->f.isFile()&&f.getName().matches("[0-9]{4}\\.(part|wav)")&&f.length()>44);
+        return audio!=null&&audio.length>0;
+    }
+
+    private Take read(File dir)throws Exception{
+        JSONObject o=new JSONObject(new String(metadata(dir).readFully(),StandardCharsets.UTF_8));
+        String id=o.getString("id");
+        if(!directory(id).equals(dir))throw new IOException("Take mismatch");
+        Set<String> ids=new HashSet<>();
+        JSONArray a=o.getJSONArray("reports");
+        for(int i=0;i<a.length();i++)ids.add(a.getString(i));
+        return new Take(id,o.getString("session"),o.getLong("started"),o.getBoolean("evaluated"),ids);
+    }
+
+    private void write(File dir,Take t)throws Exception{
+        JSONObject o=new JSONObject().put("id",t.id).put("session",t.session).put("started",t.started)
+            .put("evaluated",t.evaluated).put("reports",new JSONArray(new TreeSet<>(t.reports)));
+        AtomicFile file=metadata(dir);
+        FileOutputStream out=file.startWrite();
+        try{out.write(o.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
+        catch(Exception failed){file.failWrite(out);throw failed;}
+    }
+}

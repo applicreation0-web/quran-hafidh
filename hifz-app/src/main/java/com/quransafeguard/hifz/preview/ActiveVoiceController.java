@@ -21,6 +21,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     private final OfflineTilawa runtime;
     private final RecitationJournalStore journal;
+    private final VoiceTakeStore takeStore;
+    private String takeId;
     private final Host host;
     private ActiveVoicePassage passage;
     private VoiceTrackerProjection tracker;
@@ -32,6 +34,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     ActiveVoiceController(Activity activity,FrameLayout viewHost,Host host){
         this.host=host;
         journal=new RecitationJournalStore(activity);
+        takeStore=new VoiceTakeStore(activity);
         runtime=new OfflineTilawa(activity,viewHost,this);
     }
 
@@ -43,9 +46,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         tracker=new VoiceTrackerProjection(passage.scope);
         checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
-        adapter=new TilawaEvidenceAdapter(sessionId,UUID.randomUUID().toString(),"ACTIVE_REVIEW",Instant.now(),
+        takeId=UUID.randomUUID().toString();
+        adapter=new TilawaEvidenceAdapter(sessionId,takeId,"ACTIVE_REVIEW",Instant.now(),
             passage.scope.words(),preVisible);
-        runtime.start(passage.request);
+        runtime.start(passage.request,sessionId,takeId);
         host.recordingChanged(runtime.busy());
     }
     void permissionResult(int[] grants){runtime.permissionResult(grants);host.recordingChanged(runtime.busy());}
@@ -75,8 +79,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             JSONArray observed=new JSONArray();for(JSONObject e:checker.values())observed.put(e);
             List<Event> reports=adapter.finalReports(mistakes,observed);
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");
+            takeStore.evaluated(takeId,reports);
             host.reportAvailable(reports);
-        }catch(RuntimeException|JSONException invalid){host.failure();}
+        }catch(Exception invalid){host.failure();}
     }
     @Override public void onFailure(){tracking=false;host.recordingChanged(false);host.failure();}
 }
