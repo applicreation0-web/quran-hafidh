@@ -54,4 +54,15 @@ public final class TilawaEvidenceAdapterTest {
             .put(event("2","confirmed","wrong_word",99)).put(event("3","suspected","wrong_word",1));
         assertTrue(adapter().finalReports(mistakes,new JSONArray()).isEmpty());
     }
+    @Test public void laterPaintedHintsStayInsideFrozenNativeScope()throws Exception{
+        TilawaEvidenceAdapter adapter=new TilawaEvidenceAdapter("s","ACTIVE_REVIEW",t,
+            Arrays.asList(a,b),Collections.emptyList());
+        adapter.noteVisible(Arrays.asList(b,new Word(4,2,6,1),new Word(4,2,99,1)));
+        JSONArray mistakes=new JSONArray().put(event("1","confirmed","wrong_word",1))
+            .put(event("2","confirmed","omitted_word",6)).put(event("3","confirmed","wrong_word",99));
+        List<Event> reports=adapter.finalReports(mistakes,new JSONArray());
+        assertEquals(2,reports.size());
+        assertFalse(reports.get(0).assisted);
+        assertTrue(reports.get(1).assisted);
+    }
 }
