@@ -1,0 +1,104 @@
+package com.quransafeguard.hifz.preview;
+
+import java.time.LocalDate;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public final class JokerCalendarTest {
+    private static LocalDate day(String value) { return LocalDate.parse(value); }
+
+    @Test public void currentWeekAndExactResume() {
+        LocalDate today = day("2026-12-07");
+        JokerCalendar c = JokerCalendar.empty(5).reserve(today, today);
+        assertFalse(c.isJoker(today.minusDays(1)));
+        for (int i = 0; i < 7; i++) assertTrue(c.isJoker(today.plusDays(i)));
+        assertFalse(c.isJoker(today.plusDays(7)));
+        assertEquals(4, c.remaining(2026));
+    }
+
+    @Test public void midweekIsNotRetroactive() {
+        LocalDate today = day("2026-12-09");
+        JokerCalendar c = JokerCalendar.empty(5).reserve(day("2026-12-07"), today);
+        assertFalse(c.isJoker(today.minusDays(1)));
+        assertTrue(c.isJoker(today));
+        assertSame(c, c.reserve(today.plusDays(1), today));
+        assertEquals(1, c.reserved(2026));
+    }
+
+    @Test public void consecutiveWeeksAndIsoYear53() {
+        LocalDate today = day("2026-12-07");
+        JokerCalendar c = JokerCalendar.empty(5)
+                .reserve(day("2026-12-28"), today).reserve(day("2027-01-04"), today);
+        assertTrue(c.isJoker(day("2027-01-01")));
+        assertTrue(c.isJoker(day("2027-01-10")));
+        assertFalse(c.isJoker(day("2027-01-11")));
+        assertEquals(1, c.reserved(2026));
+        assertEquals(1, c.reserved(2027));
+    }
+
+    @Test public void futureCancellationRestoresQuota() {
+        LocalDate today = day("2026-12-07");
+        LocalDate future = today.plusWeeks(1);
+        JokerCalendar c = JokerCalendar.empty(5).reserve(future, today);
+        assertEquals(4, c.remaining(2026));
+        assertEquals(5, c.cancel(future, today).remaining(2026));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void startedWeekCannotBeCancelled() {
+        LocalDate today = day("2026-12-07");
+        JokerCalendar.empty(5).reserve(today, today).cancel(today, today);
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void quotaCannotBeExceeded() {
+        LocalDate today = day("2026-12-07");
+        JokerCalendar.empty(1).reserve(today, today).reserve(today.plusWeeks(1), today);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void pastReservationRejected() {
+        LocalDate today = day("2026-12-07");
+        JokerCalendar.empty(5).reserve(today.minusWeeks(1), today);
+    }
+
+    @Test public void roundTripAndLegacyDefault() {
+        LocalDate today = day("2026-12-09");
+        JokerCalendar c = JokerCalendar.empty(5).reserve(today, today)
+                .reserve(today.plusWeeks(2), today);
+        assertEquals(c.encode(), JokerCalendar.decode(c.encode()).encode());
+        assertEquals(c.reservations(), JokerCalendar.decode(c.encode()).reservations());
+        assertEquals(5, JokerCalendar.decode(null).remaining(2026));
+        assertFalse(JokerCalendar.decode("").isJoker(today));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void duplicateRecordsRejected() {
+        JokerCalendar.decode("1|5|2026-12-07,2026-12-07|2026-12-07,2026-12-08");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void malformedEffectiveDateRejected() {
+        JokerCalendar.decode("1|5|2026-12-07,2026-12-14");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void loweringQuotaCannotEraseReservations() {
+        LocalDate today = day("2026-12-07");
+        JokerCalendar.empty(5).reserve(today, today).withQuota(0);
+    }
+
+    @Test public void simulationDoesNotCountJokerDaysAsNormal() {
+        LocalDate start = day("2027-01-04");
+        JokerCalendar c = JokerCalendar.empty(5);
+        for (int i = 0; i < 5; i++) c = c.reserve(start.plusWeeks(i * 4L), start);
+        for (int days : new int[]{180, 365, 548}) {
+            int normal = 0, joker = 0;
+            for (int i = 0; i < days; i++) {
+                if (c.isJoker(start.plusDays(i))) joker++; else normal++;
+            }
+            assertEquals(35, joker);
+            assertEquals(days - 35, normal);
+        }
+    }
+}
