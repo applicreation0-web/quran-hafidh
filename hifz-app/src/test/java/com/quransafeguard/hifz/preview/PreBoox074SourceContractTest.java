@@ -70,7 +70,13 @@ public final class PreBoox074SourceContractTest {
         assertTrue("bar actions are icon-only", ui.contains("box.addView(iconButton(context, iconRes, label, listener));"));
         assertTrue(study.contains("Ui.dp(this, 48)"));
         assertTrue(study.contains("eink.isEink(this, hifzPrefs))) return"));
-        assertTrue(free.contains("setLayoutDirection(View.LAYOUT_DIRECTION_RTL)"));
+        // Test the physical Arabic reading order, not the Android container direction.
+        // An RTL container alone previously placed the right-pointing next arrow on the right.
+        String next="R.drawable.ic_ui_previous,getString(R.string.fragility_next),v->go(1)";
+        String previous="R.drawable.ic_ui_next,getString(R.string.fragility_previous),v->go(-1)";
+        assertTrue(free.contains("nav.setLayoutDirection(View.LAYOUT_DIRECTION_LTR)"));
+        assertTrue(free.contains(next) && free.contains(previous));
+        assertTrue("Next page must be physically left of previous",free.indexOf(next)<free.indexOf(previous));
         assertTrue(free.contains("if(count==0)return"));
     }
 
