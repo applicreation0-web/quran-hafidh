@@ -1643,6 +1643,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void onTimedSessionLimit(long elapsed) {
+        // A session can cross midnight into a scheduled Joker while still foregrounded.
+        // Preserve unfinished work, but never turn a timer expiry into acquisition credit.
+        if(prefs.isJoker(HifzClock.today())&&JokerSessionPolicy.suspended(mode)){
+            timedSessionLimitReached=true;
+            long saved=clock.pause();
+            prefs.setElapsedFor(mode,Math.max(elapsed,saved));
+            finish();
+            return;
+        }
         if (timedSessionLimitReached) return;
         timedSessionLimitReached = true;
         if (activeSlot != null) {
