@@ -28,4 +28,11 @@
     <string name="voice_delete_recording_confirm">Màbb baat bi rekk? Dañuy denc jaar-jaaru njuumte yi.</string>
     <string name="voice_whole_recording">Dañuy déglu tari bi yépp. Xamunu jamonoy baat bi.</string>
     <string name="voice_no_final_report">Amul nettali tari bu mujj. Tari bu taxaw du seetlu.</string>
+    <string name="voice_interim_page">Nettali bu jëkk · xët %1$d</string>
+    <string name="voice_interim_note">Mikro bi taxaw na. Signal yi mën nañu soppi ginnaaw bi nga wéyee. Dencuñu njuumte fii.</string>
+    <string name="voice_interim_empty">Amul signal bu jëkk ci xët wii. Loolu du firnde ne tari bi amul njuumte.</string>
+    <string name="voice_resume">Wéyal</string>
+    <string name="voice_finish">Jeexal tari bi</string>
+    <string name="voice_other_page">Beneen xët</string>
+    <string name="voice_next_segment">Pàcc bi jeex na. Bës mikro bi ngir wéy ci pàcc bi topp.</string>
 </resources>

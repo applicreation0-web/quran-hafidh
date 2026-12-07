@@ -71,6 +71,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private FrameLayout voiceHost;
     private Button voiceMicButton, voiceAidButton, voiceReportButton;
     private boolean voiceAidEnabled, voiceManualBrowse;
+    private VerseRef voiceNextSegment;
+    private boolean voiceInterimRequested;
     private int voiceDisplayedPage=-1;
     private String voiceLastBoxes="";
     private java.util.Set<RecitationJournal.Word> voicePaintedAid=Collections.emptySet();
@@ -401,7 +403,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 meta.addView(voiceMicButton);
             }
             voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.voice_report),v->{
-                if(voiceController!=null&&voiceController.busy())return;
+                if(voiceController!=null&&voiceController.busy()){
+                    requestVoiceInterim();return;
+                }
                 try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,ActiveAidSession.session(sessionDate,activeSlot));}catch(RuntimeException invalid){voiceNotice();}
             });
             voiceReportButton.setVisibility(View.GONE);
@@ -554,24 +558,62 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         showCurrent(); // atomic boot with exact additional word holes
     }
 
+    private void requestVoiceInterim(){
+        if(voiceInterimRequested||voiceController==null)return;
+        Runnable ready=()->{
+            voiceInterimRequested=false;
+            if(!sessionResumed||isFinishing()||sessionCompleted||!voiceController.paused())return;
+            try{
+                int reached=voiceController.lastReachedPage();
+                int page=reached>0?reached:currentPage;
+                java.util.Set<Integer> observed=voiceController.observedPages();
+                if(observed.contains(page-1))page--;
+                if(voiceMicButton!=null)Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_resume);
+                voiceReviewDialog.showInterim(voiceController.interimReports(),observed,page,
+                    ()->{
+                        if(sessionResumed&&!sessionCompleted){
+                            voiceController.resumeAfterReview();
+                            if(voiceMicButton!=null)Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
+                        }
+                    },()->voiceController.stop());
+            }catch(Exception invalid){voiceNotice();}
+        };
+        if(voiceController.paused()){ready.run();return;}
+        voiceInterimRequested=true;
+        if(!voiceController.pauseForReview(ready))voiceInterimRequested=false;
+    }
+
     private void toggleVoiceMicrophone(){
         if(voiceController!=null&&voiceController.busy()){
-            voiceController.stop();return;
+            if(voiceController.paused()&&sessionResumed&&!sessionCompleted){
+                voiceController.resumeAfterReview();
+                Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
+            }else voiceController.stop();
+            return;
         }
         if(sessionCompleted||correctionState!=null||murajaahPlan==null||!activeAyahThemesReady
                 ||activeSlot==null||!sessionResumed){voiceNotice();return;}
         try{
             closeAudio();
             if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
-            ActiveVoicePassage passage=ActiveVoicePassage.create(geometry,WordGeometryRepository.shared(this),
-                murajaahPlan.traversalVerses,currentPage);
+            List<VerseRef> route=murajaahPlan.traversalVerses;
+            int continuation=voiceNextSegment==null?-1:route.indexOf(voiceNextSegment);
+            ActiveVoicePassage passage;
+            if(continuation>=0&&!voiceManualBrowse){
+                passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,continuation);
+                int nextPage=passage.scope.words().get(0).page;
+                if(nextPage!=currentPage){
+                    currentPage=nextPage;currentLineIds=applyActiveLandmarks(currentPage);showCurrent();
+                }
+            }else passage=ActiveVoicePassage.create(geometry,WordGeometryRepository.shared(this),route,currentPage);
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
                 @Override public void recordingChanged(boolean recording){
                     if(voiceMicButton!=null){
                         voiceMicButton.setSelected(recording);
                         Ui.setButtonIcon(voiceMicButton,recording?R.drawable.ic_ui_stop:R.drawable.ic_ui_voice_mic);
                     }
-                    if(!recording)updateVoiceBoxes();
+                    if(voiceReportButton!=null&&recording)voiceReportButton.setVisibility(View.VISIBLE);
+                    if(!recording){voiceInterimRequested=false;updateVoiceBoxes();}
                 }
                 @Override public void displayChanged(int nextPage){
                     if(!sessionResumed||sessionCompleted||correctionState!=null)return;
@@ -579,6 +621,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     else updateVoiceBoxes();
                 }
                 @Override public void reportAvailable(java.util.List<RecitationJournal.Event> reports){
+                    int last=voiceController.completedRouteIndex();
+                    if(last>=0&&murajaahPlan!=null&&last+1<murajaahPlan.traversalVerses.size()){
+                        voiceNextSegment=murajaahPlan.traversalVerses.get(last+1);
+                        if(sessionResumed&&!sessionCompleted)
+                            Toast.makeText(HifzSessionActivity.this,R.string.voice_next_segment,Toast.LENGTH_SHORT).show();
+                    }
                     try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
                 }
                 @Override public void failure(){
@@ -589,6 +637,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             java.util.Set<RecitationJournal.Word> hints=new java.util.HashSet<>(voicePaintedAid);
             hints.retainAll(passage.scope.words());
             voiceManualBrowse=false;
+            voiceNextSegment=null;
             voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot));
         }catch(Exception invalid){voiceNotice();}
     }
@@ -3179,7 +3228,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     @Override public void onPageSwipe(int delta){
-        if(voiceController!=null&&voiceController.busy())voiceManualBrowse=true;
+        voiceManualBrowse=true;
+        voiceNextSegment=null;
         if(correctionState==null)goPage(delta);else navigateFragility(correctionRenderGeneration,delta);
     }
     @Override public void onSemanticCueTap(String passageId) {
@@ -3750,6 +3800,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     @Override protected void onPause(){
         sessionResumed=false;
+        voiceInterimRequested=false;
         if(voiceController!=null&&voiceController.busy())voiceController.stop();
         if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
         if(clock==null){super.onPause();return;}

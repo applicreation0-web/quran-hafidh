@@ -49,6 +49,9 @@ final class OfflineTilawa {
     private final VoiceTakeStore takeStore;
     private boolean ready,awaitingPermission,active,inFlight,endSent,closed;
     private volatile boolean capturing,recordEnded=true,captureFailed;
+    private volatile boolean pauseRequested,capturePaused;
+    private final Object captureGate=new Object();
+    private Runnable pausedCallback;
     private Thread recorder;
     private final Runnable pump=this::pump;
 
@@ -64,6 +67,18 @@ final class OfflineTilawa {
     }
 
     boolean busy(){return awaitingPermission||active;}
+    boolean paused(){return active&&pauseRequested&&capturePaused;}
+    boolean pauseForReview(Runnable callback){
+        if(!active||!capturing||endSent||recordEnded)return false;
+        pauseRequested=true;pausedCallback=callback;
+        main.post(pump);
+        return true;
+    }
+    void resumeAfterReview(){
+        if(!paused()||closed)return;
+        synchronized(captureGate){pauseRequested=false;captureGate.notifyAll();}
+        pausedCallback=null;main.post(pump);
+    }
 
     void start(JSONObject passage,String sessionId,String takeId){
         if(closed||busy())return;
@@ -131,6 +146,7 @@ final class OfflineTilawa {
         if(closed||active)return;
         if(!recordEnded){listener.onFailure();return;}
         generation++;active=true;inFlight=false;endSent=false;captureFailed=false;frames.clear();
+        pauseRequested=false;capturePaused=false;pausedCallback=null;
         if(web==null)createWeb();
         if(ready)launch();
         final int id=generation;
@@ -174,12 +190,25 @@ final class OfflineTilawa {
             int min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(min<=0)throw new IllegalStateException("No audio input");
             int bytes=RATE*2*80/1000;
-            record=new AudioRecord(MediaRecorder.AudioSource.MIC,RATE,AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,Math.max(min,bytes*4));
-            if(record.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("Audio unavailable");
             audio=takeStore.begin(take,session);
-            record.startRecording();
             while(capturing){
+                if(pauseRequested){
+                    if(record!=null){releaseRecord(record);record=null;}
+                    audio.checkpoint();
+                    synchronized(captureGate){
+                        capturePaused=true;
+                        main.post(()->{if(current(id))main.post(pump);});
+                        while(capturing&&pauseRequested)captureGate.wait();
+                        capturePaused=false;
+                    }
+                    continue;
+                }
+                if(record==null){
+                    record=new AudioRecord(MediaRecorder.AudioSource.MIC,RATE,AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,Math.max(min,bytes*4));
+                    if(record.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("Audio unavailable");
+                    record.startRecording();
+                }
                 byte[] frame=new byte[bytes];
                 int count=record.read(frame,0,frame.length);
                 if(count<=0||count%2!=0)throw new IllegalStateException("Audio read failed");
@@ -191,17 +220,22 @@ final class OfflineTilawa {
                     audio.append(frame);
                     if(!frames.offer(frame))throw new IllegalStateException("Audio queue overrun");
                 }
-                if(audio.remainingBytes()==0)break; // finalize a full 60-minute take normally
+                if(audio.remainingBytes()==0)break;
             }
         }catch(Exception invalid){captureFailed=true;}
         finally{
-            capturing=false;
-            if(record!=null){try{record.stop();}catch(Exception ignored){}record.release();}
+            capturing=false;capturePaused=false;
+            if(record!=null)releaseRecord(record);
             if(audio!=null)try{audio.close();}catch(java.io.IOException failed){captureFailed=true;}
             takeStore.ended(take);
             recordEnded=true;
             main.post(()->{if(current(id))main.post(pump);});
         }
+    }
+
+    private static void releaseRecord(AudioRecord record){
+        try{record.stop();}catch(Exception ignored){}
+        record.release();
     }
 
     private void pump(){
@@ -215,13 +249,18 @@ final class OfflineTilawa {
             web.evaluateJavascript("window.voiceFrame("+generation+","+JSONObject.quote(Base64.encodeToString(frame,Base64.NO_WRAP))+","+RATE+")",null);
         }else if(recordEnded&&!capturing){
             endSent=true;web.evaluateJavascript("window.voiceEnd("+generation+")",null);
+        }else if(capturePaused&&pauseRequested){
+            // All preceding PCM frames have been consumed and the microphone is released.
+            Runnable callback=pausedCallback;pausedCallback=null;
+            if(callback!=null)callback.run();
         }else main.postDelayed(pump,15);
     }
 
     /** End/drain the actual capture; never restart the microphone automatically. */
     void stop(){
         awaitingPermission=false;
-        capturing=false;
+        synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
+        pausedCallback=null;
         if(active&&recordEnded&&!endSent){
             // During model preparation no PCM has been accepted. Cancel rather than start later.
             if(!inFlight&&frames.isEmpty()){cancel();return;}
@@ -230,7 +269,9 @@ final class OfflineTilawa {
     }
 
     void cancel(){
-        awaitingPermission=false;active=false;capturing=false;generation++;
+        awaitingPermission=false;active=false;generation++;
+        synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
+        pausedCallback=null;
         frames.clear();main.removeCallbacks(pump);
         if(web!=null){web.removeJavascriptInterface("HaafidhVoice");host.removeView(web);web.destroy();web=null;}
         ready=false;inFlight=false;endSent=false;

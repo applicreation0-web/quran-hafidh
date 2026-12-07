@@ -26,6 +26,9 @@ final class VoicePcmSegments implements Closeable {
     }
 
     long remainingBytes(){return MAX_BYTES-total;}
+    void checkpoint()throws IOException{
+        if(current!=null){current.getFD().sync();synced=bytes;}
+    }
 
     void append(byte[] frame)throws IOException{
         if(frame==null||frame.length==0||frame.length%2!=0)throw new IOException("Invalid PCM");

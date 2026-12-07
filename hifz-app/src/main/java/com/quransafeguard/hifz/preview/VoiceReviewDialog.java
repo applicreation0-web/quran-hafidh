@@ -40,9 +40,13 @@ final class VoiceReviewDialog {
         if(activity.isFinishing()||activity.isDestroyed())return;
         closeAudio();
         Snapshot snapshot=journal.snapshot(Instant.now());
-        String[] labels=new String[reports.size()];
+        List<Event> ordered=new ArrayList<>(reports);
+        ordered.sort(Comparator.comparingInt((Event r)->r.word.page)
+            .thenComparingInt(r->r.word.surah).thenComparingInt(r->r.word.ayah).thenComparingInt(r->r.word.index)
+            .thenComparing(r->r.at));
+        String[] labels=new String[ordered.size()];
         for(int i=0;i<labels.length;i++){
-            Event r=reports.get(i);
+            Event r=ordered.get(i);
             labels[i]=label(r)+" · "+verdict(snapshot.verdicts.get(r.id));
         }
         AlertDialog.Builder d=new AlertDialog.Builder(activity).setTitle(R.string.voice_report)
@@ -51,11 +55,35 @@ final class VoiceReviewDialog {
         boolean evaluated=false;
         for(VoiceTakeStore.Take t:recordings)if(t.evaluated&&t.complete)evaluated=true;
         if(labels.length==0)d.setMessage(evaluated?R.string.voice_no_reports:R.string.voice_no_final_report);
-        else d.setItems(labels,(dialog,i)->details(reports,reports.get(i)));
+        else d.setItems(labels,(dialog,i)->details(ordered,ordered.get(i)));
         if(!recordings.isEmpty())
             d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
         d.show();
     }
+    /** Read-only snapshot during a paused take. No retain/reject actions before finalization. */
+    void showInterim(List<Event> reports,Set<Integer> observedPages,int page,Runnable resume,Runnable finish){
+        if(activity.isFinishing()||activity.isDestroyed())return;
+        List<Event> rows=new ArrayList<>();
+        for(Event e:reports)if(e.word.page==page)rows.add(e);
+        StringBuilder message=new StringBuilder(activity.getString(R.string.voice_interim_note));
+        if(rows.isEmpty())message.append("\n\n").append(activity.getString(R.string.voice_interim_empty));
+        for(Event r:rows)message.append("\n\n").append(label(r)).append(" · ").append(verdict(r.verdict));
+        AlertDialog.Builder dialog=new AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.voice_interim_page,page))
+            .setMessage(message.toString())
+            .setPositiveButton(R.string.voice_resume,(d,w)->resume.run())
+            .setNegativeButton(R.string.voice_finish,(d,w)->finish.run());
+        if(observedPages.size()>1)dialog.setNeutralButton(R.string.voice_other_page,(d,w)->{
+            List<Integer> pages=new ArrayList<>(new TreeSet<>(observedPages));
+            String[] labels=new String[pages.size()];
+            for(int i=0;i<labels.length;i++)labels[i]=activity.getString(R.string.voice_interim_page,pages.get(i));
+            new AlertDialog.Builder(activity).setTitle(R.string.voice_other_page)
+                .setItems(labels,(a,i)->showInterim(reports,observedPages,pages.get(i),resume,finish))
+                .setNegativeButton(R.string.ui_close,null).show();
+        });
+        dialog.show();
+    }
+
     private void details(List<Event> reports,Event r){
         closeAudio();
         String[] options={activity.getString(R.string.voice_retain),activity.getString(R.string.voice_reject),

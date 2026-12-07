@@ -28,4 +28,11 @@
     <string name="voice_delete_recording_confirm">Delete only this local audio? Error history is kept.</string>
     <string name="voice_whole_recording">Playing the entire take. Exact word timing is unavailable.</string>
     <string name="voice_no_final_report">No final voice report available. An interrupted recording is not an evaluation.</string>
+    <string name="voice_interim_page">Interim report · page %1$d</string>
+    <string name="voice_interim_note">The microphone is paused. Reports may change after resuming. No error is retained here.</string>
+    <string name="voice_interim_empty">No interim report on this page. This does not prove error-free recitation.</string>
+    <string name="voice_resume">Resume</string>
+    <string name="voice_finish">Finish recording</string>
+    <string name="voice_other_page">Another page</string>
+    <string name="voice_next_segment">Passage finished. Tap the microphone to continue at the next passage.</string>
 </resources>

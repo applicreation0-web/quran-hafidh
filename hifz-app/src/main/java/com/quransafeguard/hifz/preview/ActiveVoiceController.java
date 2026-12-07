@@ -43,6 +43,24 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     boolean busy(){return runtime.busy();}
     boolean tracking(){return tracking;}
     int completedRouteIndex(){return lastCompletedSegmentIndex;}
+    boolean paused(){return runtime.paused();}
+    boolean pauseForReview(Runnable ready){return runtime.pauseForReview(ready);}
+    void resumeAfterReview(){runtime.resumeAfterReview();}
+    int lastReachedPage(){return coverage==null?0:coverage.lastReachedPage();}
+    Set<Integer> observedPages(){return coverage==null?Collections.emptySet():coverage.observedPages();}
+    List<Event> interimReports()throws JSONException{
+        if(!runtime.paused())return Collections.emptyList();
+        JSONArray latest=new JSONArray(),confirmed=new JSONArray();
+        for(JSONObject e:checker.values()){
+            latest.put(e);
+            if("confirmed".equals(e.optString("state")))confirmed.put(e);
+        }
+        List<Event> reports=new ArrayList<>();
+        for(Event e:adapter.finalReports(confirmed,latest))
+            if(coverage.contains(e.word))reports.add(e);
+        // These temporary objects never reach the journal or take metadata.
+        return reports;
+    }
     void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId){
         if(busy())return;
         this.passage=passage;

@@ -28,4 +28,11 @@
     <string name="voice_delete_recording_confirm">Supprimer uniquement cet audio local ? L’historique des erreurs est conservé.</string>
     <string name="voice_whole_recording">Lecture de la prise complète. Le minutage exact du mot n’est pas disponible.</string>
     <string name="voice_no_final_report">Aucun bilan vocal final disponible. Une prise interrompue ne vaut pas une évaluation.</string>
+    <string name="voice_interim_page">Bilan provisoire · page %1$d</string>
+    <string name="voice_interim_note">Le microphone est en pause. Les signalements peuvent évoluer après reprise. Aucune erreur n’est retenue ici.</string>
+    <string name="voice_interim_empty">Aucun signalement provisoire sur cette page. Cela ne prouve pas une récitation sans erreur.</string>
+    <string name="voice_resume">Reprendre</string>
+    <string name="voice_finish">Terminer la prise</string>
+    <string name="voice_other_page">Autre page</string>
+    <string name="voice_next_segment">Passage terminé. Appuyez sur le microphone pour poursuivre au prochain passage.</string>
 </resources>
