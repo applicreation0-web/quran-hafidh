@@ -1,0 +1,170 @@
+package com.quransafeguard.hifz.preview;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Predicate;
+import static com.quransafeguard.hifz.preview.RecitationJournal.*;
+
+/** Local append-only journal. The same preferences are already covered by the Hifz backup.
+ * No audio, model scores, or pedagogical credit is stored here.
+ */
+final class RecitationJournalStore {
+    static final String KEY = "recitationJournalV1";
+    private static final Object LOCK = new Object();
+    private final SharedPreferences prefs;
+    private final Predicate<Word> validWord;
+
+    RecitationJournalStore(Context context) {
+        this(context.getSharedPreferences("quran_hifz_preview_v1",Context.MODE_PRIVATE),
+                wordValidator(context));
+    }
+
+    RecitationJournalStore(SharedPreferences prefs, Predicate<Word> validWord) {
+        this.prefs=Objects.requireNonNull(prefs);
+        this.validWord=Objects.requireNonNull(validWord);
+    }
+
+    static Predicate<Word> wordValidator(Context context) {
+        WordGeometryRepository geometry=WordGeometryRepository.shared(context);
+        return word->{
+            for(WordGeometryRepository.WordBox box:geometry.wordsForPage(word.page))
+                if(box.surah==word.surah&&box.ayah==word.ayah&&box.word==word.index)return true;
+            return false;
+        };
+    }
+
+    List<Event> events() {
+        synchronized(LOCK){return decode(prefs.getString(KEY,""));}
+    }
+
+    Snapshot snapshot(Instant now) {
+        return RecitationJournal.project(events(),now);
+    }
+
+    /** All or nothing. Replayed IDs must have exactly the same contents. */
+    boolean append(List<Event> batch) {
+        synchronized(LOCK){
+            List<Event> prior=events();
+            Map<String,Event> ids=new LinkedHashMap<>();
+            for(Event e:prior)ids.put(e.id,e);
+            Set<Word> checked=new HashSet<>();
+            for(Event e:batch){
+                if(e.word!=null&&checked.add(e.word)&&!validWord.test(e.word))
+                    throw new IllegalArgumentException("Unknown Mushaf word");
+                Event previous=ids.putIfAbsent(e.id,e);
+                if(previous!=null&&!previous.same(e))throw new IllegalArgumentException("Conflicting journal identity");
+            }
+            List<Event> next=new ArrayList<>(ids.values());
+            RecitationJournal.project(next,Instant.MAX);
+            return prefs.edit().putString(KEY,encode(next)).commit();
+        }
+    }
+
+    /** Explicitly examined reports only. An uncertain item requires its own decision,
+     * never an indiscriminate retain-all. No action changes the acquisition engine.
+     */
+    boolean retainExamined(Collection<String> reportIds,String decisionSession,String mode,Instant now) {
+        synchronized(LOCK){
+            Snapshot current=snapshot(now);
+            List<Event> batch=new ArrayList<>();
+            for(String id:new LinkedHashSet<>(reportIds)){
+                Verdict v=current.verdicts.get(id);
+                if(v!=Verdict.SIGNALLED)throw new IllegalArgumentException("Report not eligible for bulk retention");
+                batch.add(Event.decision(UUID.randomUUID().toString(),decisionSession,mode,now,id,Verdict.RETAINED));
+            }
+            return append(batch);
+        }
+    }
+
+    static String encode(List<Event> events) {
+        try{
+            JSONArray arr=new JSONArray();
+            for(Event e:events){
+                JSONObject o=new JSONObject().put("id",e.id).put("session",e.session)
+                    .put("mode",e.mode).put("at",e.at.toString()).put("type",e.type.name());
+                if(e.word!=null)o.put("word",new JSONArray().put(e.word.page).put(e.word.surah).put(e.word.ayah).put(e.word.index));
+                if(e.category!=null)o.put("category",e.category.name());
+                if(e.origin!=null)o.put("origin",e.origin.name());
+                if(e.verdict!=null)o.put("verdict",e.verdict.name());
+                if(e.report!=null)o.put("report",e.report);
+                if(e.type==Type.REPORT)o.put("assisted",e.assisted);
+                if(e.origin==Origin.VOICE)o.put("engine","Tilawa Core 2.1.0");
+                arr.put(o);
+            }
+            return new JSONObject().put("version",1).put("events",arr).toString();
+        }catch(JSONException invalid){throw new IllegalArgumentException("Invalid journal",invalid);}
+    }
+
+    static List<Event> decode(String raw) {
+        if(raw==null||raw.isEmpty())return Collections.emptyList();
+        try{
+            JSONObject root=new JSONObject(raw);
+            if(!(root.get("version") instanceof Integer)||root.getInt("version")!=1)
+                throw new IllegalArgumentException("Unknown journal schema");
+            JSONArray arr=root.getJSONArray("events");
+            List<Event> result=new ArrayList<>();
+            Map<String,Event> seen=new LinkedHashMap<>();
+            for(int i=0;i<arr.length();i++){
+                JSONObject o=arr.getJSONObject(i);
+                String id=string(o,"id"),session=string(o,"session"),mode=string(o,"mode");
+                Instant at=Instant.parse(string(o,"at"));
+                Type type=Type.valueOf(string(o,"type"));
+                Event e;
+                if(type==Type.DECISION){
+                    e=Event.decision(id,session,mode,at,string(o,"report"),Verdict.valueOf(string(o,"verdict")));
+                }else{
+                    JSONArray w=o.getJSONArray("word");
+                    if(w.length()!=4)throw new IllegalArgumentException("Invalid word tuple");
+                    Word word=new Word(integer(w,0),integer(w,1),integer(w,2),integer(w,3));
+                    if(type==Type.ASSISTED_EXPOSURE){
+                        e=Event.exposure(id,session,at,word);
+                    }else{
+                        Category cat=Category.valueOf(string(o,"category"));
+                        Verdict verdict=Verdict.valueOf(string(o,"verdict"));
+                        Origin origin=Origin.valueOf(string(o,"origin"));
+                        Object assisted=o.get("assisted");
+                        if(!(assisted instanceof Boolean))throw new IllegalArgumentException("Invalid assistance flag");
+                        if(origin==Origin.MANUAL){
+                            if(verdict!=Verdict.RETAINED || (Boolean)assisted)throw new IllegalArgumentException("Invalid manual report");
+                            e=Event.manual(id,session,mode,at,word,cat);
+                        }else{
+                            if(!"Tilawa Core 2.1.0".equals(string(o,"engine"))
+                                    || (verdict!=Verdict.SIGNALLED&&verdict!=Verdict.UNCERTAIN))
+                                throw new IllegalArgumentException("Machine verdict cannot be retained directly");
+                            e=Event.voice(id,session,mode,at,word,cat,verdict==Verdict.UNCERTAIN,(Boolean)assisted);
+                        }
+                    }
+                }
+                Event prior=seen.putIfAbsent(id,e);
+                if(prior!=null&&!prior.same(e))throw new IllegalArgumentException("Conflicting journal identity");
+                if(prior==null)result.add(e);
+            }
+            RecitationJournal.project(result,Instant.MAX);
+            return Collections.unmodifiableList(result);
+        }catch(JSONException|RuntimeException invalid){throw new IllegalArgumentException("Unreadable recitation journal; original retained",invalid);}
+    }
+
+    private static String string(JSONObject o,String key)throws JSONException{
+        Object v=o.get(key);
+        if(!(v instanceof String))throw new IllegalArgumentException("Invalid text field "+key);
+        return (String)v;
+    }
+
+    private static int integer(JSONArray a,int i)throws JSONException{
+        Object v=a.get(i);
+        if(!(v instanceof Integer))throw new IllegalArgumentException("Invalid word coordinate");
+        return (Integer)v;
+    }
+
+    static void validate(String raw,Predicate<Word> validWord){
+        Set<Word> checked=new HashSet<>();
+        for(Event e:decode(raw))
+            if(e.word!=null&&checked.add(e.word)&&!validWord.test(e.word))
+                throw new IllegalArgumentException("Unknown word in recitation journal");
+    }
+}

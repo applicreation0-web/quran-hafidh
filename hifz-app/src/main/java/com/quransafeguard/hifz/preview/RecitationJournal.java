@@ -110,8 +110,12 @@ final class RecitationJournal {
         Map<String,Verdict> verdicts=new LinkedHashMap<>();
         Map<String,Instant> retainedAt=new HashMap<>();
         Map<String,String> retainedSession=new HashMap<>();
+        Map<Word,List<Event>> exposures=new HashMap<>();
         for(Event e:ordered){
-            if(e.type==Type.REPORT){
+            if(e.at.isAfter(now))continue;
+            if(e.type==Type.ASSISTED_EXPOSURE){
+                exposures.computeIfAbsent(e.word,k->new ArrayList<>()).add(e);
+            }else if(e.type==Type.REPORT){
                 reports.put(e.id,e);verdicts.put(e.id,e.verdict);
                 if(e.verdict==Verdict.RETAINED){retainedAt.put(e.id,e.at);retainedSession.put(e.id,e.session);}
             }else if(e.type==Type.DECISION){
@@ -137,7 +141,7 @@ final class RecitationJournal {
             if(seenIncidents.add(incident))categories.merge(r.category,1,Integer::sum);
             if(!r.at.isBefore(cutoff)&&!r.at.isAfter(now))pages.add(r.word.page);
             // An addition has no expected word of its own. Do not reveal its anchor.
-            if(r.category!=Category.ADDED_WORD)
+            if(r.category==Category.WRONG_WORD || r.category==Category.OMITTED_WORD)
                 retainedByWord.computeIfAbsent(r.word,k->new ArrayList<>()).add(r);
         }
         Map<Word,Integer> assistance=new LinkedHashMap<>();
@@ -147,9 +151,8 @@ final class RecitationJournal {
             for(Event r:entry.getValue()){
                 Set<String> sessions=new HashSet<>();
                 Instant activated=retainedAt.get(r.id);
-                for(Event e:ordered){
-                    if(e.type!=Type.ASSISTED_EXPOSURE||!entry.getKey().equals(e.word)
-                            ||!e.at.isAfter(activated)||e.at.isAfter(now)
+                for(Event e:exposures.getOrDefault(entry.getKey(),Collections.emptyList())){
+                    if(!e.at.isAfter(activated)
                             ||e.session.equals(r.session)||e.session.equals(retainedSession.get(r.id)))continue;
                     sessions.add(e.session);
                 }

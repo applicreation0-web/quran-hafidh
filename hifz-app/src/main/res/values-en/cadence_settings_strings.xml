@@ -8,7 +8,7 @@
     <string name="cadence_split_finals">"%1$d learning days · %2$d stabilisation days · Sunday final checks"</string>
     <string name="cadence_legacy_baqara">"%1$s · 3/3 before the end of Al-Baqara"</string>
     <string name="cadence_consolidation_evening">"Consolidation · evening %1$s"</string>
-    <string name="cadence_legacy_protocol">"Reinforcement (evening %1$s) and consolidation (evening %2$s):\n1. Sabqi reinforcement follows the existing protocol. Itqān consolidation repeats the new block ×7, then runs through the earlier blocks once in sequence.\n2. Sunday morning: Sabqi final check. Sunday evening: Itqān final check during the first regime only. After An-Nās, there is no Itqān final check.\n3. Active review then weak spots, morning and evening except Sunday evening. Itqān final check when needed. Free reading outside the programme."</string>
+    <string name="cadence_legacy_protocol">"Reinforcement (evening %1$s) and consolidation (evening %2$s):\n1. Sabqi reinforcement follows the existing protocol. Itqān consolidation repeats the new block ×7, then runs through the earlier blocks once in sequence.\n2. Sunday morning: Sabqi final check. Sunday evening: Itqān final check during the first regime only. After An-Nās, there is no Itqān final check.\n3. Active review, morning and evening except Sunday evening. Itqān final check when needed. Free reading outside the programme."</string>
     <string name="cadence_choose_title">"Learning sessions per week"</string>
     <string name="cadence_midweek_title">"Change during the week"</string>
     <string name="cadence_midweek_message">"This week started with the previous schedule. A change now may alter the type of a session you still need to make up this week. Continue?"</string>

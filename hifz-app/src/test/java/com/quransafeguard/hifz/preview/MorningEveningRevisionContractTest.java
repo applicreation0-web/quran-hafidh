@@ -46,7 +46,7 @@ public final class MorningEveningRevisionContractTest {
         String vocabulary=source("HifzDisplayVocabulary.java");
         assertFalse("Sunday must never offer ordinary Itqan",
             main.contains("addToday(out,anchoringTodayDetail(prefs,geometry),HifzSessionActivity.ITQAN,"));
-        assertTrue(planner.contains("Fragilités "));
+        assertFalse("No compulsory fragility duration in the calendar", planner.contains("ActiveReviewDurationPolicy.fragilityMinutes"));
         assertTrue(session.contains("progress.setText(R.string.session_feedback_learning_evening_first)"));
         Path french = Paths.get("hifz-app/src/main/res/values/session_feedback_strings.xml");
         if (!Files.exists(french)) french = Paths.get("..").resolve(french);
@@ -72,7 +72,7 @@ public final class MorningEveningRevisionContractTest {
         Path strings=Paths.get("hifz-app/src/main/res/values/cadence_settings_strings.xml");
         if(!Files.exists(strings))strings=Paths.get("..").resolve(strings);
         assertTrue(Files.readString(strings,StandardCharsets.UTF_8)
-            .contains("Révision active puis fragilités, matin et soir sauf dimanche soir"));
+            .contains("Révision active, matin et soir sauf dimanche soir"));
         assertFalse(settings.contains("Vitesse · Révision passive"));
         assertTrue(settings.contains("getString(R.string.diagnostic_passive_position,prefs.murajaahCursor())"));
         assertTrue(selector.contains("activity.getString(R.string.calendar_title_passive) + \" · \" + maintenanceCue"));

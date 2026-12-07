@@ -8,7 +8,7 @@
     <string name="cadence_split_finals">"%1$d j. apprentissage · %2$d j. stabilisation · finales dimanche"</string>
     <string name="cadence_legacy_baqara">"%1$s · 3/3 avant la fin d’Al-Baqara"</string>
     <string name="cadence_consolidation_evening">"Consolidation · soir %1$s"</string>
-    <string name="cadence_legacy_protocol">"Renforcement (soir %1$s) et consolidation (soir %2$s) :\n1. Renforcement Sabqi : protocole conservé. Consolidation Itqān : ×7 sur le nouveau bloc, puis passage continu des blocs précédents (sans refaire chacun ×7).\n2. Dimanche matin : finale Sabqi. Dimanche soir : finale Itqān pendant le premier régime seulement. Après An-Nās, aucune finale Itqān.\n3. Révision active puis fragilités, matin et soir sauf dimanche soir. Finale Itqān si nécessaire. Lecture libre hors programme."</string>
+    <string name="cadence_legacy_protocol">"Renforcement (soir %1$s) et consolidation (soir %2$s) :\n1. Renforcement Sabqi : protocole conservé. Consolidation Itqān : ×7 sur le nouveau bloc, puis passage continu des blocs précédents (sans refaire chacun ×7).\n2. Dimanche matin : finale Sabqi. Dimanche soir : finale Itqān pendant le premier régime seulement. Après An-Nās, aucune finale Itqān.\n3. Révision active, matin et soir sauf dimanche soir. Finale Itqān si nécessaire. Lecture libre hors programme."</string>
     <string name="cadence_choose_title">"Séances d’apprentissage par semaine"</string>
     <string name="cadence_midweek_title">"Changement en cours de semaine"</string>
     <string name="cadence_midweek_message">"Cette semaine a commencé avec l’ancienne répartition. Changer maintenant peut modifier le type d’une séance à rattraper cette semaine. Continuer ?"</string>

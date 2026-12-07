@@ -179,6 +179,14 @@ final class HifzBackup {
                     throw new JSONException("Invalid Joker calendar");
                 }
             }
+            if(values.has(RecitationJournalStore.KEY)){
+                try{
+                    String raw=(String)typedUniversalValue(values,RecitationJournalStore.KEY,"s",String.class,"");
+                    RecitationJournalStore.validate(raw,RecitationJournalStore.wordValidator(context));
+                }catch(RuntimeException invalid){
+                    throw new JSONException("Invalid recitation journal");
+                }
+            }
             if(freeMem!=null){checkValues(freeMem);validateFreeMemory(freeMem);}
             validateReceipts(dashboard);
             validateActiveReview(values);
