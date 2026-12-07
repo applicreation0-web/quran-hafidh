@@ -2,7 +2,7 @@ name: Haafidh 2.0 development checks
 
 on:
   push:
-    branches: [work/haafidh-200-universal, fix/haafidh-200-localization-responsive, fix/haafidh-200-bibliography-isolated]
+    branches: [work/haafidh-200-universal, fix/haafidh-200-localization-responsive, fix/haafidh-200-bibliography-isolated, work/haafidh-210-joker-voice-20261207]
   workflow_dispatch:
 
 permissions:
