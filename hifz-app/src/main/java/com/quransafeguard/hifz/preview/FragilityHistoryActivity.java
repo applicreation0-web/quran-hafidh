@@ -94,7 +94,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             WebView preview=thumbnail(page,events);
             if(preview!=null)row.addView(preview,new LinearLayout.LayoutParams(Ui.dp(this,92),Ui.dp(this,147)));
             LinearLayout info=Ui.column(this);Ui.weight(info,1f);
-            info.addView(Ui.text(this,getString(R.string.fr_history_page_count,page,events.size()),15f,true));
+            info.addView(Ui.text(this,getString(R.string.fr_history_page_count,page,FragilityHistory.incidentCount(events)),15f,true));
             Set<String> refs=new LinkedHashSet<>();
             for(Event e:events)refs.add(e.word.surah+":"+e.word.ayah);
             info.addView(Ui.text(this,String.join(" · ",refs),12f,false));
