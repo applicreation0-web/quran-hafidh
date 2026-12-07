@@ -421,6 +421,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
             meta.addView(voiceReportButton);
         }
+        if(structuredVoiceMode()&&OfflineTilawa.assetsAvailable(this)){
+            voiceReviewDialog=new VoiceReviewDialog(this);
+            voiceMicButton=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleStructuredVoice());
+            voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.voice_report),v->openStructuredVoiceReport());
+            meta.addView(voiceMicButton);meta.addView(voiceReportButton);
+            reloadVoiceReports();
+        }
         root.addView(meta);
 
         audioHost = Ui.column(this);
@@ -492,9 +499,21 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         Toast.makeText(this,R.string.voice_error,Toast.LENGTH_SHORT).show();
     }
 
+    private boolean structuredVoiceMode(){
+        return SABQI.equals(mode)||SABQI_TODAY_REVIEW.equals(mode)||ITQAN.equals(mode)
+            ||RECENT_SABQI_REVIEW.equals(mode)||LEARNING_CONSOLIDATION.equals(mode)
+            ||CONSOLIDATION_FINAL.equals(mode)||LEARNING_FINAL.equals(mode)||POST_FINAL_RECALL.equals(mode);
+    }
+
+    private String voiceSessionId(){
+        if(sessionDate==null)return null;
+        if(structuredVoiceMode())return "structured|"+mode+"|"+sessionDate;
+        return activeSlot==null?null:ActiveAidSession.session(sessionDate,activeSlot);
+    }
+
     private void reloadVoiceReports(){
-        if(activeSlot==null||sessionDate==null)return;
-        String session=ActiveAidSession.session(sessionDate,activeSlot);
+        String session=voiceSessionId();
+        if(session==null)return;
         java.util.ArrayList<RecitationJournal.Event> reports=new java.util.ArrayList<>();
         for(RecitationJournal.Event e:new RecitationJournalStore(this).events())
             if(e.type==RecitationJournal.Type.REPORT&&e.session.equals(session)&&e.origin==RecitationJournal.Origin.VOICE)
@@ -592,6 +611,86 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(!voiceController.pauseForReview(ready))voiceInterimRequested=false;
     }
 
+    private void openStructuredVoiceReport(){
+        if(voiceReviewDialog==null)return;
+        if(voiceController!=null&&voiceController.busy()){
+            voiceController.stop();return;
+        }
+        try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,voiceSessionId());}
+        catch(RuntimeException invalid){voiceNotice();}
+    }
+
+    private boolean settleStructuredVoice(){
+        if(!structuredVoiceMode()||voiceController==null||!voiceController.busy())return true;
+        voiceController.stop();
+        return false; // explicit second tap after the recording is drained
+    }
+
+    private void toggleStructuredVoice(){
+        if(!settleStructuredVoice())return;
+        if(!sessionResumed||sessionCompleted||sessionRenderFailed||annotationEnabled
+                ||voiceDisplayedPage!=currentPage||currentLineIds.isEmpty()||repActionLocked
+                ||prefs.isJoker(HifzClock.today())&&JokerSessionPolicy.suspended(mode)){
+            voiceNotice();return;
+        }
+        try{
+            final int folio=currentPage;
+            final java.util.List<String> owned=new ArrayList<>(currentLineIds);
+            owned.retainAll(geometry.lineIdsOnPage(folio));
+            List<VerseRef> route=new ArrayList<>(ActiveVoicePassage.completeVerses(geometry,owned));
+            if(!currentSelection.isEmpty())route.retainAll(currentSelection);
+            if(route.isEmpty()){voiceNotice();return;}
+            List<Integer> starts=new ArrayList<>();
+            List<String> labels=new ArrayList<>();
+            for(int i=0;i<route.size();){
+                VoiceSegmentPlan segment=VoiceSegmentPlan.at(route,i);
+                starts.add(i);labels.add(route.get(i)+" — "+route.get(segment.last));i=segment.last+1;
+            }
+            new AlertDialog.Builder(this).setTitle(R.string.voice_microphone)
+                .setItems(labels.toArray(new String[0]),(d,i)->{
+                    if(sessionResumed&&!sessionCompleted&&folio==currentPage
+                            &&voiceDisplayedPage==folio&&currentLineIds.containsAll(owned))
+                        startStructuredVoice(route,starts.get(i),folio);
+                }).setNegativeButton(android.R.string.cancel,null).show();
+        }catch(RuntimeException invalid){voiceNotice();}
+    }
+
+    private void startStructuredVoice(List<VerseRef> route,int index,int page){
+        try{
+            if(!settleStructuredVoice()||annotationEnabled||sessionCompleted)return;
+            ActiveVoicePassage passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,index);
+            java.util.Set<RecitationJournal.Word> hints=mushaf.voicePreVisible(passage.scope,page);
+            closeAudio();
+            if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
+            if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
+                @Override public void recordingChanged(boolean recording){
+                    if(voiceMicButton!=null){
+                        voiceMicButton.setSelected(recording);
+                        Ui.setButtonIcon(voiceMicButton,recording?R.drawable.ic_ui_stop:R.drawable.ic_ui_voice_mic);
+                    }
+                    if(voiceReportButton!=null&&recording)voiceReportButton.setVisibility(View.VISIBLE);
+                    updateStructuredVoiceBoxes();
+                    if(!recording)reloadVoiceReports();
+                }
+                @Override public void displayChanged(int ignored){updateStructuredVoiceBoxes();}
+                @Override public void reportAvailable(List<RecitationJournal.Event> reports){reloadVoiceReports();}
+                @Override public void failure(){reloadVoiceReports();voiceNotice();}
+            });
+            voiceLastBoxes="";
+            voiceController.start(passage,hints,voiceSessionId(),mode);
+        }catch(Exception invalid){voiceNotice();}
+    }
+
+    private void updateStructuredVoiceBoxes(){
+        if(!structuredVoiceMode()||mushaf==null||voiceController==null
+                ||voiceDisplayedPage!=currentPage||isFinishing()||isDestroyed())return;
+        org.json.JSONArray boxes=voiceController.visibleBoxes(currentPage);
+        String encoded=boxes.toString();
+        if(!encoded.equals(voiceLastBoxes)){
+            voiceLastBoxes=encoded;mushaf.setVoiceWordBoxes(currentPage,boxes);
+        }
+    }
+
     private void toggleVoiceMicrophone(){
         if(voiceController!=null&&voiceController.busy()){
             if(voiceController.paused()&&sessionResumed&&!sessionCompleted){
@@ -663,6 +762,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void toggleAnnotationMode() {
+        if(!settleStructuredVoice())return;
         annotationEnabled = !annotationEnabled;
         annotationOverlay.setDrawingEnabled(annotationEnabled);
         annotationButton.setSelected(annotationEnabled);
@@ -673,6 +773,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void renderMode() {
+        if(structuredVoiceMode()&&voiceController!=null&&voiceController.busy())voiceController.stop();
         sessionRenderFailed = false;
         waitingForEveningLesson = false;
         timerText.setVisibility(View.VISIBLE);
@@ -991,6 +1092,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private boolean takeRepLock() {
+        if(!settleStructuredVoice())return false;
         if (repActionLocked) return false;
         repActionLocked = true;
         getWindow().getDecorView().postDelayed(() -> repActionLocked = false, 800L);
@@ -1617,6 +1719,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         progress.setText(getString(R.string.session_feedback_cumulative_page,
             currentPostFinalReview.position + 1, currentPostFinalReview.total));
         addRoundAction(R.drawable.ic_ui_validate,getString(R.string.session_feedback_recite_page),v->{
+            if(!settleStructuredVoice())return;
             if(!sundayFinalMaskedPageReady||sundayFinalAnchorUnavailable||currentPostFinalReview==null
                     ||currentPage!=currentPostFinalReview.page)return;
             if(!postFinalStore.advance(currentPostFinalReview,prefs.lastLearningConsolidationDate(),
@@ -3447,6 +3550,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void goPage(int delta) {
+        if(!settleStructuredVoice())return;
         if(correctionState!=null || maintenanceDraft!=null)return;
         int target=Math.max(1,Math.min(604,currentPage+delta));
         boolean limited=SABQI.equals(mode)||SABQI_TODAY_REVIEW.equals(mode)||ITQAN.equals(mode)
@@ -3468,6 +3572,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void runValidationSafely(Runnable validation) {
+        if(!settleStructuredVoice())return;
         if (validation == null) return;
         if (prefs.isJoker(HifzClock.today()) && JokerSessionPolicy.suspended(mode)) {
             onError(getString(R.string.joker_suspended));
@@ -3485,6 +3590,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         button.setOnTouchListener((view,event)->{
             int action=event.getActionMasked();
             if(action==android.view.MotionEvent.ACTION_DOWN){
+                if(!settleStructuredVoice())return true;
                 if(currentMask<=0)return false;
                 if (universalSession && SABQI.equals(mode) && !prefs.markSabqiReveal(sabqiLessonToken,prefs.sabqiRep())) {
                     onError(getString(R.string.sabqi_reveal_save_error));
@@ -3641,6 +3747,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             catch(RuntimeException invalid){voiceNotice();}
         }
         updateVoiceBoxes();
+        updateStructuredVoiceBoxes();
         annotationOverlay.setPage(page);
         if (maintenanceDraft != null && page == maintenanceDraft.page(maintenancePlan)) {
             maintenancePageReady = true;
