@@ -98,6 +98,11 @@ final class RecitationJournal {
 
     private RecitationJournal(){}
 
+    /** Conservative incident identity across retries of one pedagogical session. */
+    static String incidentKey(Event r){
+        return r.session+"|"+r.word.page+"|"+r.word.surah+"|"+r.word.ayah+"|"+r.word.index+"|"+r.category;
+    }
+
     static Snapshot project(List<Event> raw,Instant now){
         Objects.requireNonNull(now);
         LinkedHashMap<String,Event> unique=new LinkedHashMap<>();
@@ -139,7 +144,7 @@ final class RecitationJournal {
             Verdict verdict=verdicts.get(r.id);
             if(verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN){unverified++;continue;}
             if(verdict!=Verdict.RETAINED)continue;
-            String incident=r.session+"|"+r.word.page+"|"+r.word.surah+"|"+r.word.ayah+"|"+r.word.index+"|"+r.category;
+            String incident=incidentKey(r);
             if(seenIncidents.add(incident))categories.merge(r.category,1,Integer::sum);
             Instant confirmed=retainedAt.get(r.id);
             if(confirmed!=null&&!confirmed.isBefore(cutoff)&&!confirmed.isAfter(now))pages.add(r.word.page);
