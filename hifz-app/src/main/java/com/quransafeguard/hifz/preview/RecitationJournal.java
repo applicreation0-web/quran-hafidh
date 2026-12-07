@@ -81,14 +81,16 @@ final class RecitationJournal {
         final List<Event> reports;
         final Map<String,Verdict> verdicts;
         final Map<Word,Integer> assistance;
+        final Map<String,Instant> confirmedAt;
         final Map<Category,Integer> categories;
         final Set<Integer> recentPages;
         final int unverified;
         private Snapshot(List<Event> reports,Map<String,Verdict> verdicts,Map<Word,Integer> assistance,
-                Map<Category,Integer> categories,Set<Integer> recentPages,int unverified){
+                Map<Category,Integer> categories,Set<Integer> recentPages,int unverified,Map<String,Instant> confirmedAt){
             this.reports=Collections.unmodifiableList(new ArrayList<>(reports));
             this.verdicts=Collections.unmodifiableMap(new LinkedHashMap<>(verdicts));
             this.assistance=Collections.unmodifiableMap(new LinkedHashMap<>(assistance));
+            this.confirmedAt=Collections.unmodifiableMap(new LinkedHashMap<>(confirmedAt));
             this.categories=Collections.unmodifiableMap(new EnumMap<>(categories));
             this.recentPages=Collections.unmodifiableSet(new TreeSet<>(recentPages));this.unverified=unverified;
         }
@@ -139,7 +141,8 @@ final class RecitationJournal {
             if(verdict!=Verdict.RETAINED)continue;
             String incident=r.session+"|"+r.word.page+"|"+r.word.surah+"|"+r.word.ayah+"|"+r.word.index+"|"+r.category;
             if(seenIncidents.add(incident))categories.merge(r.category,1,Integer::sum);
-            if(!r.at.isBefore(cutoff)&&!r.at.isAfter(now))pages.add(r.word.page);
+            Instant confirmed=retainedAt.get(r.id);
+            if(confirmed!=null&&!confirmed.isBefore(cutoff)&&!confirmed.isAfter(now))pages.add(r.word.page);
             // An addition has no expected word of its own. Do not reveal its anchor.
             if(r.category==Category.WRONG_WORD || r.category==Category.OMITTED_WORD)
                 retainedByWord.computeIfAbsent(r.word,k->new ArrayList<>()).add(r);
@@ -160,6 +163,6 @@ final class RecitationJournal {
             }
             if(left>0)assistance.put(entry.getKey(),left);
         }
-        return new Snapshot(new ArrayList<>(reports.values()),verdicts,assistance,categories,pages,unverified);
+        return new Snapshot(new ArrayList<>(reports.values()),verdicts,assistance,categories,pages,unverified,retainedAt);
     }
 }

@@ -1,0 +1,36 @@
+package com.quransafeguard.hifz.preview;
+import org.junit.Test;
+import java.time.*;
+import java.util.*;
+import static org.junit.Assert.*;
+import static com.quransafeguard.hifz.preview.RecitationJournal.*;
+public final class FragilityHistoryTest{
+    private final Instant now=Instant.parse("2026-12-07T18:00:00Z");
+    private final Word word=new Word(17,2,110,1);
+    private Instant ago(int d){return now.minus(Duration.ofDays(d));}
+    private FragilityHistory history(List<Event> e,int days){return FragilityHistory.build(project(e,now),now,days,ZoneOffset.UTC);}
+    @Test public void fourteenDaysFromRetentionNotSignalAndPermanentArchive(){
+        Event a=Event.voice("a","s1","ACTIVE_REVIEW",ago(60),word,Category.WRONG_WORD,false,false);
+        Event b=Event.decision("b","s1","ACTIVE_REVIEW",ago(1),"a",Verdict.RETAINED);
+        Event old=Event.manual("c","s0","ACTIVE_REVIEW",ago(20),new Word(18,2,115,1),Category.OMITTED_WORD);
+        FragilityHistory h=history(Arrays.asList(a,b,old),14);
+        assertEquals(Collections.singleton(17),h.recentPages.keySet());assertEquals(2,h.retained.size());assertEquals(1,h.events);
+    }
+    @Test public void unreviewedAndRejectedExcludedAndNoAnchorInflation(){
+        Event a=Event.voice("a","s1","ACTIVE_REVIEW",ago(1),word,Category.WRONG_WORD,false,false);
+        Event b=Event.manual("b","s2","ACTIVE_REVIEW",ago(1),word,Category.ADDED_WORD);
+        Event c=Event.manual("c","s2","ACTIVE_REVIEW",ago(1),word,Category.OMITTED_WORD);
+        Event d=Event.decision("d","s2","ACTIVE_REVIEW",now,"c",Verdict.REJECTED);
+        FragilityHistory h=history(Arrays.asList(a,b,c,d),14);
+        assertEquals(1,h.events);assertEquals(0,h.distinctWords);assertEquals(1,h.retained.size());
+    }
+    @Test public void repeatAcrossSessionsNotDuplicateWordAndIntervals(){
+        Event a=Event.manual("a","s0","ACTIVE_REVIEW",ago(40),word,Category.WRONG_WORD);
+        Event b=Event.manual("b","s1","ACTIVE_REVIEW",ago(5),word,Category.WRONG_WORD);
+        Event c=Event.manual("c","s1","ACTIVE_REVIEW",ago(4),word,Category.OMITTED_WORD);
+        Event d=Event.manual("d","s2","ACTIVE_REVIEW",ago(3),new Word(17,2,110,2),Category.WRONG_WORD);
+        FragilityHistory h=history(Arrays.asList(a,b,c,d),14);
+        assertEquals(3,h.events);assertEquals(2,h.distinctWords);assertEquals(1,h.recurringWords);assertEquals(1,h.newWords);
+        assertEquals(4,history(Arrays.asList(a,b,c,d),90).events);
+    }
+}
