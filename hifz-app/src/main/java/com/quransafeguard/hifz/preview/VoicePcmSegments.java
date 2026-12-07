@@ -67,7 +67,9 @@ final class VoicePcmSegments implements Closeable {
             if(!partial.getName().endsWith(".part"))continue;
             try(RandomAccessFile f=new RandomAccessFile(partial,"rw")){
                 long length=f.length();
-                if(length<44)throw new IOException("Incomplete audio header");
+                // A crash during header creation leaves no recoverable PCM.
+                // Keep the incomplete file intact and allow earlier sealed segments to play.
+                if(length<44)continue;
                 long bytes=(length-44)&~1L;
                 if(bytes>SEGMENT_BYTES)throw new IOException("Invalid audio length");
                 f.setLength(44+bytes);writeHeader(f,(int)bytes);f.getFD().sync();
