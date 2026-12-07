@@ -274,7 +274,7 @@ final class HifzAudioPack {
             JSONObject root = new JSONObject(json);
             int count = root.optInt("fileCount", root.optInt("expectedVerseFiles", 0));
             String source = root.optString("source", root.optString("baseUrl", "EveryAyah · Husary Muallim"));
-            if (count != EXPECTED_VERSE_FILES) return new EmbeddedInfo(count, source, false);
+            if (count != EXPECTED_VERSE_FILES || !isMuallimMetadata(root)) return new EmbeddedInfo(count, source, false);
             try (AssetFileDescriptor first = context.getAssets().openFd(EMBEDDED_ROOT + "/001001.mp3");
                  AssetFileDescriptor last = context.getAssets().openFd(EMBEDDED_ROOT + "/114006.mp3")) {
                 boolean valid = first.getLength() > 0 && last.getLength() > 0;
@@ -337,9 +337,19 @@ final class HifzAudioPack {
         if (root.optInt("fileCount", 0) != EXPECTED_VERSE_FILES) {
             throw new IllegalStateException("source.json annonce un nombre de versets incorrect");
         }
-        String identity = (root.optString("source", "") + " " + root.optString("reciter", "") + " " + root.optString("baseUrl", ""))
-            .toLowerCase(Locale.ROOT);
-        if (!identity.contains("husary")) throw new IllegalStateException("source.json ne correspond pas à Al-Husary Muʿallim");
+        if (!isMuallimMetadata(root)) throw new IllegalStateException("source.json ne correspond pas à Al-Husary Muʿallim");
+    }
+
+    /** Metadata identity, not a claim of acoustic authentication. Preserve
+     * already imported historical packs; enforce this for new and embedded packs.
+     */
+    static boolean isMuallimMetadata(JSONObject root){
+        String identity=java.text.Normalizer.normalize(root.optString("source","")+" "
+            +root.optString("reciter","")+" "+root.optString("baseUrl",""),
+            java.text.Normalizer.Form.NFKD).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
+        return (identity.contains("husary")||identity.contains("husari")||identity.contains("hussary")
+            ||identity.contains("hussari"))&&identity.contains("muallim")
+            &&!identity.contains("murattal")&&!identity.contains("mujawwad");
     }
 
     private static void verifySha256Manifest(File folder) throws Exception {
