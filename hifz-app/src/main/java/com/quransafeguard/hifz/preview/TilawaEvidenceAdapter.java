@@ -40,6 +40,14 @@ final class TilawaEvidenceAdapter {
             throw new IllegalArgumentException("Invalid frozen passage");
     }
 
+    /** Additional exact, actually painted hints on subsequent folios.
+     * Never expand the native scope or infer a recognition result from a hint.
+     */
+    void noteVisible(Collection<Word> words){
+        for(Word word:words)
+            if(word.equals(scope.get(key(word.surah,word.ayah,word.index))))assisted.add(word);
+    }
+
     private static String key(int s,int a,int w){return s+":"+a+":"+w;}
 
     private static int integer(JSONObject o,String key)throws JSONException {
