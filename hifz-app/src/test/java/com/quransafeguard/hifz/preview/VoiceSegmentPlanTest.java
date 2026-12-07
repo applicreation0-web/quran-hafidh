@@ -31,6 +31,23 @@ public final class VoiceSegmentPlanTest{
                 if(onPage)complete++;else partial++;
             }
         }
-        assertTrue("Exercise both complete and split verses",complete>0&&partial>0);
+        // Canonical QCF folios in this fixture end at verse boundaries. Do not
+        // require invented cross-page verses. Real five-line lesson boundaries,
+        // however, can cut a verse; exercise those separately.
+        assertTrue("Exercise complete verses across the corpus",complete>0);
+        int cut=0;
+        for(int i=0;i<geometry.lineCount();i++){
+            GeometryRepository.LineMeta line=geometry.line(i);
+            if(line.verses.isEmpty())continue;
+            List<String> owned=Collections.singletonList(line.id);
+            List<VerseRef> exact=ActiveVoicePassage.completeVerses(geometry,owned);
+            for(VerseRef verse:line.verses){
+                boolean fullyOwned=geometry.firstLineIndex(verse)==i&&geometry.lastLineIndex(verse)==i;
+                assertEquals("Single-line verse ownership "+verse,fullyOwned,exact.contains(verse));
+                if(!fullyOwned)cut++;
+            }
+            if(cut>0)break;
+        }
+        assertTrue("Exercise real partial lesson boundary",cut>0);
     }
 }
