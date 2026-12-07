@@ -171,8 +171,7 @@ final class HifzAudioDialog {
             player = candidate;
             preparing = true;
             if (playPause != null) playPause.setEnabled(false);
-            pack.setDataSource(candidate, verse);
-            candidate.setOnPreparedListener(ready -> {
+            prepareVerse(candidate, pack, verse, ready -> {
                 if (player != candidate) return;
                 preparing = false;
                 if (playPause != null) playPause.setEnabled(true);
@@ -186,8 +185,7 @@ final class HifzAudioDialog {
                     mushaf.setAudioVerse(null);
                     Toast.makeText(activity, activity.getString(R.string.audio_playback_error), Toast.LENGTH_LONG).show();
                 }
-            });
-            candidate.setOnCompletionListener(done -> {
+            }, done -> {
                 if (player != candidate) return;
                 releasePlayerOnly();
                 setPlayIcon(false);
@@ -197,8 +195,7 @@ final class HifzAudioDialog {
                 } else {
                     mushaf.setAudioVerse(null);
                 }
-            });
-            candidate.setOnErrorListener((failed, what, extra) -> {
+            }, (failed, what, extra) -> {
                 if (player == candidate) {
                     releasePlayerOnly();
                     mushaf.setAudioVerse(null);
@@ -206,12 +203,33 @@ final class HifzAudioDialog {
                 }
                 return true;
             });
-            candidate.prepareAsync();
         } catch (Throwable error) {
             releasePlayerOnly();
             mushaf.setAudioVerse(null);
             Toast.makeText(activity, activity.getString(R.string.audio_playback_error), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** The one local verse preparation path for ordinary playback and voice feedback.
+     * UI owners retain their existing pause, queue and lifecycle policies.
+     */
+    static void prepareVerse(MediaPlayer candidate,HifzAudioPack pack,VerseRef verse,
+            MediaPlayer.OnPreparedListener ready,MediaPlayer.OnCompletionListener done,
+            MediaPlayer.OnErrorListener failed)throws Exception{
+        pack.setDataSource(candidate,verse);
+        candidate.setOnPreparedListener(ready);
+        candidate.setOnCompletionListener(done);
+        candidate.setOnErrorListener(failed);
+        candidate.prepareAsync();
+    }
+
+    static void releaseLocalPlayer(MediaPlayer current){
+        if(current==null)return;
+        try { current.setOnPreparedListener(null); } catch (Throwable ignored) {}
+        try { current.setOnCompletionListener(null); } catch (Throwable ignored) {}
+        try { current.setOnErrorListener(null); } catch (Throwable ignored) {}
+        try { current.stop(); } catch (Throwable ignored) {}
+        try { current.release(); } catch (Throwable ignored) {}
     }
 
     private void updateIdentity() {
@@ -234,13 +252,7 @@ final class HifzAudioDialog {
         if (playPause != null) playPause.setEnabled(true);
         MediaPlayer current = player;
         player = null;
-        if (current != null) {
-            try { current.setOnPreparedListener(null); } catch (Throwable ignored) {}
-            try { current.setOnCompletionListener(null); } catch (Throwable ignored) {}
-            try { current.setOnErrorListener(null); } catch (Throwable ignored) {}
-            try { current.stop(); } catch (Throwable ignored) {}
-            try { current.release(); } catch (Throwable ignored) {}
-        }
+        releaseLocalPlayer(current);
         paused = false;
         setPlayIcon(false);
     }
