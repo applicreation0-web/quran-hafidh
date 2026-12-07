@@ -111,4 +111,41 @@ public final class HifzBacklogTest {
         assertTrue(main.contains("HifzBacklog.pending(prefs,ledger,HifzClock.today(),effectiveLearningDaysPerWeek())"));
         assertTrue(main.contains("HifzBacklog.onDate(backlogPending,today)"));
     }
+    @Test public void twoYearAttendanceStressNeverTurnsJokerOrSkippedDaysIntoMakeUpActions(){
+        LocalDate start=LocalDate.of(2026,12,7);
+        JokerCalendar joker=JokerCalendar.empty(5);
+        for(int i:new int[]{0,1,2,3,4,16,25,39,52,56,65,75,90,100})
+            joker=joker.reserve(start.plusWeeks(i),start);
+        final JokerCalendar calendar=joker;
+        java.util.Set<LocalDate> sabqi=new HashSet<>(),itqan=new HashSet<>();
+        java.util.Random random=new java.util.Random(210);
+        for(int day=0;day<730;day++){
+            LocalDate today=start.plusDays(day);
+            if(!calendar.isJoker(today)&&random.nextInt(4)!=0){
+                if(recommended(today)==CadenceAction.LEARNING)sabqi.add(today);
+                if(recommended(today)==CadenceAction.STABILIZATION)itqan.add(today);
+            }
+        }
+        for(int length:new int[]{30,180,365,730}){
+            LocalDate end=start.plusDays(length-1);
+            List<HifzBacklog.Due> pending=HifzBacklog.calculate(start,start,end,sabqi,itqan,
+                d->calendar.isJoker(d)?null:recommended(d));
+            java.util.Set<LocalDate> independent=new HashSet<>();
+            for(LocalDate d=start;!d.isAfter(end);d=d.plusDays(1)){
+                if(calendar.isJoker(d)||d.getDayOfWeek()==DayOfWeek.SUNDAY)continue;
+                boolean learning=d.getDayOfWeek()==DayOfWeek.MONDAY||d.getDayOfWeek()==DayOfWeek.WEDNESDAY
+                    ||d.getDayOfWeek()==DayOfWeek.FRIDAY;
+                if(!(learning?sabqi:itqan).contains(d))independent.add(d);
+            }
+            assertEquals(independent.size(),pending.size());
+            for(HifzBacklog.Due d:pending){
+                assertTrue(independent.remove(d.date));
+                assertFalse(calendar.isJoker(d.date));
+            }
+            assertTrue(independent.isEmpty());
+            boolean due=!calendar.isJoker(end)&&recommended(end)!=CadenceAction.REVISION
+                &&!sabqi.contains(end)&&!itqan.contains(end);
+            assertEquals(due,HifzBacklog.onDate(pending,end)!=null);
+        }
+    }
 }
