@@ -701,6 +701,16 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
     }
 
+    /** Catch up one physical folio at a time, only after the prior folio painted.
+     * Fast Tracker callbacks cannot skip the render handshake or reverse the Mushaf.
+     */
+    private void followActiveVoicePage(){
+        if(!MURAJAAH_ACTIVE.equals(mode)||voiceController==null||!voiceController.tracking()
+                ||!sessionResumed||sessionCompleted||correctionState!=null||voiceManualBrowse
+                ||voiceDisplayedPage!=currentPage)return;
+        if(voiceController.lastReachedPage()>currentPage)goPage(1);
+    }
+
     private void toggleVoiceMicrophone(){
         if(voiceController!=null&&voiceController.busy()){
             if(voiceController.paused()&&sessionResumed&&!sessionCompleted){
@@ -735,8 +745,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 }
                 @Override public void displayChanged(int nextPage){
                     if(!sessionResumed||sessionCompleted||correctionState!=null)return;
-                    if(nextPage>currentPage&&!voiceManualBrowse&&nextPage==currentPage+1)goPage(1);
-                    else updateVoiceBoxes();
+                    updateVoiceBoxes();
+                    followActiveVoicePage();
                 }
                 @Override public void reportAvailable(java.util.List<RecitationJournal.Event> reports){
                     int last=voiceController.completedRouteIndex();
@@ -3758,6 +3768,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             try{voiceAidSession.recordPainted(sessionDate,activeSlot,voicePaintedAid);}
             catch(RuntimeException invalid){voiceNotice();}
         }
+        if(voiceController!=null&&voiceController.busy()){
+            try{voiceController.notePaintedPage(mushaf,page);}catch(RuntimeException invalid){voiceNotice();}
+        }
         updateVoiceBoxes();
         updateStructuredVoiceBoxes();
         annotationOverlay.setPage(page);
@@ -3826,6 +3839,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         boolean titleTargets=(isMurajaahMode()&&correctionState==null) || (ITQAN.equals(mode) && currentMask==100
             && itqanUnit!=null && ItqanMaintenancePolicy.anchoredRecallRep(itqanRegime,prefs.itqanRep()));
         if(titleTargets)AyahThemesReviewDisplay.apply(this,mushaf,ayahThemesTitles,page);
+        if(MURAJAAH_ACTIVE.equals(mode))mushaf.post(()->{
+            if(currentPage==page)followActiveVoicePage();
+        });
     }
     @Override protected void onResume(){
         super.onResume();
