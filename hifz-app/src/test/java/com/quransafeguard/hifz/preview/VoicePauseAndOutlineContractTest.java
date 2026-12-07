@@ -71,4 +71,31 @@ public final class VoicePauseAndOutlineContractTest{
         assertFalse(voice.contains("completeMurajaah"));
         assertFalse(voice.contains("setElapsedFor"));
     }
+    @Test public void structuredVoiceHasExactPageScopeAndNeverCompletesPedagogicalWork()throws Exception{
+        String session=source("HifzSessionActivity.java"),view=source("MushafView.java");
+        String modes=session.substring(session.indexOf("private boolean structuredVoiceMode()"),
+            session.indexOf("private String voiceSessionId()"));
+        for(String mode:new String[]{"SABQI.equals(mode)","ITQAN.equals(mode)","LEARNING_CONSOLIDATION.equals(mode)",
+                "RECENT_SABQI_REVIEW.equals(mode)","POST_FINAL_RECALL.equals(mode)"})
+            assertTrue(mode,modes.contains(mode));
+        assertFalse(modes.contains("MURAJAAH.equals(mode)"));
+        assertTrue(session.contains("owned.retainAll(geometry.lineIdsOnPage(folio))"));
+        assertTrue(session.contains("route.retainAll(currentSelection)"));
+        assertTrue(session.contains("voiceController.start(passage,hints,voiceSessionId(),mode)"));
+        assertTrue(session.contains("if(!settleStructuredVoice())return false;"));
+        assertTrue(session.contains("structuredVoicePage!=currentPage"));
+        assertTrue(view.contains("if(page!=requestedPage||!pageShown)return;"));
+        String block=session.substring(session.indexOf("private void startStructuredVoice("),
+            session.indexOf("private void toggleVoiceMicrophone()"));
+        assertFalse(block.contains("recordSabqiRepetition"));
+        assertFalse(block.contains("recordItqanRep"));
+        assertFalse(block.contains("completeMurajaah"));
+        assertFalse(block.contains("setElapsedFor"));
+        java.nio.file.Path js=java.nio.file.Paths.get("src/main/assets/hifzreader/reader.js");
+        if(!java.nio.file.Files.exists(js))js=java.nio.file.Paths.get("hifz-app").resolve(js);
+        String reader=java.nio.file.Files.readString(js);
+        assertTrue(reader.contains("let voiceWordBoxes=[];"));
+        assertTrue(reader.contains("setVoiceWordBoxes(boxes)"));
+        assertTrue(reader.contains("voiceWordBoxes.forEach"));
+    }
 }
