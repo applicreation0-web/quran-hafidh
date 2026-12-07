@@ -132,4 +132,17 @@ public final class VoicePauseAndOutlineContractTest{
         try{VoiceTakeStore.requireFreeSpace(1);fail("Low storage not guarded");}
         catch(java.io.IOException expected){}
     }
+    @Test public void recreationAndCheckerDrainCannotRaceAnotherCaptureOrDeleteItsTake()throws Exception{
+        String runtime=source("OfflineTilawa.java"),store=source("VoiceTakeStore.java"),controller=source("ActiveVoiceController.java");
+        assertTrue(runtime.contains("MIC_WORKER.compareAndSet(false,true)"));
+        assertTrue(runtime.contains("takeStore.reserveFinalization(take);"));
+        assertTrue(runtime.contains("takeStore.ended(take);\n            recordEnded=true;\n            MIC_WORKER.set(false);"));
+        assertTrue(runtime.contains("finally{takeStore.releaseFinalization(completedTake);}"));
+        assertTrue(runtime.contains("if(takeId!=null)takeStore.releaseFinalization(takeId);"));
+        assertTrue(store.contains("LIVE.contains(id)||FINALIZING.contains(id)"));
+        assertTrue(store.contains("if(protectedTake(id))return false;"));
+        assertTrue(store.contains("if(protectedTake(id))throw new IOException("));
+        assertTrue(controller.indexOf("takeStore.finalized(takeId")<controller.indexOf("takeStore.releaseFinalization(takeId)"));
+        assertTrue(controller.indexOf("takeStore.releaseFinalization(takeId)")<controller.indexOf("host.reportAvailable(reports)"));
+    }
 }
