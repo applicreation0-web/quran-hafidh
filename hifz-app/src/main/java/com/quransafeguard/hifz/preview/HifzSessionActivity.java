@@ -588,8 +588,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(requestCode,permissions,grants);
-        if(requestCode==OfflineTilawa.PERMISSION&&voiceController!=null)
+        if(requestCode==OfflineTilawa.PERMISSION&&voiceController!=null){
             voiceController.permissionResult(grants);
+            if(grants.length>0&&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                Toast.makeText(this,R.string.voice_permission_retry,Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void toggleAnnotationMode() {
@@ -3218,7 +3221,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             // No old-page geometry redraw and no unmasked first frame on BOOX:
             // exact 100% SVG mask plus Quran-word holes precede the reveal.
             org.json.JSONArray landmarks=activePageLandmarks;
-            if(activeAyahThemesReady&&!sessionCompleted&&activeSlot!=null){
+            if(activeAyahThemesReady&&!sessionCompleted&&activeSlot!=null
+                    &&(voiceAidEnabled||(voiceController!=null&&voiceController.tracking()))){
                 try{
                     voicePaintedAid=eligibleAidWords(currentPage);
                     landmarks=combinedVoiceBoxes(currentPage,voicePaintedAid);

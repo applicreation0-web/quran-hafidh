@@ -18,4 +18,5 @@
     <string name="voice_rejected">Rejeté</string>
     <string name="voice_uncertain">Incertain</string>
     <string name="voice_unverified">Non vérifié</string>
+    <string name="voice_permission_retry">Autorisation accordée. Appuyez de nouveau sur le microphone.</string>
 </resources>

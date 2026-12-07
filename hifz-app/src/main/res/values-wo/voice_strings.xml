@@ -18,4 +18,5 @@
     <string name="voice_rejected">Bañ nañu</string>
     <string name="voice_uncertain">Wóorul</string>
     <string name="voice_unverified">Seetluwuñu</string>
+    <string name="voice_permission_retry">May nañu ndigal. Bësaat mikro bi.</string>
 </resources>

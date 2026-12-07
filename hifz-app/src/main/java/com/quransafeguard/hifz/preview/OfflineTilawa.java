@@ -77,8 +77,9 @@ final class OfflineTilawa {
     void permissionResult(int[] grants){
         if(!awaitingPermission||closed)return;
         awaitingPermission=false;
-        if(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED&&!activity.isFinishing())begin();
-        else listener.onFailure();
+        // Permission dialog can obscure/pause the Activity. Require a fresh deliberate tap.
+        // A grant alone must never start capture after an interruption.
+        if(grants.length==0||grants[0]!=PackageManager.PERMISSION_GRANTED)listener.onFailure();
     }
 
     @SuppressLint("SetJavaScriptEnabled") private void createWeb(){

@@ -48,7 +48,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         runtime.start(passage.request);
         host.recordingChanged(runtime.busy());
     }
-    void permissionResult(int[] grants){runtime.permissionResult(grants);}
+    void permissionResult(int[] grants){runtime.permissionResult(grants);host.recordingChanged(runtime.busy());}
     void stop(){runtime.stop();if(!runtime.busy()){tracking=false;host.recordingChanged(false);}}
     void close(){runtime.close();tracking=false;}
     void cancel(){runtime.cancel();tracking=false;host.recordingChanged(false);}
@@ -62,10 +62,12 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             String id=event.optString("id","");
             if(!id.isEmpty())checker.put(id+":"+event.optInt("occurrence",1),event);
         }
+        if(!"position".equals(event.optString("type")))return;
+        Set<Word> before=tracker.visible();
         Word at=tracker.accept(event);
         int next=at!=null&&at.page>lastFollowPage?at.page:0;
         if(next>0)lastFollowPage=next;
-        host.displayChanged(next);
+        if(next>0||!before.equals(tracker.visible()))host.displayChanged(next);
     }
     @Override public void onFinished(JSONArray mistakes){
         tracking=false;host.recordingChanged(false);

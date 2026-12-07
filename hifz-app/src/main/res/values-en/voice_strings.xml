@@ -18,4 +18,5 @@
     <string name="voice_rejected">Rejected</string>
     <string name="voice_uncertain">Uncertain</string>
     <string name="voice_unverified">Unreviewed</string>
+    <string name="voice_permission_retry">Permission granted. Tap the microphone again.</string>
 </resources>
