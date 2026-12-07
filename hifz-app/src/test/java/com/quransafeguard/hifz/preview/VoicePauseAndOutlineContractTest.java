@@ -98,4 +98,16 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(reader.contains("setVoiceWordBoxes(boxes)"));
         assertTrue(reader.contains("voiceWordBoxes.forEach"));
     }
+    @Test public void multiPageFollowWaitsForPaintAndDoesNotOverrideManualBrowse()throws Exception{
+        String session=source("HifzSessionActivity.java"),controller=source("ActiveVoiceController.java");
+        String follow=session.substring(session.indexOf("private void followActiveVoicePage()"),
+            session.indexOf("private void toggleVoiceMicrophone()"));
+        assertTrue(follow.contains("voiceDisplayedPage!=currentPage"));
+        assertTrue(follow.contains("voiceManualBrowse"));
+        assertTrue(follow.contains("if(voiceController.lastReachedPage()>currentPage)goPage(1)"));
+        assertTrue(session.contains("if(currentPage==page)followActiveVoicePage();"));
+        assertTrue(session.contains("voiceController.notePaintedPage(mushaf,page)"));
+        assertTrue(controller.contains("int reached=coverage.lastReachedPage()"));
+        assertTrue(controller.contains("hints.removeIf(w->w.page!=page||coverage.contains(w))"));
+    }
 }
