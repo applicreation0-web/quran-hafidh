@@ -428,8 +428,8 @@ public final class FragilityReaderVisualInstrumentedTest {
         boolean overflow = viewport.getChildAt(0).getWidth() > viewport.getWidth();
         if (overflow) assertTrue("Overflow must actually be scrollable", viewport.canScrollHorizontally(1));
         try {
-            for (int label : new int[]{R.string.fragility_previous,R.string.fragility_hide,R.string.fragility_reveal_verse,
-                    R.string.fragility_audio,R.string.fragility_validate,R.string.fragility_defer,R.string.fragility_next}) {
+            for (int label : new int[]{R.string.fragility_next,R.string.fragility_hide,R.string.fragility_reveal_verse,
+                    R.string.fragility_audio,R.string.fragility_validate,R.string.fragility_defer,R.string.fragility_previous}) {
                 View button = control(commands,activity.getString(label));
                 assertNotNull(activity.getString(label),button);
                 assertTrue("Each target must retain at least 48dp", button.getWidth() >= target && button.getHeight() >= target);
@@ -625,117 +625,63 @@ public final class FragilityReaderVisualInstrumentedTest {
         }finally{HifzBackup.restore(context,original);}
     }
 
-    @Test public void programmedBudgetsExpireWithoutCreditOrLosingAnyOfTwelvePages() throws Exception {
-        Context context = ApplicationProvider.getApplicationContext();
+    @Test public void legacyTimedCorrectionMigratesWithoutMandatoryTimeOrLosingAnyOfTwelvePages() throws Exception {
+        Context context=ApplicationProvider.getApplicationContext();
         new HifzPrefs(context);
-        JSONObject original = HifzBackup.export(context);
-        SharedPreferences raw = context.getSharedPreferences("quran_hifz_preview_v1", 0);
-        java.time.LocalDate date = java.time.LocalDate.of(2026, 11, 23);
-        ActiveReviewSlots.Slot slot = ActiveReviewSlots.Slot.MORNING;
-        GeometryRepository geometry = GeometryRepository.get(context);
-        VerseRef start = new VerseRef(2, 1);
-        VerseRef end = new VerseRef(2, 74);
-        VerseRef audioVerse = new VerseRef(2, 6);
-        int firstPage = geometry.pageForVerse(audioVerse);
-        File audioFolder = new File(context.getFilesDir(), "audio/husary-muallim");
-        assertFalse("The test requires an isolated Android fixture without an audio pack", audioFolder.exists());
-        java.util.List<Integer> pages = new java.util.ArrayList<>();
-        for (int page = firstPage; page < firstPage + 12; page++) pages.add(page);
-
-        try {
+        JSONObject original=HifzBackup.export(context);
+        SharedPreferences raw=context.getSharedPreferences("quran_hifz_preview_v1",0);
+        java.time.LocalDate date=java.time.LocalDate.of(2026,11,23);
+        ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.MORNING;
+        GeometryRepository geometry=GeometryRepository.get(context);
+        VerseRef start=new VerseRef(2,1),end=new VerseRef(2,74);
+        int firstPage=geometry.pageForVerse(new VerseRef(2,6));
+        java.util.List<Integer> pages=new java.util.ArrayList<>();
+        for(int page=firstPage;page<firstPage+12;page++)pages.add(page);
+        try{
             HifzClock.setClockForTests(java.time.Clock.fixed(
-                date.atTime(6, 0).toInstant(java.time.ZoneOffset.UTC), java.time.ZoneOffset.UTC));
-            for (int[] band : new int[][]{{40, 5}, {60, 10}, {70, 15}}) {
+                date.atTime(6,0).toInstant(java.time.ZoneOffset.UTC),java.time.ZoneOffset.UTC));
+            for(int minutes:new int[]{40,60,70}){
                 assertTrue(raw.edit().clear().commit());
-                HifzPrefs prefs = new HifzPrefs(context);
-                assertTrue(prefs.setV6AcquiredRanges(Collections.singletonList(new VerseRange(start, end)), geometry));
+                HifzPrefs prefs=new HifzPrefs(context);
+                assertTrue(prefs.setV6AcquiredRanges(Collections.singletonList(new VerseRange(start,end)),geometry));
                 prefs.setActiveMurajaahCursor(start);
-                int acquired = prefs.acquiredLineCountV6();
-                ActiveReviewSlots slots = prefs.activeReviewSlots();
-                long activeMs = band[0] * 60_000L;
-                long budgetMs = band[1] * 60_000L;
-                ActiveReviewCorrectionStore store = slots.correction(date, slot);
-                assertTrue(slots.checkpoint(date, slot, start, start, firstPage, activeMs, false, band[0]));
-                assertTrue(store.begin(date.toString(), start, start, activeMs, pages, firstPage));
-                VerseRef next = prefs.activeMurajaahCorpus().next(start);
-                assertTrue(slots.completeRecall(date, slot, start, next, "Révision fixture"));
-
-                if (band[1] == 15) seedSyntheticAudio(audioFolder);
-                Intent intent = new Intent(context, HifzSessionActivity.class)
-                    .putExtra(HifzSessionActivity.EXTRA_MODE, slot.mode);
-                try (ActivityScenario<HifzSessionActivity> activity = ActivityScenario.launch(intent)) {
-                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity, "mushaf", "Programmed fragility");
-                    activity.onActivity(a -> {
-                        String label = ((TextView) field(a, "timerText")).getContentDescription().toString();
-                        long elapsed = ((SessionClock) field(a, "fragilityClock")).elapsedMs();
-                        long shown = Long.parseLong(label.substring(label.length() - 5, label.length() - 3)) * 60L
-                            + Long.parseLong(label.substring(label.length() - 2));
-                        assertTrue(Math.abs(shown - (budgetMs - elapsed) / 1000L) <= 2);
-                        assertEquals(firstPage, store.pending().page());
-                        if (band[1] == 10) click(a, "Page suivante");
-                    });
-                    if (band[1] == 10) {
-                        HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity, "mushaf", "Next unresolved page");
-                        assertEquals(firstPage + 1, store.pending().page());
-                    }
-                    if (band[1] != 10) {
-                        activity.onActivity(a -> click(a, "Masquer la page"));
-                        HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity, "mushaf", "Full mask");
-                        activity.onActivity(a -> selectAudioVerse(a, audioVerse));
-                        if (band[1] == 5) {
-                            activity.onActivity(a -> {
-                                assertNull(field(a, "audioPlayer"));
-                                assertFalse(store.pending().assisted);
-                                a.onVerseTap(audioVerse);
-                                assertTrue(store.pending().assisted);
-                            });
-                            HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity, "mushaf", "First targeted reveal");
-                            activity.onActivity(a -> a.onVerseTap(new VerseRef(2, 7)));
-                        } else {
-                            activity.onActivity(a -> {
-                                assertEquals(Collections.singletonList(audioVerse),
-                                    field(field(a, "audioPlayer"), "queue"));
-                                assertTrue(store.pending().assisted);
-                                assertFalse(control((View) field(a, "actions"), "Page récitée sans aide").isEnabled());
-                                View audio = (View) field(a, "audioHost");
-                                assertNull(control(audio, "Verset suivant"));
-                                assertNull(control(audio, "Verset précédent"));
-                                assertTrue(control(audio, "Lire").performClick());
-                            });
-                            awaitPlayback(activity);
-                            activity.onActivity(a -> assertTrue(control((View) field(a, "audioHost"), "Répéter le verset").performClick()));
-                            awaitPlayback(activity);
-                        }
-                    }
-                    activity.onActivity(a -> {
-                        ((SessionClock) field(a, "fragilityClock")).syncPersistedElapsed(budgetMs);
-                        View previous = control((View) field(a, "actions"), "Page précédente");
-                        if (previous != null) previous.performClick();
-                    });
-                    androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-                    activity.onActivity(a -> {
-                        assertNotNull(control((View) field(a, "actions"), "Continuer"));
-                        assertNull(field(a, "audioPlayer"));
-                        assertEquals(View.GONE, ((View) field(a, "audioHost")).getVisibility());
+                int acquired=prefs.acquiredLineCountV6();
+                ActiveReviewSlots slots=prefs.activeReviewSlots();
+                long elapsed=minutes*60_000L;
+                ActiveReviewCorrectionStore store=slots.correction(date,slot);
+                assertTrue(slots.checkpoint(date,slot,start,start,firstPage,elapsed,false,minutes));
+                assertTrue(store.begin(date.toString(),start,start,elapsed,pages,firstPage));
+                VerseRef next=prefs.activeMurajaahCorpus().next(start);
+                assertTrue(slots.completeRecall(date,slot,start,next,"Révision fixture"));
+                Intent active=new Intent(context,HifzSessionActivity.class)
+                    .putExtra(HifzSessionActivity.EXTRA_MODE,slot.mode);
+                try(ActivityScenario<HifzSessionActivity> activity=ActivityScenario.launch(active)){
+                    activity.onActivity(a->{
+                        assertNull("No compulsory fragility clock after the existing receipt",field(a,"fragilityClock"));
+                        assertNull(store.pending());
                     });
                 }
-
-                assertNull(store.pending());
-                java.util.List<Integer> remaining = slots.manualCorrection().queuedPages();
-                assertEquals(pages.size(), remaining.size());
-                assertTrue(remaining.containsAll(pages));
-                assertEquals(acquired, prefs.acquiredLineCountV6());
-                assertEquals(next, prefs.activeMurajaahCursor());
-                assertEquals(1, slots.receipts().size());
+                assertTrue(slots.manualCorrection().queuedPages().containsAll(pages));
+                Intent free=new Intent(context,HifzSessionActivity.class)
+                    .putExtra(HifzSessionActivity.EXTRA_MODE,HifzSessionActivity.MURAJAAH_ACTIVE)
+                    .putExtra(HifzSessionActivity.EXTRA_FRAGILITY_PAGE,firstPage);
+                try(ActivityScenario<HifzSessionActivity> activity=ActivityScenario.launch(free)){
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Untimed legacy consultation");
+                    activity.onActivity(a->{
+                        assertNull(field(a,"fragilityClock"));
+                        assertEquals(a.getString(R.string.fragility_free),((TextView)field(a,"timerText")).getText().toString());
+                        click(a,a.getString(R.string.fragility_next));
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Arabic next page");
+                    assertEquals(firstPage+1,slots.manualCorrection().pending().page());
+                }
+                assertTrue(slots.manualCorrection().queuedPages().containsAll(pages));
+                assertEquals(acquired,prefs.acquiredLineCountV6());
+                assertEquals(next,prefs.activeMurajaahCursor());
+                assertEquals(1,slots.receipts().size());
             }
-        } finally {
-            File[] audioFiles = audioFolder.listFiles();
-            if (audioFiles != null) {
-                for (File file : audioFiles) Files.delete(file.toPath());
-                Files.delete(audioFolder.toPath());
-            }
-            HifzClock.resetClockForTests();
-            HifzBackup.restore(context, original);
+        }finally{
+            HifzClock.resetClockForTests();HifzBackup.restore(context,original);
         }
     }
 

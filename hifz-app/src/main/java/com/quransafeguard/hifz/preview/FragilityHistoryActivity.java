@@ -30,7 +30,11 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
     private static final int PAGE_BATCH=4,ERROR_BATCH=20;
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        if(state!=null){tab=state.getInt("tab");offset=state.getInt("offset");days=state.getInt("days",14);archive=state.getBoolean("archive");}
+        if(state!=null){
+            tab=state.getInt("tab");offset=state.getInt("offset");days=state.getInt("days",14);archive=state.getBoolean("archive");
+            String savedFilter=state.getString("filter");
+            if(savedFilter!=null)filter=Category.valueOf(savedFilter);
+        }
         journal=new RecitationJournalStore(this);
         LinearLayout root=Ui.column(this);
         LinearLayout top=Ui.row(this);
@@ -47,6 +51,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
     @Override protected void onResume(){super.onResume();refresh();}
     @Override protected void onSaveInstanceState(Bundle out){
         out.putInt("tab",tab);out.putInt("offset",offset);out.putInt("days",days);out.putBoolean("archive",archive);
+        if(filter!=null)out.putString("filter",filter.name());
         super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy(){clearPreviews();super.onDestroy();}
@@ -104,6 +109,12 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
         List<Integer> legacy=FragilityQueuePolicy.merge(slots.manualCorrection().queuedPages(),prefs.weakVersePages(geometry));
         ActiveReviewCorrectionStore.State pending=slots.manualCorrection().pending();
         if(pending!=null)legacy=FragilityQueuePolicy.merge(legacy,pending.pages);
+        java.time.LocalDate today=HifzClock.today();
+        for(ActiveReviewSlots.Slot slot:ActiveReviewSlots.Slot.values()){
+            java.time.LocalDate date=slots.dateToResume(today,slot);
+            ActiveReviewCorrectionStore.State old=slots.correction(date,slot).pending();
+            if(old!=null)legacy=FragilityQueuePolicy.merge(legacy,old.pages);
+        }
         if(!legacy.isEmpty()){
             line(getString(R.string.fr_history_legacy),true);
             final List<Integer> choices=legacy;
