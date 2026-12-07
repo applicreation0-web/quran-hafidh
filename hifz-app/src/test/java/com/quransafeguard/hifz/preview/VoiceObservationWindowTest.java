@@ -61,4 +61,50 @@ public final class VoiceObservationWindowTest {
         VoiceObservationWindow w=window();w.accept(lock(d,a,d).put("hold",true));
         assertFalse(w.hasEvidence());assertFalse(w.complete());assertFalse(w.contains(d));
     }
+    @Test public void supportedSpanAcrossFoliosCountsEveryActuallyCoveredPage()throws Exception{
+        VoiceObservationWindow w=window();
+        w.accept(lock(d,a,d));
+        assertEquals(new TreeSet<>(Arrays.asList(2,3)),w.observedPages());
+        assertTrue(w.complete());
+        w.accept(new JSONObject().put("type","position").put("state","searching")
+            .put("withdrawn",new JSONArray().put(loc(d))));
+        assertFalse(w.hasEvidence());assertTrue(w.observedPages().isEmpty());
+    }
+    @Test public void fiveTenAndTwentyPageStressWithGapsWithdrawalsAndRelock()throws Exception{
+        for(int count:new int[]{5,10,20}){
+            Map<Integer,List<WordGeometryRepository.WordBox>> pages=new TreeMap<>();
+            List<String> keys=new ArrayList<>();
+            List<Word> expected=new ArrayList<>();
+            for(int p=0;p<count;p++){
+                List<WordGeometryRepository.WordBox> boxes=new ArrayList<>();
+                for(int k=1;k<=30;k++){
+                    int ayah=p*30+k;
+                    // Keep valid canonical verse numbers with 20 words per verse.
+                    int verse=(ayah-1)/20+1,word=(ayah-1)%20+1;
+                    String key="2:"+verse+":"+word;
+                    keys.add(key);boxes.add(box(key));expected.add(new Word(p+2,2,verse,word));
+                }
+                pages.put(p+2,boxes);
+            }
+            VoiceObservationWindow w=new VoiceObservationWindow(VoiceWordScope.freeze(pages,keys));
+            int gap=count/2;
+            for(int p=0;p<count;p++){
+                if(p==gap)continue;
+                Word first=expected.get(p*30),last=expected.get(p*30+29);
+                w.accept(lock(last,first,last));
+            }
+            assertEquals(count-1,w.observedPages().size());
+            assertFalse(w.complete());
+            for(int k=0;k<expected.size();k++)assertEquals(k/30!=gap,w.contains(expected.get(k)));
+            Word first=expected.get(gap*30),last=expected.get(gap*30+29);
+            w.accept(lock(last,first,last));
+            assertEquals(count,w.observedPages().size());assertTrue(w.complete());
+            for(int repeat=0;repeat<30;repeat++){
+                w.accept(new JSONObject().put("type","position").put("state","searching")
+                    .put("withdrawn",new JSONArray().put(loc(last))));
+                assertFalse(w.complete());assertFalse(w.contains(first));
+                w.accept(lock(last,first,last));assertTrue(w.complete());
+            }
+        }
+    }
 }
