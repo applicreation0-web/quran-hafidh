@@ -35,4 +35,5 @@
     <string name="voice_finish">Jeexal tari bi</string>
     <string name="voice_other_page">Beneen xët</string>
     <string name="voice_next_segment">Pàcc bi jeex na. Bës mikro bi ngir wéy ci pàcc bi topp.</string>
+    <string name="voice_retain_selected">Dëggal njuumte yi nga tànn</string>
 </resources>
