@@ -35,4 +35,5 @@
     <string name="voice_finish">Terminer la prise</string>
     <string name="voice_other_page">Autre page</string>
     <string name="voice_next_segment">Passage terminé. Appuyez sur le microphone pour poursuivre au prochain passage.</string>
+    <string name="voice_retain_selected">Retenir les erreurs sélectionnées</string>
 </resources>
