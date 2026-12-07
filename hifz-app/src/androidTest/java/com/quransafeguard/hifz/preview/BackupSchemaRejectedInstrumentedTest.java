@@ -59,6 +59,24 @@ public final class BackupSchemaRejectedInstrumentedTest {
     assertThrows(JSONException.class,()->HifzBackup.restore(context,malformed));
     for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
   }
+  String aidPrefix=ActiveAidSession.PREFIX;
+  String validKey=aidPrefix+"active|2026-12-07|MORNING";
+  RecitationJournal.Word word=new RecitationJournal.Word(2,2,1,1);
+  RecitationJournal.Event wrongSession=RecitationJournal.Event.exposure("wrong-id",
+    "active|2026-12-06|MORNING",java.time.Instant.parse("2026-12-07T06:00:00Z"),word);
+  RecitationJournal.Event wrongIdentity=RecitationJournal.Event.exposure("wrong-id",
+    "active|2026-12-07|MORNING",java.time.Instant.parse("2026-12-07T06:00:00Z"),word);
+  for(String[] bad:new String[][]{
+    {aidPrefix+"active|invalid|MORNING",""},
+    {validKey,"not-json"},
+    {validKey,RecitationJournalStore.encode(java.util.Collections.singletonList(wrongSession))},
+    {validKey,RecitationJournalStore.encode(java.util.Collections.singletonList(wrongIdentity))}
+  }){
+   JSONObject malformed=new JSONObject(backup.toString());
+   malformed.getJSONObject("values").put(bad[0],new JSONObject().put("t","s").put("v",bad[1]));
+   assertThrows(JSONException.class,()->HifzBackup.restore(context,malformed));
+   for(String name:names)assertEquals(name,before.get(name),context.getSharedPreferences(name,0).getAll());
+  }
   assertEquals(PreviewConfig.SCHEMA_VERSION,context.getSharedPreferences(names[0],0).getInt("schema",0));
   String revision=HifzBackup.restoreRevision(context);
   assertEquals(revision,HifzBackup.restoreRevision(context));
