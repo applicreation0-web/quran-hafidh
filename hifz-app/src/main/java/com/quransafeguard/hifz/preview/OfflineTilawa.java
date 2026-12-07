@@ -55,6 +55,10 @@ final class OfflineTilawa {
     private Runnable pausedCallback;
     private Thread recorder;
     private final Runnable pump=this::pump;
+    // Transport guard only: the worker's own request timeout is 30 seconds.
+    private final Runnable bridgeTimeout=()->{if(active&&!closed&&(inFlight||endSent))fail();};
+    private void armBridgeTimeout(){main.removeCallbacks(bridgeTimeout);main.postDelayed(bridgeTimeout,35000);}
+    private void clearBridgeTimeout(){main.removeCallbacks(bridgeTimeout);}
 
     OfflineTilawa(Activity activity,FrameLayout host,Listener listener){
         this.activity=activity;this.host=host;this.listener=listener;
@@ -111,6 +115,10 @@ final class OfflineTilawa {
         settings.setSupportMultipleWindows(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient(){
+            @Override public boolean onRenderProcessGone(WebView v,android.webkit.RenderProcessGoneDetail detail){
+                if(epoch==webEpoch&&v==web){if(active)fail();else cancel();}
+                return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 Uri uri=req.getUrl();String path=uri.getPath();
@@ -168,10 +176,10 @@ final class OfflineTilawa {
             if(json==null||json.length()>256000)return;
             main.post(()->{if(current(id))try{listener.onEvent(new JSONObject(json));}catch(Exception invalid){fail();}});
         }
-        @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)){inFlight=false;main.post(pump);}});}
+        @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)&&inFlight){clearBridgeTimeout();inFlight=false;main.post(pump);}});}
         @JavascriptInterface public void finished(int id,String json){
-            main.post(()->{if(current(id)){
-                active=false;inFlight=false;main.removeCallbacks(pump);
+            main.post(()->{if(current(id)&&endSent){
+                clearBridgeTimeout();active=false;inFlight=false;main.removeCallbacks(pump);
                 try{listener.onFinished(new JSONArray(json));}catch(Exception invalid){listener.onFailure();}
             }});
         }
@@ -249,10 +257,10 @@ final class OfflineTilawa {
         if(inFlight)return;
         byte[] frame=frames.poll();
         if(frame!=null){
-            inFlight=true;
+            inFlight=true;armBridgeTimeout();
             web.evaluateJavascript("window.voiceFrame("+generation+","+JSONObject.quote(Base64.encodeToString(frame,Base64.NO_WRAP))+","+RATE+")",null);
         }else if(recordEnded&&!capturing){
-            endSent=true;web.evaluateJavascript("window.voiceEnd("+generation+")",null);
+            endSent=true;armBridgeTimeout();web.evaluateJavascript("window.voiceEnd("+generation+")",null);
         }else if(capturePaused&&pauseRequested){
             // All preceding PCM frames have been consumed and the microphone is released.
             Runnable callback=pausedCallback;pausedCallback=null;
@@ -276,7 +284,7 @@ final class OfflineTilawa {
         awaitingPermission=false;active=false;generation++;webEpoch++;
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
-        frames.clear();main.removeCallbacks(pump);
+        frames.clear();main.removeCallbacks(pump);clearBridgeTimeout();
         if(web!=null){web.removeJavascriptInterface("HaafidhVoice");host.removeView(web);web.destroy();web=null;}
         ready=false;inFlight=false;endSent=false;
     }
