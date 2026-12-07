@@ -30,7 +30,7 @@ final class VoiceReviewDialog {
         AlertDialog dialog=playbackDialog;playbackDialog=null;
         if(dialog!=null)dialog.dismiss();
     }
-    private void releasePlayer(){if(player!=null){player.release();player=null;}}
+    private void releasePlayer(){MediaPlayer current=player;player=null;HifzAudioDialog.releaseLocalPlayer(current);}
 
     void show(List<Event> reports,String session){
         sessionId=session;
@@ -216,12 +216,13 @@ final class VoiceReviewDialog {
             VerseRef verse=new VerseRef(r.word.surah,r.word.ayah);
             if(!pack.hasVerse(verse)){error();return;}
             player=new MediaPlayer();
-            pack.setDataSource(player,verse);
             int generation=playbackGeneration;
-            player.setOnPreparedListener(p->{if(generation==playbackGeneration&&player==p)p.start();});
-            player.setOnCompletionListener(p->{if(generation==playbackGeneration&&player==p)closeAudio();});
-            player.setOnErrorListener((p,w,e)->{if(generation==playbackGeneration){closeAudio();error();}return true;});
-            player.prepareAsync();
+            HifzAudioDialog.prepareVerse(player,pack,verse,p->{
+                if(generation==playbackGeneration&&player==p){
+                    try{p.start();}catch(RuntimeException failure){closeAudio();error();}
+                }
+            },p->{if(generation==playbackGeneration&&player==p)closeAudio();},
+                (p,w,e)->{if(generation==playbackGeneration&&player==p){closeAudio();error();}return true;});
         }catch(Exception failure){closeAudio();error();}
     }
     private void error(){Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();}
