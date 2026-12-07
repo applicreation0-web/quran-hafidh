@@ -3220,16 +3220,19 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             }
             // No old-page geometry redraw and no unmasked first frame on BOOX:
             // exact 100% SVG mask plus Quran-word holes precede the reveal.
-            org.json.JSONArray landmarks=activePageLandmarks;
             if(activeAyahThemesReady&&!sessionCompleted&&activeSlot!=null
                     &&(voiceAidEnabled||(voiceController!=null&&voiceController.tracking()))){
                 try{
                     voicePaintedAid=eligibleAidWords(currentPage);
-                    landmarks=combinedVoiceBoxes(currentPage,voicePaintedAid);
+                    org.json.JSONArray landmarks=combinedVoiceBoxes(currentPage,voicePaintedAid);
+                    mushaf.showFreeActivePreparedPage(currentPage,currentLineIds,
+                        landmarks,activePageAmorces,activeAyahThemesReady);
+                    return;
                 }catch(RuntimeException invalid){voicePaintedAid=Collections.emptySet();voiceNotice();}
             }
+            // Original 2.0 mask path is unchanged with the two optional aids off.
             mushaf.showFreeActivePreparedPage(currentPage,currentLineIds,
-                landmarks,activePageAmorces,activeAyahThemesReady);
+                activePageLandmarks,activePageAmorces,activeAyahThemesReady);
             return;
         }
         if (isSundayFinalPageRepetition() || POST_FINAL_RECALL.equals(mode)) {
