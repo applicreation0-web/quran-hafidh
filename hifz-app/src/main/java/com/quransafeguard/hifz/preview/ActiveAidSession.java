@@ -26,6 +26,26 @@ final class ActiveAidSession {
     }
     static String session(LocalDate date,ActiveReviewSlots.Slot slot){return "active|"+date+"|"+slot.name();}
 
+    private static String exposureId(String session,Word word){
+        return UUID.nameUUIDFromBytes((session+"|aid|"+word.page+"|"+word.surah+"|"+word.ayah+"|"+word.index)
+            .getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    /** Reject damaged or forged staged records before replacing any backup store. */
+    static void validateStaged(String key,String raw,java.util.function.Predicate<Word> validWord){
+        if(!key.startsWith(PREFIX))throw new IllegalArgumentException("Invalid assistance key");
+        String[] parts=key.substring(PREFIX.length()).split("\\|",-1);
+        if(parts.length!=3||!"active".equals(parts[0]))throw new IllegalArgumentException("Invalid assistance session");
+        String session=session(LocalDate.parse(parts[1]),ActiveReviewSlots.Slot.valueOf(parts[2]));
+        if(!key.equals(PREFIX+session))throw new IllegalArgumentException("Noncanonical assistance key");
+        Set<Word> seen=new HashSet<>();
+        for(Event e:RecitationJournalStore.decode(raw)){
+            if(e.type!=Type.ASSISTED_EXPOSURE||!session.equals(e.session)||e.word==null
+                    ||!exposureId(session,e.word).equals(e.id)||!seen.add(e.word)||!validWord.test(e.word))
+                throw new IllegalArgumentException("Invalid staged assistance evidence");
+        }
+    }
+
     void recordPainted(LocalDate date,ActiveReviewSlots.Slot slot,Collection<Word> words){
         if(words.isEmpty())return;
         String session=session(date,slot),key=PREFIX+session;
@@ -33,12 +53,13 @@ final class ActiveAidSession {
         Set<Word> seen=new HashSet<>();
         for(Event e:staged)seen.add(e.word);
         Instant now=Instant.now();
+        boolean changed=false;
         for(Word word:words)if(seen.add(word)){
-            String id=UUID.nameUUIDFromBytes((session+"|aid|"+word.page+"|"+word.surah+"|"+word.ayah+"|"+word.index)
-                .getBytes(StandardCharsets.UTF_8)).toString();
+            changed=true;
+            String id=exposureId(session,word);
             staged.add(Event.exposure(id,session,now,word));
         }
-        if(!prefs.edit().putString(key,RecitationJournalStore.encode(staged)).commit())
+        if(changed&&!prefs.edit().putString(key,RecitationJournalStore.encode(staged)).commit())
             throw new IllegalStateException("Unable to persist assistance evidence");
     }
 
