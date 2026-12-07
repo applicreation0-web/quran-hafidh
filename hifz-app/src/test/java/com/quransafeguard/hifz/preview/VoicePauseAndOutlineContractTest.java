@@ -46,4 +46,15 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(runtime.contains("if(!closed&&epoch==webEpoch)fail();"));
         assertTrue(runtime.contains("generation++;webEpoch++;"));
     }
+    @Test public void stalledBridgeCannotLeaveCaptureOrEndPendingIndefinitely()throws Exception{
+        String runtime=source("OfflineTilawa.java");
+        assertTrue(runtime.contains("inFlight=true;armBridgeTimeout();"));
+        assertTrue(runtime.contains("endSent=true;armBridgeTimeout();"));
+        assertTrue(runtime.contains("if(current(id)&&inFlight){clearBridgeTimeout()"));
+        assertTrue(runtime.contains("if(current(id)&&endSent){"));
+        assertTrue(runtime.contains("clearBridgeTimeout();active=false"));
+        assertTrue(runtime.contains("frames.clear();main.removeCallbacks(pump);clearBridgeTimeout();"));
+        assertTrue(runtime.contains("onRenderProcessGone"));
+        assertTrue(runtime.contains("if(epoch==webEpoch&&v==web){if(active)fail();else cancel();}"));
+    }
 }
