@@ -66,4 +66,22 @@ public final class VoicePcmSegmentsTest{
         }
         assertEquals(VoicePcmSegments.MAX_BYTES,total);
     }
+    @Test public void interruptedHeaderNeverHidesEarlierSealedAudio()throws Exception{
+        File dir=folder.newFolder();
+        byte[] pcm=new byte[VoicePcmSegments.SEGMENT_BYTES];
+        Arrays.fill(pcm,(byte)37);
+        try(VoicePcmSegments writer=new VoicePcmSegments(dir)){writer.append(pcm);}
+        File broken=new File(dir,"0001.part");
+        try(FileOutputStream out=new FileOutputStream(broken)){out.write(new byte[]{82,73,70});}
+        for(int i=0;i<10;i++){
+            File[] recovered=VoicePcmSegments.recover(dir);
+            assertEquals(1,recovered.length);
+            assertEquals(44L+pcm.length,recovered[0].length());
+            assertEquals(3L,broken.length());
+            try(RandomAccessFile f=new RandomAccessFile(recovered[0],"r")){
+                f.seek(44);assertEquals(37,f.readUnsignedByte());
+                f.seek(f.length()-1);assertEquals(37,f.readUnsignedByte());
+            }
+        }
+    }
 }
