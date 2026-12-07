@@ -138,7 +138,7 @@ phone_cases=(
     "$fragility"
     "$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsOutstandingAssistedRecall"
     "$package.FragilityReaderVisualInstrumentedTest#languageRecreationKeepsPausedTimedRecall"
-    "$package.FragilityReaderVisualInstrumentedTest#programmedBudgetsExpireWithoutCreditOrLosingAnyOfTwelvePages"
+    "$package.FragilityReaderVisualInstrumentedTest#legacyTimedCorrectionMigratesWithoutMandatoryTimeOrLosingAnyOfTwelvePages"
     "$package.BooxTodaySelectedDayInstrumentedTest#localizedRailShowsSevenDistinctDaysAndSpansTheYearBoundary"
     "$package.FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted"
     "$package.ReadingConsultationInstrumentedTest"
