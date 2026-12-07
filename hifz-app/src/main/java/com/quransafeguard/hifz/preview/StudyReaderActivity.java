@@ -59,6 +59,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     static final String EXTRA_VOICE_UNCERTAIN = "voiceWordUncertain";
     private RecitationJournal.Word voiceInspectionWord;
     private boolean voiceInspectionUncertain;
+    private ActiveVoiceController readingVoice;
+    private VoiceReviewDialog readingVoiceReview;
+    private Button readingMic,readingReport;
+    private int readingVoicePage=-1;
+    private boolean readingResumed;
+    private String readingVoiceSession;
+    private String readingVoiceBoxes="";
     public static final String EXTRA_MAP_PREVIEW = "ibnKathirMapPreview";
 
     private MushafView mushaf;
@@ -288,6 +295,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         freeActiveMaskButton.setVisibility(ayahThemesCues!=null?View.VISIBLE:View.GONE);
         readerActions.addView(freeActiveMaskButton);
         updateFreeActiveMaskButton();
+        if(!mapPreview&&voiceInspectionWord==null&&OfflineTilawa.assetsAvailable(this)){
+            readingVoiceReview=new VoiceReviewDialog(this);
+            readingMic=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleReadingVoice());
+            readingReport=Ui.iconButton(this,R.drawable.ic_ui_stop,getString(R.string.voice_report),v->openReadingVoiceReport());
+            Ui.setButtonIcon(readingReport,R.drawable.ic_ui_revision);
+            readerActions.addView(readingMic);readerActions.addView(readingReport);
+            refreshReadingVoiceReport();
+        }
         updateSemanticButton();
         annotationButton = Ui.iconButton(this, R.drawable.ic_ui_edit, getString(R.string.reading_annotate), v -> toggleAnnotationMode());
         annotationButton.setSelected(annotationEnabled);
@@ -504,6 +519,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             } catch(RuntimeException invalidPreview) {return;}
         }
         if (next == page) { keepAtlasPassageOnNextPage=false;showControls(); return; }
+        stopReadingVoice();
+        if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
         if(mapUnitPreview&&!keepAtlasPassageOnNextPage)selectAtlasPassageOnPage(next);
         keepAtlasPassageOnNextPage=false;
         closeSemanticTitle();
@@ -511,6 +528,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         mushaf.clearReveal();
         page = next;
         selected = null;
+        refreshReadingVoiceReport();
 
         if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         updateSurahPickerLabel();
@@ -524,6 +542,128 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private void go(int delta) { setPage(page + delta); }
+
+    private String readingSession(int folio){
+        return "reading|"+HifzClock.today()+"|"+folio;
+    }
+    private List<RecitationJournal.Event> readingReports(String session){
+        List<RecitationJournal.Event> result=new ArrayList<>();
+        for(RecitationJournal.Event e:new RecitationJournalStore(this).events())
+            if(e.type==RecitationJournal.Type.REPORT&&e.origin==RecitationJournal.Origin.VOICE
+                    &&e.session.equals(session))result.add(e);
+        return result;
+    }
+    private String currentReadingReportSession(){
+        return readingVoicePage==page&&readingVoiceSession!=null?readingVoiceSession:readingSession(page);
+    }
+    private void refreshReadingVoiceReport(){
+        if(readingReport==null)return;
+        try{
+            String session=currentReadingReportSession();
+            boolean available=!readingReports(session).isEmpty()||!new VoiceTakeStore(this).forSession(session).isEmpty();
+            readingReport.setVisibility(available||readingVoice!=null&&readingVoice.busy()?View.VISIBLE:View.GONE);
+        }catch(RuntimeException invalid){readingReport.setVisibility(View.GONE);}
+    }
+    private void readingVoiceError(){Toast.makeText(this,R.string.voice_error,Toast.LENGTH_SHORT).show();}
+    private void stopReadingVoice(){if(readingVoice!=null&&readingVoice.busy())readingVoice.stop();}
+    private void openReadingVoiceReport(){
+        if(readingVoiceReview==null)return;
+        if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
+        try{
+            String session=currentReadingReportSession();
+            readingVoiceReview.show(readingReports(session),session);
+        }catch(RuntimeException invalid){readingVoiceError();}
+    }
+    private void toggleReadingVoice(){
+        if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
+        if(!readingResumed||geometry==null||annotationEnabled||isTafsirOpen()
+                ||mapPreview||voiceInspectionWord!=null){readingVoiceError();return;}
+        try{
+            final int folio=page;
+            List<VerseRef> route=ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio));
+            if(route.isEmpty()){readingVoiceError();return;}
+            List<Integer> starts=new ArrayList<>();
+            List<String> labels=new ArrayList<>();
+            for(int i=0;i<route.size();){
+                VoiceSegmentPlan segment=VoiceSegmentPlan.at(route,i);
+                starts.add(i);
+                labels.add(route.get(i)+" — "+route.get(segment.last));
+                i=segment.last+1;
+            }
+            // Explicit native scope: a folio may start/end with a partial verse or contain two surahs.
+            new AlertDialog.Builder(this).setTitle(R.string.voice_microphone)
+                .setItems(labels.toArray(new String[0]),(d,index)->{
+                    if(page==folio&&readingResumed&&!annotationEnabled&&!isTafsirOpen())
+                        startReadingVoice(route,starts.get(index),folio);
+                }).setNegativeButton(android.R.string.cancel,null).show();
+        }catch(RuntimeException invalid){readingVoiceError();}
+    }
+    private org.json.JSONArray readingLandmarks(){
+        return WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
+    }
+    private void startReadingVoice(List<VerseRef> route,int index,int folio){
+        try{
+            if(readingVoice!=null&&readingVoice.busy())return;
+            ActiveVoicePassage passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,index);
+            java.util.Set<RecitationJournal.Word> visible=new java.util.HashSet<>();
+            if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.words());
+            else{
+                java.util.Set<String> holes=new java.util.HashSet<>();
+                org.json.JSONArray base=readingLandmarks(),cues=ayahThemesCues.forPage(folio);
+                for(int i=0;i<base.length();i++)holes.add(base.getJSONArray(i).toString());
+                for(int i=0;i<cues.length();i++){
+                    org.json.JSONArray boxes=cues.getJSONObject(i).getJSONArray("boxes");
+                    for(int j=0;j<boxes.length();j++)holes.add(boxes.getJSONArray(j).toString());
+                }
+                for(WordGeometryRepository.WordBox box:WordGeometryRepository.shared(this).wordsForPage(folio))
+                    if(holes.contains(box.boxJson().toString()))
+                        visible.add(new RecitationJournal.Word(folio,box.surah,box.ayah,box.word));
+                visible.retainAll(passage.scope.words());
+            }
+            if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
+            if(readingVoice==null)readingVoice=new ActiveVoiceController(this,mushafContainer,new ActiveVoiceController.Host(){
+                @Override public void recordingChanged(boolean recording){
+                    if(readingMic!=null){
+                        readingMic.setSelected(recording);
+                        Ui.setButtonIcon(readingMic,recording?R.drawable.ic_ui_stop:R.drawable.ic_ui_voice_mic);
+                    }
+                    if(readingResumed&&!isFinishing()&&!isDestroyed()){
+                        updateReadingVoiceDisplay();refreshReadingVoiceReport();showControls();
+                    }
+                }
+                @Override public void displayChanged(int ignored){updateReadingVoiceDisplay();}
+                @Override public void reportAvailable(List<RecitationJournal.Event> reports){refreshReadingVoiceReport();}
+                @Override public void failure(){refreshReadingVoiceReport();readingVoiceError();}
+            });
+            readingVoicePage=folio;readingVoiceSession=readingSession(folio);readingVoiceBoxes="";
+            readingVoice.start(passage,visible,readingVoiceSession,"READING");
+        }catch(Exception invalid){readingVoiceError();}
+    }
+    private void updateReadingVoiceDisplay(){
+        if(!readingResumed||isFinishing()||isDestroyed()||mushaf==null
+                ||readingVoice==null||readingVoicePage!=page)return;
+        if(!freeActiveMask||!freeActiveMaskPageReady)return;
+        try{
+            org.json.JSONArray boxes=readingLandmarks(),observed=readingVoice.visibleBoxes(page);
+            java.util.Set<String> seen=new java.util.HashSet<>();
+            for(int i=0;i<boxes.length();i++)seen.add(boxes.getJSONArray(i).toString());
+            for(int i=0;i<observed.length();i++){
+                org.json.JSONArray box=observed.getJSONArray(i);
+                if(seen.add(box.toString()))boxes.put(box);
+            }
+            String encoded=boxes.toString();
+            if(!encoded.equals(readingVoiceBoxes)){readingVoiceBoxes=encoded;mushaf.setPageLandmarkBoxes(boxes);}
+        }catch(Exception invalid){readingVoiceError();}
+    }
+
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
+        super.onRequestPermissionsResult(code,permissions,grants);
+        if(code==OfflineTilawa.PERMISSION&&readingVoice!=null){
+            readingVoice.permissionResult(grants);
+            if(grants.length>0&&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                Toast.makeText(this,R.string.voice_permission_retry,Toast.LENGTH_SHORT).show();
+        }
+    }
 
     /** With the Tafsir open, tapping another verse selects it and refreshes the same panel in
      *  place (no close/reopen, same A−/A+ size and edition from the reading prefs). */
@@ -617,6 +757,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     /** Lecture-only Ayah Themes visual cues, never Hifz mask/cursor changes. */
     private void toggleAnnotationMode() {
+        if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
         annotationEnabled = !annotationEnabled;
         annotationOverlay.setDrawingEnabled(annotationEnabled);
         annotationButton.setSelected(annotationEnabled);
@@ -762,6 +903,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private void toggleFreeActiveMask() {
+        if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
         if(ayahThemesCues==null)return;
         freeActiveMask=!freeActiveMask;
         if (freeActiveMask) closeTafsirPanels();
@@ -921,7 +1063,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     private void hideControls() {
         if (topControls == null || readerActions == null || pageRail == null) return;
-        if (isTafsirOpen()) return;
+        if (isTafsirOpen()||readingVoice!=null&&readingVoice.busy()) return;
         controlsVisible = false;
         topControls.setVisibility(View.GONE);
         readerActions.setVisibility(View.GONE);
@@ -939,6 +1081,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private void openConsultation(ReadingSource.Kind kind) {
+        if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
         if (freeActiveMask) return;
         if (selected == null) {
             Toast.makeText(this, R.string.reading_select_verse, Toast.LENGTH_LONG).show();
@@ -1763,6 +1906,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         return super.onKeyDown(keyCode, event);
     }
     @Override protected void onPause() {
+        readingResumed=false;stopReadingVoice();
+        if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
         correspondenceLaunching=true;
         if(mushaf!=null)mushaf.removeCallbacks(autoHide);
         super.onPause();
@@ -1770,12 +1915,15 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     @Override protected void onResume() {
         super.onResume();
+        readingResumed=true;refreshReadingVoiceReport();updateReadingVoiceDisplay();
         correspondenceLaunching=false;
         updateDiscriminantButton();
         if(controlsVisible)scheduleAutoHide();
     }
 
     @Override protected void onDestroy() {
+        if(readingVoice!=null)readingVoice.close();
+        if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
         if (importDialog != null) importDialog.dismiss();
         if(correspondenceSelector!=null)correspondenceSelector.dismiss();
         consultationRequest++;
