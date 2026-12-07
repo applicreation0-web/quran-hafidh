@@ -29,6 +29,7 @@ let semanticHighlightEnabled=boot.semanticHighlightEnabled!==false;
  * (harakat, dots) that a word pushes outside its line band — exact extents, never estimated. */
 let pageWordBoxes=Array.isArray(boot.pageWordBoxes)?boot.pageWordBoxes:[];
 let pageLandmarkBoxes=Array.isArray(boot.pageLandmarkBoxes)?boot.pageLandmarkBoxes:[];
+ let voiceWordBoxes=[];
 /*
  * Sabqi/Itqan's `selected` verses ARE the memorization block, and can share a physical line with
  * un-selected neighbor verses (a rep's block may start or end mid-line) — for those modes, masking
@@ -558,12 +559,14 @@ function wordBoxInSvgSpace(box,svg){
 }
 
 function protectedWordBoxes(){
-  if(!semanticAnchorMaskMode)return[];
   const out=[];
-  (pageLandmarkBoxes||[]).forEach(box=>{const b=(box||[]).map(Number);if(validWordBox(b))out.push(b)});
-  (semanticCues||[]).forEach(cue=>(cue.boxes||[]).forEach(box=>{
-    const b=(box||[]).map(Number);if(validWordBox(b))out.push(b);
-  }));
+  if(semanticAnchorMaskMode){
+    (pageLandmarkBoxes||[]).forEach(box=>{const b=(box||[]).map(Number);if(validWordBox(b))out.push(b)});
+    (semanticCues||[]).forEach(cue=>(cue.boxes||[]).forEach(box=>{
+      const b=(box||[]).map(Number);if(validWordBox(b))out.push(b);
+    }));
+  }
+  voiceWordBoxes.forEach(box=>{const b=(box||[]).map(Number);if(validWordBox(b))out.push(b)});
   return out;
 }
 
@@ -962,6 +965,7 @@ window.HifzReader={
   setLandmarks(startId,endId){landmarkStart=startId?String(startId):null;landmarkEnd=endId?String(endId):null;render()},
   setSemanticCues(cues,anchorMaskMode,highlightEnabled=true){semanticCues=Array.isArray(cues)?cues:[];semanticAnchorMaskMode=!!anchorMaskMode;semanticHighlightEnabled=highlightEnabled!==false;render()},
   setPageLandmarkBoxes(boxes){pageLandmarkBoxes=Array.isArray(boxes)?boxes:[];render()},
+  setVoiceWordBoxes(boxes){voiceWordBoxes=Array.isArray(boxes)?boxes:[];render()},
   setMaskFollowsSelection(value){maskFollowsSelection=!!value;render()},
   setEink(value){eink=!!value;render();updateSideMarks();updateCenterMark();updatePageBadge()},
   revealSelection(visibleFraction){revealSelection(visibleFraction)},
