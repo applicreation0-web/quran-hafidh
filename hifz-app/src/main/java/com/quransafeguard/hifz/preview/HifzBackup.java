@@ -187,6 +187,19 @@ final class HifzBackup {
                     throw new JSONException("Invalid recitation journal");
                 }
             }
+            try{
+                java.util.Iterator<String> keys=values.keys();
+                java.util.function.Predicate<RecitationJournal.Word> validator=null;
+                while(keys.hasNext()){
+                    String key=keys.next();
+                    if(!key.startsWith(ActiveAidSession.PREFIX))continue;
+                    if(validator==null)validator=RecitationJournalStore.wordValidator(context);
+                    String raw=(String)typedUniversalValue(values,key,"s",String.class,"");
+                    ActiveAidSession.validateStaged(key,raw,validator);
+                }
+            }catch(RuntimeException invalid){
+                throw new JSONException("Invalid staged assistance evidence");
+            }
             if(freeMem!=null){checkValues(freeMem);validateFreeMemory(freeMem);}
             validateReceipts(dashboard);
             validateActiveReview(values);
