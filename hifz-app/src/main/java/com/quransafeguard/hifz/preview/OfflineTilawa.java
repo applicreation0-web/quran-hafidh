@@ -1,0 +1,225 @@
+package com.quransafeguard.hifz.preview;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebSettings;
+import android.widget.FrameLayout;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayInputStream;
+import java.util.Collections;
+import java.util.concurrent.ArrayBlockingQueue;
+
+/** Local-only voice transport. Never receives a HifzPrefs or a pedagogical controller. */
+final class OfflineTilawa {
+    static final int PERMISSION=21710;
+    private static final String HOST="appassets.androidplatform.net";
+    private static final String PREFIX="/voice/";
+    private static final int RATE=16000;
+    interface Listener {
+        void onStarted();
+        void onEvent(JSONObject event);
+        void onFinished(JSONArray mistakes);
+        void onFailure();
+    }
+
+    private final Activity activity;
+    private final FrameLayout host;
+    private final Listener listener;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final ArrayBlockingQueue<byte[]> frames=new ArrayBlockingQueue<>(224);
+    private WebView web;
+    private int generation;
+    private JSONObject passage;
+    private boolean ready,awaitingPermission,active,inFlight,endSent,closed;
+    private volatile boolean capturing,recordEnded=true,captureFailed;
+    private Thread recorder;
+    private final Runnable pump=this::pump;
+
+    OfflineTilawa(Activity activity,FrameLayout host,Listener listener){
+        this.activity=activity;this.host=host;this.listener=listener;
+    }
+
+    static boolean assetsAvailable(Activity activity){
+        try(java.io.InputStream ignored=activity.getAssets().open("voice/index.html")){
+            return true;
+        }catch(java.io.IOException absent){return false;}
+    }
+
+    boolean busy(){return awaitingPermission||active;}
+
+    void start(JSONObject passage){
+        if(closed||busy())return;
+        if(!assetsAvailable(activity)){listener.onFailure();return;}
+        this.passage=passage;
+        if(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            awaitingPermission=true;
+            activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},PERMISSION);
+            return;
+        }
+        begin();
+    }
+
+    void permissionResult(int[] grants){
+        if(!awaitingPermission||closed)return;
+        awaitingPermission=false;
+        if(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED&&!activity.isFinishing())begin();
+        else listener.onFailure();
+    }
+
+    @SuppressLint("SetJavaScriptEnabled") private void createWeb(){
+        web=new WebView(activity);
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                Uri uri=req.getUrl();String path=uri.getPath();
+                if(!"https".equals(uri.getScheme())||!HOST.equals(uri.getHost())
+                    ||(uri.getPort()!=-1&&uri.getPort()!=443)||!"GET".equals(req.getMethod())
+                    ||path==null||!path.startsWith(PREFIX)||!path.matches("/voice/[A-Za-z0-9_./-]+"))
+                    return denied();
+                for(String part:path.substring(1).split("/",-1))
+                    if(part.isEmpty()||".".equals(part)||"..".equals(part))return denied();
+                try{
+                    return new WebResourceResponse(mime(path),null,200,"OK",
+                        Collections.singletonMap("Cache-Control","no-store"),activity.getAssets().open(path.substring(1)));
+                }catch(java.io.IOException missing){return denied();}
+            }
+        });
+        web.addJavascriptInterface(new Bridge(),"HaafidhVoice");
+        web.setAlpha(0f);web.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        host.addView(web,0,new FrameLayout.LayoutParams(1,1));
+        web.loadUrl("https://"+HOST+PREFIX+"index.html");
+    }
+
+    private static WebResourceResponse denied(){
+        return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",
+            Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+    }
+    private static String mime(String path){
+        if(path.endsWith(".wasm"))return "application/wasm";
+        if(path.endsWith(".js")||path.endsWith(".mjs"))return "text/javascript";
+        if(path.endsWith(".json"))return "application/json";
+        if(path.endsWith(".html"))return "text/html";
+        return "application/octet-stream";
+    }
+
+    private void begin(){
+        if(closed||active||!recordEnded)return;
+        generation++;active=true;inFlight=false;endSent=false;captureFailed=false;frames.clear();
+        if(web==null)createWeb();
+        if(ready)launch();
+        final int id=generation;
+        main.postDelayed(()->{if(current(id)&&!capturing&&!endSent&&recordEnded)fail();},95000);
+    }
+    private void launch(){
+        if(active&&web!=null)web.evaluateJavascript("window.voiceStart("+generation+","+passage.toString()+")",null);
+    }
+
+    private boolean current(int id){return active&&!closed&&id==generation;}
+    private final class Bridge {
+        @JavascriptInterface public void ready(){main.post(()->{if(!closed){ready=true;launch();}});}
+        @JavascriptInterface public void started(int id){main.post(()->{if(current(id)&&!endSent)startRecording(id);});}
+        @JavascriptInterface public void event(int id,String json){
+            if(json==null||json.length()>256000)return;
+            main.post(()->{if(current(id))try{listener.onEvent(new JSONObject(json));}catch(Exception invalid){fail();}});
+        }
+        @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)){inFlight=false;main.post(pump);}});}
+        @JavascriptInterface public void finished(int id,String json){
+            main.post(()->{if(current(id)){
+                active=false;inFlight=false;main.removeCallbacks(pump);
+                try{listener.onFinished(new JSONArray(json));}catch(Exception invalid){listener.onFailure();}
+            }});
+        }
+        @JavascriptInterface public void failed(String ignored){main.post(()->{if(!closed)fail();});}
+    }
+
+    private void startRecording(int id){
+        if(!current(id)||!recordEnded)return;
+        capturing=true;recordEnded=false;
+        recorder=new Thread(()->record(id),"haafidh-pcm");
+        recorder.start();
+        listener.onStarted();main.post(pump);
+    }
+
+    @SuppressLint("MissingPermission") private void record(int id){
+        AudioRecord record=null;
+        try{
+            int min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
+            if(min<=0)throw new IllegalStateException("No audio input");
+            int bytes=RATE*2*80/1000;
+            record=new AudioRecord(MediaRecorder.AudioSource.MIC,RATE,AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,Math.max(min,bytes*4));
+            if(record.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("Audio unavailable");
+            record.startRecording();
+            while(capturing){
+                byte[] frame=new byte[bytes];
+                int count=record.read(frame,0,frame.length);
+                if(count<=0||count%2!=0)throw new IllegalStateException("Audio read failed");
+                if(!capturing)break;
+                if(count!=frame.length)frame=java.util.Arrays.copyOf(frame,count);
+                if(!frames.offer(frame))throw new IllegalStateException("Audio queue overrun");
+            }
+        }catch(Exception invalid){captureFailed=true;}
+        finally{
+            capturing=false;
+            if(record!=null){try{record.stop();}catch(Exception ignored){}record.release();}
+            recordEnded=true;
+            main.post(()->{if(current(id))main.post(pump);});
+        }
+    }
+
+    private void pump(){
+        main.removeCallbacks(pump);
+        if(!active||closed||web==null||endSent)return;
+        if(captureFailed){fail();return;}
+        if(inFlight)return;
+        byte[] frame=frames.poll();
+        if(frame!=null){
+            inFlight=true;
+            web.evaluateJavascript("window.voiceFrame("+generation+","+JSONObject.quote(Base64.encodeToString(frame,Base64.NO_WRAP))+","+RATE+")",null);
+        }else if(recordEnded&&!capturing){
+            endSent=true;web.evaluateJavascript("window.voiceEnd("+generation+")",null);
+        }else main.postDelayed(pump,15);
+    }
+
+    /** End/drain the actual capture; never restart the microphone automatically. */
+    void stop(){
+        awaitingPermission=false;
+        capturing=false;
+        if(active&&recordEnded&&!endSent){
+            // During model preparation no PCM has been accepted. Cancel rather than start later.
+            if(!inFlight&&frames.isEmpty()){cancel();return;}
+            main.post(pump);
+        }
+    }
+
+    void cancel(){
+        awaitingPermission=false;active=false;capturing=false;generation++;
+        frames.clear();main.removeCallbacks(pump);
+        if(web!=null){web.removeJavascriptInterface("HaafidhVoice");host.removeView(web);web.destroy();web=null;}
+        ready=false;inFlight=false;endSent=false;
+    }
+
+    private void fail(){cancel();listener.onFailure();}
+    void close(){cancel();closed=true;}
+}

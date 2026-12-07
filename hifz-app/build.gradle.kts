@@ -446,6 +446,14 @@ android {
     }
 
     sourceSets.getByName("main").assets.srcDir(generatedHifzAssetsDir)
+    // An isolated, verified runtime is staged by voice-runtime/prepare-assets.py and Vite.
+    // Ordinary code-only tests still run without model bytes; never download on device.
+    val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
+    if (voiceAssets != null) {
+        val staged = file(voiceAssets)
+        check(staged.resolve("voice/index.html").isFile) { "Missing staged offline Tilawa runtime" }
+        sourceSets.getByName("main").assets.srcDir(staged)
+    }
     if (translationReviewDirectory != null) sourceSets.getByName("debug").assets.srcDir(translationReviewDirectory)
     if (private114) {
         // Isolated debug stays unchanged for parallel BOOX tests.
