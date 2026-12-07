@@ -62,6 +62,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         return reports;
     }
     void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId){
+        start(passage,preVisible,sessionId,"ACTIVE_REVIEW");
+    }
+    void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId,String mode){
         if(busy())return;
         this.passage=passage;
         tracker=new VoiceTrackerProjection(passage.scope);
@@ -70,7 +73,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
         takeId=UUID.randomUUID().toString();
-        adapter=new TilawaEvidenceAdapter(sessionId,takeId,"ACTIVE_REVIEW",Instant.now(),
+        adapter=new TilawaEvidenceAdapter(sessionId,takeId,mode,Instant.now(),
             passage.scope.words(),preVisible);
         runtime.start(passage.request,sessionId,takeId);
         host.recordingChanged(runtime.busy());
