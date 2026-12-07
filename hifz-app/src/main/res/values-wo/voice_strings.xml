@@ -36,4 +36,7 @@
     <string name="voice_other_page">Beneen xët</string>
     <string name="voice_next_segment">Pàcc bi jeex na. Bës mikro bi ngir wéy ci pàcc bi topp.</string>
     <string name="voice_retain_selected">Dëggal njuumte yi nga tànn</string>
+    <string name="voice_stats_reports">Signal yu joge ci tari : %1$d · Yu ñu bind : %2$d</string>
+    <string name="voice_stats_autocorrected">Yi ñu jubbanti</string>
+    <string name="voice_stats_recordings">Dencukaay yi am ci aparey bi : %1$d yu mat · %2$d yu matul · %3$d yu ñu seetluwul · %4$d xët yu wuute yu ñu seetlu</string>
 </resources>
