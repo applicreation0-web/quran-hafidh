@@ -10,7 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import static org.junit.Assert.*;
 
-/** Dated absences remain visible but do not block the next own-family slot. */
+/** Dated absences remain internal and do not block the next own-family slot. */
 public final class HifzBacklogTest {
     private static CadenceAction recommended(LocalDate date) {
         DayOfWeek d=date.getDayOfWeek();
@@ -99,5 +99,16 @@ public final class HifzBacklogTest {
             date->date.equals(start)?CadenceAction.REVISION:CadenceAction.LEARNING);
         assertEquals(1,debt.size());
         assertEquals(start.plusDays(1),debt.get(0).date);
+    }
+    @Test public void missedAttendanceIsInternalAndNeverDisplayed()throws Exception{
+        java.nio.file.Path p=java.nio.file.Path.of("src/main/java/com/quransafeguard/hifz/preview/MainActivity.java");
+        if(!java.nio.file.Files.exists(p))p=java.nio.file.Path.of("hifz-app").resolve(p);
+        String main=java.nio.file.Files.readString(p);
+        assertFalse(main.contains("backlogHomeRow"));
+        assertFalse(main.contains("backlogParcoursRow"));
+        assertFalse(main.contains("showBacklog("));
+        assertFalse(main.contains("R.plurals.path_missed_sessions"));
+        assertTrue(main.contains("HifzBacklog.pending(prefs,ledger,HifzClock.today(),effectiveLearningDaysPerWeek())"));
+        assertTrue(main.contains("HifzBacklog.onDate(backlogPending,today)"));
     }
 }
