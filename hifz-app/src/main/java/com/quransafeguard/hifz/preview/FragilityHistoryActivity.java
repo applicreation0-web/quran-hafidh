@@ -68,7 +68,10 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
         for(int i=0;i<3;i++){
             final int selected=i;
             Button b=Ui.smallButton(this,0,getString(labels[i]),v->{tab=selected;offset=0;refresh();});
-            b.setSelected(i==tab);tabs.addView(b,new LinearLayout.LayoutParams(0,-2,1f));
+            b.setSelected(i==tab);
+            b.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
+            if(Ui.windowWidthDp(this)<420)b.setTextSize(14f);
+            tabs.addView(b,new LinearLayout.LayoutParams(0,-2,1f));
         }
         try{
             Instant now=Instant.now();snapshot=journal.snapshot(now);
@@ -98,6 +101,19 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             Set<String> refs=new LinkedHashSet<>();
             for(Event e:events)refs.add(e.word.surah+":"+e.word.ayah);
             info.addView(Ui.text(this,String.join(" · ",refs),12f,false));
+            Instant last=null;
+            Set<Category> categories=EnumSet.noneOf(Category.class);
+            for(Event e:events){
+                Instant at=snapshot.confirmedAt.get(e.id);
+                if(at!=null&&(last==null||at.isAfter(last)))last=at;
+                categories.add(e.category);
+            }
+            if(last!=null)info.addView(Ui.text(this,last.atZone(ZoneId.systemDefault()).toLocalDate().toString(),12f,false));
+            for(Category c:categories){
+                List<Event> matching=new ArrayList<>();
+                for(Event e:events)if(e.category==c)matching.add(e);
+                info.addView(Ui.text(this,getString(category(c))+" · "+FragilityHistory.incidentCount(matching),12f,false));
+            }
             info.addView(Ui.smallButton(this,0,getString(R.string.voice_open_page),v->inspect(events.get(0))));
             row.addView(info);content.addView(row);content.addView(Ui.divider(this));
         }
@@ -253,9 +269,30 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
         for(Map.Entry<Category,Integer> e:history.categories.entrySet())line(getString(category(e.getKey()))+" : "+e.getValue(),false);
         line(getString(R.string.fr_history_aided,history.assistedWords,history.autonomousWords),false);
         line(getString(R.string.fr_history_weeks),true);
-        for(Map.Entry<LocalDate,Integer> e:history.weeks.entrySet())line(e.getKey()+" · "+e.getValue(),false);
+        countBars(history.weeks);
         line(getString(R.string.fr_history_months),true);
-        for(Map.Entry<YearMonth,Integer> e:history.months.entrySet())line(e.getKey()+" · "+e.getValue(),false);
+        countBars(history.months);
+    }
+    /** Compact, non-animated monochrome counts; never a mastery percentage. */
+    private void countBars(Map<?,Integer> counts){
+        int max=1;
+        for(int count:counts.values())max=Math.max(max,count);
+        for(Map.Entry<?,Integer> entry:counts.entrySet()){
+            line(entry.getKey()+" · "+entry.getValue(),false);
+            final float ratio=(float)entry.getValue()/max;
+            View bar=new View(this){
+                private final android.graphics.Paint paint=new android.graphics.Paint();
+                @Override protected void onDraw(android.graphics.Canvas canvas){
+                    super.onDraw(canvas);
+                    paint.setColor(Ui.LINE);
+                    canvas.drawRect(0,0,getWidth(),getHeight(),paint);
+                    paint.setColor(Ui.INK);
+                    canvas.drawRect(0,0,getWidth()*ratio,getHeight(),paint);
+                }
+            };
+            bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            content.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,5)));
+        }
     }
     private int category(Category c){
         switch(c){case OMITTED_WORD:return R.string.voice_omitted;case ADDED_WORD:return R.string.voice_added;
