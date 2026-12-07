@@ -2124,6 +2124,7 @@ public final class HifzPrefs {
             List<String> lineIds, String proofDate, String date, String label) {
         if (lineIds == null || lineIds.isEmpty()) throw new IllegalArgumentException("Apprentissage line ids required");
         synchronized (V6_STATE_LOCK) {
+            if(isJoker(HifzClock.today()))return false;
             if(!matchesSabqiLesson(startLine,endLine,lineIds,proofDate)
                     || !sabqiLessonReadyForCredit()
                     || startLine!=sabqiLineCursor() || startLine<0
@@ -2564,6 +2565,7 @@ public final class HifzPrefs {
         if(expected==null||geo==null||date==null||label==null)
             throw new IllegalArgumentException("Frozen Itqan block required");
         synchronized(V6_STATE_LOCK) {
+            if(isJoker(HifzClock.today()))return false;
             synchronized(p) {
                 ItqanFourSessionSnapshot actual=ItqanFourSessionStore.read(p,geo);
                 if(actual==null||!actual.encode().equals(expected.encode()))return false;
@@ -2768,6 +2770,7 @@ public final class HifzPrefs {
             throw new IllegalArgumentException("Stabilisation unit required");
         List<String> bonus = bonusLineIds == null ? Collections.emptyList() : bonusLineIds;
         synchronized (V6_STATE_LOCK) {
+            if(isJoker(HifzClock.today()))return false;
             if (universalProfile() && juzMaintenance().ownsDate(date)) return false;
             if(!ItqanPhysicalProof11711.complete(p,lineIds,bonus,nextBlockIndex,
                     finalBlock,unitStart,unitEnd,nextCursor,date)
@@ -2836,6 +2839,7 @@ public final class HifzPrefs {
         if (lineIds.size() > ItqanMaintenancePolicy.MAX_UNIT_LINES)
             throw new IllegalStateException("Post-An-Nās Itqān unit exceeds one hizb");
         synchronized (V6_STATE_LOCK) {
+            if(isJoker(HifzClock.today()))return false;
             if(!ItqanPhysicalProof11711.complete(p,lineIds,Collections.emptyList(),
                     1,true,unitStart,unitEnd,nextCursor,date)
                     ||!legacyItqanRepetitionProof(unitStart,unitEnd))return false;
@@ -4758,6 +4762,7 @@ public final class HifzPrefs {
         if(completed==null||completed.cycle()==null||!id.equals(completed.cycle().cycleId()))
             throw new IllegalStateException("Evening receipt date mismatch");
         synchronized(V6_STATE_LOCK) {
+            if(isJoker(HifzClock.today()))return false;
         if(!completed.open()||!completed.readyToClose())
             throw new IllegalStateException("Complete frozen evening proof required");
             // Every receipt, including the FIRST one, requires the exact durable
@@ -4890,11 +4895,14 @@ public final class HifzPrefs {
     public String lastSabqiTodayReviewDate() { return p.getString("lastSabqiTodayReviewDate", ""); }
     public String lastSabqiTodayReviewLabel() { return p.getString("lastSabqiTodayReviewLabel", ""); }
     public boolean completeSabqiTodayReview(String date, String label) {
+        synchronized(V6_STATE_LOCK){
+        if(isJoker(HifzClock.today()))return false;
         return p.edit()
             .putLong("sabqi_today_reviewElapsedMs", 0L)
             .putString("lastSabqiTodayReviewDate", date)
             .putString("lastSabqiTodayReviewLabel", label)
             .commit();
+        }
     }
 
     public int recentSabqiReviewIndex() { return Math.max(0, p.getInt("recentSabqiReviewIndex", 0)); }
@@ -5329,6 +5337,7 @@ public final class HifzPrefs {
             throw new IllegalStateException("Consolidation session must be OPEN and complete");
         if (geometry == null) throw new IllegalArgumentException("Consolidation geometry required");
         synchronized (V6_STATE_LOCK) {
+            if(isJoker(HifzClock.today()))return false;
             // Idempotent final: a replay must not re-promote or rewrite the earned history.
             LocalDate completed = safeDate(p.getString("lastRecentSabqiReviewDate", ""), null);
             if (completed != null && !LocalDate.parse(date).isAfter(completed)) return false;
@@ -5434,6 +5443,7 @@ public final class HifzPrefs {
             throw new IllegalStateException("Consolidation session must be OPEN and complete");
         if (geometry == null) throw new IllegalArgumentException("Consolidation geometry required");
         synchronized (V6_STATE_LOCK) {
+            if(isJoker(HifzClock.today()))return false;
             // Idempotent final: a replay must not re-promote or rewrite the earned history.
             LocalDate completed = safeDate(p.getString("lastLearningConsolidationDate", ""), null);
             if (completed != null && !LocalDate.parse(date).isAfter(completed)) return false;
