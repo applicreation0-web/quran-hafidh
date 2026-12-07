@@ -1,0 +1,66 @@
+name: Haafidh 2.1 offline voice runtime
+on:
+  push:
+    branches: [work/haafidh-210-joker-voice-20261207]
+    paths: ['voice-runtime/**','hifz-app/**','.github/workflows/haafidh-210-voice-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: haafidh-210-voice-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  stage-voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage and verify official Lite runtime
+        run: |
+          bash voice-runtime/stage.sh "$RUNNER_TEMP/haafidh-voice-assets"
+          test -s "$RUNNER_TEMP/haafidh-voice-assets/voice/index.html"
+          echo "HAAFIDH_VOICE_ASSETS=$RUNNER_TEMP/haafidh-voice-assets" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Install SDK and assemble code-only debug with verified offline runtime
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sdk_manager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdk_manager" --licenses >/dev/null || true
+          "$sdk_manager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          test ! -d hifz-app/src/private114/assets
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug
+      - name: Verify packaged voice runtime and offline permissions
+        run: |
+          set -euo pipefail
+          apk="$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -s "$apk"
+          python3 - "$apk" <<'PY'
+          import json, hashlib, zipfile, sys
+          from pathlib import Path
+          manifest=json.loads(Path('voice-runtime/pinned-assets.json').read_text())
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              assert 'assets/voice/index.html' in apk.namelist()
+              for e in manifest['files']:
+                  data=apk.read('assets/voice/tilawa/v2/'+e['path'])
+                  assert len(data)==e['bytes'] and hashlib.sha256(data).hexdigest()==e['sha256'],e['path']
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" | tee "$RUNNER_TEMP/permissions.txt"
+          ! grep -q 'android.permission.INTERNET' "$RUNNER_TEMP/permissions.txt"
+          grep -q 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/permissions.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haafidh-210-voice-synthetic-debug
+          path: hifz-app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

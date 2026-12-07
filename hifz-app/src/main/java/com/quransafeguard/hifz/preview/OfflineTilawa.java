@@ -124,7 +124,8 @@ final class OfflineTilawa {
     }
 
     private void begin(){
-        if(closed||active||!recordEnded)return;
+        if(closed||active)return;
+        if(!recordEnded){listener.onFailure();return;}
         generation++;active=true;inFlight=false;endSent=false;captureFailed=false;frames.clear();
         if(web==null)createWeb();
         if(ready)launch();
