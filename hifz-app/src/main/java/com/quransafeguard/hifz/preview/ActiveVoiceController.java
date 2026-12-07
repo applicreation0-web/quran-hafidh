@@ -47,6 +47,12 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     boolean pauseForReview(Runnable ready){return runtime.pauseForReview(ready);}
     void resumeAfterReview(){runtime.resumeAfterReview();}
     int lastReachedPage(){return coverage==null?0:coverage.lastReachedPage();}
+    void notePaintedPage(MushafView view,int page){
+        if(!busy()||passage==null||adapter==null||coverage==null)return;
+        Set<Word> hints=view.voicePreVisible(passage.scope,page);
+        hints.removeIf(w->w.page!=page||coverage.contains(w));
+        adapter.noteVisible(hints);
+    }
     Set<Integer> observedPages(){return coverage==null?Collections.emptySet():coverage.observedPages();}
     List<Event> interimReports()throws JSONException{
         if(!runtime.paused())return Collections.emptyList();
@@ -96,7 +102,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         coverage.accept(event);
         long before=tracker.revision();
         Word at=tracker.accept(event);
-        int next=at!=null&&at.page>lastFollowPage?at.page:0;
+        int reached=coverage.lastReachedPage();
+        int next=reached>lastFollowPage?reached:0;
         if(next>0)lastFollowPage=next;
         if(next>0||before!=tracker.revision())host.displayChanged(next);
     }
