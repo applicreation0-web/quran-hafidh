@@ -19,4 +19,12 @@
     <string name="voice_uncertain">Incertain</string>
     <string name="voice_unverified">Non vérifié</string>
     <string name="voice_permission_retry">Autorisation accordée. Appuyez de nouveau sur le microphone.</string>
+    <string name="voice_own_recordings">Mes enregistrements</string>
+    <string name="voice_recording_missing">Aucun enregistrement associé disponible.</string>
+    <string name="voice_recording_evaluated">Évalué</string>
+    <string name="voice_recording_partial">Interrompu ou non évalué</string>
+    <string name="voice_play_recording">Réécouter la prise</string>
+    <string name="voice_delete_recording">Supprimer la prise</string>
+    <string name="voice_delete_recording_confirm">Supprimer uniquement cet audio local ? L’historique des erreurs est conservé.</string>
+    <string name="voice_whole_recording">Lecture de la prise complète. Le minutage exact du mot n’est pas disponible.</string>
 </resources>

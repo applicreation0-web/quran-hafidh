@@ -19,4 +19,12 @@
     <string name="voice_uncertain">Wóorul</string>
     <string name="voice_unverified">Seetluwuñu</string>
     <string name="voice_permission_retry">May nañu ndigal. Bësaat mikro bi.</string>
+    <string name="voice_own_recordings">Sama dencukaayi baat</string>
+    <string name="voice_recording_missing">Amul dencukaay bu ñu jàppale ak lii.</string>
+    <string name="voice_recording_evaluated">Seetlu nañu ko</string>
+    <string name="voice_recording_partial">Taxaw na walla seetluwuñu ko</string>
+    <string name="voice_play_recording">Déglu tari bi</string>
+    <string name="voice_delete_recording">Màbb dencukaay bi</string>
+    <string name="voice_delete_recording_confirm">Màbb baat bi rekk? Dañuy denc jaar-jaaru njuumte yi.</string>
+    <string name="voice_whole_recording">Dañuy déglu tari bi yépp. Xamunu jamonoy baat bi.</string>
 </resources>

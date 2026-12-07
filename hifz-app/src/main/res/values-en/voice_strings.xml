@@ -19,4 +19,12 @@
     <string name="voice_uncertain">Uncertain</string>
     <string name="voice_unverified">Unreviewed</string>
     <string name="voice_permission_retry">Permission granted. Tap the microphone again.</string>
+    <string name="voice_own_recordings">My recordings</string>
+    <string name="voice_recording_missing">No associated recording available.</string>
+    <string name="voice_recording_evaluated">Evaluated</string>
+    <string name="voice_recording_partial">Interrupted or not evaluated</string>
+    <string name="voice_play_recording">Replay recording</string>
+    <string name="voice_delete_recording">Delete recording</string>
+    <string name="voice_delete_recording_confirm">Delete only this local audio? Error history is kept.</string>
+    <string name="voice_whole_recording">Playing the entire take. Exact word timing is unavailable.</string>
 </resources>

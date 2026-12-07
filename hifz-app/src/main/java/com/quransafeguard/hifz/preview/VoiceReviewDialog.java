@@ -14,13 +14,29 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 final class VoiceReviewDialog {
     private final Activity activity;
     private final RecitationJournalStore journal;
+    private final VoiceTakeStore takes;
     private MediaPlayer player;
+    private AlertDialog playbackDialog;
+    private int playbackGeneration;
+    private String sessionId;
 
     VoiceReviewDialog(Activity activity){
         this.activity=activity;this.journal=new RecitationJournalStore(activity);
+        this.takes=new VoiceTakeStore(activity);
     }
-    void closeAudio(){if(player!=null){player.release();player=null;}}
-    void show(List<Event> reports){
+    void closeAudio(){
+        playbackGeneration++;
+        releasePlayer();
+        AlertDialog dialog=playbackDialog;playbackDialog=null;
+        if(dialog!=null)dialog.dismiss();
+    }
+    private void releasePlayer(){if(player!=null){player.release();player=null;}}
+
+    void show(List<Event> reports,String session){
+        sessionId=session;
+        show(reports);
+    }
+    private void show(List<Event> reports){
         if(activity.isFinishing()||activity.isDestroyed())return;
         closeAudio();
         Snapshot snapshot=journal.snapshot(Instant.now());
@@ -33,12 +49,15 @@ final class VoiceReviewDialog {
             .setNegativeButton(R.string.ui_close,null);
         if(labels.length==0)d.setMessage(R.string.voice_no_reports);
         else d.setItems(labels,(dialog,i)->details(reports,reports.get(i)));
+        if(sessionId!=null&&!takes.forSession(sessionId).isEmpty())
+            d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
         d.show();
     }
     private void details(List<Event> reports,Event r){
         closeAudio();
         String[] options={activity.getString(R.string.voice_retain),activity.getString(R.string.voice_reject),
-            activity.getString(R.string.voice_open_page),activity.getString(R.string.voice_husary)};
+            activity.getString(R.string.voice_open_page),activity.getString(R.string.voice_husary),
+            activity.getString(R.string.voice_own_recordings)};
         new AlertDialog.Builder(activity).setTitle(label(r)).setItems(options,(d,i)->{
             if(i==0||i==1){
                 new AlertDialog.Builder(activity).setTitle(options[i]).setMessage(label(r))
@@ -54,9 +73,73 @@ final class VoiceReviewDialog {
                 activity.startActivity(new Intent(activity,StudyReaderActivity.class)
                     .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,r.word.page)
                     .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE,r.word.surah+":"+r.word.ayah));
-            }else playVerse(r);
+            }else if(i==3)playVerse(r);
+            else chooseRecording(reports,r.id);
         }).setNegativeButton(R.string.ui_close,null).show();
     }
+    private void chooseRecording(List<Event> reports,String reportId){
+        closeAudio();
+        List<VoiceTakeStore.Take> rows=new ArrayList<>();
+        if(sessionId!=null)for(VoiceTakeStore.Take t:takes.forSession(sessionId))
+            if(reportId==null||t.reports.contains(reportId))rows.add(t);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(activity)
+            .setTitle(R.string.voice_own_recordings).setNegativeButton(R.string.ui_close,null);
+        if(rows.isEmpty())dialog.setMessage(R.string.voice_recording_missing);
+        else{
+            String[] labels=new String[rows.size()];
+            for(int i=0;i<rows.size();i++){
+                VoiceTakeStore.Take t=rows.get(i);
+                String date=java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(t.started));
+                labels[i]=date+" · "+activity.getString(t.evaluated?R.string.voice_recording_evaluated:R.string.voice_recording_partial);
+            }
+            dialog.setItems(labels,(d,i)->recordingActions(reports,reportId,rows.get(i)));
+        }
+        dialog.show();
+    }
+
+    private void recordingActions(List<Event> reports,String reportId,VoiceTakeStore.Take take){
+        String[] options={activity.getString(R.string.voice_play_recording),activity.getString(R.string.voice_delete_recording)};
+        new AlertDialog.Builder(activity).setTitle(R.string.voice_own_recordings).setItems(options,(d,i)->{
+            if(i==0)playTake(take);
+            else new AlertDialog.Builder(activity).setTitle(R.string.voice_delete_recording)
+                .setMessage(R.string.voice_delete_recording_confirm)
+                .setPositiveButton(android.R.string.ok,(a,b)->{
+                    if(!takes.delete(take.id))error();
+                    chooseRecording(reports,reportId);
+                }).setNegativeButton(android.R.string.cancel,null).show();
+        }).setNegativeButton(R.string.ui_close,null).show();
+    }
+
+    /** Replay the entire actual take, not a fabricated error timestamp. */
+    private void playTake(VoiceTakeStore.Take take){
+        closeAudio();
+        try{
+            java.io.File[] segments=takes.playable(take.id);
+            if(segments.length==0){error();return;}
+            int generation=playbackGeneration;
+            playbackDialog=new AlertDialog.Builder(activity).setTitle(R.string.voice_play_recording)
+                .setMessage(R.string.voice_whole_recording)
+                .setNegativeButton(R.string.ui_close,(d,w)->closeAudio()).create();
+            playbackDialog.setOnCancelListener(d->closeAudio());
+            playbackDialog.show();
+            playSegment(segments,0,generation);
+        }catch(Exception invalid){closeAudio();error();}
+    }
+
+    private void playSegment(java.io.File[] segments,int index,int generation){
+        if(generation!=playbackGeneration)return;
+        releasePlayer();
+        if(index>=segments.length){closeAudio();return;}
+        try{
+            MediaPlayer next=new MediaPlayer();player=next;
+            next.setDataSource(segments[index].getAbsolutePath());
+            next.setOnPreparedListener(p->{if(generation==playbackGeneration&&player==p)p.start();});
+            next.setOnCompletionListener(p->{if(generation==playbackGeneration&&player==p)playSegment(segments,index+1,generation);});
+            next.setOnErrorListener((p,w,e)->{if(generation==playbackGeneration){closeAudio();error();}return true;});
+            next.prepareAsync();
+        }catch(Exception invalid){closeAudio();error();}
+    }
+
     private void playVerse(Event r){
         try{
             HifzAudioPack pack=new HifzAudioPack(activity);
@@ -64,9 +147,10 @@ final class VoiceReviewDialog {
             if(!pack.hasVerse(verse)){error();return;}
             player=new MediaPlayer();
             pack.setDataSource(player,verse);
-            player.setOnPreparedListener(MediaPlayer::start);
-            player.setOnCompletionListener(p->closeAudio());
-            player.setOnErrorListener((p,w,e)->{closeAudio();error();return true;});
+            int generation=playbackGeneration;
+            player.setOnPreparedListener(p->{if(generation==playbackGeneration&&player==p)p.start();});
+            player.setOnCompletionListener(p->{if(generation==playbackGeneration&&player==p)closeAudio();});
+            player.setOnErrorListener((p,w,e)->{if(generation==playbackGeneration){closeAudio();error();}return true;});
             player.prepareAsync();
         }catch(Exception failure){closeAudio();error();}
     }

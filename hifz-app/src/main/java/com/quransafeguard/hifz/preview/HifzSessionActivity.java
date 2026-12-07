@@ -402,9 +402,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             }
             voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.voice_report),v->{
                 if(voiceController!=null&&voiceController.busy())return;
-                try{reloadVoiceReports();voiceReviewDialog.show(voiceReports);}catch(RuntimeException invalid){voiceNotice();}
+                try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,ActiveAidSession.session(sessionDate,activeSlot));}catch(RuntimeException invalid){voiceNotice();}
             });
-            voiceReportButton.setVisibility(voiceReports.isEmpty()?View.GONE:View.VISIBLE);
+            reloadVoiceReports();
             meta.addView(voiceReportButton);
         }
         root.addView(meta);
@@ -486,7 +486,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(e.type==RecitationJournal.Type.REPORT&&e.session.equals(session)&&e.origin==RecitationJournal.Origin.VOICE)
                 reports.add(e);
         voiceReports=reports;
-        if(voiceReportButton!=null)voiceReportButton.setVisibility(reports.isEmpty()?View.GONE:View.VISIBLE);
+        if(voiceReportButton!=null){
+            boolean recorded=!new VoiceTakeStore(this).forSession(session).isEmpty();
+            voiceReportButton.setVisibility(reports.isEmpty()&&!recorded?View.GONE:View.VISIBLE);
+        }
     }
 
     private java.util.Set<RecitationJournal.Word> eligibleAidWords(int page){
@@ -577,7 +580,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 @Override public void reportAvailable(java.util.List<RecitationJournal.Event> reports){
                     try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
                 }
-                @Override public void failure(){voiceNotice();}
+                @Override public void failure(){
+                    try{reloadVoiceReports();}catch(RuntimeException ignored){}
+                    voiceNotice();
+                }
             });
             java.util.Set<RecitationJournal.Word> hints=new java.util.HashSet<>(voicePaintedAid);
             hints.retainAll(passage.scope.words());
