@@ -54,8 +54,6 @@ public final class MainActivity extends HaafidhNavigationActivity {
     private View homeViewport;
     private CapHifzPanel capHifz;
     private ViewGroup parcoursScroll;
-    private TextView backlogHomeRow;
-    private TextView backlogParcoursRow;
     private List<HifzBacklog.Due> backlogPending = java.util.Collections.emptyList();
     private boolean showingParcours;
     private int setupStep;
@@ -106,8 +104,6 @@ public final class MainActivity extends HaafidhNavigationActivity {
         todayAction = todayLine();
         today = Ui.settingValue(todayAction);
         root.addView(todayAction);
-        backlogHomeRow = backlogRow();
-        root.addView(backlogHomeRow);
 
         recentSabqiAdvisory = Ui.text(this, "", 17f, false);
         recentSabqiAdvisory.setTextColor(Ui.MUTED);
@@ -164,8 +160,6 @@ public final class MainActivity extends HaafidhNavigationActivity {
         pathHeader.addView(new View(this), new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
         path.addView(pathHeader);
         path.addView(Ui.divider(this));
-        backlogParcoursRow = backlogRow();
-        if(!wideBoox())path.addView(backlogParcoursRow);
         // The full weekly planner follows the six large pictograms. This direct
         // text link makes it reachable in one tap without shrinking those icons.
         TextView jumpToWeek = Ui.bookText(this, getString(R.string.nav_week_jump), 16f, true);
@@ -784,57 +778,10 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     private void refreshAll() { refreshItqanCardVocabulary(); refreshBacklog(); refreshQuickAccessCadenceGating(); refreshDashboard(); refreshToday(); refreshRecentSabqiAdvisory(); refreshStabilizationPosition(); }
 
-    /** BOOX-only compact text cue; never another oversized competing pictogram. */
-    private TextView backlogRow() {
-        TextView view=Ui.bookText(this,"",17f,true);
-        view.setTextColor(Ui.INK);
-        view.setPadding(Ui.dp(this,8),Ui.dp(this,12),Ui.dp(this,8),Ui.dp(this,12));
-        view.setMinimumHeight(Ui.dp(this,52));
-        view.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_hifz_catchup_clock,0,0,0);
-        view.setCompoundDrawablePadding(Ui.dp(this,8));
-        view.setVisibility(View.GONE);
-        view.setOnClickListener(v->showBacklog());
-        return view;
-    }
-
+    /** Keep attendance-derived eligibility internal; no missed-day counter or dialog. */
     private void refreshBacklog() {
         if(geometry==null)return;
         backlogPending=HifzBacklog.pending(prefs,ledger,HifzClock.today(),effectiveLearningDaysPerWeek());
-        int count=HifzBacklog.lateCount(backlogPending,HifzClock.today());
-        String summary=getResources().getQuantityString(R.plurals.path_missed_sessions,count,count);
-        for(TextView label:new TextView[]{backlogHomeRow,backlogParcoursRow}) {
-            if(label==null)continue;
-            // The home has no missed-session counter: the next lesson simply shifts.
-            if(label==backlogHomeRow) {
-                label.setVisibility(View.GONE);
-                label.setText("");
-                label.setContentDescription("");
-                continue;
-            }
-            label.setVisibility(count==0?View.GONE:View.VISIBLE);
-            label.setText(count==0?"":summary);
-            label.setContentDescription(getString(R.string.programme_feedback_missed_access, summary));
-        }
-    }
-
-    private void showBacklog() {
-        int overdue=HifzBacklog.lateCount(backlogPending,HifzClock.today());
-        if(overdue==0)return;
-        // Historical misses are attendance facts, not actionable extra sessions.
-        // A missed family remains at its physical cursor until its next own weekday.
-        int visible=Math.min(overdue,24);
-        StringBuilder details=new StringBuilder(
-            getString(R.string.programme_feedback_missed_explanation) + "\n\n");
-        for(int i=0;i<visible;i++) {
-            HifzBacklog.Due missed=backlogPending.get(i);
-            details.append(CalendarText.date(this, missed.date)).append(" · ").append(modeTitle(missed.mode))
-                .append(" · ").append(getString(R.string.programme_feedback_missed_status)).append('\n');
-        }
-        if (overdue > visible) details.append(getString(R.string.programme_feedback_missed_remaining, overdue - visible));
-        new android.app.AlertDialog.Builder(this)
-            .setTitle(getResources().getQuantityString(R.plurals.path_missed_sessions, overdue, overdue))
-            .setMessage(details.toString())
-            .setPositiveButton(R.string.ui_close,null).show();
     }
 
     /** The original hidden state cue, never the visible Maintien subtitle. */
