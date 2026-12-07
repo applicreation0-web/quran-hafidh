@@ -101,9 +101,18 @@ final class VoiceReviewDialog {
                         }catch(RuntimeException failed){error();}
                     }).setNegativeButton(android.R.string.cancel,null).show();
             }else if(i==2){
-                activity.startActivity(new Intent(activity,StudyReaderActivity.class)
+                Intent inspect=new Intent(activity,StudyReaderActivity.class)
                     .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,r.word.page)
-                    .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE,r.word.surah+":"+r.word.ayah));
+                    .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE,r.word.surah+":"+r.word.ayah);
+                // An added word has no expected glyph, and a skipped passage is not
+                // represented as a one-word mistake. Those use verse context only.
+                if(r.category==Category.WRONG_WORD||r.category==Category.OMITTED_WORD){
+                    inspect.putExtra(StudyReaderActivity.EXTRA_VOICE_WORD,
+                        r.word.page+":"+r.word.surah+":"+r.word.ayah+":"+r.word.index);
+                    inspect.putExtra(StudyReaderActivity.EXTRA_VOICE_UNCERTAIN,
+                        journal.snapshot(Instant.now()).verdicts.get(r.id)==Verdict.UNCERTAIN);
+                }
+                activity.startActivity(inspect);
             }else if(i==3)playVerse(r);
             else chooseRecording(reports,r.id);
         }).setNegativeButton(R.string.ui_close,null).show();

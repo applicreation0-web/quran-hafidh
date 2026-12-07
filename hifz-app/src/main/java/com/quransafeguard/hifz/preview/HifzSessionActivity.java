@@ -637,7 +637,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             java.util.Set<RecitationJournal.Word> hints=new java.util.HashSet<>(voicePaintedAid);
             hints.retainAll(passage.scope.words());
             voiceManualBrowse=false;
-            voiceNextSegment=null;
+            // A permission prompt must not consume the pending exact route continuation.
+            if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                voiceNextSegment=null;
             voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot));
         }catch(Exception invalid){voiceNotice();}
     }

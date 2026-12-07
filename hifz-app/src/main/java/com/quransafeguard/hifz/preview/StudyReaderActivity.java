@@ -55,6 +55,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     /** Jump straight to a page (int extra) and, optionally, highlight one verse on it (string extra, e.g. "2:255"). */
     public static final String EXTRA_JUMP_PAGE = "jumpPage";
     public static final String EXTRA_JUMP_VERSE = "jumpVerse";
+    static final String EXTRA_VOICE_WORD = "voiceWordOutline";
+    static final String EXTRA_VOICE_UNCERTAIN = "voiceWordUncertain";
+    private RecitationJournal.Word voiceInspectionWord;
+    private boolean voiceInspectionUncertain;
     public static final String EXTRA_MAP_PREVIEW = "ibnKathirMapPreview";
 
     private MushafView mushaf;
@@ -170,6 +174,16 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             : getIntent().getStringExtra(EXTRA_JUMP_VERSE);
         if (jumpVerse != null) {
             try { pendingJumpVerse = GeometryRepository.parseVerse(jumpVerse); } catch (RuntimeException malformed) { /* ignore */ }
+        }
+        String voiceWord=state==null?getIntent().getStringExtra(EXTRA_VOICE_WORD):state.getString(EXTRA_VOICE_WORD);
+        if(voiceWord!=null&&!mapPreview){
+            try{
+                String[] parts=voiceWord.split(":",-1);
+                if(parts.length==4)voiceInspectionWord=new RecitationJournal.Word(Integer.parseInt(parts[0]),
+                    Integer.parseInt(parts[1]),Integer.parseInt(parts[2]),Integer.parseInt(parts[3]));
+                voiceInspectionUncertain=state==null?getIntent().getBooleanExtra(EXTRA_VOICE_UNCERTAIN,false)
+                    :state.getBoolean(EXTRA_VOICE_UNCERTAIN,false);
+            }catch(RuntimeException invalid){voiceInspectionWord=null;}
         }
         if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         hifzPrefs = new HifzPrefs(this);
@@ -1628,6 +1642,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override protected void onSaveInstanceState(Bundle out) {
         // All Lecture entry points consume their Intent jump only once.
         out.putInt("map114ReaderPage",page);
+        if(voiceInspectionWord!=null){
+            RecitationJournal.Word w=voiceInspectionWord;
+            out.putString(EXTRA_VOICE_WORD,w.page+":"+w.surah+":"+w.ayah+":"+w.index);
+            out.putBoolean(EXTRA_VOICE_UNCERTAIN,voiceInspectionUncertain);
+        }
         VerseRef selection = selected == null ? pendingJumpVerse : selected;
         out.putString("map114SelectedVerse", selection == null ? null : selection.toString());
         out.putBoolean("map114SemanticCues",semanticCuesEnabled);
@@ -1689,6 +1708,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             AtlasDiscriminantMarkers.show(mushaf,shown,null,true);
         }
         annotationOverlay.setPage(shown);
+        if(voiceInspectionWord!=null&&!freeActiveMask)
+            VoiceWordOutline.show(mushaf,shown,voiceInspectionWord,voiceInspectionUncertain);
         updateSurahPickerLabel();
         updateRubPickerLabel();
         applySemanticCues();
