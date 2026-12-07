@@ -41,7 +41,15 @@ public final class PhoneProgrammeSourceContractTest {
         assertTrue(regime.contains("if(\"CONSOLIDATION\".equals(programme))return reached;"));
         assertTrue(regime.contains("if (stamped != null) return stamped;"));
         assertTrue(source("SettingsActivity.java").contains("R.string.calendar_itqan_historical"));
+        String settings=source("SettingsActivity.java");
+        int jokerStart=settings.indexOf("private void showJokerSettings(");
+        int jokerEnd=settings.indexOf("private void applyJokerChange(",jokerStart);
+        assertTrue(jokerStart>=0 && jokerEnd>jokerStart);
+        String joker=settings.substring(jokerStart,jokerEnd);
+        assertTrue(joker.contains("prefs.reserveJoker(selected)"));
+        assertTrue(joker.contains("new android.app.DatePickerDialog(this,"));
         assertFalse("No misleading dated Itqan switch remains",
-            source("SettingsActivity.java").contains("new android.app.DatePickerDialog(this,"));
+            (settings.substring(0,jokerStart)+settings.substring(jokerEnd))
+                .contains("new android.app.DatePickerDialog(this,"));
     }
 }

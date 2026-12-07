@@ -61,5 +61,5 @@
   <string name="programme_feedback_block_number">Bloc %1$s</string>
   <string name="programme_feedback_page_number">Page %1$s</string>
   <string name="programme_feedback_then_range">Puis %1$s</string>
-  <string name="programme_feedback_current_review_tier">Palier actuel · %1$d min de révision active + %2$d min de fragilités</string>
+  <string name="programme_feedback_current_review_tier">Palier actuel · %1$d min de révision active</string>
 </resources>

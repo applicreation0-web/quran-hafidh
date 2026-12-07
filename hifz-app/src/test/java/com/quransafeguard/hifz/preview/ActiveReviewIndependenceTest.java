@@ -56,6 +56,26 @@ public final class ActiveReviewIndependenceTest {
         assertEquals(1,result.planned);assertEquals(1,result.validated);assertEquals(0,result.dueToday);
     }
 
+    @Test public void optionalQueueCommitsWithReceiptAndNeverBlocksNextSlot(){
+        LocalDate day=LocalDate.of(2026,12,7);today(day);
+        InMemoryPrefs disk=new InMemoryPrefs();
+        ActiveReviewSlots slots=new ActiveReviewSlots(disk);
+        ActiveReviewSlots.Slot am=ActiveReviewSlots.Slot.MORNING,pm=ActiveReviewSlots.Slot.EVENING;
+        VerseRef start=new VerseRef(2,1),end=new VerseRef(2,2),next=new VerseRef(2,3);
+        assertTrue(slots.checkpoint(day,am,start,end,2,2_400_000L,false,40));
+        ActiveReviewCorrectionStore correction=slots.correction(day,am);
+        assertTrue(correction.recordReveal(day.toString(),start,2));
+        assertTrue(correction.begin(day.toString(),start,end,2_400_000L,Arrays.asList(2,3),2));
+        assertTrue(slots.completeRecallAndQueue(day,am,start,next,"preuve",null,null));
+        slots=new ActiveReviewSlots(disk);
+        assertEquals("preuve",slots.receipt(day,am));
+        assertNull(slots.correction(day,am).pending());
+        assertEquals(Arrays.asList(2,3),slots.manualCorrection().queuedPages());
+        assertEquals(next.toString(),disk.getString("activeMurajaahCursor",""));
+        assertTrue(slots.checkpoint(day,pm,next,next,3,0,false,40));
+        assertFalse(slots.completeRecallAndQueue(day,am,start,next,"double",null,null));
+    }
+
     @Test public void standaloneCorrectionCannotCreateAnActiveReceipt(){
         InMemoryPrefs disk=new InMemoryPrefs();
         ActiveReviewSlots slots=new ActiveReviewSlots(disk);

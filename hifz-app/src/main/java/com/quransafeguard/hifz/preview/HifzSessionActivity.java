@@ -2158,9 +2158,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 List<VerseRef> confirmed = activeSlots.confirmedTraversal(sessionDate, activeSlot,
                     correctionState.start, correctionState.end);
                 if (!confirmed.isEmpty()) setValidatedReviewAnchors(confirmed, correctionState.end);
-                sessionCompleted=false;
-                renderActiveCorrection();
-                return;
+                // Upgrades may contain an old timed correction with a genuine receipt.
+                // Return unfinished pages to the independent queue without new credit.
+                if(!activeSlots.finishIndependentCorrection(sessionDate,activeSlot,correctionState))
+                    throw new IllegalStateException("Unable to preserve optional correction queue");
+                stopFragilityClock();
+                correctionState=null;
             }
             if(activeSlot==null&&!correctionStore.clear())
                 throw new IllegalStateException("Validated correction checkpoint could not be cleared");
@@ -2246,9 +2249,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 throw new IllegalStateException("Correction and active Hifz endpoint mismatch");
             murajaahActualEnd=correctionState.end;
             clock.pause();
-            if(activeSlot!=null&&correctionState.activeElapsedMs==activeTargetMs()
-                    &&!commitIndependentRecall())
-                throw new IllegalStateException("Unable to preserve active recall before correction");
+            if(activeSlot!=null&&correctionState.activeElapsedMs==activeTargetMs()){
+                if(!commitIndependentRecall())
+                    throw new IllegalStateException("Unable to preserve active recall before correction");
+                correctionState=null;
+                closeClockForCompletedSession();
+                renderMode();
+                return;
+            }
             renderActiveCorrection();
             return;
         }
@@ -2594,10 +2602,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 }
                 correctionState=correctionStore.pending();
                 clock.pause();
-                if(activeSlot!=null&&!commitIndependentRecall()){
-                    onError(getString(R.string.session_feedback_review_save_resume));return;
-                }
-                renderActiveCorrection();
+                if(activeSlot!=null){
+                    if(!commitIndependentRecall()){
+                        onError(getString(R.string.session_feedback_review_save_resume));return;
+                    }
+                    correctionState=null;
+                    closeClockForCompletedSession();
+                    renderMode();
+                }else renderActiveCorrection(); // historical unscoped checkpoint only
                 return;
             }
         }
@@ -2673,7 +2685,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         VerseRef next=prefs.activeMurajaahCorpus().next(murajaahActualEnd);
         String label=activeReviewTitle()+" · testé : "+QuranSurahNames.range(murajaahPlan.start,murajaahActualEnd)
             +" · "+lines+"L/"+activeTargetMs()/1000L+"s";
-        if(!activeSlots.completeRecall(sessionDate,activeSlot,murajaahPlan.start,next,label,confirmedCoverage(),geometry))return false;
+        if(!activeSlots.completeRecallAndQueue(sessionDate,activeSlot,murajaahPlan.start,next,label,confirmedCoverage(),geometry))return false;
         setValidatedReviewAnchors(murajaahPlan.traversalVerses, murajaahActualEnd);
         return true;
     }

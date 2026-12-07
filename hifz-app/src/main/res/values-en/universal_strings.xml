@@ -113,7 +113,7 @@
   <string name="settings_review_budget">Recall practice duration</string>
   <string name="settings_review_budget_help">For future sessions</string>
   <string name="settings_review_budget_auto">Automatic, based on memorized material\n0–15 juz · 40 + 5 min\n&gt;15–25 juz · 60 + 10 min\n&gt;25–30 juz · 70 + 15 min</string>
-  <string name="settings_review_budget_minutes">%1$d min of recall, then %2$d min on weak passages</string>
+  <string name="settings_review_budget_minutes">%1$d min of recall</string>
   <string name="backup_export">Export</string>
   <string name="backup_export_location">To a file outside the app</string>
   <string name="backup_import">Import</string>
@@ -197,7 +197,7 @@
   <string name="today_waiting">Waiting for the lesson</string>
   <string name="today_waiting_details">Finish the lesson for this day to open the evening cumulative review.</string>
   <string name="today_optional">Optional</string>
-  <string name="today_review_minutes">%1$d min of recall + %2$d min on weak passages</string>
+  <string name="today_review_minutes">%1$d min of recall</string>
   <string name="today_reported_session_date">Rescheduled from %1$s</string>
   <plurals name="today_lines">
     <item quantity="one">%d line</item>

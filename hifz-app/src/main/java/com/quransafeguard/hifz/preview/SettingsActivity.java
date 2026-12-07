@@ -1106,15 +1106,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             murajaahStatus.setText(R.string.settings_review_no_passages);
         }else{
             murajaahStatus.setText(getString(R.string.programme_feedback_current_review_tier,
-                minutes, ActiveReviewDurationPolicy.fragilityMinutes(minutes)) + "\n"
+                minutes) + "\n"
                 +coverage);
         }
         murajaahStatus.setTextColor(Ui.MUTED);
     }
 
     private String reviewBudgetLabel(int minutes) {
-        return getString(R.string.settings_review_budget_minutes, minutes,
-            ActiveReviewDurationPolicy.fragilityMinutes(minutes));
+        return getString(R.string.settings_review_budget_minutes, minutes);
     }
 
     private void chooseReviewBudget() {

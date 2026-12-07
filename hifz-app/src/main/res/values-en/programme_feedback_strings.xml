@@ -61,5 +61,5 @@
   <string name="programme_feedback_block_number">Block %1$s</string>
   <string name="programme_feedback_page_number">Page %1$s</string>
   <string name="programme_feedback_then_range">Then %1$s</string>
-  <string name="programme_feedback_current_review_tier">Current tier · %1$d min of active review + %2$d min for difficult passages</string>
+  <string name="programme_feedback_current_review_tier">Current tier · %1$d min of active review</string>
 </resources>

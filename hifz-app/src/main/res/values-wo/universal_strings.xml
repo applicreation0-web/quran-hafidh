@@ -113,7 +113,7 @@
   <string name="settings_review_budget">Diiru nafar gumba</string>
   <string name="settings_review_budget_help">Ci jotaay yi di ñëw</string>
   <string name="settings_review_budget_auto">Boppam, aju ci li nga mokkal\n0–15 Jukki · 40 + 5 min\n&gt;15–25 Jukki · 60 + 10 min\n&gt;25–30 Jukki · 70 + 15 min</string>
-  <string name="settings_review_budget_minutes">%1$d simili ci tari bi, ba noppi %2$d simili ci pàcc yu jafe yi</string>
+  <string name="settings_review_budget_minutes">%1$d simili ci tari bi</string>
   <string name="backup_export">Génne dencukaay</string>
   <string name="backup_export_location">Denc ci biti jëfekaay bi</string>
   <string name="backup_import">Dugal dencukaay</string>
@@ -197,7 +197,7 @@
   <string name="today_waiting">Jotaay biy xaar</string>
   <string name="today_waiting_details">Jeexal jotaayu bés bi ngir ubbi nafaru guddi bi.</string>
   <string name="today_optional">Warul</string>
-  <string name="today_review_minutes">%1$d simili ci tari bi + %2$d simili ci pàcc yu jafe yi</string>
+  <string name="today_review_minutes">%1$d simili ci tari bi</string>
   <string name="today_reported_session_date">Jotaay bi ñu toxal woon ci %1$s</string>
   <plurals name="today_lines">
     <item quantity="one">%d rëdd</item>

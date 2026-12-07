@@ -1002,7 +1002,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
             prefs=new HifzPrefs(this);
             ledger.capture(prefs);
             ActiveReviewSlots reviews=prefs.activeReviewSlots();
-            if(reviews.receipt(current,slot)==null||reviews.correctionPending(current,slot))return;
+            if(reviews.receipt(current,slot)==null)return;
             // Reuse the real day planner, never open a different half-day or
             // bypass the existing prerequisite for a snowball session.
             List<TodaySession> rows=todaySessions(current,null,null);
@@ -1173,11 +1173,6 @@ public final class MainActivity extends HaafidhNavigationActivity {
                 return ActiveReviewSlots.Slot.EVENING.mode;
             return ActiveReviewSlots.Slot.MORNING.mode;
         }
-        if (reviews.correctionPending(today, ActiveReviewSlots.Slot.MORNING))
-            return ActiveReviewSlots.Slot.MORNING.mode;
-        if (reviews.receipt(today, ActiveReviewSlots.Slot.EVENING) != null
-                && reviews.correctionPending(today, ActiveReviewSlots.Slot.EVENING))
-            return ActiveReviewSlots.Slot.EVENING.mode;
         if (due!=null) {
             String lesson=nextCadenceMode(due.getScheduledDate(),today,due.getAction());
             if(lesson!=null) {
@@ -1480,8 +1475,8 @@ public final class MainActivity extends HaafidhNavigationActivity {
         if(!reviews.scheduled(today,slot))return;
         if (prefs.universalProfile() && !prefs.hasUniversalReviewMaterial()) return;
         int minutes=reviews.targetMinutes(today,slot,prefs.activeReviewMinutes(geometry));
-        addToday(out,slot.title()+" · "+minutes+" min · Fragilités "+ActiveReviewDurationPolicy.fragilityMinutes(minutes)+" min",
-            slot.mode,today,reviews.receipt(today,slot)!=null&&!reviews.correctionPending(today,slot),nextMode,slot,false);
+        addToday(out,slot.title()+" · "+minutes+" min",
+            slot.mode,today,reviews.receipt(today,slot)!=null,nextMode,slot,false);
     }
 
     private void addToday(List<TodaySession> out,String label,String mode,LocalDate scheduled,boolean done,String nextMode){
@@ -1540,7 +1535,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         ActiveReviewSlots.Slot review = ActiveReviewSlots.Slot.fromMode(session.mode);
         if (review != null) {
             int duration = prefs.activeReviewSlots().targetMinutes(session.scheduled, review, prefs.activeReviewMinutes(geometry));
-            return getString(R.string.today_review_minutes,duration,ActiveReviewDurationPolicy.fragilityMinutes(duration));
+            return getString(R.string.today_review_minutes,duration);
         }
         if (session.scheduled != null && session.scheduled.isBefore(HifzClock.today()))
             return getString(R.string.today_reported_session_date,CalendarText.date(this,session.scheduled));

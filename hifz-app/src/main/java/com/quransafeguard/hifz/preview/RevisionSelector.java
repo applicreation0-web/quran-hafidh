@@ -32,8 +32,7 @@ final class RevisionSelector {
             int minutes=store.targetMinutes(today, slot, geometry == null ? ActiveReviewSlots.LEGACY_MINUTES : prefs.activeReviewMinutes(geometry));
             String slotTitle = activity.getString(slot == ActiveReviewSlots.Slot.MORNING
                 ? R.string.recall_review_am : R.string.recall_review_pm);
-            String duration = activity.getString(R.string.today_review_minutes, minutes,
-                ActiveReviewDurationPolicy.fragilityMinutes(minutes));
+            String duration = activity.getString(R.string.today_review_minutes, minutes);
             items[i] = slotTitle + " · " + duration + " · "
                 + activity.getString(done ? R.string.calendar_done : R.string.calendar_due);
         }

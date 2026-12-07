@@ -470,6 +470,18 @@ final class ActiveReviewSlots {
 
     boolean completeRecall(LocalDate date, Slot slot, VerseRef start, VerseRef next, String label,
             String proof, GeometryRepository geometry) {
+        return commitRecall(date,slot,start,next,label,proof,geometry,false);
+    }
+
+    /** New recall completion: persist queue and receipt in the same transaction.
+     * The optional reader is never a prerequisite and has no timed budget. */
+    boolean completeRecallAndQueue(LocalDate date, Slot slot, VerseRef start, VerseRef next, String label,
+            String proof, GeometryRepository geometry) {
+        return commitRecall(date,slot,start,next,label,proof,geometry,true);
+    }
+
+    private boolean commitRecall(LocalDate date, Slot slot, VerseRef start, VerseRef next, String label,
+            String proof, GeometryRepository geometry, boolean closeCorrection) {
         synchronized (LOCK) {
             if (!date.equals(HifzClock.today())) return false;
             Draft saved=draft(date,slot);
@@ -490,6 +502,7 @@ final class ActiveReviewSlots {
                 .putString(CURSOR,next.toString()).putLong(REVISION,revision()+1L);
             ActiveReviewCoverage.append(edit,date,slot,proof);
             stageWeakVerseRecall(edit, geometry, proof, correction, date, start);
+            if(closeCorrection) correction.clear(edit);
             return edit.commit();
         }
     }
