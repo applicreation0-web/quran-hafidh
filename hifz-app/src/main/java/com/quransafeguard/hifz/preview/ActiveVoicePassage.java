@@ -12,10 +12,10 @@ import org.json.JSONException;
 final class ActiveVoicePassage {
     final VoiceWordScope scope;
     final JSONObject request;
-    final int lastRouteIndex;
+    final int firstRouteIndex,lastRouteIndex;
 
-    private ActiveVoicePassage(VoiceWordScope scope,JSONObject request,int lastRouteIndex){
-        this.scope=scope;this.request=request;this.lastRouteIndex=lastRouteIndex;
+    private ActiveVoicePassage(VoiceWordScope scope,JSONObject request,int firstRouteIndex,int lastRouteIndex){
+        this.scope=scope;this.request=request;this.firstRouteIndex=firstRouteIndex;this.lastRouteIndex=lastRouteIndex;
     }
 
     /** Native line ownership, not merely a verse touching a selected line.
@@ -69,6 +69,6 @@ final class ActiveVoicePassage {
         VoiceWordScope scope=VoiceWordScope.freeze(pages,keys);
         JSONObject request=new JSONObject().put("surah",first.getSurah())
             .put("fromAyah",first.getAyah()).put("toAyah",last.getAyah());
-        return new ActiveVoicePassage(scope,request,segment.last);
+        return new ActiveVoicePassage(scope,request,index,segment.last);
     }
 }
