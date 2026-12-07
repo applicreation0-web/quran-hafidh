@@ -35,7 +35,8 @@ public final class HifzIconMeaningSourceContractTest {
         assertTrue(main.contains("pathTile(reviewModes, PathDestination.FRAGILITIES"));
         assertTrue(main.contains("R.drawable.ic_haafidh_lecture"));
         assertTrue(main.contains("R.drawable.ic_haafidh_progression"));
-        assertTrue(main.contains("ic_hifz_catchup_clock"));
+        assertFalse("No missed-session icon in the itinerary",main.contains("ic_hifz_catchup_clock"));
+        assertTrue("Keep dated eligibility independent of presentation",main.contains("HifzBacklog.onDate(backlogPending,today)"));
     }
     @Test public void completionStatusesCannotBorrowActionIcons() throws Exception {
         String main=read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/MainActivity.java");
