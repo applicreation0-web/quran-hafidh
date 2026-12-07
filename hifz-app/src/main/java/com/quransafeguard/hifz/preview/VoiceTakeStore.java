@@ -15,6 +15,13 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.Event;
 final class VoiceTakeStore {
     private static final Object LOCK=new Object();
     private static final Set<String> LIVE=new HashSet<>();
+    private static final Set<String> FINALIZING=new HashSet<>();
+    private static boolean protectedTake(String id){return LIVE.contains(id)||FINALIZING.contains(id);}
+
+    // Reserve on the UI thread before the recording worker starts; release only
+    // after Checker finalization or explicit cancellation, not when PCM ends.
+    void reserveFinalization(String id){synchronized(LOCK){FINALIZING.add(id);}}
+    void releaseFinalization(String id){synchronized(LOCK){FINALIZING.remove(id);}}
     private static final long MIN_FREE_BYTES=16L*1024*1024;
     private final File root;
     VoiceTakeStore(Context context){root=new File(context.getNoBackupFilesDir(),"haafidh-voice-v1");}
@@ -75,7 +82,7 @@ final class VoiceTakeStore {
             if(dirs!=null)for(File dir:dirs){
                 try{
                     Take t=read(dir);
-                    if((session==null||t.session.equals(session))&&!LIVE.contains(t.id)&&hasPcm(dir))out.add(t);
+                    if((session==null||t.session.equals(session))&&!protectedTake(t.id)&&hasPcm(dir))out.add(t);
                 }catch(Exception malformed){ /* keep original bytes; never delete silently */ }
             }
             out.sort(Comparator.comparingLong((Take t)->t.started).reversed());
@@ -92,7 +99,7 @@ final class VoiceTakeStore {
             File[] dirs=root.listFiles(File::isDirectory);
             if(dirs!=null)for(File dir:dirs)try{
                 Take t=read(dir);
-                if(!LIVE.contains(t.id)&&hasPcm(dir))return true;
+                if(!protectedTake(t.id)&&hasPcm(dir))return true;
             }catch(Exception ignored){}
             return false;
         }
@@ -106,7 +113,7 @@ final class VoiceTakeStore {
         if(dirs==null)return;
         for(File dir:dirs)try{
             Take t=read(dir);
-            if(LIVE.contains(t.id)||t.evaluated||!t.reports.isEmpty()
+            if(protectedTake(t.id)||t.evaluated||!t.reports.isEmpty()
                     ||System.currentTimeMillis()-t.started<86400000L)continue;
             File[] children=dir.listFiles();
             if(children==null)continue;
@@ -119,14 +126,14 @@ final class VoiceTakeStore {
 
     File[] playable(String id)throws IOException{
         synchronized(LOCK){
-            if(LIVE.contains(id))throw new IOException("Capture in progress");
+            if(protectedTake(id))throw new IOException("Capture or finalization in progress");
             return VoicePcmSegments.recover(directory(id));
         }
     }
 
     boolean delete(String id){
         synchronized(LOCK){
-            if(LIVE.contains(id))return false;
+            if(protectedTake(id))return false;
             File dir=directory(id);
             File[] children=dir.listFiles();
             if(children==null)return false;
