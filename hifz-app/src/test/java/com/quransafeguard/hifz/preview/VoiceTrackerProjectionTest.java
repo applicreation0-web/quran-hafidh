@@ -42,4 +42,19 @@ public final class VoiceTrackerProjectionTest {
         assertNull(t.accept(lock(second,first).put("hold","start")));
         assertTrue(t.visible().isEmpty());
     }
+    @Test public void unchangedPositionsDoNotTriggerAnotherRenderingRevision()throws Exception{
+        VoiceTrackerProjection t=tracker();
+        assertEquals(0L,t.revision());
+        t.accept(lock(first,first));assertEquals(0L,t.revision());
+        t.accept(lock(second,first));long revision=t.revision();
+        assertTrue(revision>0);
+        Set<Word> render=t.visibleForRender();
+        assertEquals(t.visible(),render);
+        t.accept(lock(second,first));assertEquals(revision,t.revision());
+        t.accept(lock(third,third));assertTrue(t.revision()>revision);
+        revision=t.revision();
+        t.accept(lock(third,third).put("withdrawn",new JSONArray().put(loc(third))));
+        assertTrue(t.revision()>revision);assertFalse(render.contains(third));
+        assertEquals(t.visible(),render);
+    }
 }
