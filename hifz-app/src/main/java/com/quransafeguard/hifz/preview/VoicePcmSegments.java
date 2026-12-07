@@ -45,6 +45,7 @@ final class VoicePcmSegments implements Closeable {
     }
 
     private void open()throws IOException{
+        VoiceTakeStore.requireFreeSpace(directory.getUsableSpace());
         String name=String.format(Locale.ROOT,"%04d",segment++);
         partial=new File(directory,name+".part");finished=new File(directory,name+".wav");
         if(partial.exists()||finished.exists())throw new IOException("Duplicate audio segment");
