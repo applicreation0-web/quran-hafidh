@@ -117,9 +117,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");
             // A silence/partial take cannot become a zero-error completed evaluation.
             takeStore.finalized(takeId,reports,coverage.hasEvidence(),coverage.complete(),coverage.observedPages());
+            takeStore.releaseFinalization(takeId); // inventory sees the committed take before refreshing UI
             if(coverage.complete())lastCompletedSegmentIndex=passage.lastRouteIndex;
             host.reportAvailable(reports);
-        }catch(Exception invalid){host.failure();}
+        }catch(Exception invalid){takeStore.releaseFinalization(takeId);host.failure();}
     }
     @Override public void onFailure(){tracking=false;host.recordingChanged(false);host.failure();}
 }
