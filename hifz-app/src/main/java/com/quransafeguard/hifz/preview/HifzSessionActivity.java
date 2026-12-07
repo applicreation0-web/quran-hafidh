@@ -770,7 +770,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceManualBrowse=false;
             // Keep the exact pending segment until full supported coverage confirms completion.
             // Permission prompts, silence, partial captures and failed engines cannot consume it.
-            voiceNextSegment=route.get(passage.lastRouteIndex-passage.request.optInt("toAyah")+passage.request.optInt("fromAyah"));
+            voiceNextSegment=route.get(passage.firstRouteIndex);
             voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot));
         }catch(Exception invalid){voiceNotice();}
     }
