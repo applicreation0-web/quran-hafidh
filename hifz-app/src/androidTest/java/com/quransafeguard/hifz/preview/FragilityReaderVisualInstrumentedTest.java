@@ -805,4 +805,88 @@ public final class FragilityReaderVisualInstrumentedTest {
         assertTrue(label,button.isEnabled());
         assertTrue(label,button.performClick());
     }
+
+    /** Cross-feature attack: a read-only navigation must never settle an
+     * outstanding timed review or change an acquisition, even while Joker is active. */
+    @Test public void adversarialJokerReadingProfileLanguageAndLifecycleMatrix()throws Exception{
+        Context context=ApplicationProvider.getApplicationContext();
+        new HifzPrefs(context);
+        JSONObject original=HifzBackup.export(context);
+        int originalLanguage=HaafidhActivity.languageIndex(context);
+        HaafidhActivity.DisplayProfile originalProfile=HaafidhActivity.displayProfile(context);
+        SharedPreferences raw=context.getSharedPreferences("quran_hifz_preview_v1",0);
+        LocalDate day=LocalDate.of(2026,12,7);
+        ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.MORNING;
+        try{
+            HifzClock.setClockForTests(java.time.Clock.fixed(day.atTime(6,0)
+                .toInstant(java.time.ZoneOffset.UTC),java.time.ZoneOffset.UTC));
+            assertTrue(raw.edit().clear().commit());
+            HifzPrefs prefs=new HifzPrefs(context);
+            GeometryRepository geo=GeometryRepository.get(context);
+            VerseRef first=new VerseRef(2,1);
+            assertTrue(prefs.setV6AcquiredRanges(Collections.singletonList(
+                new VerseRange(first,new VerseRef(2,74))),geo));
+            prefs.setActiveMurajaahCursor(first);
+            assertTrue(prefs.reserveJoker(day));
+            ActiveReviewSlots slots=prefs.activeReviewSlots();
+            assertTrue(slots.checkpoint(day,slot,first,first,geo.pageForVerse(first),30_000L,true,40));
+            int acquired=prefs.acquiredLineCountV6();
+            String joker=prefs.jokerCalendar().encode();
+            HaafidhActivity.DisplayProfile[] profiles={HaafidhActivity.DisplayProfile.SMARTPHONE,
+                HaafidhActivity.DisplayProfile.BOOX,HaafidhActivity.DisplayProfile.TABLET};
+            String[] tags={"fr","en","wo"};
+            for(int k=0;k<profiles.length;k++){
+                assertTrue(HaafidhActivity.setDisplayProfile(context,profiles[k]));
+                assertTrue(HaafidhActivity.setLanguage(context,k));
+                for(int boundary:new int[]{1,604}){
+                    Intent intent=new Intent(context,StudyReaderActivity.class)
+                        .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,boundary);
+                    try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(intent)){
+                        HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Adversarial initial folio");
+                        scenario.onActivity(a->{
+                            assertEquals(boundary,field(a,"page"));
+                            assertEquals(tags[kForProfile(profiles,HaafidhActivity.appliedDisplayProfile(a))],
+                                a.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                            assertNull("No automatic microphone",field(a,"readingVoice"));
+                            a.onPageSwipe(boundary==1?-1:1);
+                            assertEquals("Bounded folio",boundary,field(a,"page"));
+                            a.onPageSwipe(boundary==1?1:-1);
+                            assertEquals(boundary==1?2:603,field(a,"page"));
+                        });
+                        HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Adversarial turned folio");
+                        scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+                        scenario.recreate();
+                        scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+                        HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Adversarial recreated folio");
+                        scenario.onActivity(a->{
+                            assertEquals(boundary==1?2:603,field(a,"page"));
+                            assertNull(field(a,"readingVoice"));
+                            View mushaf=(View)field(a,"mushaf");
+                            android.graphics.Rect rect=new android.graphics.Rect();
+                            assertTrue("Reader must occupy a visible area",mushaf.getGlobalVisibleRect(rect));
+                            assertTrue(rect.width()>0&&rect.height()>0);
+                        });
+                        HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(
+                            "adversarial-reader-"+profiles[k].name()+"-"+tags[k]+"-"+boundary+".png");
+                    }
+                    assertEquals(acquired,prefs.acquiredLineCountV6());
+                    assertEquals(first,prefs.activeMurajaahCursor());
+                    assertEquals(joker,prefs.jokerCalendar().encode());
+                    assertTrue(slots.receipts().isEmpty());
+                    assertNotNull(slots.draft(day,slot));
+                    assertEquals(30_000L,slots.draft(day,slot).elapsedMs);
+                    assertTrue(slots.draft(day,slot).paused);
+                }
+            }
+        }finally{
+            HifzClock.resetClockForTests();
+            HifzBackup.restore(context,original);
+            assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
+            assertTrue(HaafidhActivity.setDisplayProfile(context,originalProfile));
+        }
+    }
+    private static int kForProfile(HaafidhActivity.DisplayProfile[] values,HaafidhActivity.DisplayProfile selected){
+        for(int k=0;k<values.length;k++)if(values[k]==selected)return k;
+        throw new AssertionError("Unexpected applied profile "+selected);
+    }
 }
