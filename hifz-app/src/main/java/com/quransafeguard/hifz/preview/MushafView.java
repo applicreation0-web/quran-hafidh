@@ -520,6 +520,40 @@ public final class MushafView extends WebView {
             ignored -> post(() -> eink.local(this, prefs))));
     }
 
+    /** Tracker-only holes, never carried into the next document or saved as an anchor. */
+    void setVoiceWordBoxes(int page,JSONArray boxes) {
+        if(page!=requestedPage||!pageShown)return;
+        String payload=boxes==null?"[]":boxes.toString();
+        evaluateJavascript("window.HifzReader&&window.HifzReader.setVoiceWordBoxes("+payload+");",
+            ignored->post(()->eink.local(this,prefs)));
+    }
+
+    /** Report visible hints conservatively on partial masks; exact anchors on full masks. */
+    java.util.Set<RecitationJournal.Word> voicePreVisible(VoiceWordScope scope,int page){
+        if(page!=requestedPage||!pageShown)throw new IllegalStateException("Reader not ready");
+        java.util.Set<RecitationJournal.Word> result=new java.util.HashSet<>();
+        if(lastMask<100||landmarkStartLineId!=null||landmarkEndLineId!=null){
+            result.addAll(scope.words());return result;
+        }
+        if(!semanticAnchorMaskMode)return result;
+        java.util.Set<String> hints=new java.util.HashSet<>();
+        for(int i=0;i<pageLandmarkBoxes.length();i++){
+            JSONArray b=pageLandmarkBoxes.optJSONArray(i);if(b!=null)hints.add(b.toString());
+        }
+        for(int i=0;i<semanticCues.length();i++){
+            JSONObject cue=semanticCues.optJSONObject(i);
+            JSONArray boxes=cue==null?null:cue.optJSONArray("boxes");
+            if(boxes!=null)for(int j=0;j<boxes.length();j++){
+                JSONArray b=boxes.optJSONArray(j);if(b!=null)hints.add(b.toString());
+            }
+        }
+        for(RecitationJournal.Word w:scope.words())
+            if(scope.visibleBoxes(page,java.util.Collections.singleton(w)).length()==1
+                &&hints.contains(scope.visibleBoxes(page,java.util.Collections.singleton(w)).optJSONArray(0).toString()))
+                result.add(w);
+        return result;
+    }
+
     public void clearPageLandmarkBoxes() {
         setPageLandmarkBoxes(new JSONArray());
     }
