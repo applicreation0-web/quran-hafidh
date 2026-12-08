@@ -11,6 +11,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        val phoneticRepo = System.getenv("HAAFIDH_PHONETIC_REPO")
+        if (!phoneticRepo.isNullOrBlank()) {
+            maven { url = uri(phoneticRepo) }
+            maven { url = uri("https://storage.googleapis.com/download.flutter.io") }
+        }
     }
 }
 

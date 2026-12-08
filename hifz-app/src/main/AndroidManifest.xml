@@ -13,6 +13,8 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
+        <service android:name=".PhoneticBatchService" android:exported="false"
+            android:enabled="${haafidhPhoneticEnabled}" android:process=":phonetic" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".FragilityHistoryActivity" android:exported="false" />
         

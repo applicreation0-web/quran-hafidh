@@ -424,6 +424,9 @@ val verifyHifzConvergenceRules by tasks.registering {
     }
 }
 
+val phoneticRepo = providers.environmentVariable("HAAFIDH_PHONETIC_REPO").orNull
+val phoneticEnabled = !phoneticRepo.isNullOrBlank()
+
 android {
     namespace = "com.quransafeguard.hifz.preview"
     compileSdk = 37
@@ -439,6 +442,8 @@ android {
         versionCode = 65
         versionName = "2.1.0"
         manifestPlaceholders["haafidhAppName"] = "Quran Haafidh"
+        manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
+        buildConfigField("boolean", "PHONETIC_ENABLED", phoneticEnabled.toString())
         if (boox1175Preview) versionName = "1.17.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CHIADMI_PACK_SHA256", "\"${privateReleaseAssets.getValue("reading_packs/fr.chiadmi.sqlite")}\"")
@@ -446,6 +451,14 @@ android {
     }
 
     sourceSets.getByName("main").assets.srcDir(generatedHifzAssetsDir)
+    if (phoneticEnabled) {
+        val phoneticAssets = file(requireNotNull(System.getenv("HAAFIDH_PHONETIC_ASSETS")))
+        check(phoneticAssets.resolve("phonetic/model.onnx").isFile)
+        sourceSets.getByName("main").assets.srcDir(phoneticAssets)
+        sourceSets.getByName("main").java.srcDir("src/phonetic/java")
+        sourceSets.getByName("androidTest").java.srcDir("src/phoneticTest/java")
+        sourceSets.getByName("androidTest").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_PHONETIC_TEST_ASSETS")))
+    }
     // An isolated, verified runtime is staged by voice-runtime/prepare-assets.py and Vite.
     // Ordinary code-only tests still run without model bytes; never download on device.
     val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
@@ -604,6 +617,7 @@ tasks.named("preBuild").configure {
 
 dependencies {
     implementation(project(":hifz-core"))
+    if (phoneticEnabled) implementation("com.quransafeguard.haafidh_zipformer:flutter_release:1.0")
     implementation("org.brotli:dec:0.1.2")
     implementation("androidx.activity:activity:1.10.1")
     testImplementation("junit:junit:4.13.2")
