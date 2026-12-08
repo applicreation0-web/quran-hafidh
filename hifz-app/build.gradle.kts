@@ -206,11 +206,17 @@ val verifyHifzCosmeticContract by tasks.registering {
         check(audio.contains("attachInline") && audio.contains("detachInline")) {
             "Audio controller must expose explicit inline attach/detach lifecycle."
         }
+        // 2026-12-08 user-approved Reading simplification: reuse the same compact,
+        // offline inline player, never a second engine or a modal audio surface.
         check(session.contains("audioHost")
-                && !study.contains("audioHost")
-                && !study.contains("HifzAudioDialog")
-                && !study.contains("openAudio()")) {
-            "Structured Hifz sessions must keep inline audio, while Lecture/Study must remain audio-free."
+                && session.contains("audioPlayer.attachInline(audioHost")
+                && study.contains("readingAudioHost")
+                && study.contains("new HifzAudioDialog(this,mushaf,verses)")
+                && study.contains("readingAudio.attachInline(readingAudioHost)")
+                && study.contains("new HifzAudioGate(this).installed()")
+                && !study.contains("new MediaPlayer(")
+                && audio.contains("suspendPlayback()")) {
+            "Structured Hifz and Lecture must reuse the local inline player and preserve playback through pause."
         }
         check(ui.contains("iconButton") && ui.contains("settingRow")) {
             "Compact icon hit-targets and settings rows are required by the BOOX cosmetic contract."

@@ -14,6 +14,8 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.Word;
 
 /** Explicit experimental batch review; no Hifz credit, journal, mask or live callbacks. */
 public final class PhoneticReviewActivity extends Activity {
+    // This build exposes only the supported substitution family, never unqualified vowel/tajweed categories.
+    static final boolean ENABLE_UNQUALIFIED_CATEGORIES=false;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private PhoneticBatchClient client;

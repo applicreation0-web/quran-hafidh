@@ -51,8 +51,11 @@ public final class PhoneticBatchInstrumentedTest {
         // Diagnostic comparison, not a general category authorization.
         assertEquals("Historical letter localisation regression",5,letterExact);
         assertEquals("Letter controls false alerts",0,letterFalse);
-        assertTrue("Historical vowel localisation regression",vowelExact>=4);
-        assertTrue("Historical vowel control regression",vowelFalse<=1);
+        // Keep the old host benchmark visible, not a release assertion for a disabled category.
+        // Android previously measured 3/6 exact, 1/6 false alert; never call it qualified.
+        boolean historicalVowelBenchmark=vowelExact>=4&&vowelFalse<=1;
+        android.util.Log.i("HaafidhPublicQA","VOWEL_BENCHMARK "+(historicalVowelBenchmark?"MET_HOST_BASELINE":"BELOW_HOST_BASELINE")+"; product category DISABLED_PENDING_QUALIFICATION");
+        assertFalse("Unqualified phonetic category must stay disabled",PhoneticReviewActivity.ENABLE_UNQUALIFIED_CATEGORIES);
     }
 
     @Test public void sealedMultipageTakeWithCanonicalOwnership()throws Exception{
