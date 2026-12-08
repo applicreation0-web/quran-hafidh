@@ -424,7 +424,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 if(voiceController!=null&&voiceController.busy()){
                     requestVoiceInterim();return;
                 }
-                try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,ActiveAidSession.session(sessionDate,activeSlot));}catch(RuntimeException invalid){voiceNotice();}
+                try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,ActiveAidSession.session(sessionDate,activeSlot),sessionCompleted);}catch(RuntimeException invalid){voiceNotice();}
             });
             voiceReportButton.setVisibility(View.GONE);
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}

@@ -17,6 +17,36 @@ public final class RecitationJournalTest {
         assertEquals(2,s.unverified);assertTrue(s.recentPages.isEmpty());
         assertTrue(s.assistance.isEmpty());assertTrue(s.categories.isEmpty());
     }
+    @Test public void endOfReviewSelectionNeverPromotesUncheckedOrUncertainReports(){
+        List<Event> events=new ArrayList<>();
+        for(int i=0;i<100;i++){
+            Word w=new Word(2+i/10,2,1+i/10,1+i%10);
+            events.add(Event.voice("report-"+i,"review-1","ACTIVE_REVIEW",at,w,
+                Category.OMITTED_WORD,i%5==0,false));
+        }
+        Snapshot before=project(events,at);
+        assertEquals(100,before.unverified);
+        assertTrue(before.assistance.isEmpty());
+        assertTrue(before.recentPages.isEmpty());
+        Instant confirmed=at.plusSeconds(30);
+        Set<Word> selected=new HashSet<>();
+        for(int i=0;i<100;i++){
+            if(i%5==1){
+                selected.add(events.get(i).word);
+                events.add(Event.decision("retain-"+i,"review-1","ACTIVE_REVIEW",confirmed,
+                    "report-"+i,Verdict.RETAINED));
+            }else if(i%5==2){
+                events.add(Event.decision("reject-"+i,"review-1","ACTIVE_REVIEW",confirmed,
+                    "report-"+i,Verdict.REJECTED));
+            }
+        }
+        Snapshot after=project(events,confirmed);
+        assertEquals(60,after.unverified);
+        assertEquals(Integer.valueOf(20),after.categories.get(Category.OMITTED_WORD));
+        assertEquals(selected,after.assistance.keySet());
+        for(int left:after.assistance.values())assertEquals(3,left);
+        for(int i=0;i<100;i+=5)assertEquals(Verdict.UNCERTAIN,after.verdicts.get("report-"+i));
+    }
     @Test public void explicitValidationAndThreeDistinctCoveredSessions(){
         Event a=signal("a","s1",false);
         Event valid=Event.decision("b","s1","ACTIVE_REVIEW",at.plusSeconds(1),"a",Verdict.RETAINED);

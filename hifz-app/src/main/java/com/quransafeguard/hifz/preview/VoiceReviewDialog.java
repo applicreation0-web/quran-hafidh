@@ -19,6 +19,7 @@ final class VoiceReviewDialog {
     private AlertDialog playbackDialog;
     private int playbackGeneration;
     private String sessionId;
+    private boolean decisionsAllowed;
 
     VoiceReviewDialog(Activity activity){
         this.activity=activity;this.journal=new RecitationJournalStore(activity);
@@ -33,7 +34,11 @@ final class VoiceReviewDialog {
     private void releasePlayer(){MediaPlayer current=player;player=null;HifzAudioDialog.releaseLocalPlayer(current);}
 
     void show(List<Event> reports,String session){
+        show(reports,session,true);
+    }
+    void show(List<Event> reports,String session,boolean allowDecisions){
         sessionId=session;
+        decisionsAllowed=allowDecisions;
         show(reports);
     }
     private void show(List<Event> reports){
@@ -59,7 +64,7 @@ final class VoiceReviewDialog {
         List<Event> eligible=new ArrayList<>();
         for(Event report:ordered)
             if(snapshot.verdicts.get(report.id)==Verdict.SIGNALLED)eligible.add(report);
-        if(!eligible.isEmpty())
+        if(decisionsAllowed&&!eligible.isEmpty())
             d.setPositiveButton(R.string.voice_retain_selected,(dialog,which)->retainSelected(reports,eligible));
         if(takes.hasAnyRecording())
             d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
@@ -67,6 +72,7 @@ final class VoiceReviewDialog {
     }
     /** No preselection and no implicit retention of uncertain signals. */
     private void retainSelected(List<Event> reports,List<Event> eligible){
+        if(!decisionsAllowed)return;
         String[] labels=new String[eligible.size()];
         for(int i=0;i<labels.length;i++)labels[i]=label(eligible.get(i));
         Set<String> selected=new LinkedHashSet<>();
@@ -78,7 +84,7 @@ final class VoiceReviewDialog {
                 ((AlertDialog)d).getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!selected.isEmpty());
             })
             .setPositiveButton(R.string.voice_retain_selected,(d,w)->{
-                if(selected.isEmpty())return;
+                if(!decisionsAllowed||selected.isEmpty())return;
                 try{
                     Event first=eligible.get(0);
                     if(!journal.retainExamined(selected,first.session,first.mode,Instant.now()))
@@ -119,10 +125,15 @@ final class VoiceReviewDialog {
         String[] options={activity.getString(R.string.voice_retain),activity.getString(R.string.voice_reject),
             activity.getString(R.string.voice_open_page),activity.getString(R.string.voice_husary),
             activity.getString(R.string.voice_own_recordings)};
-        new AlertDialog.Builder(activity).setTitle(label(r)).setItems(options,(d,i)->{
+        final boolean canDecide=decisionsAllowed;
+        String[] visible=canDecide?options:Arrays.copyOfRange(options,2,options.length);
+        new AlertDialog.Builder(activity).setTitle(label(r)).setItems(visible,(d,selected)->{
+            final int i=canDecide?selected:selected+2;
             if(i==0||i==1){
+                if(!canDecide||!decisionsAllowed)return;
                 new AlertDialog.Builder(activity).setTitle(options[i]).setMessage(label(r))
                     .setPositiveButton(R.string.joker_confirm,(a,b)->{
+                        if(!decisionsAllowed)return;
                         try{
                             Event decision=Event.decision(UUID.randomUUID().toString(),r.session,r.mode,Instant.now(),r.id,
                                 i==0?Verdict.RETAINED:Verdict.REJECTED);
