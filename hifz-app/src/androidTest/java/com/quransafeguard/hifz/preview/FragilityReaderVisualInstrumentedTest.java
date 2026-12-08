@@ -183,6 +183,11 @@ public final class FragilityReaderVisualInstrumentedTest {
             HifzClock.setClockForTests(java.time.Clock.fixed(
                 monday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(),java.time.ZoneOffset.UTC));
             assertTrue(raw.edit().clear().commit());
+            // This fixture uses a fixed historical date. Reset its synthetic ledger too:
+            // otherwise a previous migration test can leave coverage starting AFTER this day.
+            // The finally block restores the complete original backup, including dashboard.
+            assertTrue(context.getSharedPreferences("quran_hifz_dashboard_ledger_v1",0)
+                .edit().clear().commit());
             assertTrue(HaafidhActivity.setLanguage(context,0));
             HifzPrefs prefs = new HifzPrefs(context,true);
             GeometryRepository geo = GeometryRepository.get(context);
@@ -250,6 +255,11 @@ public final class FragilityReaderVisualInstrumentedTest {
             HifzClock.setClockForTests(java.time.Clock.fixed(
                 monday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
             assertTrue(raw.edit().clear().commit());
+            // This fixture uses a fixed historical date. Reset its synthetic ledger too:
+            // otherwise a previous migration test can leave coverage starting AFTER this day.
+            // The finally block restores the complete original backup, including dashboard.
+            assertTrue(context.getSharedPreferences("quran_hifz_dashboard_ledger_v1",0)
+                .edit().clear().commit());
             assertTrue(HaafidhActivity.setLanguage(context, 0));
             HifzPrefs prefs = new HifzPrefs(context, true);
             GeometryRepository geometry = GeometryRepository.get(context);
