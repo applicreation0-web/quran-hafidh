@@ -56,6 +56,7 @@ jobs:
           curl -fL --retry 3 'https://everyayah.com/data/Husary_Muallim_128kbps/002110.mp3' -o "$RUNNER_TEMP/public.mp3"
           echo "f536cb2b9757ae233681486688a2eb35eb39f6678e487766462e2e1fd0780aeb  $RUNNER_TEMP/public.mp3" | sha256sum -c
           ffmpeg -v error -i "$RUNNER_TEMP/public.mp3" -ac 1 -ar 16000 -c:a pcm_s16le "$RUNNER_TEMP/phonetic-test/002110.wav"
+          echo "HAAFIDH_PHONETIC_HOST=$RUNNER_TEMP/zipformer-android/host-java" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_REPO=$RUNNER_TEMP/zipformer-android/module/build/host/outputs/repo" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_ASSETS=$RUNNER_TEMP/phonetic-assets" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_TEST_ASSETS=$RUNNER_TEMP/phonetic-test" >> "$GITHUB_ENV"

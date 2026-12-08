@@ -12,6 +12,9 @@ git -C "$root" diff --exit-code "$base" HEAD -- hifz-core voice-runtime \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/MushafView.java
 mkdir -p "$out"
+# Stage production transport only; never package host stress programs.
+mkdir -p "$out/host-java/com/quransafeguard/phonetic"
+cp "$root/zipformer-android/host/SealedPageWav.java" "$out/host-java/com/quransafeguard/phonetic/"
 git init -q "$out/upstream"
 git -C "$out/upstream" remote add origin https://github.com/alheekmahlib/quran_library.git
 git -C "$out/upstream" fetch --depth=1 --filter=blob:none origin "$upstream"
