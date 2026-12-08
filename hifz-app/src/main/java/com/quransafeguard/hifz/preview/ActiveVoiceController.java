@@ -34,6 +34,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private boolean tracking;
     private boolean lifecycleSuspended,lifecycleSettled;
     private int lastFollowPage;
+    private Word recoveryAnchor;
 
     ActiveVoiceController(Activity activity,FrameLayout viewHost,Host host){
         this.host=host;
@@ -54,12 +55,13 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
      */
     boolean suspendForLifecycle(Runnable settled){
         if(!runtime.busy())return false;
+        if(lifecycleSuspended)return true; // A second background transition cannot discard the paused take.
         lifecycleSuspended=true;lifecycleSettled=false;
         if(runtime.pauseForReview(()->{
             if(!lifecycleSuspended||!runtime.paused())return;
             try{
                 if(tracker!=null&&passage!=null)takeStore.savePauseCheckpoint(takeId,
-                    VoicePauseCheckpoint.capture(passage.scope,tracker.visible()));
+                    VoicePauseCheckpoint.capture(passage.scope,tracker.visible(),recoveryAnchor));
             }catch(Exception failed){/* live take remains intact; no fabricated saved state */}
             lifecycleSettled=true;
             settled.run();
@@ -102,6 +104,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         this.passage=passage;
         tracker=new VoiceTrackerProjection(passage.scope);
         coverage=new VoiceObservationWindow(passage.scope);
+        recoveryAnchor=null;
         lastCompletedSegmentIndex=-1;
         checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
@@ -131,6 +134,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         coverage.accept(event);
         long before=tracker.revision();
         Word at=tracker.accept(event);
+        // Keep the latest valid observed anchor, not the furthest revealed word.
+        if(recoveryAnchor!=null&&!coverage.contains(recoveryAnchor))recoveryAnchor=null;
+        if(at!=null&&coverage.contains(at))recoveryAnchor=at;
         int reached=coverage.lastReachedPage();
         int next=reached>lastFollowPage?reached:0;
         if(next>0)lastFollowPage=next;

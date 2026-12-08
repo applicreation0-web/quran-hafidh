@@ -169,7 +169,7 @@ public final class PhoneticBatchInstrumentedTest {
         VoiceWordScope scope=VoiceWordScope.freeze(pages,keys);
         java.util.List<RecitationJournal.Word> revealed=new java.util.ArrayList<>();
         for(int i=0;i<scope.words().size();i+=3)revealed.add(scope.words().get(i));
-        VoicePauseCheckpoint checkpoint=VoicePauseCheckpoint.capture(scope,revealed);
+        VoicePauseCheckpoint checkpoint=VoicePauseCheckpoint.capture(scope,revealed,scope.words().get(1));
         assertTrue(checkpoint.matchesGeometry(geometry));
         String id=java.util.UUID.randomUUID().toString();
         VoiceTakeStore store=new VoiceTakeStore(app);
@@ -185,7 +185,7 @@ public final class PhoneticBatchInstrumentedTest {
             VoiceTakeStore reopened=new VoiceTakeStore(app);
             VoicePauseCheckpoint recovered=reopened.pauseCheckpoint(id);
             assertNotNull(recovered);assertEquals(revealed,recovered.revealed);
-            assertEquals(checkpoint.last,recovered.last);assertTrue(recovered.matchesGeometry(geometry));
+            assertEquals(scope.words().get(1),recovered.last);assertNotEquals(recovered.revealed.get(recovered.revealed.size()-1),recovered.last);assertTrue(recovered.matchesGeometry(geometry));
             java.util.List<VoiceTakeStore.Take> takes=reopened.forSession("public-qa-checkpoint");
             VoiceTakeStore.Take take=takes.stream().filter(v->v.id.equals(id)).findFirst().orElseThrow(AssertionError::new);
             assertFalse(take.evaluated);assertFalse(take.complete);

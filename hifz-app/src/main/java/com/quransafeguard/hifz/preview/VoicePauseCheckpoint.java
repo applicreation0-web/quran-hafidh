@@ -11,24 +11,30 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.Word;
 final class VoicePauseCheckpoint {
     final List<Word> revealed;
     final Word last;
-    private VoicePauseCheckpoint(List<Word> revealed){
+    private VoicePauseCheckpoint(List<Word> revealed,Word anchor){
         this.revealed=Collections.unmodifiableList(new ArrayList<>(revealed));
-        this.last=revealed.isEmpty()?null:revealed.get(revealed.size()-1);
+        this.last=anchor;
     }
     static VoicePauseCheckpoint capture(VoiceWordScope scope,Collection<Word> visible){
+        return capture(scope,visible,null);
+    }
+    static VoicePauseCheckpoint capture(VoiceWordScope scope,Collection<Word> visible,Word anchor){
+        if(anchor!=null&&scope.indexOf(anchor)<0)throw new IllegalArgumentException("Anchor out of scope");
         Set<Word> selected=new HashSet<>(visible);
         List<Word> ordered=new ArrayList<>();
         for(Word w:scope.words())if(selected.contains(w))ordered.add(w);
         if(ordered.size()!=selected.size())throw new IllegalArgumentException("Out of scope");
-        return new VoicePauseCheckpoint(ordered);
+        return new VoicePauseCheckpoint(ordered,anchor);
     }
     JSONObject encode()throws JSONException{
         JSONArray a=new JSONArray();
         for(Word w:revealed)a.put(new JSONArray().put(w.page).put(w.surah).put(w.ayah).put(w.index));
-        return new JSONObject().put("version",1).put("revealed",a);
+        return new JSONObject().put("version",2).put("revealed",a).put("anchor",last==null?JSONObject.NULL:
+            new JSONArray().put(last.page).put(last.surah).put(last.ayah).put(last.index));
     }
     static VoicePauseCheckpoint decode(JSONObject doc)throws JSONException{
-        if(doc.getInt("version")!=1)throw new JSONException("Unknown checkpoint");
+        int version=doc.getInt("version");
+        if(version!=1&&version!=2)throw new JSONException("Unknown checkpoint");
         JSONArray a=doc.getJSONArray("revealed");
         if(a.length()>80000)throw new JSONException("Oversized checkpoint");
         List<Word> words=new ArrayList<>();
@@ -42,7 +48,14 @@ final class VoicePauseCheckpoint {
                 throw new JSONException("Noncanonical checkpoint");
             words.add(w);prior=w;
         }
-        return new VoicePauseCheckpoint(words);
+        Word anchor=null;
+        // Legacy v1 display snapshots contain no reliable recognition anchor.
+        if(version==2&&!doc.isNull("anchor")){
+            JSONArray row=doc.getJSONArray("anchor");
+            if(row.length()!=4)throw new JSONException("Invalid anchor");
+            anchor=new Word(row.getInt(0),row.getInt(1),row.getInt(2),row.getInt(3));
+        }
+        return new VoicePauseCheckpoint(words,anchor);
     }
     /** The official engine accepts whole verses. Restart the containing verse,
      * never infer the next word or extend the authorized exercise route. */
@@ -54,7 +67,9 @@ final class VoicePauseCheckpoint {
         if(geometry==null)return false;
         try{
         Map<Integer,Set<Word>> actual=new HashMap<>();
-        for(Word w:revealed){
+        List<Word> verify=new ArrayList<>(revealed);
+        if(last!=null)verify.add(last);
+        for(Word w:verify){
             Set<Word> words=actual.get(w.page);
             if(words==null){
                 words=new HashSet<>();

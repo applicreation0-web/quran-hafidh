@@ -20,15 +20,18 @@ public final class VoicePauseCheckpointTest {
         VoiceWordScope scope=VoiceWordScope.freeze(pages,keys);
         List<Word> selected=new ArrayList<>();
         for(int i=0;i<scope.words().size();i+=3)selected.add(scope.words().get(i));
-        VoicePauseCheckpoint saved=VoicePauseCheckpoint.capture(scope,selected);
+        VoicePauseCheckpoint saved=VoicePauseCheckpoint.capture(scope,selected,scope.words().get(4));
         VoicePauseCheckpoint restored=VoicePauseCheckpoint.decode(saved.encode());
         assertEquals(selected,restored.revealed);
-        assertEquals(selected.get(selected.size()-1),restored.last);
-        assertEquals(2,restored.encode().length());
+        assertEquals(scope.words().get(4),restored.last);
+        assertNotEquals(selected.get(selected.size()-1),restored.last);
+        assertEquals(3,restored.encode().length());
     }
     @Test public void recoveryRestartsContainingVerseOnlyInSameFolioAndAllowedRoute()throws Exception{
         JSONArray a=new JSONArray().put(new JSONArray().put(17).put(2).put(110).put(16));
-        VoicePauseCheckpoint saved=VoicePauseCheckpoint.decode(new JSONObject().put("version",1).put("revealed",a));
+        VoicePauseCheckpoint legacy=VoicePauseCheckpoint.decode(new JSONObject().put("version",1).put("revealed",a));
+        assertNull("Legacy display state is not a recognition anchor",legacy.last);
+        VoicePauseCheckpoint saved=VoicePauseCheckpoint.decode(new JSONObject().put("version",2).put("revealed",a).put("anchor",a.getJSONArray(0)));
         com.quransafeguard.hifz.core.VerseRef prior=new com.quransafeguard.hifz.core.VerseRef(2,109),
             current=new com.quransafeguard.hifz.core.VerseRef(2,110),next=new com.quransafeguard.hifz.core.VerseRef(2,111);
         assertEquals(1,saved.resumeIndex(Arrays.asList(prior,current,next),17));
