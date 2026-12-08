@@ -1,0 +1,101 @@
+name: Quran Haafidh 2.1.0 unsigned public-asset staging
+on:
+  push:
+    branches: [work/haafidh-210-joker-voice-20261207]
+    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml','hifz-app/**','scripts/haafidh_210_private_assets.sha256','voice-runtime/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: haafidh-210-release-stage-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unsigned-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      AYAH_THEMES_PRIVATE_114: '1'
+      HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
+      HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage pinned official Tilawa Lite offline assets
+        run: |
+          bash voice-runtime/stage.sh "$RUNNER_TEMP/haafidh-voice-assets"
+          echo "HAAFIDH_VOICE_ASSETS=$RUNNER_TEMP/haafidh-voice-assets" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Install SDK and build tools
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Assemble unsigned private-feature skeleton, no private resources
+        run: |
+          set -euo pipefail
+          test -z "${HIFZ_KEYSTORE_PATH:-}"
+          test -z "${HIFZ_KEYSTORE_BASE64:-}"
+          test -z "${HIFZ_KEYSTORE_PASSWORD:-}"
+          test ! -e hifz-app/src/private114/assets
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleRelease
+      - name: Verify identity, unsigned state, offline permissions and byte-for-byte voice runtime
+        run: |
+          set -euo pipefail
+          apk="$(find hifz-app/build-private114/outputs/apk/release -name '*.apk' -print -quit)"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.quransafeguard.hifz' versionCode='65' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
+          ! grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
+          ! grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"
+          grep -Fq 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/permissions.txt"
+          if "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk" >/dev/null 2>&1; then
+            echo "::error::Signed APK forbidden in staging"; exit 1
+          fi
+          python3 - "$apk" <<'PY'
+          import sys, zipfile, hashlib, json
+          from pathlib import Path
+          forbidden=("assets/atlas_private/","assets/ayah_themes_private/","assets/tafsir/al_jalalayn_",
+                     "assets/atlas/atlas_display_catalog_v1.json","assets/atlas/atlas_localized_titles_v1.json",
+                     "assets/reading_packs/","assets/reading_review/")
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names=z.namelist()
+              assert len(names)==len(set(names)) and z.testzip() is None
+              assert not any(n.startswith(forbidden) for n in names), "Private material in staging"
+              assert 'assets/voice/index.html' in names
+              for e in json.loads(Path('voice-runtime/pinned-assets.json').read_text())['files']:
+                  data=z.read('assets/voice/tilawa/v2/'+e['path'])
+                  assert len(data)==e['bytes'] and hashlib.sha256(data).hexdigest()==e['sha256'], e['path']
+              print("PASS: unsigned skeleton, no private resources, official voice asset digests.")
+          PY
+      - name: Collect public build tools for local assembly and verification
+        run: |
+          set -euo pipefail
+          mkdir -p offline-tools
+          cp "$ANDROID_HOME/build-tools/36.0.0/aapt" "$ANDROID_HOME/build-tools/36.0.0/zipalign" offline-tools/
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" offline-tools/
+          sha256sum offline-tools/* > offline-tools/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-offline-android-tools-210
+          path: offline-tools/
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 210-unsigned-public-assets-only-${{ github.sha }}
+          path: hifz-app/build-private114/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 3

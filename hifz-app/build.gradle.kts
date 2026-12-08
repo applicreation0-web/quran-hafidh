@@ -436,8 +436,8 @@ android {
         applicationId = "com.quransafeguard.hifz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 64
-        versionName = "2.0.0"
+        versionCode = 65
+        versionName = "2.1.0"
         manifestPlaceholders["haafidhAppName"] = "Quran Haafidh"
         if (boox1175Preview) versionName = "1.17.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

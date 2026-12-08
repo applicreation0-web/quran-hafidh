@@ -22,7 +22,9 @@ else
     previous_candidate="${2:?Expected the pinned 2.0.0 candidate checkout}"
     test "$(git -C "$reference" rev-parse HEAD)" = fe271ca6c3dff7b9e31ca5b0a2801c9fece3be0c
     test "$(git -C "$previous_candidate" rev-parse HEAD)" = 80cf1458948baf621bf0d7d725530b1535c68fd0
-    for checkout in "$reference" "$previous_candidate"; do
+    official64="${3:?Expected the pinned official code64 source checkout}"
+    test "$(git -C "$official64" rev-parse HEAD)" = b6b947b31bcc11b30f3e568e13270322515f5984
+    for checkout in "$reference" "$previous_candidate" "$official64"; do
         test ! -d "$checkout/hifz-app/src/private114/assets"
         gradle --no-daemon --init-script "$synthetic_init" -p "$checkout" :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
     done
@@ -59,7 +61,7 @@ run_update() {
     test "${#old_test[@]}" -eq 1
     check_synthetic_apk "${old_app[0]}"
     local destroy="$package.ProcessDeathPersistenceInstrumentedTest"
-    local dest="$evidence/debug-update-$previous_code-to-64"
+    local dest="$evidence/debug-update-$previous_code-to-65"
     mkdir -p "$dest"
     adb install -r "${old_app[0]}"
     adb install -r "${old_test[0]}"
@@ -73,7 +75,7 @@ run_update() {
     adb install -r "${app_apk[0]}"
     adb install -r "${test_apk[0]}"
     adb shell dumpsys package "$target" > "$dest/after.txt"
-    grep -Eq '^ *versionCode=64( |$)' "$dest/after.txt"
+    grep -Eq '^ *versionCode=65( |$)' "$dest/after.txt"
     test "$first_install" = "$(awk -F= '/firstInstallTime=/{print $2; exit}' "$dest/after.txt")"
     instrument "$destroy#b_verifyFixtureAfterExternalForceStop" 1 "$dest/verify.txt" -e strictAndroidUpdate true
 }
@@ -132,6 +134,9 @@ run_update "$reference" 62
 adb uninstall "$target.test"
 adb uninstall "$target"
 run_update "$previous_candidate" 63
+adb uninstall "$target.test"
+adb uninstall "$target"
+run_update "$official64" 64
 phone_cases=(
     "$package.HaafidhLanguagePersistenceInstrumentedTest"
     "$package.ProcessDeathPersistenceInstrumentedTest#exportHoldsTheRestoreLockForEveryStore"

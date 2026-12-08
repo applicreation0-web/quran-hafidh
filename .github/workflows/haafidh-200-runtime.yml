@@ -1,4 +1,4 @@
-name: Haafidh 2.0 development checks
+name: Haafidh 2.1 development and migration checks
 
 on:
   push:
@@ -68,6 +68,12 @@ jobs:
           ref: 80cf1458948baf621bf0d7d725530b1535c68fd0
           path: haafidh-200-reference
           persist-credentials: false
+      - name: Check out exact code64 source for the synthetic upgrade
+        uses: actions/checkout@v4
+        with:
+          ref: b6b947b31bcc11b30f3e568e13270322515f5984
+          path: haafidh-200-official-reference
+          persist-credentials: false
       - name: Instrument Android locale and Fragilités
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -76,7 +82,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: bash scripts/run_200_runtime_checks.sh haafidh-11724-reference haafidh-200-reference
+          script: bash scripts/run_200_runtime_checks.sh haafidh-11724-reference haafidh-200-reference haafidh-200-official-reference
       - name: Retain synthetic test evidence
         if: always()
         uses: actions/upload-artifact@v4
