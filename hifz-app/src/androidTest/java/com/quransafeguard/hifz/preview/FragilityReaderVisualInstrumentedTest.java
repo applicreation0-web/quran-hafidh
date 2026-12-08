@@ -978,6 +978,94 @@ public final class FragilityReaderVisualInstrumentedTest {
         }
     }
 
+    @Test public void jokerVoiceJournalBackupAndNineProfileLocaleCombinations()throws Exception{
+        Context context=ApplicationProvider.getApplicationContext();
+        new HifzPrefs(context);
+        JSONObject original=HifzBackup.export(context);
+        int originalLanguage=HaafidhActivity.languageIndex(context);
+        HaafidhActivity.DisplayProfile originalProfile=HaafidhActivity.displayProfile(context);
+        SharedPreferences raw=context.getSharedPreferences("quran_hifz_preview_v1",0);
+        LocalDate day=LocalDate.of(2026,12,8);
+        ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.MORNING;
+        java.time.Instant now=day.atTime(6,0).toInstant(java.time.ZoneOffset.UTC);
+        try{
+            HifzClock.setClockForTests(java.time.Clock.fixed(now,java.time.ZoneOffset.UTC));
+            assertTrue(raw.edit().clear().commit());
+            assertTrue(context.getSharedPreferences("quran_hifz_dashboard_ledger_v1",0).edit().clear().commit());
+            HifzPrefs prefs=new HifzPrefs(context);
+            GeometryRepository geo=GeometryRepository.get(context);
+            VerseRef first=new VerseRef(2,1);
+            assertTrue(prefs.setV6AcquiredRanges(Collections.singletonList(
+                new VerseRange(first,new VerseRef(2,74))),geo));
+            prefs.setActiveMurajaahCursor(first);
+            assertTrue(prefs.reserveJoker(day));
+            assertFalse(prefs.isJoker(day.minusDays(1)));
+            assertTrue(prefs.isJoker(day));
+            ActiveReviewSlots slots=prefs.activeReviewSlots();
+            int page=geo.pageForVerse(first);
+            assertTrue(slots.checkpoint(day,slot,first,first,page,30_000L,true,40));
+            WordGeometryRepository.WordBox box=WordGeometryRepository.shared(context).wordsForPage(page).get(0);
+            RecitationJournal.Word word=new RecitationJournal.Word(page,box.surah,box.ayah,box.word);
+            RecitationJournalStore journal=new RecitationJournalStore(context);
+            RecitationJournal.Event signal=RecitationJournal.Event.voice("stress-signal","stress-take",
+                "ACTIVE_REVIEW",now,word,RecitationJournal.Category.WRONG_WORD,true,false);
+            assertTrue(journal.append(Collections.singletonList(signal)));
+            assertTrue(journal.append(Collections.singletonList(signal)));
+            int acquired=prefs.acquiredLineCountV6();
+            String joker=prefs.jokerCalendar().encode();
+            JSONObject backup=HifzBackup.export(context);
+            for(int i=0;i<2;i++){
+                HifzBackup.restore(context,backup);
+                assertEquals(1,journal.events().size());
+                assertEquals(1,journal.snapshot(now).unverified);
+                assertTrue(journal.snapshot(now).assistance.isEmpty());
+            }
+            HaafidhActivity.DisplayProfile[] profiles={HaafidhActivity.DisplayProfile.SMARTPHONE,
+                HaafidhActivity.DisplayProfile.BOOX,HaafidhActivity.DisplayProfile.TABLET};
+            String[] tags={"fr","en","wo"};
+            for(HaafidhActivity.DisplayProfile profile:profiles){
+                assertTrue(HaafidhActivity.setDisplayProfile(context,profile));
+                for(int language=0;language<tags.length;language++){
+                    final String tag=tags[language];
+                    assertTrue(HaafidhActivity.setLanguage(context,language));
+                    try(ActivityScenario<HifzSessionActivity> activity=ActivityScenario.launch(
+                        new Intent(context,HifzSessionActivity.class).putExtra(HifzSessionActivity.EXTRA_MODE,slot.mode))){
+                        HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Cross-feature Joker review");
+                        activity.onActivity(a->{
+                            assertEquals(tag,a.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                            assertEquals(profile,HaafidhActivity.appliedDisplayProfile(a));
+                            assertNull("No automatic microphone",field(a,"voiceController"));
+                            View aid=(View)field(a,"voiceAidButton");
+                            assertTrue(aid.performClick());
+                            assertTrue((Boolean)field(a,"voiceAidEnabled"));
+                            assertTrue(aid.performClick());
+                            assertFalse((Boolean)field(a,"voiceAidEnabled"));
+                        });
+                        activity.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+                        activity.recreate();
+                        activity.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+                        HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Cross-feature restored review");
+                        activity.onActivity(a->assertNull("No microphone restart after recreation",field(a,"voiceController")));
+                    }
+                    assertEquals(acquired,prefs.acquiredLineCountV6());
+                    assertEquals(first,prefs.activeMurajaahCursor());
+                    assertEquals(joker,prefs.jokerCalendar().encode());
+                    assertEquals(30_000L,slots.draft(day,slot).elapsedMs);
+                    assertTrue(slots.draft(day,slot).paused);
+                    assertTrue(slots.receipts().isEmpty());
+                    assertEquals(1,journal.events().size());
+                    assertTrue(journal.snapshot(now).categories.isEmpty());
+                    assertTrue(journal.snapshot(now).assistance.isEmpty());
+                }
+            }
+        }finally{
+            HifzClock.resetClockForTests();
+            HifzBackup.restore(context,original);
+            assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
+            assertTrue(HaafidhActivity.setDisplayProfile(context,originalProfile));
+        }
+    }
+
     private static void collectVisibleButtons(View v,java.util.List<android.widget.Button> out){
         if(v.getVisibility()!=View.VISIBLE)return;
         if(v instanceof android.widget.Button)out.add((android.widget.Button)v);
