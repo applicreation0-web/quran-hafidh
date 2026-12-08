@@ -686,6 +686,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void toggleStructuredVoice(){
+        if(resumeSuspendedVoice())return;
         if(!settleStructuredVoice())return;
         if(!sessionResumed||sessionCompleted||sessionRenderFailed||annotationEnabled
                 ||voiceDisplayedPage!=currentPage||currentLineIds.isEmpty()||repActionLocked
@@ -778,7 +779,33 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(voiceController.lastReachedPage()>currentPage)goPage(1);
     }
 
+    private boolean resumeSuspendedVoice(){
+        if(voiceController==null||!voiceController.suspendedForLifecycle())return false;
+        if(!sessionResumed||sessionCompleted||correctionState!=null)return true;
+        if(voiceController.paused()){
+            closeAudio();
+            voiceController.resumeLifecycle();
+            voiceStatus.setText(R.string.voice_preparing);
+            Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
+            Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));
+        }
+        return true;
+    }
+    private void showSuspendedVoice(){
+        if(!sessionResumed||voiceController==null||!voiceController.suspendedForLifecycle())return;
+        voiceStatus.setText(R.string.voice_state_paused);
+        voiceStatus.setVisibility(View.VISIBLE);
+        if(voiceMicButton!=null){
+            Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_resume);
+            Ui.setIconDescription(voiceMicButton,getString(R.string.voice_resume));
+        }
+        // Repaint the exact existing projection, never infer or advance a word.
+        voiceLastBoxes="";
+        updateStructuredVoiceBoxes();updateVoiceBoxes();
+    }
+
     private void toggleVoiceMicrophone(){
+        if(resumeSuspendedVoice())return;
         if(voiceController!=null&&voiceController.busy()){
             if(voiceController.paused()&&sessionResumed&&!sessionCompleted){
                 voiceController.resumeAfterReview();
@@ -3938,6 +3965,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     @Override protected void onResume(){
         super.onResume();
         sessionResumed=true;
+        showSuspendedVoice();
         if(voiceReviewDialog!=null&&(voiceController==null||!voiceController.busy())){
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
         }
@@ -4057,9 +4085,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     @Override protected void onPause(){
         sessionResumed=false;
-        if(structuredVoiceMode()&&voiceController!=null)clearStructuredVoiceDisplay();
         voiceInterimRequested=false;
-        if(voiceController!=null&&voiceController.busy())voiceController.stop();
+        if(voiceController!=null&&voiceController.busy()){
+            if(isFinishing()||sessionCompleted||!voiceController.suspendForLifecycle(this::showSuspendedVoice)){
+                if(structuredVoiceMode())clearStructuredVoiceDisplay();
+                voiceController.stop();
+            }
+        }
         if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
         if(clock==null){super.onPause();return;}
         if(fragilityClock!=null)fragilityClock.pause();

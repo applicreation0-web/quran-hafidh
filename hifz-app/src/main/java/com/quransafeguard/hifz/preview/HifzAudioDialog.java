@@ -36,12 +36,13 @@ final class HifzAudioDialog {
     private boolean paused;
     private boolean preparing;
     private boolean lifecycleRegistered;
+    private boolean backgrounded;
 
     private final Application.ActivityLifecycleCallbacks lifecycle = new Application.ActivityLifecycleCallbacks() {
         @Override public void onActivityCreated(Activity a, Bundle b) {}
         @Override public void onActivityStarted(Activity a) {}
-        @Override public void onActivityResumed(Activity a) {}
-        @Override public void onActivityPaused(Activity a) { if (a == activity) detachInline(); }
+        @Override public void onActivityResumed(Activity a) { if(a==activity)backgrounded=false; }
+        @Override public void onActivityPaused(Activity a) { if(a==activity)suspendPlayback(); }
         @Override public void onActivityStopped(Activity a) {}
         @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
         @Override public void onActivityDestroyed(Activity a) { if (a == activity) detachInline(); }
@@ -138,8 +139,17 @@ final class HifzAudioDialog {
         lifecycleRegistered = false;
     }
 
+    private void suspendPlayback(){
+        backgrounded=true;
+        if(player!=null&&!preparing){
+            try{
+                if(player.isPlaying()){player.pause();paused=true;}
+                setPlayIcon(false);
+            }catch(RuntimeException invalid){releasePlayerOnly();}
+        }
+    }
     private void toggle() {
-        if (preparing) return;
+        if (preparing||backgrounded) return;
         if (player != null && player.isPlaying()) {
             player.pause();
             paused = true;
@@ -149,6 +159,7 @@ final class HifzAudioDialog {
         if (player != null && paused) {
             player.start();
             paused = false;
+            mushaf.setAudioVerse(queue.get(index));
             setPlayIcon(true);
             return;
         }
@@ -159,6 +170,7 @@ final class HifzAudioDialog {
     private void next() { if (index + 1 < queue.size()) { index++; playCurrent(true); } }
 
     private void playCurrent(boolean allowAutoNext) {
+        if(backgrounded)return;
         releasePlayerOnly();
         paused = false;
         VerseRef verse = queue.get(index);
@@ -178,6 +190,7 @@ final class HifzAudioDialog {
                 if (playPause != null) playPause.setEnabled(true);
                 updateIdentity();
                 try {
+                    if(backgrounded){paused=true;setPlayIcon(false);return;}
                     player.start();
                     mushaf.setAudioVerse(verse);
                     setPlayIcon(true);
@@ -192,7 +205,8 @@ final class HifzAudioDialog {
                 setPlayIcon(false);
                 if (allowAutoNext && index + 1 < queue.size()) {
                     index++;
-                    playCurrent(true);
+                    if(backgrounded){updateIdentity();mushaf.setAudioVerse(null);}
+                    else playCurrent(true);
                 } else {
                     mushaf.setAudioVerse(null);
                 }

@@ -32,6 +32,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private TilawaEvidenceAdapter adapter;
     private final Map<String,JSONObject> checker=new LinkedHashMap<>();
     private boolean tracking;
+    private boolean lifecycleSuspended;
     private int lastFollowPage;
 
     ActiveVoiceController(Activity activity,FrameLayout viewHost,Host host){
@@ -46,7 +47,23 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     int completedRouteIndex(){return lastCompletedSegmentIndex;}
     boolean paused(){return runtime.paused();}
     boolean pauseForReview(Runnable ready){return runtime.pauseForReview(ready);}
-    void resumeAfterReview(){runtime.resumeAfterReview();}
+    void resumeAfterReview(){lifecycleSuspended=false;runtime.resumeAfterReview();}
+    boolean suspendedForLifecycle(){return lifecycleSuspended&&runtime.busy();}
+    /** Keep the official tracker and its PCM take alive, but release the microphone.
+     * A pending pause is not permission to stop or restart the capture.
+     */
+    boolean suspendForLifecycle(Runnable settled){
+        if(!runtime.busy())return false;
+        lifecycleSuspended=true;
+        if(runtime.pauseForReview(settled))return true;
+        lifecycleSuspended=false;
+        return false;
+    }
+    boolean resumeLifecycle(){
+        if(!suspendedForLifecycle())return false;
+        if(runtime.paused())resumeAfterReview();
+        return true;
+    }
     int lastReachedPage(){return coverage==null?0:coverage.lastReachedPage();}
     void notePaintedPage(MushafView view,int page){
         if(!busy()||passage==null||adapter==null||coverage==null)return;
@@ -73,6 +90,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId,String mode){
         if(busy())return;
+        lifecycleSuspended=false;
         this.passage=passage;
         tracker=new VoiceTrackerProjection(passage.scope);
         coverage=new VoiceObservationWindow(passage.scope);
@@ -88,9 +106,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         host.recordingChanged(runtime.busy());
     }
     void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);host.recordingChanged(runtime.busy());}
-    void stop(){runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);}}
-    void close(){runtime.close();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}
-    void cancel(){runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);}
+    void stop(){lifecycleSuspended=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);}}
+    void close(){lifecycleSuspended=false;runtime.close();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}
+    void cancel(){lifecycleSuspended=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);}
     JSONArray visibleBoxes(int page){
         return tracking&&tracker!=null?passage.scope.visibleBoxes(page,tracker.visibleForRender()):new JSONArray();
     }
@@ -111,6 +129,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         if(next>0||before!=tracker.revision())host.displayChanged(next);
     }
     @Override public void onFinished(JSONArray mistakes){
+        lifecycleSuspended=false;
         PhoneticCapturePriority.PROCESS.captureEnded(this);
         tracking=false;host.recordingChanged(false);
         try{
@@ -131,5 +150,5 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             host.reportAvailable(reports);
         }catch(Exception invalid){takeStore.releaseFinalization(takeId);host.failure();}
     }
-    @Override public void onFailure(){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);host.failure();}
+    @Override public void onFailure(){lifecycleSuspended=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);host.failure();}
 }
