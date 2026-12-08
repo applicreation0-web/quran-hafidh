@@ -1,0 +1,28 @@
+name: Zipformer deferred host isolation contract
+on:
+  push:
+    branches: [work/haafidh-210-zipformer-qualification]
+    paths: ['zipformer-android/host/**','.github/workflows/haafidh-210-zipformer-host.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify live path untouched and stress host ownership
+        run: |
+          set -euo pipefail
+          git diff --exit-code 57cc9df5ae87234316d420abfeb0b1bbf642ed0f HEAD -- hifz-app hifz-core voice-runtime
+          mkdir -p "$RUNNER_TEMP/phonetic-host"
+          javac --release 8 -d "$RUNNER_TEMP/phonetic-host" zipformer-android/host/*.java
+          java -cp "$RUNNER_TEMP/phonetic-host" com.quransafeguard.phonetic.DeferredPageGateStress
