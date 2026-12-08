@@ -26,3 +26,8 @@ trap 'adb logcat -d -s HaafidhPublicQA:I > dual-engine-qa-public.txt || true' EX
 adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.PhoneticBatchInstrumentedTest "$component" | tee dual-engine-instrumentation.txt
 grep -F 'OK (5 tests)' dual-engine-instrumentation.txt
 ! grep -E 'FAILURES|INSTRUMENTATION_FAILED' dual-engine-instrumentation.txt
+
+# Actual localized results and local playback lifecycle, not just source contracts.
+adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.PhoneticScreenAuditInstrumentedTest "$component" | tee dual-engine-screen-audit.txt
+grep -F 'OK (2 tests)' dual-engine-screen-audit.txt
+if grep -E 'FAILURES|INSTRUMENTATION_FAILED' dual-engine-screen-audit.txt; then exit 1; fi
