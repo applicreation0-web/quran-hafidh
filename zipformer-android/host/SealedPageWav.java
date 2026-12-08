@@ -40,6 +40,7 @@ public final class SealedPageWav {
                         if(validate(in)!=sizes[i])throw new IOException("Source changed");
                         long remaining=sizes[i];
                         while(remaining>0){
+                            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled batch preparation");
                             int n=(int)Math.min(buffer.length,remaining);
                             in.readFully(buffer,0,n);out.write(buffer,0,n);remaining-=n;
                         }

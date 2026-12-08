@@ -82,13 +82,15 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         takeId=UUID.randomUUID().toString();
         adapter=new TilawaEvidenceAdapter(sessionId,takeId,mode,Instant.now(),
             passage.scope.words(),preVisible);
-        runtime.start(passage.request,sessionId,takeId);
+        PhoneticCapturePriority.PROCESS.captureStarting(this);
+        try{runtime.start(passage.request,sessionId,takeId);}
+        finally{if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);}
         host.recordingChanged(runtime.busy());
     }
-    void permissionResult(int[] grants){runtime.permissionResult(grants);host.recordingChanged(runtime.busy());}
-    void stop(){runtime.stop();if(!runtime.busy()){tracking=false;host.recordingChanged(false);}}
-    void close(){runtime.close();tracking=false;}
-    void cancel(){runtime.cancel();tracking=false;host.recordingChanged(false);}
+    void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);host.recordingChanged(runtime.busy());}
+    void stop(){runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);}}
+    void close(){runtime.close();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}
+    void cancel(){runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);}
     JSONArray visibleBoxes(int page){
         return tracking&&tracker!=null?passage.scope.visibleBoxes(page,tracker.visibleForRender()):new JSONArray();
     }
@@ -109,6 +111,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         if(next>0||before!=tracker.revision())host.displayChanged(next);
     }
     @Override public void onFinished(JSONArray mistakes){
+        PhoneticCapturePriority.PROCESS.captureEnded(this);
         tracking=false;host.recordingChanged(false);
         try{
             JSONArray observed=new JSONArray();for(JSONObject e:checker.values())observed.put(e);
@@ -128,5 +131,5 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             host.reportAvailable(reports);
         }catch(Exception invalid){takeStore.releaseFinalization(takeId);host.failure();}
     }
-    @Override public void onFailure(){tracking=false;host.recordingChanged(false);host.failure();}
+    @Override public void onFailure(){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);host.failure();}
 }

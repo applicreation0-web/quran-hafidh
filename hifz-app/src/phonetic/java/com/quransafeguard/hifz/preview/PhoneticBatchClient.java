@@ -24,15 +24,18 @@ final class PhoneticBatchClient implements AutoCloseable {
             if(m.what==PhoneticBatchService.RESULT){
                 try{JSONObject result=new JSONObject(m.getData().getString("json",""));
                     if(result.optInt("page",-1)!=page)throw new IllegalArgumentException();
-                    Callback saved=callback;cancel();saved.success(result);
+                    Callback saved=callback;cancel();
+                    if(saved!=null)saved.success(result);
                 }catch(Exception bad){failure(request,"invalid_result");}
             }else if(m.what==PhoneticBatchService.ERROR)failure(request,m.getData().getString("code","unavailable"));
             return true;
         }));
         ServiceConnection current=new ServiceConnection(){
+            private boolean dispatched;
             @Override public void onServiceConnected(ComponentName name,IBinder b){
                 if(request!=generation)return;
-                remote=new Messenger(b);
+                if(dispatched){failure(request,"worker_restarted");return;}
+                dispatched=true;remote=new Messenger(b);
                 Message msg=Message.obtain(null,PhoneticBatchService.ANALYSE,request,0);msg.replyTo=local;
                 Bundle data=new Bundle();data.putString("wav",wav.getAbsolutePath());data.putInt("page",page);
                 data.putIntArray("verses",verses.clone());msg.setData(data);
