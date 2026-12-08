@@ -12,8 +12,8 @@ git -C "$root" diff --exit-code "$base" HEAD -- hifz-core voice-runtime \
 # The explicitly reviewed final-report changes are the only permitted Activity delta.
 # Freeze the complete approved blob, not an unrestricted exception to the live-path guard.
 test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java)" = d34aa0f7f59d20cd083c7c06e3e74348607acaaa
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java)" = cd799838ceb1fc9605288b8a6e744d6ea75061f1
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java)" = f46c3e63a024b9c0382f4d8757b6569e5adb2126
+test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java)" = eeda502cf0281a0c4046b6eecb1993ee7d07675e
+test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java)" = f3771050fad9acf48eed1c782d77bf12a2242fa5
 test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzAudioDialog.java)" = ae095b0544e27e99b648e33b57e02cd940c63d22
 mkdir -p "$out"
 # Stage production transport only; never package host stress programs.

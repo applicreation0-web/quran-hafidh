@@ -26,6 +26,15 @@ public final class VoicePauseCheckpointTest {
         assertEquals(selected.get(selected.size()-1),restored.last);
         assertEquals(2,restored.encode().length());
     }
+    @Test public void recoveryRestartsContainingVerseOnlyInSameFolioAndAllowedRoute()throws Exception{
+        JSONArray a=new JSONArray().put(new JSONArray().put(17).put(2).put(110).put(16));
+        VoicePauseCheckpoint saved=VoicePauseCheckpoint.decode(new JSONObject().put("version",1).put("revealed",a));
+        com.quransafeguard.hifz.core.VerseRef prior=new com.quransafeguard.hifz.core.VerseRef(2,109),
+            current=new com.quransafeguard.hifz.core.VerseRef(2,110),next=new com.quransafeguard.hifz.core.VerseRef(2,111);
+        assertEquals(1,saved.resumeIndex(Arrays.asList(prior,current,next),17));
+        assertEquals(-1,saved.resumeIndex(Arrays.asList(prior,next),17));
+        assertEquals(-1,saved.resumeIndex(Arrays.asList(prior,current,next),18));
+    }
     @Test public void emptyStateDoesNotInventProgress()throws Exception{
         VoicePauseCheckpoint restored=VoicePauseCheckpoint.decode(new JSONObject().put("version",1).put("revealed",new JSONArray()));
         assertNull(restored.last);assertTrue(restored.revealed.isEmpty());

@@ -47,4 +47,6 @@
     <string name="voice_cancel">Cancel</string>
     <string name="voice_state_paused">Microphone paused</string>
     <string name="voice_state_finishing">Finalizing report…</string>
+    <string name="voice_resume_verse">Resume at the start of verse %1$s</string>
+    <string name="voice_new_take">New recitation</string>
 </resources>

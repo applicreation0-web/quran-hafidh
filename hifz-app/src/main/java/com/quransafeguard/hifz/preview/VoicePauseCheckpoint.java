@@ -1,6 +1,7 @@
 package com.quransafeguard.hifz.preview;
 
 import org.json.*;
+import com.quransafeguard.hifz.core.VerseRef;
 import java.util.*;
 import static com.quransafeguard.hifz.preview.RecitationJournal.Word;
 
@@ -42,6 +43,12 @@ final class VoicePauseCheckpoint {
             words.add(w);prior=w;
         }
         return new VoicePauseCheckpoint(words);
+    }
+    /** The official engine accepts whole verses. Restart the containing verse,
+     * never infer the next word or extend the authorized exercise route. */
+    int resumeIndex(List<VerseRef> route,int folio){
+        if(last==null||last.page!=folio||route==null)return -1;
+        return route.indexOf(new VerseRef(last.surah,last.ayah));
     }
     boolean matchesGeometry(WordGeometryRepository geometry){
         if(geometry==null)return false;

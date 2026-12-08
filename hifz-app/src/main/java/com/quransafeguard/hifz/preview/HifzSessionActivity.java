@@ -700,8 +700,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             List<VerseRef> route=new ArrayList<>(ActiveVoicePassage.completeVerses(geometry,owned));
             if(!currentSelection.isEmpty())route.retainAll(currentSelection);
             if(route.isEmpty()){voiceNotice();return;}
+            final String recoverySession=voiceSessionId();
             List<Integer> starts=new ArrayList<>();
             List<String> labels=new ArrayList<>();
+            int recovered=new VoiceTakeStore(this).recoveryIndex(recoverySession,folio,route,
+                WordGeometryRepository.shared(this));
+            if(recovered>=0){
+                starts.add(recovered);
+                labels.add(getString(R.string.voice_resume_verse,route.get(recovered).toString()));
+            }
             for(int i=0;i<route.size();){
                 VoiceSegmentPlan segment=VoiceSegmentPlan.at(route,i);
                 starts.add(i);labels.add(route.get(i)+" — "+route.get(segment.last));i=segment.last+1;
@@ -709,6 +716,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             new AlertDialog.Builder(this).setTitle(R.string.voice_microphone)
                 .setItems(labels.toArray(new String[0]),(d,i)->{
                     if(sessionResumed&&!sessionCompleted&&folio==currentPage
+                            &&java.util.Objects.equals(recoverySession,voiceSessionId())
                             &&voiceDisplayedPage==folio&&currentLineIds.containsAll(owned))
                         startStructuredVoice(route,starts.get(i),folio);
                 }).setNegativeButton(android.R.string.cancel,null).show();
@@ -817,11 +825,34 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if(sessionCompleted||correctionState!=null||murajaahPlan==null||!activeAyahThemesReady
                 ||activeSlot==null||!sessionResumed){voiceNotice();return;}
+        final int folio=currentPage;
+        final String recoverySession=voiceSessionId();
+        final int recovered=new VoiceTakeStore(this).recoveryIndex(recoverySession,folio,
+            murajaahPlan.traversalVerses,WordGeometryRepository.shared(this));
+        if(recovered>=0&&!voiceManualBrowse){
+            VerseRef verse=murajaahPlan.traversalVerses.get(recovered);
+            new AlertDialog.Builder(this).setTitle(R.string.voice_select_passage)
+                .setItems(new String[]{getString(R.string.voice_resume_verse,verse.toString()),
+                    getString(R.string.voice_new_take)},(d,i)->{
+                        if(sessionResumed&&!sessionCompleted&&folio==currentPage
+                            &&java.util.Objects.equals(recoverySession,voiceSessionId())
+                            &&murajaahPlan!=null&&recovered<murajaahPlan.traversalVerses.size()
+                            &&verse.equals(murajaahPlan.traversalVerses.get(recovered)))
+                            startActiveVoice(i==0?recovered:-1);
+                    }).setNegativeButton(R.string.voice_cancel,null).show();
+            return;
+        }
+        startActiveVoice(-1);
+    }
+
+    private void startActiveVoice(int recovered){
+        if(sessionCompleted||correctionState!=null||murajaahPlan==null||!activeAyahThemesReady
+                ||activeSlot==null||!sessionResumed||voiceController!=null&&voiceController.busy())return;
         try{
             closeAudio();
             if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
             List<VerseRef> route=murajaahPlan.traversalVerses;
-            int continuation=voiceNextSegment==null?-1:route.indexOf(voiceNextSegment);
+            int continuation=recovered>=0?recovered:voiceNextSegment==null?-1:route.indexOf(voiceNextSegment);
             ActiveVoicePassage passage;
             if(continuation>=0&&!voiceManualBrowse){
                 passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,continuation);

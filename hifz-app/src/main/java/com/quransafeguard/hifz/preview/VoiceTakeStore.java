@@ -146,6 +146,22 @@ final class VoiceTakeStore {
         }
     }
 
+    /** Do not resurrect an old interruption after a later recording was made.
+     * Match the exact session and page; confirmation is always required by the caller. */
+    int recoveryIndex(String session,int folio,List<com.quransafeguard.hifz.core.VerseRef> route,
+            WordGeometryRepository geometry){
+        if(session==null)return -1;
+        synchronized(LOCK){
+            List<Take> recent=forSession(session);
+            if(recent.isEmpty())return -1;
+            Take newest=recent.get(0);
+            if(newest.evaluated||newest.complete)return -1;
+            VoicePauseCheckpoint saved=pauseCheckpoint(newest.id);
+            if(saved==null||!saved.matchesGeometry(geometry))return -1;
+            return saved.resumeIndex(route,folio);
+        }
+    }
+
     static void requireFreeSpace(long usable)throws IOException{
         if(usable<MIN_FREE_BYTES)throw new IOException("Insufficient local recording storage");
     }

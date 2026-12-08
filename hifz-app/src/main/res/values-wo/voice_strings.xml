@@ -47,4 +47,6 @@
     <string name="voice_cancel">Neenal</string>
     <string name="voice_state_paused">Mikro bi taxaw na</string>
     <string name="voice_state_finishing">Nettali bi di jeex…</string>
+    <string name="voice_resume_verse">Tambaliwaat ci njàlbéenu aaya %1$s</string>
+    <string name="voice_new_take">Jàngat bu bees</string>
 </resources>

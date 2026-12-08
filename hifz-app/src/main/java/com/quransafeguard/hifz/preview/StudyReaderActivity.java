@@ -635,8 +635,15 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             final int folio=page;
             List<VerseRef> route=ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio));
             if(route.isEmpty()){readingVoiceError();return;}
+            final String recoverySession=readingSession(folio);
             List<Integer> starts=new ArrayList<>();
             List<String> labels=new ArrayList<>();
+            int recovered=new VoiceTakeStore(this).recoveryIndex(recoverySession,folio,route,
+                WordGeometryRepository.shared(this));
+            if(recovered>=0){
+                starts.add(recovered);
+                labels.add(getString(R.string.voice_resume_verse,route.get(recovered).toString()));
+            }
             for(int i=0;i<route.size();){
                 VoiceSegmentPlan segment=VoiceSegmentPlan.at(route,i);
                 starts.add(i);
@@ -647,7 +654,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             if(starts.size()==1){startReadingVoice(route,starts.get(0),folio);return;}
             new AlertDialog.Builder(this).setTitle(R.string.voice_select_passage)
                 .setItems(labels.toArray(new String[0]),(d,index)->{
-                    if(page==folio&&readingResumed&&!annotationEnabled&&!isTafsirOpen())
+                    if(page==folio&&readingResumed&&!annotationEnabled&&!isTafsirOpen()
+                            &&recoverySession.equals(readingSession(folio)))
                         startReadingVoice(route,starts.get(index),folio);
                 }).setNegativeButton(R.string.voice_cancel,null).show();
         }catch(RuntimeException invalid){readingVoiceError();}
