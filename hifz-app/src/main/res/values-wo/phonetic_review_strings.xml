@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phonetic_review_title">Saytu waxin wi · jéem</string>
+    <string name="phonetic_review_running">Saytu gi mi ngi dox ci aparey bi…</string>
+    <string name="phonetic_review_unavailable">Saytu gi jàppul ci li ñu denc.</string>
+    <string name="phonetic_review_limit">Jéem bi yem na ci wuutale ي / ت. Déglu ba wóor; amul poñ, du soppi li nga mokkal.</string>
+    <string name="phonetic_review_no_signal">Amul màndarga ci wàll wii. Loolu tekkiwul ne jàng mi jub na.</string>
+    <string name="phonetic_review_word">baat %1$d</string>
+</resources>

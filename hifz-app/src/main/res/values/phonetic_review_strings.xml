@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phonetic_review_title">Analyse phonétique · essai</string>
+    <string name="phonetic_review_running">Analyse locale en cours…</string>
+    <string name="phonetic_review_unavailable">Analyse indisponible pour cet enregistrement.</string>
+    <string name="phonetic_review_limit">Essai limité à la substitution ي / ت. Signaux à vérifier à l’écoute ; aucune note ni modification des acquis.</string>
+    <string name="phonetic_review_no_signal">Aucun signal de cette catégorie. Ce n’est pas une validation de la récitation.</string>
+    <string name="phonetic_review_word">mot %1$d</string>
+</resources>

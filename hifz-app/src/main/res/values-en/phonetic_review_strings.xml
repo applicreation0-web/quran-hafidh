@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phonetic_review_title">Phonetic review · trial</string>
+    <string name="phonetic_review_running">Analysing locally…</string>
+    <string name="phonetic_review_unavailable">Analysis unavailable for this recording.</string>
+    <string name="phonetic_review_limit">Trial limited to ي / ت substitutions. Check signals by listening; no score or change to progress.</string>
+    <string name="phonetic_review_no_signal">No signal in this category. This does not validate the recitation.</string>
+    <string name="phonetic_review_word">word %1$d</string>
+</resources>

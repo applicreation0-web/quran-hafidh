@@ -456,6 +456,8 @@ android {
         check(phoneticAssets.resolve("phonetic/model.onnx").isFile)
         sourceSets.getByName("main").assets.srcDir(phoneticAssets)
         sourceSets.getByName("main").java.srcDir("src/phonetic/java")
+        sourceSets.getByName("main").java.srcDir(rootProject.file("zipformer-android/host"))
+        sourceSets.getByName("main").java.exclude("**/*Stress.java")
         sourceSets.getByName("androidTest").java.srcDir("src/phoneticTest/java")
         sourceSets.getByName("androidTest").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_PHONETIC_TEST_ASSETS")))
     }

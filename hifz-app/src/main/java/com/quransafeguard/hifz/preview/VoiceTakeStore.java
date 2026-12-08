@@ -153,6 +153,18 @@ final class VoiceTakeStore {
         }catch(Exception ignored){}
     }
 
+    /** Batch analysis must not repair or infer missing PCM boundaries. */
+    File[] sealedPhoneticSegments(String id)throws IOException{
+        synchronized(LOCK){
+            if(protectedTake(id)||phoneticReference(id)==null)throw new IOException("Take unavailable");
+            File dir=directory(id);
+            File[] partial=dir.listFiles(f->f.getName().endsWith(".part"));
+            File[] sealed=dir.listFiles(f->f.isFile()&&f.getName().matches("[0-9]{4}\\.wav"));
+            if(partial==null||partial.length!=0||sealed==null||sealed.length==0)throw new IOException("Unsealed capture");
+            return sealed;
+        }
+    }
+
     File[] playable(String id)throws IOException{
         synchronized(LOCK){
             if(protectedTake(id))throw new IOException("Capture or finalization in progress");

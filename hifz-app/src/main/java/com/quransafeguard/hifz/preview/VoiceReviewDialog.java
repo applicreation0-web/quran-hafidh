@@ -171,9 +171,19 @@ final class VoiceReviewDialog {
     }
 
     private void recordingActions(List<Event> reports,String reportId,VoiceTakeStore.Take take){
-        String[] options={activity.getString(R.string.voice_play_recording),activity.getString(R.string.voice_delete_recording)};
-        new AlertDialog.Builder(activity).setTitle(R.string.voice_own_recordings).setItems(options,(d,i)->{
+        List<String> options=new ArrayList<>();
+        options.add(activity.getString(R.string.voice_play_recording));
+        options.add(activity.getString(R.string.voice_delete_recording));
+        if(BuildConfig.PHONETIC_ENABLED&&takes.phoneticReference(take.id)!=null)
+            options.add(activity.getString(R.string.phonetic_review_title));
+        new AlertDialog.Builder(activity).setTitle(R.string.voice_own_recordings).setItems(options.toArray(new String[0]),(d,i)->{
             if(i==0)playTake(take);
+            else if(i==2){
+                closeAudio();
+                Intent intent=new Intent().setClassName(activity,
+                    "com.quransafeguard.hifz.preview.PhoneticReviewActivity").putExtra("take",take.id);
+                try{activity.startActivity(intent);}catch(android.content.ActivityNotFoundException unavailable){error();}
+            }
             else new AlertDialog.Builder(activity).setTitle(R.string.voice_delete_recording)
                 .setMessage(R.string.voice_delete_recording_confirm)
                 .setPositiveButton(R.string.joker_confirm,(a,b)->{
