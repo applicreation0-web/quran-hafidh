@@ -10,7 +10,7 @@ import java.nio.file.Paths;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** Final BOOX UI contract: study stays audio-free and Hifz chrome stays explicit and e-ink safe. */
+/** Final BOOX UI contract: Study shares the approved offline inline player and Hifz chrome stays explicit and e-ink safe. */
 public final class FinalUiPolishSourceContractTest {
     private static String read(String repoPath) throws Exception {
         Path direct = Paths.get(repoPath);
@@ -20,12 +20,17 @@ public final class FinalUiPolishSourceContractTest {
         throw new IllegalStateException("Missing repository file: " + repoPath);
     }
 
-    @Test public void studyModeContainsNoAudioSurfaceOrPlayer() throws Exception {
+    @Test public void studyModeReusesApprovedOfflineInlinePlayer() throws Exception {
         String study = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java");
-        assertFalse(study.contains("audioButton"));
-        assertFalse(study.contains("audioHost"));
-        assertFalse(study.contains("openAudio()"));
-        assertFalse(study.contains("HifzAudioDialog"));
+        String audio = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzAudioDialog.java");
+        assertTrue(study.contains("readingAudioHost"));
+        assertTrue(study.contains("new HifzAudioDialog(this,mushaf,verses)"));
+        assertTrue(study.contains("readingAudio.attachInline(readingAudioHost)"));
+        assertTrue(study.contains("new HifzAudioGate(this).installed()"));
+        assertTrue(study.contains("closeReadingAudio();"));
+        assertFalse(study.contains("new MediaPlayer("));
+        assertFalse(audio.contains("new Dialog("));
+        assertTrue(audio.contains("onActivityPaused(Activity a) { if(a==activity)suspendPlayback(); }"));
     }
 
     @Test public void unavailableTafsirAuthorsAreAbsentRatherThanDisabled() throws Exception {
@@ -54,7 +59,7 @@ public final class FinalUiPolishSourceContractTest {
         assertTrue("no blank band between actions and the surah/hizb rail", study.contains("railParams.topMargin = 0;"));
     }
 
-    @Test public void audioRemainsAvailableInHifzAndFreeMemOnly() throws Exception {
+    @Test public void audioRemainsAvailableInHifzAndFreeMem() throws Exception {
         String session = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         String free = read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/FreeMemActivity.java");
         assertTrue(session.contains("HifzAudioDialog"));
