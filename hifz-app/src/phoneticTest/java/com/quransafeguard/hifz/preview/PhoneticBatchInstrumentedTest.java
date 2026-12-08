@@ -11,11 +11,31 @@ import static org.junit.Assert.*;
 
 public final class PhoneticBatchInstrumentedTest {
     @Test public void realOfflinePublicRecitationThroughSeparateProcess()throws Exception{
+        JSONObject control=analyse("002110.wav");
+        assertFalse("Correct reference produced a supported substitution",containsTargetFamily(control,false));
+        JSONObject edited=analyse("002110-substitution.wav");
+        assertTrue("Expected substitution not localized at 2:110 word 16",containsTargetFamily(edited,true));
+    }
+
+    private static boolean containsTargetFamily(JSONObject result,boolean exact)throws Exception{
+        org.json.JSONArray errors=result.getJSONArray("errors");
+        for(int i=0;i<errors.length();i++){
+            JSONObject e=errors.getJSONObject(i);
+            if(!"normal".equals(e.optString("type"))||!"replace".equals(e.optString("operation")))continue;
+            String expected=e.optString("expected"),predicted=e.optString("predicted");
+            boolean family=(expected.equals("تَ")&&predicted.equals("يَ"))||(expected.equals("يَ")&&predicted.equals("تَ"))
+                ||(expected.equals("ت")&&predicted.equals("ي"))||(expected.equals("ي")&&predicted.equals("ت"));
+            if(family&&(!exact||(e.optInt("surah")==2&&e.optInt("ayah")==110&&e.optInt("word")==16)))return true;
+        }
+        return false;
+    }
+
+    private JSONObject analyse(String asset)throws Exception{
         android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
         Context app=instrument.getTargetContext();
         File wav=File.createTempFile("public-phonetic-",".wav",app.getCacheDir());
         try{
-            try(InputStream in=instrument.getContext().getAssets().open("002110.wav");FileOutputStream out=new FileOutputStream(wav)){
+            try(InputStream in=instrument.getContext().getAssets().open(asset);FileOutputStream out=new FileOutputStream(wav)){
                 byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
             }
             CountDownLatch done=new CountDownLatch(1);
@@ -38,7 +58,8 @@ public final class PhoneticBatchInstrumentedTest {
                 assertNotNull(actual.getJSONArray("errors"));
                 assertTrue(actual.getLong("elapsedMs")>=0);
                 // A result is not a learning receipt or a phonetic category qualification.
-                System.out.println("PHONETIC_ANDROID_REAL elapsedMs="+actual.getLong("elapsedMs"));
+                System.out.println("PHONETIC_ANDROID_REAL fixture="+asset+" elapsedMs="+actual.getLong("elapsedMs"));
+                return actual;
             }finally{instrument.runOnMainSync(()->owner.get().close());}
         }finally{assertTrue(wav.delete());}
     }

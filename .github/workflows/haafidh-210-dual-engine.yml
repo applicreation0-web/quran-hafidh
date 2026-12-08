@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 20
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -63,7 +63,22 @@ jobs:
           echo "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  $model" | sha256sum -c
           curl -fL --retry 3 'https://everyayah.com/data/Husary_Muallim_128kbps/002110.mp3' -o "$RUNNER_TEMP/public.mp3"
           echo "f536cb2b9757ae233681486688a2eb35eb39f6678e487766462e2e1fd0780aeb  $RUNNER_TEMP/public.mp3" | sha256sum -c
-          timeout 60 ffmpeg -v error -i "$RUNNER_TEMP/public.mp3" -ac 1 -ar 16000 -c:a pcm_s16le "$RUNNER_TEMP/phonetic-test/002110.wav"
+          curl -fL --retry 3 'https://everyayah.com/data/Husary_Muallim_128kbps/002134.mp3' -o "$RUNNER_TEMP/donor.mp3"
+          echo "53f00dfd471aacf587d0f3e40fb0303308f3ddaddbac44f77c82396581581289  $RUNNER_TEMP/donor.mp3" | sha256sum -c
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import pathlib, subprocess, sys, wave
+          root=pathlib.Path(sys.argv[1])
+          def pcm(name):
+              return subprocess.check_output(["ffmpeg","-v","error","-i",str(root/name),"-ar","16000","-ac","1","-f","s16le","-"],timeout=60)
+          raw, donor=pcm("public.mp3"),pcm("donor.mp3")
+          # Exact already tested diagnostic pair from the official-engine host campaign.
+          assert len(raw)>=30650*32 and len(donor)>=27530*32
+          edited=raw[:28980*32]+donor[25520*32:27530*32]+raw[30650*32:]
+          for name,data in [("002110.wav",raw),("002110-substitution.wav",edited)]:
+              with wave.open(str(root/"phonetic-test"/name),"wb") as f:
+                  f.setparams((1,2,16000,0,"NONE","not compressed"))
+                  f.writeframes(data)
+          PY
           echo "HAAFIDH_PHONETIC_HOST=$RUNNER_TEMP/zipformer-android/host-java" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_REPO=$RUNNER_TEMP/zipformer-android/module/build/host/outputs/repo" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_ASSETS=$RUNNER_TEMP/phonetic-assets" >> "$GITHUB_ENV"
