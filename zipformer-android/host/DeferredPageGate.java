@@ -40,7 +40,7 @@ public final class DeferredPageGate {
     public synchronized Ticket begin(String take,int page,Collection<Word> scope,
             Collection<Word> observed,boolean captureSealed,boolean coverageComplete){
         if(capture||worker!=null||!captureSealed||!coverageComplete||scope==null||observed==null||scope.isEmpty()
-                ||take==null||!take.equals(UUID.fromString(take).toString()))return null;
+                ||!validTake(take))return null;
         Set<Word> exact=new HashSet<>(scope);
         if(exact.size()!=scope.size()||!exact.equals(new HashSet<>(observed)))return null;
         Word prior=null;
@@ -64,6 +64,11 @@ public final class DeferredPageGate {
     /** Process death or confirmed normal release, not merely cancellation requested. */
     public synchronized void workerExited(Ticket t){
         if(t!=null&&worker==t){worker=null;active=null;}
+    }
+    private static boolean validTake(String take){
+        if(take==null)return false;
+        try{return take.equals(UUID.fromString(take).toString());}
+        catch(IllegalArgumentException invalid){return false;}
     }
     public synchronized boolean isCaptureActive(){return capture;}
 }

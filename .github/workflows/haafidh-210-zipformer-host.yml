@@ -26,3 +26,5 @@ jobs:
           mkdir -p "$RUNNER_TEMP/phonetic-host"
           javac --release 8 -d "$RUNNER_TEMP/phonetic-host" zipformer-android/host/*.java
           java -cp "$RUNNER_TEMP/phonetic-host" com.quransafeguard.phonetic.DeferredPageGateStress
+
+          java -cp "$RUNNER_TEMP/phonetic-host" com.quransafeguard.phonetic.SealedPageWavStress
