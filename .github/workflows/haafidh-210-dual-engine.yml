@@ -1,0 +1,79 @@
+name: Haafidh dual-engine Android public audio reception
+on:
+  push:
+    branches: [work/haafidh-210-dual-engine-integration]
+    paths: ['hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','.github/workflows/haafidh-210-dual-engine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dual-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Stage official engine and public recording
+        run: |
+          set -euo pipefail
+          sdk_manager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdk_manager" --licenses >/dev/null || true
+          "$sdk_manager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          bash scripts/stage_zipformer_android.sh "$RUNNER_TEMP/zipformer-android"
+          bash voice-runtime/stage.sh "$RUNNER_TEMP/voice"
+          mkdir -p "$RUNNER_TEMP/phonetic-assets/phonetic" "$RUNNER_TEMP/phonetic-test"
+          model="$RUNNER_TEMP/phonetic-assets/phonetic/model.onnx"
+          curl -fL --retry 3 'https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx' -o "$model"
+          echo "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  $model" | sha256sum -c
+          curl -fL --retry 3 'https://everyayah.com/data/Husary_Muallim_128kbps/002110.mp3' -o "$RUNNER_TEMP/public.mp3"
+          echo "f536cb2b9757ae233681486688a2eb35eb39f6678e487766462e2e1fd0780aeb  $RUNNER_TEMP/public.mp3" | sha256sum -c
+          ffmpeg -v error -i "$RUNNER_TEMP/public.mp3" -ac 1 -ar 16000 -c:a pcm_s16le "$RUNNER_TEMP/phonetic-test/002110.wav"
+          echo "HAAFIDH_PHONETIC_REPO=$RUNNER_TEMP/zipformer-android/module/build/host/outputs/repo" >> "$GITHUB_ENV"
+          echo "HAAFIDH_PHONETIC_ASSETS=$RUNNER_TEMP/phonetic-assets" >> "$GITHUB_ENV"
+          echo "HAAFIDH_PHONETIC_TEST_ASSETS=$RUNNER_TEMP/phonetic-test" >> "$GITHUB_ENV"
+          echo "HAAFIDH_VOICE_ASSETS=$RUNNER_TEMP/voice" >> "$GITHUB_ENV"
+      - name: Assemble integrated experimental APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+          apk="$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > "$RUNNER_TEMP/dual-permissions.txt"
+          ! grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/dual-permissions.txt"
+          grep -Fq 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/dual-permissions.txt"
+      - name: Run actual offline Android inference through the worker
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: bash scripts/haafidh_dual_engine_android_test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dual-engine-android-evidence
+          path: |
+            dual-engine-instrumentation.txt
+            ${{ runner.temp }}/dual-permissions.txt
+          if-no-files-found: warn

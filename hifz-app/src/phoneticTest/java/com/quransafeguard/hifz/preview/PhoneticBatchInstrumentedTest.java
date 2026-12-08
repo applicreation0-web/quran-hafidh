@@ -1,0 +1,45 @@
+package com.quransafeguard.hifz.preview;
+
+import android.content.Context;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.json.JSONObject;
+import java.io.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
+import static org.junit.Assert.*;
+
+public final class PhoneticBatchInstrumentedTest {
+    @Test public void realOfflinePublicRecitationThroughSeparateProcess()throws Exception{
+        android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
+        Context app=instrument.getTargetContext();
+        File wav=File.createTempFile("public-phonetic-",".wav",app.getCacheDir());
+        try{
+            try(InputStream in=instrument.getContext().getAssets().open("002110.wav");FileOutputStream out=new FileOutputStream(wav)){
+                byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+            }
+            CountDownLatch done=new CountDownLatch(1);
+            AtomicReference<JSONObject> result=new AtomicReference<>();
+            AtomicReference<String> error=new AtomicReference<>();
+            AtomicReference<PhoneticBatchClient> owner=new AtomicReference<>();
+            instrument.runOnMainSync(()->{
+                PhoneticBatchClient c=new PhoneticBatchClient(app);owner.set(c);
+                c.analyse(wav,17,new int[]{2,110},new PhoneticBatchClient.Callback(){
+                    public void success(JSONObject r){result.set(r);done.countDown();}
+                    public void unavailable(String code){error.set(code);done.countDown();}
+                });
+            });
+            try{
+                assertTrue("Worker deadline",done.await(190,TimeUnit.SECONDS));
+                assertNull(error.get(),error.get());
+                JSONObject actual=result.get();assertNotNull(actual);
+                assertEquals(17,actual.getInt("page"));
+                assertTrue("Official engine failed to recognize public reference",actual.getBoolean("hasMatch"));
+                assertNotNull(actual.getJSONArray("errors"));
+                assertTrue(actual.getLong("elapsedMs")>=0);
+                // A result is not a learning receipt or a phonetic category qualification.
+                System.out.println("PHONETIC_ANDROID_REAL elapsedMs="+actual.getLong("elapsedMs"));
+            }finally{instrument.runOnMainSync(()->owner.get().close());}
+        }finally{assertTrue(wav.delete());}
+    }
+}

@@ -4,7 +4,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(realpath -m "$1")"
 upstream=c9297f4b8d85ef9bcf7fdf45101d4fc460505cee
 base=57cc9df5ae87234316d420abfeb0b1bbf642ed0f
-git -C "$root" diff --exit-code "$base" HEAD -- hifz-app hifz-core voice-runtime
+git -C "$root" diff --exit-code "$base" HEAD -- hifz-core voice-runtime \
+  hifz-app/src/main/java/com/quransafeguard/hifz/preview/OfflineTilawa.java \
+  hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceTrackerProjection.java \
+  hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceObservationWindow.java \
+  hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java \
+  hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java \
+  hifz-app/src/main/java/com/quransafeguard/hifz/preview/MushafView.java
 mkdir -p "$out"
 git init -q "$out/upstream"
 git -C "$out/upstream" remote add origin https://github.com/alheekmahlib/quran_library.git
