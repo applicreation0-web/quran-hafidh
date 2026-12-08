@@ -7,7 +7,6 @@ from functools import lru_cache
 P=pathlib.Path
 # Do not let the corrective acoustic experiment modify the validated live path.
 BASELINE="57cc9df5ae87234316d420abfeb0b1bbf642ed0f"
-subprocess.run(["git","fetch","--depth=1","origin",BASELINE],check=True)
 subprocess.run(["git","diff","--exit-code",BASELINE,"HEAD","--","hifz-app","hifz-core","voice-runtime"],check=True)
 print("PASS: live reveal, Hifz and existing Android integration unchanged")
 ROOT=P(sys.argv[1]).resolve()
