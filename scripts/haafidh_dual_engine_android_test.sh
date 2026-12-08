@@ -24,5 +24,5 @@ adb shell svc data disable
 adb logcat -c
 trap 'adb logcat -d -s HaafidhPublicQA:I > dual-engine-qa-public.txt || true' EXIT
 adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.PhoneticBatchInstrumentedTest "$component" | tee dual-engine-instrumentation.txt
-grep -F 'OK (4 tests)' dual-engine-instrumentation.txt
+grep -F 'OK (5 tests)' dual-engine-instrumentation.txt
 ! grep -E 'FAILURES|INSTRUMENTATION_FAILED' dual-engine-instrumentation.txt

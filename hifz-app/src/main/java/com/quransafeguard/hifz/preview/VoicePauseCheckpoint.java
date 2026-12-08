@@ -44,6 +44,8 @@ final class VoicePauseCheckpoint {
         return new VoicePauseCheckpoint(words);
     }
     boolean matchesGeometry(WordGeometryRepository geometry){
+        if(geometry==null)return false;
+        try{
         Map<Integer,Set<Word>> actual=new HashMap<>();
         for(Word w:revealed){
             Set<Word> words=actual.get(w.page);
@@ -56,5 +58,6 @@ final class VoicePauseCheckpoint {
             if(!words.contains(w))return false;
         }
         return true;
+        }catch(RuntimeException invalid){return false;}
     }
 }

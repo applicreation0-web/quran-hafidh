@@ -154,6 +154,57 @@ public final class PhoneticBatchInstrumentedTest {
         }
     }
 
+    @Test public void durableCheckpointAndInterruptedPcmRemainRecoverable()throws Exception{
+        android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
+        Context app=instrument.getTargetContext();
+        WordGeometryRepository geometry=WordGeometryRepository.shared(app);
+        java.util.Map<Integer,java.util.List<WordGeometryRepository.WordBox>> pages=new java.util.TreeMap<>();
+        java.util.List<String> keys=new java.util.ArrayList<>();
+        for(int page=17;page<=18;page++){
+            java.util.List<WordGeometryRepository.WordBox> words=geometry.wordsForPage(page);
+            pages.put(page,words);
+            for(WordGeometryRepository.WordBox box:words)
+                if(box.surah==2&&box.ayah>=110&&box.ayah<=113)keys.add(box.key);
+        }
+        VoiceWordScope scope=VoiceWordScope.freeze(pages,keys);
+        java.util.List<RecitationJournal.Word> revealed=new java.util.ArrayList<>();
+        for(int i=0;i<scope.words().size();i+=3)revealed.add(scope.words().get(i));
+        VoicePauseCheckpoint checkpoint=VoicePauseCheckpoint.capture(scope,revealed);
+        assertTrue(checkpoint.matchesGeometry(geometry));
+        String id=java.util.UUID.randomUUID().toString();
+        VoiceTakeStore store=new VoiceTakeStore(app);
+        try{
+            store.reserveFinalization(id);
+            byte[] pcm=new byte[VoicePcmSegments.BYTES_PER_SECOND];
+            for(int i=0;i<pcm.length;i++)pcm[i]=(byte)(i%251);
+            try(VoicePcmSegments writer=store.begin(id,"public-qa-checkpoint")){
+                writer.append(pcm);writer.checkpoint();
+                store.savePauseCheckpoint(id,checkpoint);
+                assertNull("Live take must not be offered for recovery",store.pauseCheckpoint(id));
+            }finally{store.ended(id);store.releaseFinalization(id);}
+            VoiceTakeStore reopened=new VoiceTakeStore(app);
+            VoicePauseCheckpoint recovered=reopened.pauseCheckpoint(id);
+            assertNotNull(recovered);assertEquals(revealed,recovered.revealed);
+            assertEquals(checkpoint.last,recovered.last);assertTrue(recovered.matchesGeometry(geometry));
+            java.util.List<VoiceTakeStore.Take> takes=reopened.forSession("public-qa-checkpoint");
+            VoiceTakeStore.Take take=takes.stream().filter(v->v.id.equals(id)).findFirst().orElseThrow(AssertionError::new);
+            assertFalse(take.evaluated);assertFalse(take.complete);
+            assertNull(reopened.phoneticReference(id));
+            File[] audio=reopened.playable(id);
+            assertEquals(1,audio.length);
+            try(java.io.DataInputStream in=new java.io.DataInputStream(new FileInputStream(audio[0]))){
+                byte[] header=new byte[44],replay=new byte[pcm.length];
+                in.readFully(header);in.readFully(replay);
+                assertArrayEquals(pcm,replay);assertEquals(-1,in.read());
+            }
+            // A later fully withdrawn projection must not resurrect the older words.
+            reopened.savePauseCheckpoint(id,VoicePauseCheckpoint.capture(scope,java.util.Collections.emptyList()));
+            VoicePauseCheckpoint empty=new VoiceTakeStore(app).pauseCheckpoint(id);
+            assertNotNull(empty);assertTrue(empty.revealed.isEmpty());assertNull(empty.last);
+            android.util.Log.i("HaafidhPublicQA","PASS durable checkpoint / exact PCM / withdrawal / no evaluation");
+        }finally{store.ended(id);store.releaseFinalization(id);store.delete(id);}
+    }
+
     private static boolean containsTargetFamily(JSONObject result,boolean exact)throws Exception{
         org.json.JSONArray errors=result.getJSONArray("errors");
         for(int i=0;i<errors.length();i++){

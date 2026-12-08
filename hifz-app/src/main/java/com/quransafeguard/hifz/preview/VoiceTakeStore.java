@@ -80,7 +80,7 @@ final class VoiceTakeStore {
     void savePauseCheckpoint(String id,VoicePauseCheckpoint checkpoint)throws Exception{
         synchronized(LOCK){
             File dir=directory(id);Take t=read(dir);
-            if(t.evaluated||!hasPcm(dir)||checkpoint==null||checkpoint.last==null)return;
+            if(t.evaluated||!hasPcm(dir)||checkpoint==null)return; // Empty is valid: invalidate any withdrawn earlier words.
             AtomicFile file=new AtomicFile(new File(dir,"pause-checkpoint.json"));
             FileOutputStream out=file.startWrite();
             try{out.write(checkpoint.encode().toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
