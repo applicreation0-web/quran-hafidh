@@ -1,0 +1,33 @@
+name: Zipformer official word-map corrective qualification
+on:
+  push:
+    branches: [work/haafidh-210-zipformer-qualification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  official-ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.14.2'
+      - name: Execute official engine with and without word map on public recordings
+        run: |
+          set -euo pipefail
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 scripts/zipformer_requalification.py "$RUNNER_TEMP/zipformer-qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zipformer-official-ab-evidence
+          path: |
+            ${{ runner.temp }}/zipformer-qa/provenance.json
+            ${{ runner.temp }}/zipformer-qa/manifest.json
+            ${{ runner.temp }}/zipformer-qa/results-*.json
+            ${{ runner.temp }}/zipformer-qa/comparison.json
+          if-no-files-found: warn
