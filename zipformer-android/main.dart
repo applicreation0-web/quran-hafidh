@@ -67,6 +67,11 @@ void main() {
           'surah': e.suraIdx, 'ayah': e.ayaIdx,
           'word': e.wordIdx == null ? null : e.wordIdx! + 1,
           'wordText': e.wordText, 'expected': e.expectedPh, 'predicted': e.predictedPh,
+          // Official rule metadata for controlled diagnostics; no extra acoustic rules.
+          'rules': [for (final rule in [
+            ...e.refTajweedRules, ...e.insertedTajweedRules,
+            ...e.replacedTajweedRules, ...e.missingTajweedRules,
+          ]) rule.nameEn],
         }],
       };
     } catch (e) {

@@ -21,6 +21,8 @@ test -n "$component"
 test "$(printf '%s\n' "$component" | wc -l)" -eq 1
 adb shell svc wifi disable
 adb shell svc data disable
+adb logcat -c
+trap 'adb logcat -d -s HaafidhPublicQA:I > dual-engine-qa-public.txt || true' EXIT
 adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.PhoneticBatchInstrumentedTest "$component" | tee dual-engine-instrumentation.txt
-grep -F 'OK (1 test)' dual-engine-instrumentation.txt
+grep -F 'OK (3 tests)' dual-engine-instrumentation.txt
 ! grep -E 'FAILURES|INSTRUMENTATION_FAILED' dual-engine-instrumentation.txt

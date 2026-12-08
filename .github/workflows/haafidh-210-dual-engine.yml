@@ -2,7 +2,7 @@ name: Haafidh dual-engine Android public audio reception
 on:
   push:
     branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','zipformer-android/main.dart','scripts/haafidh_dual_engine_android_test.sh','.github/workflows/haafidh-210-dual-engine.yml']
+    paths: ['hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','zipformer-android/main.dart','scripts/haafidh_dual_engine_android_test.sh','scripts/prepare_dual_engine_fixtures.py','.github/workflows/haafidh-210-dual-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   android-real:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,24 +61,7 @@ jobs:
           model="$RUNNER_TEMP/phonetic-assets/phonetic/model.onnx"
           curl -fL --retry 3 'https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx' -o "$model"
           echo "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  $model" | sha256sum -c
-          curl -fL --retry 3 'https://everyayah.com/data/Husary_Muallim_128kbps/002110.mp3' -o "$RUNNER_TEMP/public.mp3"
-          echo "f536cb2b9757ae233681486688a2eb35eb39f6678e487766462e2e1fd0780aeb  $RUNNER_TEMP/public.mp3" | sha256sum -c
-          curl -fL --retry 3 'https://everyayah.com/data/Husary_Muallim_128kbps/002134.mp3' -o "$RUNNER_TEMP/donor.mp3"
-          echo "53f00dfd471aacf587d0f3e40fb0303308f3ddaddbac44f77c82396581581289  $RUNNER_TEMP/donor.mp3" | sha256sum -c
-          python3 - "$RUNNER_TEMP" <<'PY'
-          import pathlib, subprocess, sys, wave
-          root=pathlib.Path(sys.argv[1])
-          def pcm(name):
-              return subprocess.check_output(["ffmpeg","-v","error","-i",str(root/name),"-ar","16000","-ac","1","-f","s16le","-"],timeout=60)
-          raw, donor=pcm("public.mp3"),pcm("donor.mp3")
-          # Exact already tested diagnostic pair from the official-engine host campaign.
-          assert len(raw)>=30650*32 and len(donor)>=27530*32
-          edited=raw[:28980*32]+donor[25520*32:27530*32]+raw[30650*32:]
-          for name,data in [("002110.wav",raw),("002110-substitution.wav",edited)]:
-              with wave.open(str(root/"phonetic-test"/name),"wb") as f:
-                  f.setparams((1,2,16000,0,"NONE","not compressed"))
-                  f.writeframes(data)
-          PY
+          python3 scripts/prepare_dual_engine_fixtures.py "$RUNNER_TEMP"
           echo "HAAFIDH_PHONETIC_HOST=$RUNNER_TEMP/zipformer-android/host-java" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_REPO=$RUNNER_TEMP/zipformer-android/module/build/host/outputs/repo" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_ASSETS=$RUNNER_TEMP/phonetic-assets" >> "$GITHUB_ENV"
@@ -140,4 +123,5 @@ jobs:
           path: |
             dual-engine-*.txt
             ${{ runner.temp }}/dual-permissions.txt
+            ${{ runner.temp }}/dual-fixture-provenance.txt
           if-no-files-found: warn

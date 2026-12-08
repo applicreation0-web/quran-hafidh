@@ -17,6 +17,101 @@ public final class PhoneticBatchInstrumentedTest {
         assertTrue("Expected substitution not localized at 2:110 word 16",containsTargetFamily(edited,true));
     }
 
+    @Test public void expandedDiagnosticCorpus()throws Exception{
+        android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
+        org.json.JSONArray cases;
+        try(InputStream in=instrument.getContext().getAssets().open("diagnostic-manifest.json")){
+            java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+            byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
+            cases=new org.json.JSONArray(bytes.toString("UTF-8"));
+        }
+        assertEquals(22,cases.length());
+        int letterExact=0,letterFalse=0,vowelExact=0,vowelFalse=0;
+        for(int i=0;i<cases.length();i++){
+            JSONObject row=cases.getJSONObject(i);
+            int ayah=row.getInt("ayah"),word=row.getInt("word");
+            int page=GeometryRepository.get(instrument.getTargetContext()).pageForVerse(new com.quransafeguard.hifz.core.VerseRef(2,ayah));
+            JSONObject result=analyse(row.getString("asset"),page,new int[]{2,ayah});
+            boolean letter="lettre".equals(row.getString("kind")),edited=row.getBoolean("edited");
+            boolean alert=false,exact=false;
+            org.json.JSONArray errors=result.getJSONArray("errors");
+            for(int j=0;j<errors.length();j++){
+                JSONObject e=errors.getJSONObject(j);
+                String x=e.optString("expected"),y=e.optString("predicted");
+                boolean family=(x.equals("تَ")&&y.equals("يَ"))||(x.equals("يَ")&&y.equals("تَ"))
+                    ||(x.equals("ت")&&y.equals("ي"))||(x.equals("ي")&&y.equals("ت"));
+                boolean selected=letter?"normal".equals(e.optString("type"))&&"replace".equals(e.optString("operation"))&&family:"tashkeel".equals(e.optString("type"));
+                if(selected){alert=true;if(e.optInt("surah")==2&&e.optInt("ayah")==ayah&&e.optInt("word")==word)exact=true;}
+            }
+            if(letter){if(edited&&exact)letterExact++;if(!edited&&alert)letterFalse++;}
+            else{if(edited&&exact)vowelExact++;if(!edited&&alert)vowelFalse++;}
+            android.util.Log.i("HaafidhPublicQA","CASE "+row.getString("asset")+" exact="+exact+" alert="+alert+" raw="+errors);
+        }
+        android.util.Log.i("HaafidhPublicQA","SCORE letters="+letterExact+"/5 controls="+letterFalse+"/5 vowels="+vowelExact+"/6 controls="+vowelFalse+"/6");
+        // Diagnostic comparison, not a general category authorization.
+        assertEquals("Historical letter localisation regression",5,letterExact);
+        assertEquals("Letter controls false alerts",0,letterFalse);
+        assertTrue("Historical vowel localisation regression",vowelExact>=4);
+        assertTrue("Historical vowel control regression",vowelFalse<=1);
+    }
+
+    @Test public void sealedMultipageTakeWithCanonicalOwnership()throws Exception{
+        android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
+        Context app=instrument.getTargetContext();
+        WordGeometryRepository geometry=WordGeometryRepository.shared(app);
+        org.json.JSONArray rows=new org.json.JSONArray();
+        java.util.Set<Integer> pages=new java.util.TreeSet<>();
+        for(int page=16;page<=19;page++)for(WordGeometryRepository.WordBox word:geometry.wordsForPage(page)){
+            if(word.surah==2&&word.ayah>=110&&word.ayah<=113){
+                pages.add(page);
+                rows.put(new org.json.JSONArray().put(page).put(2).put(word.ayah).put(word.word));
+            }
+        }
+        assertTrue("Fixture must genuinely cross a canonical folio",pages.size()>1);
+        int first=pages.iterator().next();
+        PhoneticTakeReference reference=PhoneticTakeReference.decode(new JSONObject().put("version",2).put("page",first).put("words",rows));
+        assertTrue(reference.matchesGeometry(geometry));
+        assertEquals(pages,reference.pages);
+        assertEquals(4,reference.verses().size());
+        assertEquals(17,reference.resolve(2,110,16).page);
+        VoiceTakeStore store=new VoiceTakeStore(app);
+        for(String asset:new String[]{"multipage-control.wav","multipage-edited.wav"}){
+            String id=java.util.UUID.randomUUID().toString();
+            File assembled=null;
+            try{
+                store.reserveFinalization(id);
+                try(VoicePcmSegments pcm=store.begin(id,"public-qa-multipage");
+                    InputStream in=instrument.getContext().getAssets().open(asset)){
+                    byte[] header=new byte[44];new java.io.DataInputStream(in).readFully(header);
+                    byte[] b=new byte[64000];int n;
+                    // Fill aligned PCM frames; the input is a canonical WAV from the fixture generator.
+                    java.io.DataInputStream pcmInput=new java.io.DataInputStream(in);
+                    while((n=pcmInput.read(b))!=-1){
+                        if(n%2!=0){int extra=pcmInput.read();if(extra<0)throw new IOException("unaligned fixture");b[n++]=(byte)extra;}
+                        pcm.append(java.util.Arrays.copyOf(b,n));
+                    }
+                }finally{store.ended(id);}
+                store.finalized(id,java.util.Collections.emptyList(),true,true,pages);
+                store.savePhoneticReference(id,reference);
+                store.releaseFinalization(id);
+                PhoneticTakeReference restored=store.phoneticReference(id);
+                assertNotNull(restored);assertEquals(reference.words,restored.words);
+                File[] segments=store.sealedPhoneticSegments(id);
+                assertTrue(segments.length>1);
+                assembled=com.quransafeguard.phonetic.SealedPageWav.assemble(app.getCacheDir(),segments);
+                JSONObject result=analyseWav(assembled,first,new int[]{2,110,2,111,2,112,2,113});
+                boolean edited=asset.contains("edited");
+                android.util.Log.i("HaafidhPublicQA","MULTIPAGE "+asset+" pages="+pages+" segments="+segments.length()+" elapsedMs="+result.getLong("elapsedMs")+" raw="+result.getJSONArray("errors"));
+                if(edited)assertTrue("Multipage substitution not localized",containsTargetFamily(result,true));
+                else assertFalse("Multipage correct control substitution",containsTargetFamily(result,false));
+            }finally{
+                store.releaseFinalization(id);store.ended(id);
+                if(assembled!=null)assembled.delete();
+                store.delete(id);
+            }
+        }
+    }
+
     private static boolean containsTargetFamily(JSONObject result,boolean exact)throws Exception{
         org.json.JSONArray errors=result.getJSONArray("errors");
         for(int i=0;i<errors.length();i++){
@@ -30,7 +125,8 @@ public final class PhoneticBatchInstrumentedTest {
         return false;
     }
 
-    private JSONObject analyse(String asset)throws Exception{
+    private JSONObject analyse(String asset)throws Exception{return analyse(asset,17,new int[]{2,110});}
+    private JSONObject analyse(String asset,int page,int[] verses)throws Exception{
         android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
         Context app=instrument.getTargetContext();
         File wav=File.createTempFile("public-phonetic-",".wav",app.getCacheDir());
@@ -38,13 +134,19 @@ public final class PhoneticBatchInstrumentedTest {
             try(InputStream in=instrument.getContext().getAssets().open(asset);FileOutputStream out=new FileOutputStream(wav)){
                 byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
             }
+            return analyseWav(wav,page,verses);
+        }finally{assertTrue(wav.delete());}
+    }
+    private JSONObject analyseWav(File wav,int page,int[] verses)throws Exception{
+            android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
+            Context app=instrument.getTargetContext();
             CountDownLatch done=new CountDownLatch(1);
             AtomicReference<JSONObject> result=new AtomicReference<>();
             AtomicReference<String> error=new AtomicReference<>();
             AtomicReference<PhoneticBatchClient> owner=new AtomicReference<>();
             instrument.runOnMainSync(()->{
                 PhoneticBatchClient c=new PhoneticBatchClient(app);owner.set(c);
-                c.analyse(wav,17,new int[]{2,110},new PhoneticBatchClient.Callback(){
+                c.analyse(wav,page,verses,new PhoneticBatchClient.Callback(){
                     public void success(JSONObject r){result.set(r);done.countDown();}
                     public void unavailable(String code){error.set(code);done.countDown();}
                 });
@@ -53,14 +155,13 @@ public final class PhoneticBatchInstrumentedTest {
                 assertTrue("Worker deadline",done.await(190,TimeUnit.SECONDS));
                 assertNull(error.get(),error.get());
                 JSONObject actual=result.get();assertNotNull(actual);
-                assertEquals(17,actual.getInt("page"));
+                assertEquals(page,actual.getInt("page"));
                 assertTrue("Official engine failed to recognize public reference",actual.getBoolean("hasMatch"));
                 assertNotNull(actual.getJSONArray("errors"));
                 assertTrue(actual.getLong("elapsedMs")>=0);
                 // A result is not a learning receipt or a phonetic category qualification.
-                System.out.println("PHONETIC_ANDROID_REAL fixture="+asset+" elapsedMs="+actual.getLong("elapsedMs"));
+                android.util.Log.i("HaafidhPublicQA","PHONETIC_ANDROID_REAL page="+page+" elapsedMs="+actual.getLong("elapsedMs"));
                 return actual;
             }finally{instrument.runOnMainSync(()->owner.get().close());}
-        }finally{assertTrue(wav.delete());}
     }
 }
