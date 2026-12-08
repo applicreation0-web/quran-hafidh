@@ -89,19 +89,21 @@ public final class CorrespondenceContextContractTest {
         String glyph=source("hifz-app/src/main/res/drawable/ic_ui_correspondances.xml");
         String gutter=source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CorrespondenceGutterMarkers.java");
         String similarity=source("hifz-app/src/main/res/drawable/ic_ui_atlas_similar.xml");
-        String prefix = "android:pathData=\"";
-        int start = glyph.indexOf(prefix) + prefix.length();
-        String path = glyph.substring(start, glyph.indexOf('"', start));
-        assertTrue(glyph.contains("REFERENCE_COMMANDES_VALIDEES.png"));
-        assertTrue(gutter.contains(path));
+        java.util.regex.Matcher paths=java.util.regex.Pattern.compile("android:pathData=\"([^\"]+)\"").matcher(glyph);
+        int count=0;
+        while(paths.find()){
+            assertTrue("Each native vector path must be rendered in the QCF margin",gutter.contains(paths.group(1)));
+            assertFalse("Similarity must stay distinct",similarity.contains(paths.group(1)));
+            count++;
+        }
+        assertEquals(2,count);
+        assertTrue(glyph.contains("Lucide link, 0.456.0"));
+        assertTrue(glyph.contains("android:strokeWidth=\"2\""));
         assertTrue(gutter.contains("M9 17H7A5 5 0 0 1 7 7h2"));
         assertTrue(gutter.contains("M15 7h2a5 5 0 1 1 0 10h-2"));
         assertTrue(gutter.contains("stroke-width=\\\"2\\\""));
         assertTrue(similarity.contains("M9 17H7A5 5 0 0 1 7 7h2 M15 7h2a5 5 0 1 1 0 10h-2 M8 12H16"));
         assertTrue(similarity.contains("android:strokeWidth=\"2\""));
-        assertTrue(glyph.contains("android:fillType=\"evenOdd\""));
-        assertTrue(gutter.contains("fill-rule=\\\"evenodd\\\""));
-        assertFalse(glyph.contains("M10,13"));
     }
     @Test public void bothMarkersStayOutsideTheAuthenticQcf()throws Exception{
         String marker=source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CorrespondenceGutterMarkers.java");

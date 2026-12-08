@@ -897,6 +897,96 @@ public final class FragilityReaderVisualInstrumentedTest {
             assertTrue(HaafidhActivity.setDisplayProfile(context,originalProfile));
         }
     }
+    @Test public void approvedActiveReviewBarDuringJokerAcrossProfiles()throws Exception{
+        Context context=ApplicationProvider.getApplicationContext();
+        new HifzPrefs(context);
+        JSONObject original=HifzBackup.export(context);
+        int originalLanguage=HaafidhActivity.languageIndex(context);
+        HaafidhActivity.DisplayProfile originalProfile=HaafidhActivity.displayProfile(context);
+        SharedPreferences raw=context.getSharedPreferences("quran_hifz_preview_v1",0);
+        LocalDate day=LocalDate.of(2026,12,7);
+        ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.MORNING;
+        try{
+            HifzClock.setClockForTests(java.time.Clock.fixed(day.atTime(6,0)
+                .toInstant(java.time.ZoneOffset.UTC),java.time.ZoneOffset.UTC));
+            assertTrue(raw.edit().clear().commit());
+            assertTrue(context.getSharedPreferences("quran_hifz_dashboard_ledger_v1",0).edit().clear().commit());
+            HifzPrefs prefs=new HifzPrefs(context);
+            GeometryRepository geo=GeometryRepository.get(context);
+            VerseRef first=new VerseRef(2,1);
+            assertTrue(prefs.setV6AcquiredRanges(Collections.singletonList(new VerseRange(first,new VerseRef(2,74))),geo));
+            prefs.setActiveMurajaahCursor(first);
+            assertTrue(prefs.reserveJoker(day));
+            ActiveReviewSlots slots=prefs.activeReviewSlots();
+            assertTrue(slots.checkpoint(day,slot,first,first,geo.pageForVerse(first),30_000L,true,40));
+            int acquired=prefs.acquiredLineCountV6();
+            String joker=prefs.jokerCalendar().encode();
+            HaafidhActivity.DisplayProfile[] profiles={HaafidhActivity.DisplayProfile.SMARTPHONE,
+                HaafidhActivity.DisplayProfile.BOOX,HaafidhActivity.DisplayProfile.TABLET};
+            for(int k=0;k<profiles.length;k++){
+                assertTrue(HaafidhActivity.setDisplayProfile(context,profiles[k]));
+                assertTrue(HaafidhActivity.setLanguage(context,k));
+                try(ActivityScenario<HifzSessionActivity> activity=ActivityScenario.launch(
+                    new Intent(context,HifzSessionActivity.class).putExtra(HifzSessionActivity.EXTRA_MODE,slot.mode))){
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Approved command bar");
+                    activity.onActivity(a->{
+                        ViewGroup row=(ViewGroup)field(a,"actions");
+                        java.util.ArrayList<android.widget.Button> commands=new java.util.ArrayList<>();
+                        collectVisibleButtons(row,commands);
+                        assertEquals("Seven fixed positions",7,commands.size());
+                        String[] labels={a.getString(R.string.review_next_corpus_passage),
+                            a.getString(R.string.voice_assistance),a.getString(R.string.voice_microphone),
+                            a.getString(R.string.voice_report),a.getString(R.string.itqan_reader_reveal),
+                            a.getString(R.string.review_confirm_through_here),a.getString(R.string.review_previous_corpus_passage)};
+                        int touch=Ui.dp(a,48);
+                        for(int i=0;i<commands.size();i++){
+                            android.widget.Button button=commands.get(i);
+                            assertEquals("Command position "+i,labels[i],button.getContentDescription().toString());
+                            assertEquals("",button.getText().toString());
+                            assertTrue(button.getWidth()>=touch&&button.getHeight()>=touch);
+                            android.graphics.Rect r=new android.graphics.Rect(0,0,button.getWidth(),button.getHeight());
+                            row.offsetDescendantRectToMyCoords(button,r);
+                            if(i>0){
+                                android.widget.Button previous=commands.get(i-1);
+                                android.graphics.Rect p=new android.graphics.Rect(0,0,previous.getWidth(),previous.getHeight());
+                                row.offsetDescendantRectToMyCoords(previous,p);
+                                assertTrue("Commands overlap or reverse",p.right<=r.left);
+                            }
+                        }
+                        assertFalse(commands.get(5).isEnabled());
+                        assertNull(field(a,"voiceController"));
+                        assertTrue(((View)field(a,"voiceAidButton")).performClick());
+                        assertTrue((Boolean)field(a,"voiceAidEnabled"));
+                        assertTrue(((View)field(a,"voiceAidButton")).performClick());
+                        assertFalse((Boolean)field(a,"voiceAidEnabled"));
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Approved bar after aid toggle");
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("approved-bar-"+profiles[k].name()+".png");
+                }
+                assertEquals(acquired,prefs.acquiredLineCountV6());
+                assertEquals(first,prefs.activeMurajaahCursor());
+                assertEquals(joker,prefs.jokerCalendar().encode());
+                assertTrue(slots.receipts().isEmpty());
+                assertEquals(30_000L,slots.draft(day,slot).elapsedMs);
+                assertTrue(slots.draft(day,slot).paused);
+            }
+        }finally{
+            HifzClock.resetClockForTests();
+            HifzBackup.restore(context,original);
+            assertTrue(HaafidhActivity.setLanguage(context,originalLanguage));
+            assertTrue(HaafidhActivity.setDisplayProfile(context,originalProfile));
+        }
+    }
+
+    private static void collectVisibleButtons(View v,java.util.List<android.widget.Button> out){
+        if(v.getVisibility()!=View.VISIBLE)return;
+        if(v instanceof android.widget.Button)out.add((android.widget.Button)v);
+        else if(v instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++)collectVisibleButtons(group.getChildAt(i),out);
+        }
+    }
+
     private static int kForProfile(HaafidhActivity.DisplayProfile[] values,HaafidhActivity.DisplayProfile selected){
         for(int k=0;k<values.length;k++)if(values[k]==selected)return k;
         throw new AssertionError("Unexpected applied profile "+selected);

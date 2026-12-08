@@ -17,7 +17,12 @@ test -n "$runner"
 adb shell wm size 1080x2400
 adb shell wm density 480
 adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.FragilityReaderVisualInstrumentedTest#adversarialJokerReadingProfileLanguageAndLifecycleMatrix' "$runner" | tee adversarial-evidence/instrumentation.txt
+adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.FragilityReaderVisualInstrumentedTest#approvedActiveReviewBarDuringJokerAcrossProfiles' "$runner" | tee adversarial-evidence/approved-bar-instrumentation.txt
 adb pull "/sdcard/Android/data/$package/files" adversarial-evidence/screens
 grep -F 'test=adversarialJokerReadingProfileLanguageAndLifecycleMatrix' adversarial-evidence/instrumentation.txt
 grep -F 'OK (1 test)' adversarial-evidence/instrumentation.txt
 test "$(find adversarial-evidence/screens -name 'adversarial-reader-*.png' | wc -l)" -eq 6
+
+grep -F "test=approvedActiveReviewBarDuringJokerAcrossProfiles" adversarial-evidence/approved-bar-instrumentation.txt
+grep -F "OK (1 test)" adversarial-evidence/approved-bar-instrumentation.txt
+test "$(find adversarial-evidence/screens -name 'approved-bar-*.png' | wc -l)" -eq 3
