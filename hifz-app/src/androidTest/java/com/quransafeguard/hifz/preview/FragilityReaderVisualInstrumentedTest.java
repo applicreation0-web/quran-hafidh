@@ -978,6 +978,63 @@ public final class FragilityReaderVisualInstrumentedTest {
         }
     }
 
+    /** Synthetic PCM only: interruption must not lose audio or allow playback while
+     * capture/checker owns a take. No acoustic accuracy is inferred. */
+    private static void stressLocalVoiceTakeInterruption(Context context)throws Exception{
+        VoiceTakeStore store=new VoiceTakeStore(context);
+        String first=java.util.UUID.randomUUID().toString();
+        String second=java.util.UUID.randomUUID().toString();
+        String session="stress-"+first;
+        byte[] pcm=new byte[2560];
+        java.util.Arrays.fill(pcm,(byte)37);
+        store.reserveFinalization(first);
+        try{
+            try(VoicePcmSegments writer=store.begin(first,session)){
+                writer.append(pcm);
+                writer.checkpoint();
+                assertTrue(store.forSession(session).isEmpty());
+                assertFalse(store.delete(first));
+                try{store.playable(first);fail("Live recording must not be playable");}
+                catch(java.io.IOException expected){}
+            }finally{store.ended(first);}
+            assertTrue("Checker pending: no early playback",store.forSession(session).isEmpty());
+            assertFalse(store.delete(first));
+            try{store.playable(first);fail("Draining recording must not be playable");}
+            catch(java.io.IOException expected){}
+            store.releaseFinalization(first); // interruption before checker completion
+            assertEquals(1,store.forSession(session).size());
+            VoiceTakeStore.Take recovered=store.forSession(session).get(0);
+            assertEquals(first,recovered.id);
+            assertFalse(recovered.evaluated);
+            assertFalse(recovered.complete);
+            assertTrue(recovered.reports.isEmpty());
+            File[] wav=store.playable(first);
+            assertEquals(1,wav.length);
+            assertEquals(44L+pcm.length,wav[0].length());
+            try(java.io.RandomAccessFile audio=new java.io.RandomAccessFile(wav[0],"r")){
+                audio.seek(44);assertEquals(37,audio.readUnsignedByte());
+            }
+            store.reserveFinalization(second);
+            try(VoicePcmSegments writer=store.begin(second,session)){
+                writer.append(new byte[5120]);
+                assertEquals(1,store.forSession(session).size());
+                assertEquals(first,store.forSession(session).get(0).id);
+            }finally{store.ended(second);}
+            store.finalized(second,Collections.emptyList(),false,false,Collections.emptySet());
+            store.releaseFinalization(second);
+            assertEquals(2,store.forSession(session).size());
+            assertEquals(44L+pcm.length,store.playable(first)[0].length());
+            assertEquals(44L+5120,store.playable(second)[0].length());
+            assertTrue(store.delete(second));
+            assertEquals(1,store.forSession(session).size());
+            assertEquals(first,store.forSession(session).get(0).id);
+        }finally{
+            store.ended(first);store.ended(second);
+            store.releaseFinalization(first);store.releaseFinalization(second);
+            store.delete(first);store.delete(second);
+        }
+    }
+
     @Test public void jokerVoiceJournalBackupAndNineProfileLocaleCombinations()throws Exception{
         Context context=ApplicationProvider.getApplicationContext();
         new HifzPrefs(context);
@@ -1013,6 +1070,7 @@ public final class FragilityReaderVisualInstrumentedTest {
             assertTrue(journal.append(Collections.singletonList(signal)));
             int acquired=prefs.acquiredLineCountV6();
             String joker=prefs.jokerCalendar().encode();
+            stressLocalVoiceTakeInterruption(context);
             JSONObject backup=HifzBackup.export(context);
             for(int i=0;i<2;i++){
                 HifzBackup.restore(context,backup);
