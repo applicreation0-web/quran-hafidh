@@ -1,0 +1,36 @@
+name: Zipformer isolated Android batch bridge
+on:
+  push:
+    branches: [work/haafidh-210-zipformer-qualification]
+    paths: ['zipformer-android/**','scripts/stage_zipformer_android.sh','.github/workflows/haafidh-210-zipformer-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Compile official isolated Android batch bridge
+        run: bash scripts/stage_zipformer_android.sh "$RUNNER_TEMP/zipformer-android"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: zipformer-android-batch-bridge
+          path: |
+            ${{ runner.temp }}/zipformer-android/module/build/host/outputs/repo/
+            ${{ runner.temp }}/zipformer-android/module/pubspec.lock
+            ${{ runner.temp }}/zipformer-android/aar-sha256.txt
+            ${{ runner.temp }}/zipformer-android/flutter-version.txt
+          if-no-files-found: error
