@@ -1,0 +1,39 @@
+name: Public Android offline verification tools with runtime
+on:
+  push:
+    branches: [work/haafidh-210-dual-engine-integration]
+    paths: ['.github/workflows/haafidh-210-offline-tools.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Package only public SDK tools and their shared runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "build-tools;36.0.0"
+          sdk="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p tools/lib64
+          cp "$sdk/aapt" "$sdk/zipalign" "$sdk/lib/apksigner.jar" tools/
+          lib="$(find "$sdk" -name libc++.so -print -quit)"
+          test -f "$lib"
+          cp -L "$lib" tools/lib64/libc++.so
+          export LD_LIBRARY_PATH="$PWD/tools/lib64"
+          ! ldd tools/aapt | grep -F 'not found'
+          ! ldd tools/zipalign | grep -F 'not found'
+          tools/aapt version
+          tools/zipalign -h >/dev/null 2>&1 || true
+          java -jar tools/apksigner.jar version
+          (cd tools; sha256sum aapt zipalign apksigner.jar lib64/libc++.so > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-offline-android-tools-with-runtime
+          path: tools/
+          if-no-files-found: error
+          retention-days: 3
