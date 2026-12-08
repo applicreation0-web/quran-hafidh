@@ -101,7 +101,7 @@ public final class PhoneticBatchInstrumentedTest {
                 assembled=com.quransafeguard.phonetic.SealedPageWav.assemble(app.getCacheDir(),segments);
                 JSONObject result=analyseWav(assembled,first,new int[]{2,110,2,111,2,112,2,113});
                 boolean edited=asset.contains("edited");
-                android.util.Log.i("HaafidhPublicQA","MULTIPAGE "+asset+" pages="+pages+" segments="+segments.length()+" elapsedMs="+result.getLong("elapsedMs")+" raw="+result.getJSONArray("errors"));
+                android.util.Log.i("HaafidhPublicQA","MULTIPAGE "+asset+" pages="+pages+" segments="+segments.length+" elapsedMs="+result.getLong("elapsedMs")+" raw="+result.getJSONArray("errors"));
                 if(edited)assertTrue("Multipage substitution not localized",containsTargetFamily(result,true));
                 else assertFalse("Multipage correct control substitution",containsTargetFamily(result,false));
             }finally{
@@ -109,6 +109,45 @@ public final class PhoneticBatchInstrumentedTest {
                 if(assembled!=null)assembled.delete();
                 store.delete(id);
             }
+        }
+    }
+
+    @Test public void newLiveCaptureRevokesBatchWithoutLateCallback()throws Exception{
+        android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
+        Context app=instrument.getTargetContext();
+        File wav=File.createTempFile("public-phonetic-cancel-",".wav",app.getCacheDir());
+        Object review=new Object(),capture=new Object();
+        java.util.concurrent.atomic.AtomicInteger callbacks=new java.util.concurrent.atomic.AtomicInteger();
+        CountDownLatch revoked=new CountDownLatch(1);
+        PhoneticBatchClient client=new PhoneticBatchClient(app);
+        try{
+            try(InputStream in=instrument.getContext().getAssets().open("multipage-control.wav");FileOutputStream out=new FileOutputStream(wav)){
+                byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+            }
+            instrument.runOnMainSync(()->{
+                assertTrue(PhoneticCapturePriority.PROCESS.openReview(review,()->{client.cancel();revoked.countDown();}));
+                client.analyse(wav,17,new int[]{2,110,2,111,2,112,2,113},new PhoneticBatchClient.Callback(){
+                    public void success(JSONObject r){callbacks.incrementAndGet();}
+                    public void unavailable(String code){callbacks.incrementAndGet();}
+                });
+                // A live start must revoke the review synchronously, before any new UI update.
+                PhoneticCapturePriority.PROCESS.captureStarting(capture);
+                assertFalse(PhoneticCapturePriority.PROCESS.ownsReview(review));
+                assertFalse(PhoneticCapturePriority.PROCESS.openReview(new Object(),()->{}));
+            });
+            assertTrue(revoked.await(1,TimeUnit.SECONDS));
+            Thread.sleep(1500);
+            assertEquals("Cancelled worker must not publish stale results",0,callbacks.get());
+            instrument.runOnMainSync(()->PhoneticCapturePriority.PROCESS.captureEnded(capture));
+            // Verify that a fresh analysis is usable after the cancelled attempt.
+            assertTrue(analyse("002110.wav").getBoolean("hasMatch"));
+            android.util.Log.i("HaafidhPublicQA","PASS cancellation / fresh worker / no stale callback");
+        }finally{
+            instrument.runOnMainSync(()->{
+                client.close();PhoneticCapturePriority.PROCESS.closeReview(review);
+                PhoneticCapturePriority.PROCESS.captureEnded(capture);
+            });
+            wav.delete();
         }
     }
 
