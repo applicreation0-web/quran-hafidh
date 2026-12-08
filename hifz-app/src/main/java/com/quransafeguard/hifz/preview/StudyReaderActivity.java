@@ -621,7 +621,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void toggleReadingVoice(){
         if(readingVoice!=null&&readingVoice.suspendedForLifecycle()){
             if(readingResumed&&readingVoice.paused()){
-                closeReadingAudio();readingVoice.resumeLifecycle();
+                closeReadingAudio();if(!readingVoice.resumeLifecycle())return;
                 readingVoiceStatus.setText(R.string.voice_preparing);
                 Ui.setButtonIcon(readingMic,R.drawable.ic_ui_stop);
                 Ui.setIconDescription(readingMic,getString(R.string.voice_finish));

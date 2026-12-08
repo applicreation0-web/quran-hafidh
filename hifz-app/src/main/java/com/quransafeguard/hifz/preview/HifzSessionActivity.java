@@ -784,7 +784,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(!sessionResumed||sessionCompleted||correctionState!=null)return true;
         if(voiceController.paused()){
             closeAudio();
-            voiceController.resumeLifecycle();
+            if(!voiceController.resumeLifecycle())return true;
             voiceStatus.setText(R.string.voice_preparing);
             Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
             Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));

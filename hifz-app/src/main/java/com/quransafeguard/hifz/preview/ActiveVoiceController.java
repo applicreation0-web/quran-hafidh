@@ -32,7 +32,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private TilawaEvidenceAdapter adapter;
     private final Map<String,JSONObject> checker=new LinkedHashMap<>();
     private boolean tracking;
-    private boolean lifecycleSuspended;
+    private boolean lifecycleSuspended,lifecycleSettled;
     private int lastFollowPage;
 
     ActiveVoiceController(Activity activity,FrameLayout viewHost,Host host){
@@ -47,21 +47,29 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     int completedRouteIndex(){return lastCompletedSegmentIndex;}
     boolean paused(){return runtime.paused();}
     boolean pauseForReview(Runnable ready){return runtime.pauseForReview(ready);}
-    void resumeAfterReview(){lifecycleSuspended=false;runtime.resumeAfterReview();}
+    void resumeAfterReview(){lifecycleSuspended=false;lifecycleSettled=false;runtime.resumeAfterReview();}
     boolean suspendedForLifecycle(){return lifecycleSuspended&&runtime.busy();}
     /** Keep the official tracker and its PCM take alive, but release the microphone.
      * A pending pause is not permission to stop or restart the capture.
      */
     boolean suspendForLifecycle(Runnable settled){
         if(!runtime.busy())return false;
-        lifecycleSuspended=true;
-        if(runtime.pauseForReview(settled))return true;
-        lifecycleSuspended=false;
+        lifecycleSuspended=true;lifecycleSettled=false;
+        if(runtime.pauseForReview(()->{
+            if(!lifecycleSuspended||!runtime.paused())return;
+            try{
+                if(tracker!=null&&passage!=null)takeStore.savePauseCheckpoint(takeId,
+                    VoicePauseCheckpoint.capture(passage.scope,tracker.visible()));
+            }catch(Exception failed){/* live take remains intact; no fabricated saved state */}
+            lifecycleSettled=true;
+            settled.run();
+        }))return true;
+        lifecycleSuspended=false;lifecycleSettled=false;
         return false;
     }
     boolean resumeLifecycle(){
-        if(!suspendedForLifecycle())return false;
-        if(runtime.paused())resumeAfterReview();
+        if(!suspendedForLifecycle()||!lifecycleSettled||!runtime.paused())return false;
+        resumeAfterReview();
         return true;
     }
     int lastReachedPage(){return coverage==null?0:coverage.lastReachedPage();}
@@ -90,7 +98,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId,String mode){
         if(busy())return;
-        lifecycleSuspended=false;
+        lifecycleSuspended=false;lifecycleSettled=false;
         this.passage=passage;
         tracker=new VoiceTrackerProjection(passage.scope);
         coverage=new VoiceObservationWindow(passage.scope);

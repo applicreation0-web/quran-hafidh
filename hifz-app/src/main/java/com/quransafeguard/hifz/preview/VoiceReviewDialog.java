@@ -174,6 +174,11 @@ final class VoiceReviewDialog {
                 String pages=t.observedPages.isEmpty()?"":(" · "+android.text.TextUtils.join(", ",t.observedPages));
                 int status=!t.evaluated||t.observedPages.isEmpty()?R.string.voice_recording_unevaluated
                     :t.complete?R.string.voice_recording_evaluated:R.string.voice_recording_partial;
+                VoicePauseCheckpoint saved=takes.pauseCheckpoint(t.id);
+                if(saved!=null&&saved.last!=null&&saved.matchesGeometry(WordGeometryRepository.shared(activity))){
+                    Word w=saved.last;
+                    pages=" · "+activity.getString(R.string.voice_word_reference,w.page,w.surah,w.ayah,w.index);
+                }
                 labels[i]=date+pages+" · "+activity.getString(status);
             }
             dialog.setItems(labels,(d,i)->recordingActions(reports,reportId,rows.get(i)));

@@ -11,9 +11,9 @@ git -C "$root" diff --exit-code "$base" HEAD -- hifz-core voice-runtime \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/MushafView.java
 # The explicitly reviewed final-report changes are the only permitted Activity delta.
 # Freeze the complete approved blob, not an unrestricted exception to the live-path guard.
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java)" = 0a923e102d21c3f088b48d56f9a5de78841bdd1c
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java)" = d1a46c535917e81886b484f4e4dabe8c19214607
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java)" = 83dc98cfcb95fc82575e1f0996e5a5b78ddfb51a
+test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java)" = d34aa0f7f59d20cd083c7c06e3e74348607acaaa
+test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java)" = cd799838ceb1fc9605288b8a6e744d6ea75061f1
+test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java)" = f46c3e63a024b9c0382f4d8757b6569e5adb2126
 test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzAudioDialog.java)" = ae095b0544e27e99b648e33b57e02cd940c63d22
 mkdir -p "$out"
 # Stage production transport only; never package host stress programs.

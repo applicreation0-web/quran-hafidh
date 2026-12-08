@@ -74,6 +74,33 @@ final class VoiceTakeStore {
         }
     }
 
+    /** Only called after the microphone has stopped and preceding frames have drained.
+     * A checkpoint is separate from final verdicts, and is never a portable Hifz credit.
+     */
+    void savePauseCheckpoint(String id,VoicePauseCheckpoint checkpoint)throws Exception{
+        synchronized(LOCK){
+            File dir=directory(id);Take t=read(dir);
+            if(t.evaluated||!hasPcm(dir)||checkpoint==null||checkpoint.last==null)return;
+            AtomicFile file=new AtomicFile(new File(dir,"pause-checkpoint.json"));
+            FileOutputStream out=file.startWrite();
+            try{out.write(checkpoint.encode().toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
+            catch(Exception failed){file.failWrite(out);throw failed;}
+        }
+    }
+    VoicePauseCheckpoint pauseCheckpoint(String id){
+        synchronized(LOCK){
+            if(protectedTake(id))return null;
+            try{
+                File dir=directory(id);Take t=read(dir);
+                if(t.evaluated||!hasPcm(dir))return null;
+                File source=new File(dir,"pause-checkpoint.json");
+                if(!source.isFile()||source.length()>2*1024*1024)return null;
+                return VoicePauseCheckpoint.decode(new JSONObject(
+                    new String(new AtomicFile(source).readFully(),StandardCharsets.UTF_8)));
+            }catch(Exception invalid){return null;}
+        }
+    }
+
     // Metadata is local to the take. It is optional and cannot change Tilawa's
     // verdict, Hifz preferences, acquisition engine or the portable JSON.
     void savePhoneticReference(String id,PhoneticTakeReference reference)throws Exception{
