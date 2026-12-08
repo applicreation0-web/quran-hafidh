@@ -63,7 +63,13 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(reading.contains("ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio))"));
         assertTrue(reading.contains("readingVoice.start(passage,visible,readingVoiceSession,\"READING\")"));
         assertTrue(reading.contains("if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.words())"));
-        assertTrue(reading.contains("readingResumed=false;stopReadingVoice();"));
+        // Approved lifecycle change: suspend and drain, instead of ending every take.
+        assertTrue(reading.contains("readingVoice.suspendForLifecycle(this::showReadingVoiceSuspended)"));
+        assertTrue(reading.contains("isFinishing()||!readingVoice.suspendForLifecycle"));
+        assertTrue(reading.contains("if(!readingVoice.resumeLifecycle())return;"));
+        assertTrue(controller.contains("!lifecycleSettled||!runtime.paused()"));
+        assertTrue(controller.contains("takeStore.savePauseCheckpoint(takeId"));
+        assertFalse(reading.contains("readingResumed=false;stopReadingVoice();"));
         assertTrue(reading.contains("if(readingVoice!=null)readingVoice.close();"));
         assertTrue(controller.contains("start(passage,preVisible,sessionId,\"ACTIVE_REVIEW\")"));
         String voice=reading.substring(reading.indexOf("private String readingSession("),reading.indexOf("    /** With the Tafsir open"));

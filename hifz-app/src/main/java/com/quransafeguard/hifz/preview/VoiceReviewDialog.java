@@ -190,15 +190,29 @@ final class VoiceReviewDialog {
         List<String> options=new ArrayList<>();
         options.add(activity.getString(R.string.voice_play_recording));
         options.add(activity.getString(R.string.voice_delete_recording));
-        if(BuildConfig.PHONETIC_ENABLED&&takes.phoneticReference(take.id)!=null)
-            options.add(activity.getString(R.string.phonetic_review_title));
+        final boolean phonetic=BuildConfig.PHONETIC_ENABLED&&takes.phoneticReference(take.id)!=null;
+        if(phonetic)options.add(activity.getString(R.string.phonetic_review_title));
+        final VoicePauseCheckpoint saved=takes.pauseCheckpoint(take.id);
+        final boolean recoverable=saved!=null&&saved.last!=null&&saved.matchesGeometry(WordGeometryRepository.shared(activity));
+        final int recoveryIndex=options.size();
+        if(recoverable)options.add(activity.getString(R.string.voice_open_page));
         new AlertDialog.Builder(activity).setTitle(R.string.voice_own_recordings).setItems(options.toArray(new String[0]),(d,i)->{
             if(i==0)playTake(take);
-            else if(i==2){
+            else if(phonetic&&i==2){
                 closeAudio();
                 Intent intent=new Intent().setClassName(activity,
                     "com.quransafeguard.hifz.preview.PhoneticReviewActivity").putExtra("take",take.id);
                 try{activity.startActivity(intent);}catch(android.content.ActivityNotFoundException unavailable){error();}
+            }
+            else if(recoverable&&i==recoveryIndex){
+                // Deliberate read-only recovery at the last proven word, not a fabricated native state.
+                closeAudio();
+                RecitationJournal.Word w=saved.last;
+                Intent inspect=new Intent(activity,StudyReaderActivity.class)
+                    .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,w.page)
+                    .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE,w.surah+":"+w.ayah)
+                    .putExtra(StudyReaderActivity.EXTRA_VOICE_WORD,w.page+":"+w.surah+":"+w.ayah+":"+w.index);
+                activity.startActivity(inspect);
             }
             else new AlertDialog.Builder(activity).setTitle(R.string.voice_delete_recording)
                 .setMessage(R.string.voice_delete_recording_confirm)
