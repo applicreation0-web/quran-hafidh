@@ -2,7 +2,7 @@ name: Haafidh dual-engine Android public audio reception
 on:
   push:
     branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','.github/workflows/haafidh-210-dual-engine.yml']
+    paths: ['hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','scripts/haafidh_dual_engine_android_test.sh','.github/workflows/haafidh-210-dual-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -77,6 +77,14 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > "$RUNNER_TEMP/dual-permissions.txt"
           ! grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/dual-permissions.txt"
           grep -Fq 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/dual-permissions.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dual-engine-public-debug-apks
+          path: |
+            hifz-app/build/outputs/apk/debug/*.apk
+            hifz-app/build/outputs/apk/androidTest/debug/*.apk
+          retention-days: 3
+          if-no-files-found: error
       - name: Run actual offline Android inference through the worker
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -91,6 +99,6 @@ jobs:
         with:
           name: dual-engine-android-evidence
           path: |
-            dual-engine-instrumentation.txt
+            dual-engine-*.txt
             ${{ runner.temp }}/dual-permissions.txt
           if-no-files-found: warn
