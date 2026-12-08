@@ -2,7 +2,7 @@ name: Haafidh dual-engine Android public audio reception
 on:
   push:
     branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','scripts/haafidh_dual_engine_android_test.sh','.github/workflows/haafidh-210-dual-engine.yml']
+    paths: ['hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','zipformer-android/main.dart','scripts/haafidh_dual_engine_android_test.sh','.github/workflows/haafidh-210-dual-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -92,6 +92,21 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > "$RUNNER_TEMP/dual-permissions.txt"
           ! grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/dual-permissions.txt"
           grep -Fq 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/dual-permissions.txt"
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names=z.namelist()
+              selected=[n for n in names if n.startswith("lib/") or "quran_lab/" in n or "phonetic/model.onnx" in n]
+              with open("dual-engine-package.txt","w") as f:
+                  for n in selected:
+                      print(n,z.getinfo(n).file_size,file=f)
+              for asset in ["tokens.txt","ordered_quran_phonemes.json.gz","unit_word_map.json.gz"]:
+                  assert any(n.endswith("quran_lab/"+asset) for n in names),asset
+              assert "assets/phonetic/model.onnx" in names
+              for abi in ["arm64-v8a","x86_64"]:
+                  for name in ["libflutter.so","libapp.so","libsherpa-onnx-c-api.so"]:
+                      assert "lib/"+abi+"/"+name in names,(abi,name)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: dual-engine-public-debug-apks

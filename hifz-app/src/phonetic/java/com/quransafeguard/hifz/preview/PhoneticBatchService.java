@@ -96,7 +96,11 @@ public final class PhoneticBatchService extends Service {
                             send(reply,RESULT,request,null,json);terminate();
                         }catch(Exception e){fail("invalid_result");}
                     }
-                    @Override public void error(String code,String message,Object detail){fail("analysis_failed");}
+                    @Override public void error(String code,String message,Object detail){
+                        // Preserve only enumerated, non-sensitive worker failure classes.
+                        if(code!=null&&code.matches("analysis_(input|initialization|reference|inference|serialization)_(plugin|file|argument|state|other)|invalid_input|invalid_reference|unavailable|busy"))fail(code);
+                        else fail("analysis_failed");
+                    }
                     @Override public void notImplemented(){fail("protocol");}
                 });
             }

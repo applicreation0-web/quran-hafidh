@@ -16,6 +16,7 @@ void main() {
     if (_busy) throw PlatformException(code: 'busy');
     _busy = true;
     SherpaZipformerEngine? engine;
+    var stage = 'input';
     try {
       final args = Map<String, dynamic>.from(call.arguments as Map);
       final page = args['page'] as int;
@@ -43,16 +44,20 @@ void main() {
           throw PlatformException(code: 'invalid_reference');
         }
       }
+      stage = 'initialization';
       engine = SherpaZipformerEngine(modelPath: model.path);
       await engine.initialize();
       if (!await engine.isHealthy()) throw PlatformException(code: 'unavailable');
+      stage = 'reference';
       final range = TasmeeReferenceStore.instance.buildRange(verses);
       if (range == null || range.verses.length != verses.length) {
         throw PlatformException(code: 'invalid_reference');
       }
+      stage = 'inference';
       final timer = Stopwatch()..start();
       final result = await engine.correctRecitation(wavBytes: await source.readAsBytes(), range: range);
       timer.stop();
+      stage = 'serialization';
       // Raw results are evidence only. Host must qualify/filter before showing any alert.
       // No journal, microphone, page navigation or text-reveal callback exists here.
       return {
@@ -67,7 +72,12 @@ void main() {
     } catch (e) {
       // No raw recording, paths or phonetic text in system logs.
       if (e is PlatformException) rethrow;
-      throw PlatformException(code: 'analysis_failed');
+      // Fixed diagnostic codes only: never expose paths, audio, text or exception messages.
+      final kind = e is MissingPluginException ? 'plugin' :
+          e is FileSystemException ? 'file' :
+          e is ArgumentError ? 'argument' :
+          e is StateError ? 'state' : 'other';
+      throw PlatformException(code: 'analysis_${stage}_$kind');
     } finally {
       try { engine?.dispose(); } finally { _busy = false; }
     }
