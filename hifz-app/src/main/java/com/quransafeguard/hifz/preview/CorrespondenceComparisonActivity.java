@@ -163,9 +163,9 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
         relationLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
         pairHeader.addView(relationLine,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
         if(relation.partnerCount(origin)>1&&!isRefrain()){ 
-            pairHeader.addView(action(R.drawable.ic_ui_previous,getString(R.string.correspondence_previous),()->changePartner(-1)),
+            pairHeader.addView(action(R.drawable.ic_ui_next,getString(R.string.correspondence_previous),()->changePartner(-1)),
                 new LinearLayout.LayoutParams(dp(48),dp(48)));
-            pairHeader.addView(action(R.drawable.ic_ui_next,getString(R.string.correspondence_next),()->changePartner(1)),
+            pairHeader.addView(action(R.drawable.ic_ui_previous,getString(R.string.correspondence_next),()->changePartner(1)),
                 new LinearLayout.LayoutParams(dp(48),dp(48)));
         }
         root.addView(pairHeader,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -246,8 +246,8 @@ public final class CorrespondenceComparisonActivity extends HaafidhActivity {
             LinearLayout part=Ui.column(this);
             LinearLayout header=Ui.row(this);header.setGravity(Gravity.CENTER_VERTICAL);
             String sideName=side==0?"A":"B";
-            previousVerses[side]=action(R.drawable.ic_ui_previous,getString(R.string.comparison_previous_verse,sideName),()->stepVerse(pane,-1));
-            nextVerses[side]=action(R.drawable.ic_ui_next,getString(R.string.comparison_next_verse,sideName),()->stepVerse(pane,1));
+            previousVerses[side]=action(R.drawable.ic_ui_next,getString(R.string.comparison_previous_verse,sideName),()->stepVerse(pane,-1));
+            nextVerses[side]=action(R.drawable.ic_ui_previous,getString(R.string.comparison_next_verse,sideName),()->stepVerse(pane,1));
             header.addView(previousVerses[side],new LinearLayout.LayoutParams(dp(48),dp(48)));
             TextView label=caption("",booxPortrait?14:12,true);
             label.setGravity(Gravity.CENTER);label.setMaxLines(2);

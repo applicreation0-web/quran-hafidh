@@ -695,6 +695,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // The single hero CTA always describes its actual destination.
         if (todayObjective != null) {
             // One read-only preview of actual schedule objectives, never a credit or cursor advance.
+            todayObjective.setVisibility(View.VISIBLE);
             todayObjective.setText(overdue ? R.string.today_overdue : R.string.today_details);
             todayObjective.setContentDescription(todayRow==null ? getString(R.string.home_program_details_access) : scheduleDetail(todayRow.morning));
         }
@@ -1623,11 +1624,11 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // marker on Home: attendance dates are not learned-unit ordinals.
         setToday(prefix+todaySummary(mode),true,R.string.today_continue,overdue);
         if(todayObjective!=null){
-            String description=ActiveReviewSlots.Slot.fromMode(mode)!=null
-                ? getString(R.string.study_masked_text)
-                : localizedHomePreview(mode);
+            boolean active=ActiveReviewSlots.Slot.fromMode(mode)!=null;
+            String description=active?"":localizedHomePreview(mode);
             todayObjective.setText(description);
-            todayObjective.setContentDescription(getString(R.string.home_planned_session_access,description));
+            todayObjective.setVisibility(active?View.GONE:View.VISIBLE);
+            todayObjective.setContentDescription(active?null:getString(R.string.home_planned_session_access,description));
         }
     }
 

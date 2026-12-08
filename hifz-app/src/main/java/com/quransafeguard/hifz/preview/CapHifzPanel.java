@@ -55,6 +55,7 @@ final class CapHifzPanel extends LinearLayout {
     private boolean todayMode = true;
     private final TextView title;
     private TextView todayShortcut;
+    private final android.widget.Button jokerShortcut;
     private VerseRef currentSabqiVerse;
     private VerseRef currentTailVerse;
     private List<MilestoneChoice> shownCheckpoints = new ArrayList<>();
@@ -90,6 +91,9 @@ final class CapHifzPanel extends LinearLayout {
         todayShortcut.setMinWidth(Ui.dp(context, 100));
         todayShortcut.setContentDescription(context.getString(R.string.cap_today_access));
         todayShortcut.setOnClickListener(v -> goToday());
+        jokerShortcut=Ui.iconButton(context,R.drawable.ic_ui_joker,context.getString(R.string.joker_title),
+            v->context.startActivity(new Intent(context,SettingsActivity.class).putExtra(SettingsActivity.EXTRA_JOKER,true)));
+        heading.addView(jokerShortcut);
         heading.addView(todayShortcut);
         addView(heading);
         body = Ui.column(context);
@@ -109,6 +113,12 @@ final class CapHifzPanel extends LinearLayout {
         ledger = DashboardLedger.readOnly(context);
         finals = new PostFinalRecallStore(context);
         today = HifzClock.today();
+        JokerCalendar jokers=prefs.jokerCalendar();
+        int isoYear=JokerCalendar.isoYear(today);
+        jokerShortcut.setSelected(jokers.isJoker(today));
+        Ui.setIconDescription(jokerShortcut,context.getString(R.string.joker_title)+" · "+
+            context.getString(R.string.joker_available,jokers.remaining(isoYear),jokers.quota())+
+            (jokers.isJoker(today)?" · "+context.getString(R.string.joker_active):""));
         // A freshly opened home starts in reality, but coming BACK from the
         // Mushaf must not throw away a future year/step being explored.
         // Explicit goToday() alone resets an exploration in one gesture.

@@ -9,4 +9,5 @@
     <string name="joker_quota">Quota annuel</string>
     <string name="joker_cancel_week">Annuler la semaine du %1$s</string>
     <string name="joker_change_error">Modification impossible. Vérifiez le quota et les semaines déjà commencées.</string>
+    <string name="joker_confirm">Confirmer</string>
 </resources>

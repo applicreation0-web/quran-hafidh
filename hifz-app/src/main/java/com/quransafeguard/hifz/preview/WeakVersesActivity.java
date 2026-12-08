@@ -109,7 +109,7 @@ public final class WeakVersesActivity extends android.app.Activity {
         row.addView(tapArea);
 
         // Compact icon (trash): no "Démarquer" text button.
-        row.addView(Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, "Retirer le repère", v -> {
+        row.addView(Ui.iconButton(this, R.drawable.ic_ui_delete, "Retirer le repère", v -> {
             prefs.toggleMurajaahWeakVerse(verse);
             refreshList();
         }));

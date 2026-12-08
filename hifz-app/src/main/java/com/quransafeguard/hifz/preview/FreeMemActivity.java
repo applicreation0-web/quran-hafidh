@@ -63,8 +63,8 @@ public final class FreeMemActivity extends HaafidhActivity implements MushafView
 
         // "−  12  +" with reset only once there is something to reset (spec 12).
         LinearLayout reps=Ui.row(this);reps.setGravity(Gravity.CENTER);
-        Button decrement=Ui.iconButton(this,R.drawable.ic_ui_delete,getString(R.string.free_mem_remove_rep),v->{if(count==0)return;count--;save();updateCounter();mushaf.localCounterChanged();});
-        Ui.setButtonIcon(decrement,R.drawable.ic_ui_remove);reps.addView(decrement);
+        Button decrement=Ui.iconButton(this,R.drawable.ic_ui_remove,getString(R.string.free_mem_remove_rep),v->{if(count==0)return;count--;save();updateCounter();mushaf.localCounterChanged();});
+        reps.addView(decrement);
         counter = Ui.bookText(this,"0",17,true); counter.setGravity(Gravity.CENTER); counter.setContentDescription(getString(R.string.free_mem_repetitions));
         reps.addView(counter,new LinearLayout.LayoutParams(Ui.dp(this,56),Ui.dp(this,48)));
         Button increment=Ui.iconButton(this,R.drawable.ic_ui_add,getString(R.string.free_mem_add_rep),v->{count++;save();updateCounter();mushaf.localCounterChanged();});

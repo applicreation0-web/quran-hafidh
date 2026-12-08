@@ -31,6 +31,7 @@ import java.util.List;
 /** BOOX-oriented configuration. Rotation anchor is editable; live cursors are read-only. */
 public final class SettingsActivity extends HaafidhNavigationActivity {
     static final String EXTRA_INITIAL_RESTORE = "initialRestore";
+    static final String EXTRA_JOKER = "openJokerSettings";
     private static final int REQUEST_AUDIO_ZIP = 4103;
     private static final int REQUEST_BACKUP_EXPORT = 4104;
     private static final int REQUEST_BACKUP_IMPORT = 4105;
@@ -263,6 +264,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
         showScreen(root);
         refreshAll();
+        if(savedInstanceState==null&&getIntent().getBooleanExtra(EXTRA_JOKER,false)){
+            showScreen(parcours);
+            jokerRow.post(()->showJokerSettings(jokerRow));
+        }
     }
 
     /** Surface-only pedagogical term; never interacts with the Hifz engine. */
@@ -373,8 +378,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 if(index==0){
                     new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
                         .setMessage(R.string.joker_suspended)
-                        .setPositiveButton(android.R.string.ok,(d,w)->applyJokerChange(row,()->prefs.reserveJoker(today)))
-                        .setNegativeButton(android.R.string.cancel,null).show();
+                        .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.reserveJoker(today)))
+                        .setNegativeButton(R.string.voice_cancel,null).show();
                 }else if(index==1){
                     LocalDate earliest=JokerCalendar.monday(today).plusWeeks(1);
                     android.app.DatePickerDialog picker=new android.app.DatePickerDialog(this,(view,y,m,day)->{
@@ -387,13 +392,13 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                     android.widget.NumberPicker picker=new android.widget.NumberPicker(this);
                     picker.setMinValue(0);picker.setMaxValue(53);picker.setValue(calendar.quota());
                     new AlertDialog.Builder(this).setTitle(R.string.joker_quota).setView(picker)
-                        .setPositiveButton(android.R.string.ok,(d,w)->applyJokerChange(row,()->prefs.setJokerQuota(picker.getValue())))
-                        .setNegativeButton(android.R.string.cancel,null).show();
+                        .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.setJokerQuota(picker.getValue())))
+                        .setNegativeButton(R.string.voice_cancel,null).show();
                 }else{
                     LocalDate week=future.get(index-3);
                     new AlertDialog.Builder(this).setTitle(getString(R.string.joker_cancel_week,week.toString()))
-                        .setPositiveButton(android.R.string.ok,(d,w)->applyJokerChange(row,()->prefs.cancelJoker(week)))
-                        .setNegativeButton(android.R.string.cancel,null).show();
+                        .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.cancelJoker(week)))
+                        .setNegativeButton(R.string.voice_cancel,null).show();
                 }
             }).setNegativeButton(R.string.ui_close,null).show();
     }
@@ -762,7 +767,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                         draft.set(index,new VerseRange(start,end));
                         renderRangeDraft(rows,draft);
                     }))));
-            row.addView(Ui.iconButton(this,R.drawable.ic_ui_annotation_erase,
+            row.addView(Ui.iconButton(this,R.drawable.ic_ui_delete,
                 getString(R.string.settings_range_delete),view -> {
                     draft.remove(index);
                     renderRangeDraft(rows,draft);
@@ -889,7 +894,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             value.setMaxLines(Integer.MAX_VALUE);value.setEllipsize(null);
             Ui.weight(value,1);row.addView(value);
             row.addView(Ui.iconButton(this,R.drawable.ic_ui_edit,getString(R.string.settings_range_edit),v->{if(stabilization)chooseStabilizationRange(range,index);else chooseAcquiredRange(range,index);}));
-            row.addView(Ui.iconButton(this,R.drawable.ic_ui_annotation_erase,getString(R.string.settings_range_delete),v->{if(stabilization)removeStabilizationRange(index);else removeAcquiredRange(index);}));box.addView(row);
+            row.addView(Ui.iconButton(this,R.drawable.ic_ui_delete,getString(R.string.settings_range_delete),v->{if(stabilization)removeStabilizationRange(index);else removeAcquiredRange(index);}));box.addView(row);
             if(i+1<ranges.size())box.addView(Ui.divider(this));
         }
     }
