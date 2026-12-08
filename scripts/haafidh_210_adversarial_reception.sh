@@ -26,3 +26,9 @@ test "$(find adversarial-evidence/screens -name 'adversarial-reader-*.png' | wc 
 grep -F "test=approvedActiveReviewBarDuringJokerAcrossProfiles" adversarial-evidence/approved-bar-instrumentation.txt
 grep -F "OK (1 test)" adversarial-evidence/approved-bar-instrumentation.txt
 test "$(find adversarial-evidence/screens -name 'approved-bar-*.png' | wc -l)" -eq 3
+
+# Cross-feature reception: all 3 profiles x 3 languages, two JSON restores,
+# uncertain voice evidence and lifecycle recreation during a Joker week.
+adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.FragilityReaderVisualInstrumentedTest#jokerVoiceJournalBackupAndNineProfileLocaleCombinations' "$runner" | tee adversarial-evidence/joker-voice-backup-instrumentation.txt
+grep -F 'test=jokerVoiceJournalBackupAndNineProfileLocaleCombinations' adversarial-evidence/joker-voice-backup-instrumentation.txt
+grep -F 'OK (1 test)' adversarial-evidence/joker-voice-backup-instrumentation.txt
