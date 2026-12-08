@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide circle-pause, 0.456.0 (ISC; licenses/lucide.txt). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <!-- Contract: Lucide pause at commit f93beca5957187620e30ae771d220d88501be621, ISC. -->
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M15,4 H17 A1,1 0 0,1 18,5 V19 A1,1 0 0,1 17,20 H15 A1,1 0 0,1 14,19 V5 A1,1 0 0,1 15,4 Z M7,4 H9 A1,1 0 0,1 10,5 V19 A1,1 0 0,1 9,20 H7 A1,1 0 0,1 6,19 V5 A1,1 0 0,1 7,4 Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M2,12 A10,10 0 1,0 22,12 A10,10 0 1,0 2,12 Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10 15V9" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M14 15V9" />
 </vector>

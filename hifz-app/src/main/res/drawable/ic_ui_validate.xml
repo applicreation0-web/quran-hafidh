@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide check, 0.456.0 (ISC; licenses/lucide.txt). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <!-- Contract: Lucide check at commit f93beca5957187620e30ae771d220d88501be621, ISC. -->
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20 6 9 17l-5-5" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20 6 9 17l-5-5" />
 </vector>

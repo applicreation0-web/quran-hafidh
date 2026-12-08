@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211"
-        android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M19 20 9 12 19 4Z M5 19V5" />
+<!-- Lucide arrow-right-to-line, 0.456.0 (ISC; licenses/lucide.txt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M17 12H3" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="m11 18 6-6-6-6" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#121211" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M21 5v14" />
 </vector>
