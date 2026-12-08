@@ -8,9 +8,11 @@ git -C "$root" diff --exit-code "$base" HEAD -- hifz-core voice-runtime \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/OfflineTilawa.java \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceTrackerProjection.java \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceObservationWindow.java \
-  hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/MushafView.java
+# The explicitly reviewed final-report changes are the only permitted Activity delta.
+# Freeze the complete approved blob, not an unrestricted exception to the live-path guard.
+test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java)" = 00b53ddeeb913e8f673660b1fdc8e0ec219d93c1
 mkdir -p "$out"
 # Stage production transport only; never package host stress programs.
 mkdir -p "$out/host-java/com/quransafeguard/phonetic"
