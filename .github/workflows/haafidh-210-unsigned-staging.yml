@@ -2,7 +2,7 @@ name: Quran Haafidh 2.1.0 dual-engine unsigned public-asset staging
 on:
   push:
     branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml']
+    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml','hifz-app/src/release/AndroidManifest.xml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -74,9 +74,12 @@ jobs:
           test -s "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -Fq "package: name='com.quransafeguard.hifz' versionCode='65' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
-          ! grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
-          ! grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"; then
+            echo "::error::Forbidden network or package-enumeration permission in final manifest"
+            exit 1
+          fi
           grep -Fq 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/permissions.txt"
           if "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk" >/dev/null 2>&1; then
             echo "::error::Signed APK forbidden in staging"; exit 1

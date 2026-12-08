@@ -2,7 +2,7 @@ name: Haafidh dual-engine Android public audio reception
 on:
   push:
     branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','zipformer-android/main.dart','scripts/haafidh_dual_engine_android_test.sh','scripts/prepare_dual_engine_fixtures.py','.github/workflows/haafidh-210-dual-engine.yml']
+    paths: ['hifz-app/src/debug/AndroidManifest.xml','hifz-app/src/release/AndroidManifest.xml','hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','zipformer-android/main.dart','scripts/haafidh_dual_engine_android_test.sh','scripts/prepare_dual_engine_fixtures.py','.github/workflows/haafidh-210-dual-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -73,7 +73,10 @@ jobs:
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
           apk="$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > "$RUNNER_TEMP/dual-permissions.txt"
-          ! grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/dual-permissions.txt"
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/dual-permissions.txt"; then
+            echo "::error::Forbidden network or package-enumeration permission in final manifest"
+            exit 1
+          fi
           grep -Fq 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/dual-permissions.txt"
           python3 - "$apk" <<'PY'
           import gzip, hashlib, sys, zipfile
