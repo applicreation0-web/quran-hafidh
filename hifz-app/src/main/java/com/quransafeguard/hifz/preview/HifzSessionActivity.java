@@ -615,6 +615,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 int page=reached>0?reached:currentPage;
                 java.util.Set<Integer> observed=voiceController.observedPages();
                 if(observed.contains(page-1))page--;
+                voiceStatus.setText(R.string.voice_state_paused);
                 if(voiceMicButton!=null){
                     Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_resume);
                     Ui.setIconDescription(voiceMicButton,getString(R.string.voice_resume));
@@ -623,13 +624,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     ()->{
                         if(sessionResumed&&!sessionCompleted){
                             voiceController.resumeAfterReview();
-                voiceStatus.setText(R.string.voice_preparing);
+                            voiceStatus.setText(R.string.voice_preparing);
                             if(voiceMicButton!=null){
                                 Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
                                 Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));
                             }
                         }
-                    },()->voiceController.stop());
+                    },()->{voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();});
             }catch(Exception invalid){voiceNotice();}
         };
         if(voiceController.paused()){ready.run();return;}
@@ -753,7 +754,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 voiceStatus.setText(R.string.voice_preparing);
                 Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
                 Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));
-            }else voiceController.stop();
+            }else{voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();}
             return;
         }
         if(sessionCompleted||correctionState!=null||murajaahPlan==null||!activeAyahThemesReady
@@ -2777,6 +2778,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if (current != null && !validated && geometry.pageForVerse(current.end) == currentPage) {
                 mushaf.setSelection(Collections.singletonList(current.end), currentLineIds);
             }
+        }else if(active){
+            LinearLayout unavailable=Ui.roundAction(this,R.drawable.ic_ui_jump_next,getString(R.string.review_next_corpus_passage),null);
+            unavailable.getChildAt(0).setEnabled(false);actions.addView(unavailable);
         }
         // Validated physical order: next, aid, mic, report, reveal, validate, previous.
         if(active && activeVoiceActions!=null)actions.addView(activeVoiceActions);
@@ -2801,6 +2805,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 restoreMurajaahEndpointSelectionOnCurrentPage();
                 updateMurajaahActions();
             }));
+        }else if(active){
+            LinearLayout unavailable=Ui.roundAction(this,R.drawable.ic_ui_jump_prev,getString(R.string.review_previous_corpus_passage),null);
+            unavailable.getChildAt(0).setEnabled(false);actions.addView(unavailable);
         }
     }
 

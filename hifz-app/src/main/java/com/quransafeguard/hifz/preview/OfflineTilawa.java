@@ -211,7 +211,6 @@ final class OfflineTilawa {
             if(min<=0)throw new IllegalStateException("No audio input");
             int bytes=RATE*2*80/1000;
             audio=takeStore.begin(take,session);
-            boolean announced=false;
             while(capturing){
                 if(pauseRequested){
                     if(record!=null){releaseRecord(record);record=null;}
@@ -231,7 +230,7 @@ final class OfflineTilawa {
                     record.startRecording();
                     if(record.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)
                         throw new IllegalStateException("Microphone not recording");
-                    if(!announced){announced=true;main.post(()->{if(current(id)&&capturing)listener.onStarted();});}
+                    main.post(()->{if(current(id)&&capturing&&!pauseRequested)listener.onStarted();});
                 }
                 byte[] frame=new byte[bytes];
                 int count=record.read(frame,0,frame.length);

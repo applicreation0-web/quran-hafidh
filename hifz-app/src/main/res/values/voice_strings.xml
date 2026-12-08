@@ -45,4 +45,6 @@
     <string name="voice_listening">Microphone en écoute · appuyez pour terminer</string>
     <string name="voice_select_passage">Choisir le passage à réciter</string>
     <string name="voice_cancel">Annuler</string>
+    <string name="voice_state_paused">Microphone en pause</string>
+    <string name="voice_state_finishing">Finalisation du bilan…</string>
 </resources>

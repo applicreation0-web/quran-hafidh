@@ -45,4 +45,6 @@
     <string name="voice_listening">Microphone listening · tap to finish</string>
     <string name="voice_select_passage">Choose the passage to recite</string>
     <string name="voice_cancel">Cancel</string>
+    <string name="voice_state_paused">Microphone paused</string>
+    <string name="voice_state_finishing">Finalizing report…</string>
 </resources>

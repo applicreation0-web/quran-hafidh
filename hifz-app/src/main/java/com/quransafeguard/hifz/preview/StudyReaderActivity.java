@@ -580,7 +580,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }catch(RuntimeException invalid){readingVoiceError();}
     }
     private void toggleReadingVoice(){
-        if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
+        if(readingVoice!=null&&readingVoice.busy()){readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();return;}
         if(!readingResumed||geometry==null||annotationEnabled||isTafsirOpen()
                 ||mapPreview||voiceInspectionWord!=null){readingVoiceError();return;}
         try{

@@ -45,4 +45,6 @@
     <string name="voice_listening">Mikro bi di déglu · bës ngir jeexal</string>
     <string name="voice_select_passage">Tànnal pàcc bi nga bëgg a tari</string>
     <string name="voice_cancel">Neenal</string>
+    <string name="voice_state_paused">Mikro bi taxaw na</string>
+    <string name="voice_state_finishing">Nettali bi di jeex…</string>
 </resources>
