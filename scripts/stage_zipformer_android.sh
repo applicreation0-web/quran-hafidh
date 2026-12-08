@@ -32,6 +32,23 @@ diff -qr "$out/upstream/lib/src/tasmee/engine" "$out/official/lib/src/tasmee/eng
 cmp "$out/upstream/lib/src/tasmee/core/services/tasmee_reference_store.dart" "$out/official/lib/src/tasmee/core/services/tasmee_reference_store.dart"
 diff -qr "$out/upstream/assets/quran_lab" "$out/official/assets/quran_lab"
 test "$(git -C "$out/upstream" hash-object assets/quran_lab/unit_word_map.json.gz)" = ca1e474804f72e6aded32bd4b21b4cd3f31fa799
+test "$(git -C "$out/upstream" hash-object assets/quran_lab/ordered_quran_phonemes.json.gz)" = 4dfbcb1fe72ddaa2de2665cf3787aa4e7de83970
+# Android's asset packager consumes one .gz suffix and decompresses it.
+# Wrap only the transport copy so the APK retains the exact original gzip bytes
+# under Flutter's original key. Official source/assets and asset manifest stay intact.
+python3 - "$out" <<'PY'
+import gzip, pathlib, sys
+out=pathlib.Path(sys.argv[1])
+source=out/"official/assets/quran_lab"
+target=out/"android-assets/flutter_assets/packages/quran_library/assets/quran_lab"
+target.mkdir(parents=True,exist_ok=True)
+for name in ("ordered_quran_phonemes.json.gz","unit_word_map.json.gz"):
+    original=(source/name).read_bytes()
+    wrapped=gzip.compress(original,mtime=0)
+    assert gzip.decompress(wrapped)==original
+    (target/(name+".gz")).write_bytes(wrapped)
+    print("Verified transport wrapper:",name,len(original),len(wrapped))
+PY
 # Minimal package metadata only: no unrelated network/UI plugins. Original engine source unmodified.
 cat > "$out/official/pubspec.yaml" <<'YAML'
 name: quran_library

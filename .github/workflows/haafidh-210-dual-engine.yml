@@ -93,15 +93,24 @@ jobs:
           ! grep -Eq 'android.permission.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/dual-permissions.txt"
           grep -Fq 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/dual-permissions.txt"
           python3 - "$apk" <<'PY'
-          import sys, zipfile
+          import gzip, hashlib, sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
               names=z.namelist()
               selected=[n for n in names if n.startswith("lib/") or "quran_lab/" in n or "phonetic/model.onnx" in n]
               with open("dual-engine-package.txt","w") as f:
                   for n in selected:
                       print(n,z.getinfo(n).file_size,file=f)
-              for asset in ["tokens.txt","ordered_quran_phonemes.json.gz","unit_word_map.json.gz"]:
-                  assert any(n.endswith("quran_lab/"+asset) for n in names),asset
+              prefix="assets/flutter_assets/packages/quran_library/assets/quran_lab/"
+              assert prefix+"tokens.txt" in names
+              expected={"ordered_quran_phonemes.json.gz":"4dfbcb1fe72ddaa2de2665cf3787aa4e7de83970",
+                        "unit_word_map.json.gz":"ca1e474804f72e6aded32bd4b21b4cd3f31fa799"}
+              for asset,sha in expected.items():
+                  key=prefix+asset
+                  assert names.count(key)==1,(key,"missing or duplicate")
+                  raw=z.read(key)
+                  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==sha,key
+                  assert gzip.decompress(raw).startswith((b"{",b"[")),key
+                  print("Official asset exact Git blob:",asset,sha)
               assert "assets/phonetic/model.onnx" in names
               for abi in ["arm64-v8a","x86_64"]:
                   for name in ["libflutter.so","libapp.so","libsherpa-onnx-c-api.so"]:

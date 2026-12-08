@@ -459,6 +459,11 @@ android {
         val phoneticHost = file(requireNotNull(System.getenv("HAAFIDH_PHONETIC_HOST")))
         check(phoneticHost.resolve("com/quransafeguard/phonetic/SealedPageWav.java").isFile)
         sourceSets.getByName("main").java.srcDir(phoneticHost)
+        val phoneticTransportAssets = phoneticHost.parentFile.resolve("android-assets")
+        val phoneticTransportRoot = phoneticTransportAssets.resolve("flutter_assets/packages/quran_library/assets/quran_lab")
+        check(phoneticTransportRoot.resolve("ordered_quran_phonemes.json.gz.gz").isFile)
+        check(phoneticTransportRoot.resolve("unit_word_map.json.gz.gz").isFile)
+        sourceSets.getByName("main").assets.srcDir(phoneticTransportAssets)
         sourceSets.getByName("androidTest").java.srcDir("src/phoneticTest/java")
         sourceSets.getByName("androidTest").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_PHONETIC_TEST_ASSETS")))
     }
