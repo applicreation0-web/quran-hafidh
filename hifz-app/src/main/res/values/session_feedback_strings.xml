@@ -112,7 +112,7 @@
   <string name="session_feedback_learning_range">Apprentissage · %1$s · %2$s</string>
   <string name="session_feedback_minutes_target">Objectif · %1$d min</string>
   <string name="session_feedback_minutes_target_met">Objectif atteint · %1$d min</string>
-  <string name="session_feedback_endpoint">Fin réelle · %1$s</string>
+  <string name="session_feedback_endpoint">Dernier verset sélectionné · %1$s</string>
   <string name="session_feedback_confirm_after">Validation après %1$d min</string>
   <string name="session_feedback_confirm_anytime">Validation possible à tout moment</string>
   <string name="session_feedback_then_separator">puis</string>

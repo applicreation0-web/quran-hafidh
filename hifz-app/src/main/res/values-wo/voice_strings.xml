@@ -40,4 +40,9 @@
     <string name="voice_stats_autocorrected">Yi ñu jubbanti</string>
     <string name="voice_stats_recordings">Dencukaay yi am ci aparey bi : %1$d yu mat · %2$d yu matul · %3$d yu ñu seetluwul · %4$d xët yu wuute yu ñu seetlu</string>
     <string name="voice_recording_unevaluated">Seetluwuñu ko</string>
+    <string name="voice_assistance_disable">Taxawal ndimbal ci baat yu jafe</string>
+    <string name="voice_preparing">Mikro bi di waajal…</string>
+    <string name="voice_listening">Mikro bi di déglu · bës ngir jeexal</string>
+    <string name="voice_select_passage">Tànnal pàcc bi nga bëgg a tari</string>
+    <string name="voice_cancel">Neenal</string>
 </resources>

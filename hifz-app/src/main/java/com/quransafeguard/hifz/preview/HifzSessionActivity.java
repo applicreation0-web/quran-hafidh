@@ -70,6 +70,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private ActiveAidSession voiceAidSession;
     private FrameLayout voiceHost;
     private Button voiceMicButton, voiceAidButton, voiceReportButton;
+    private LinearLayout activeVoiceActions;
     private boolean voiceAidEnabled, voiceManualBrowse;
     private VerseRef voiceNextSegment;
     private boolean voiceInterimRequested;
@@ -406,17 +407,19 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         boolean narrowVoiceHeader=Ui.windowWidthDp(this)<420;
         LinearLayout voiceActions=Ui.row(this);
         if(MURAJAAH_ACTIVE.equals(mode)&&activeSlot!=null&&!standaloneFragility){
+            activeVoiceActions=voiceActions;
             voiceAidSession=new ActiveAidSession(this);
             voiceReviewDialog=new VoiceReviewDialog(this);
             try{voiceAidSession.reconcile();reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
-            voiceAidButton=Ui.iconButton(this,R.drawable.ic_ui_reveal,getString(R.string.voice_assistance),v->toggleVoiceAid());
+            voiceAidButton=Ui.iconButton(this,R.drawable.ic_ui_voice_aid,getString(R.string.voice_assistance),v->toggleVoiceAid());
             voiceAidButton.setSelected(voiceAidEnabled);
+            Ui.setIconDescription(voiceAidButton,getString(voiceAidEnabled?R.string.voice_assistance_disable:R.string.voice_assistance));
             voiceActions.addView(voiceAidButton);
             if(OfflineTilawa.assetsAvailable(this)){
                 voiceMicButton=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleVoiceMicrophone());
                 voiceActions.addView(voiceMicButton);
             }
-            voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.voice_report),v->{
+            voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_voice_report,getString(R.string.voice_report),v->{
                 if(voiceController!=null&&voiceController.busy()){
                     requestVoiceInterim();return;
                 }
@@ -429,11 +432,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(structuredVoiceMode()&&OfflineTilawa.assetsAvailable(this)){
             voiceReviewDialog=new VoiceReviewDialog(this);
             voiceMicButton=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleStructuredVoice());
-            voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.voice_report),v->openStructuredVoiceReport());
+            voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_voice_report,getString(R.string.voice_report),v->openStructuredVoiceReport());
             voiceActions.addView(voiceMicButton);voiceActions.addView(voiceReportButton);
             reloadVoiceReports();
         }
-        if(!narrowVoiceHeader&&voiceActions.getChildCount()>0)meta.addView(voiceActions);
+        if(activeVoiceActions==null&&!narrowVoiceHeader&&voiceActions.getChildCount()>0)meta.addView(voiceActions);
         root.addView(meta);
 
         audioHost = Ui.column(this);
@@ -464,8 +467,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         controlBar.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,2));
         actions = Ui.row(this);
         actions.setGravity(Gravity.CENTER);
+        actions.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        voiceActions.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        controlBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         // Keep the entire command bar on one line, including contextual controls.
-        if(narrowVoiceHeader&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions);
+        if(activeVoiceActions==null&&narrowVoiceHeader&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions);
         controlBar.addView(actions);
         discriminantButton=Ui.iconButton(this,R.drawable.ic_ui_atlas_similar,getString(R.string.atlas_marker_similarity),v->openRevisionDiscriminant());
         discriminantButton.setVisibility(View.GONE);
@@ -528,7 +534,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         voiceReports=reports;
         if(voiceReportButton!=null){
             boolean recorded=new VoiceTakeStore(this).hasAnyRecording();
-            voiceReportButton.setVisibility(reports.isEmpty()&&!recorded?View.GONE:View.VISIBLE);
+            voiceReportButton.setVisibility(OfflineTilawa.assetsAvailable(this)||!reports.isEmpty()||recorded?View.VISIBLE:View.GONE);
         }
     }
 
@@ -590,6 +596,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(sessionCompleted||correctionState!=null||murajaahPlan==null)return;
         voiceAidEnabled=!voiceAidEnabled;
         voiceAidButton.setSelected(voiceAidEnabled);
+        Ui.setIconDescription(voiceAidButton,getString(voiceAidEnabled?R.string.voice_assistance_disable:R.string.voice_assistance));
         showCurrent(); // atomic boot with exact additional word holes
     }
 
@@ -677,6 +684,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             closeAudio();
             if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
+                @Override public void captureStarted(){
+                    if(voiceMicButton!=null)Ui.setIconDescription(voiceMicButton,getString(R.string.voice_listening));
+                    if(sessionResumed)Toast.makeText(HifzSessionActivity.this,R.string.voice_listening,Toast.LENGTH_SHORT).show();
+                }
                 @Override public void recordingChanged(boolean recording){
                     if(voiceMicButton!=null){
                         voiceMicButton.setSelected(recording);
@@ -693,6 +704,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             });
             voiceLastBoxes="";
             structuredVoicePage=page;
+            Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
             voiceController.start(passage,hints,voiceSessionId(),mode);
         }catch(Exception invalid){voiceNotice();}
     }
@@ -749,6 +761,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 }
             }else passage=ActiveVoicePassage.create(geometry,WordGeometryRepository.shared(this),route,currentPage);
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
+                @Override public void captureStarted(){
+                    if(voiceMicButton!=null)Ui.setIconDescription(voiceMicButton,getString(R.string.voice_listening));
+                    if(sessionResumed)Toast.makeText(HifzSessionActivity.this,R.string.voice_listening,Toast.LENGTH_SHORT).show();
+                }
                 @Override public void recordingChanged(boolean recording){
                     if(voiceMicButton!=null){
                         voiceMicButton.setSelected(recording);
@@ -786,6 +802,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             // Keep the exact pending segment until full supported coverage confirms completion.
             // Permission prompts, silence, partial captures and failed engines cannot consume it.
             voiceNextSegment=route.get(passage.firstRouteIndex);
+            Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
             voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot));
         }catch(Exception invalid){voiceNotice();}
     }
@@ -2746,8 +2763,19 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 mushaf.setSelection(Collections.singletonList(current.end), currentLineIds);
             }
         }
-        // Both corpus jumps stay available in Révision (passive and active). Arabic-book order:
-        // "suivant" sits left, pointing left; "précédent" right, pointing right. Navigation only.
+        // Validated physical order: next, aid, mic, report, reveal, validate, previous.
+        if(active && activeVoiceActions!=null)actions.addView(activeVoiceActions);
+        if (active) {
+            LinearLayout revealAction = Ui.roundAction(this, R.drawable.ic_ui_reveal, getString(R.string.itqan_reader_reveal), null);
+            revealButton = (Button) revealAction.getChildAt(0);
+            configureRevealButton(revealButton);
+            actions.addView(revealAction);
+            updateRevealButton();
+        }
+        LinearLayout validateAction = Ui.roundAction(this, R.drawable.ic_ui_validate, getString(R.string.review_confirm_through_here), v -> finishMurajaah());
+        murajaahFinishButton = (Button) validateAction.getChildAt(0);
+        murajaahFinishButton.setEnabled(activeSlot == null || timedSessionLimitReached);
+        actions.addView(validateAction);
         if (currentIndex > 0) {
             VerseRef previousStart = segments.get(currentIndex - 1).start;
             actions.addView(Ui.roundAction(this, R.drawable.ic_ui_jump_prev, getString(R.string.review_previous_corpus_passage), v -> {
@@ -2758,17 +2786,6 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 restoreMurajaahEndpointSelectionOnCurrentPage();
                 updateMurajaahActions();
             }));
-        }
-        LinearLayout validateAction = Ui.roundAction(this, R.drawable.ic_ui_validate, getString(R.string.review_confirm_through_here), v -> finishMurajaah());
-        murajaahFinishButton = (Button) validateAction.getChildAt(0);
-        murajaahFinishButton.setEnabled(activeSlot == null || timedSessionLimitReached);
-        actions.addView(validateAction);
-        if (active) {
-            LinearLayout revealAction = Ui.roundAction(this, R.drawable.ic_ui_reveal, getString(R.string.itqan_reader_reveal), null);
-            revealButton = (Button) revealAction.getChildAt(0);
-            configureRevealButton(revealButton);
-            actions.addView(revealAction);
-            updateRevealButton();
         }
     }
 

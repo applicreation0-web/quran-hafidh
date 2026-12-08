@@ -17,8 +17,8 @@ public final class VoiceErgonomicsContractTest {
     @Test public void preserveSingleLineAndProgressOnNarrowScreens()throws Exception{
         String s=java("HifzSessionActivity"),r=java("StudyReaderActivity"),u=java("Ui");
         assertTrue(s.contains("boolean narrowVoiceHeader=Ui.windowWidthDp(this)<420"));
-        assertTrue(s.contains("if(!narrowVoiceHeader&&voiceActions.getChildCount()>0)meta.addView(voiceActions)"));
-        assertTrue(s.contains("if(narrowVoiceHeader&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions)"));
+        assertTrue(s.contains("if(activeVoiceActions==null&&!narrowVoiceHeader&&voiceActions.getChildCount()>0)meta.addView(voiceActions)"));
+        assertTrue(s.contains("if(activeVoiceActions==null&&narrowVoiceHeader&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions)"));
         assertTrue(s.contains("Ui.readerActionStrip(this, controlBar)"));
         assertTrue(r.contains("Ui.readerActionStrip(this, readerActions)"));
         assertTrue(u.contains("DisplayLayout.MIN_TOUCH_DP"));

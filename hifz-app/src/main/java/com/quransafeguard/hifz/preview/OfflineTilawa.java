@@ -200,7 +200,7 @@ final class OfflineTilawa {
         try{recorder.start();}catch(RuntimeException failed){
             recordEnded=true;MIC_WORKER.set(false);fail();return;
         }
-        listener.onStarted();main.post(pump);
+        main.post(pump);
     }
 
     @SuppressLint("MissingPermission") private void record(int id,String session,String take){
@@ -211,6 +211,7 @@ final class OfflineTilawa {
             if(min<=0)throw new IllegalStateException("No audio input");
             int bytes=RATE*2*80/1000;
             audio=takeStore.begin(take,session);
+            boolean announced=false;
             while(capturing){
                 if(pauseRequested){
                     if(record!=null){releaseRecord(record);record=null;}
@@ -228,6 +229,9 @@ final class OfflineTilawa {
                         AudioFormat.ENCODING_PCM_16BIT,Math.max(min,bytes*4));
                     if(record.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("Audio unavailable");
                     record.startRecording();
+                    if(record.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)
+                        throw new IllegalStateException("Microphone not recording");
+                    if(!announced){announced=true;main.post(()->{if(current(id)&&capturing)listener.onStarted();});}
                 }
                 byte[] frame=new byte[bytes];
                 int count=record.read(frame,0,frame.length);

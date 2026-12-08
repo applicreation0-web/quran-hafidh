@@ -298,7 +298,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(!mapPreview&&voiceInspectionWord==null&&OfflineTilawa.assetsAvailable(this)){
             readingVoiceReview=new VoiceReviewDialog(this);
             readingMic=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleReadingVoice());
-            readingReport=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.voice_report),v->openReadingVoiceReport());
+            readingReport=Ui.iconButton(this,R.drawable.ic_ui_voice_report,getString(R.string.voice_report),v->openReadingVoiceReport());
             readerActions.addView(readingMic);readerActions.addView(readingReport);
             refreshReadingVoiceReport();
         }
@@ -560,7 +560,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             String session=currentReadingReportSession();
             boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();
-            readingReport.setVisibility(available||readingVoice!=null&&readingVoice.busy()?View.VISIBLE:View.GONE);
+            readingReport.setVisibility(OfflineTilawa.assetsAvailable(this)||available||readingVoice!=null&&readingVoice.busy()?View.VISIBLE:View.GONE);
         }catch(RuntimeException invalid){readingReport.setVisibility(View.GONE);}
     }
     private void readingVoiceError(){Toast.makeText(this,R.string.voice_error,Toast.LENGTH_SHORT).show();}
@@ -589,12 +589,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 labels.add(route.get(i)+" — "+route.get(segment.last));
                 i=segment.last+1;
             }
-            // Explicit native scope: a folio may start/end with a partial verse or contain two surahs.
-            new AlertDialog.Builder(this).setTitle(R.string.voice_microphone)
+            // Single eligible passage needs no redundant selection. Multiple surahs still require a choice.
+            if(starts.size()==1){startReadingVoice(route,starts.get(0),folio);return;}
+            new AlertDialog.Builder(this).setTitle(R.string.voice_select_passage)
                 .setItems(labels.toArray(new String[0]),(d,index)->{
                     if(page==folio&&readingResumed&&!annotationEnabled&&!isTafsirOpen())
                         startReadingVoice(route,starts.get(index),folio);
-                }).setNegativeButton(android.R.string.cancel,null).show();
+                }).setNegativeButton(R.string.voice_cancel,null).show();
         }catch(RuntimeException invalid){readingVoiceError();}
     }
     private org.json.JSONArray readingLandmarks(){
@@ -621,6 +622,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             }
             if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
             if(readingVoice==null)readingVoice=new ActiveVoiceController(this,mushafContainer,new ActiveVoiceController.Host(){
+                @Override public void captureStarted(){
+                    if(readingMic!=null)Ui.setIconDescription(readingMic,getString(R.string.voice_listening));
+                    if(readingResumed)Toast.makeText(StudyReaderActivity.this,R.string.voice_listening,Toast.LENGTH_SHORT).show();
+                }
                 @Override public void recordingChanged(boolean recording){
                     if(readingMic!=null){
                         readingMic.setSelected(recording);
@@ -636,6 +641,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 @Override public void failure(){refreshReadingVoiceReport();readingVoiceError();}
             });
             readingVoicePage=folio;readingVoiceSession=readingSession(folio);readingVoiceBoxes="";
+            Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
             readingVoice.start(passage,visible,readingVoiceSession,"READING");
         }catch(Exception invalid){readingVoiceError();}
     }

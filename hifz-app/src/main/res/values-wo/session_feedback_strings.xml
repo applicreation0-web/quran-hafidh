@@ -112,7 +112,7 @@
   <string name="session_feedback_learning_range">Mokkal · %1$s · %2$s</string>
   <string name="session_feedback_minutes_target">Jubluwaay · %1$d min</string>
   <string name="session_feedback_minutes_target_met">Jubluwaay bi mat na · %1$d min</string>
-  <string name="session_feedback_endpoint">Fi nga yem · %1$s</string>
+  <string name="session_feedback_endpoint">Aaya bi nga tànn mujj · %1$s</string>
   <string name="session_feedback_confirm_after">Dëggal gannaaw %1$d min</string>
   <string name="session_feedback_confirm_anytime">Mën nga dëggal saa su la neex</string>
   <string name="session_feedback_then_separator">ba noppi</string>

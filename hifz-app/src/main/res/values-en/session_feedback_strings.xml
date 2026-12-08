@@ -112,7 +112,7 @@
   <string name="session_feedback_learning_range">Memorisation · %1$s · %2$s</string>
   <string name="session_feedback_minutes_target">Target · %1$d min</string>
   <string name="session_feedback_minutes_target_met">Target reached · %1$d min</string>
-  <string name="session_feedback_endpoint">Actual end · %1$s</string>
+  <string name="session_feedback_endpoint">Last selected verse · %1$s</string>
   <string name="session_feedback_confirm_after">Confirm after %1$d min</string>
   <string name="session_feedback_confirm_anytime">Confirm at any time</string>
   <string name="session_feedback_then_separator">then</string>

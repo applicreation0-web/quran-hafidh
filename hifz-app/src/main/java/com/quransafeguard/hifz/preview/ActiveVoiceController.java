@@ -15,6 +15,7 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 final class ActiveVoiceController implements OfflineTilawa.Listener {
     interface Host {
         void recordingChanged(boolean recording);
+        default void captureStarted() {}
         void displayChanged(int nextPage);
         void reportAvailable(List<Event> reports);
         void failure();
@@ -91,7 +92,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     JSONArray visibleBoxes(int page){
         return tracking&&tracker!=null?passage.scope.visibleBoxes(page,tracker.visibleForRender()):new JSONArray();
     }
-    @Override public void onStarted(){tracking=true;host.recordingChanged(true);}
+    @Override public void onStarted(){tracking=true;host.recordingChanged(true);host.captureStarted();}
     @Override public void onEvent(JSONObject event){
         if(!tracking)return;
         if("checker".equals(event.optString("type"))){

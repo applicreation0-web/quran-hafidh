@@ -40,4 +40,9 @@
     <string name="voice_stats_autocorrected">Self-corrected</string>
     <string name="voice_stats_recordings">Available local recordings: %1$d complete · %2$d partial · %3$d unevaluated · %4$d distinct observed pages</string>
     <string name="voice_recording_unevaluated">Not evaluated</string>
+    <string name="voice_assistance_disable">Turn off weak-word assistance</string>
+    <string name="voice_preparing">Preparing microphone…</string>
+    <string name="voice_listening">Microphone listening · tap to finish</string>
+    <string name="voice_select_passage">Choose the passage to recite</string>
+    <string name="voice_cancel">Cancel</string>
 </resources>
