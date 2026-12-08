@@ -78,7 +78,7 @@ val semanticV23TitleOutput = generatedSemanticAssetsDir.resolve("semantic/semant
 // Exact Quran-word boxes (quran-ws/quran-svg-elements v1.1.2) used only by the Quiz prompt.
 val quranWordGeometrySourceDir = file("src/main/word-source/quran-ws-v1.1.2")
 val hasReleaseSigning = !System.getenv("HIFZ_KEYSTORE_PATH").isNullOrBlank()
-val privateReleaseAssets = rootProject.file("scripts/haafidh_200_private_assets.sha256").readLines().associate { line ->
+val privateReleaseAssets = rootProject.file("scripts/haafidh_210_private_assets.sha256").readLines().associate { line ->
     val (sha, path) = line.split("  ", limit = 2)
     path to sha
 }
@@ -558,6 +558,9 @@ val verifyPrivateReleaseInputs by tasks.registering {
             "NO-GO: reviewed Atlas translations need their approved SHA-256"
         }
         val atlasTranslations = "atlas/atlas_localized_titles_v1.json"
+        check(atlasTranslationsHash == "4e8a63731dcb0dab5a548ee03964d61703ad478d4a8a9608eb0514db4ec5aab4") {
+            "NO-GO: Atlas must match the historically signed code 64 reference"
+        }
         check(stagedAssets == privateReleaseAssets.keys + atlasTranslations) {
             "NO-GO: private release assets must match the Atlas and translation allowlist"
         }
