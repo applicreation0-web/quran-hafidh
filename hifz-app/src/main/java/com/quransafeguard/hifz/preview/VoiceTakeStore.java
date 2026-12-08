@@ -74,6 +74,35 @@ final class VoiceTakeStore {
         }
     }
 
+    // Metadata is local to the take. It is optional and cannot change Tilawa's
+    // verdict, Hifz preferences, acquisition engine or the portable JSON.
+    void savePhoneticReference(String id,PhoneticTakeReference reference)throws Exception{
+        if(reference==null)return;
+        synchronized(LOCK){
+            File dir=directory(id);
+            Take t=read(dir);
+            if(!t.evaluated||!t.complete||!t.observedPages.equals(Collections.singleton(reference.page)))return;
+            AtomicFile file=new AtomicFile(new File(dir,"phonetic-reference.json"));
+            FileOutputStream out=file.startWrite();
+            try{out.write(reference.encode().toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
+            catch(Exception failed){file.failWrite(out);throw failed;}
+        }
+    }
+    PhoneticTakeReference phoneticReference(String id){
+        synchronized(LOCK){
+            if(protectedTake(id))return null;
+            try{
+                File dir=directory(id);Take t=read(dir);
+                if(!t.complete||!t.evaluated||t.observedPages.size()!=1||!hasPcm(dir))return null;
+                File source=new File(dir,"phonetic-reference.json");
+                if(!source.isFile()||source.length()>128*1024)return null;
+                PhoneticTakeReference r=PhoneticTakeReference.decode(new JSONObject(
+                    new String(new AtomicFile(source).readFully(),StandardCharsets.UTF_8)));
+                return t.observedPages.contains(r.page)?r:null;
+            }catch(Exception invalid){return null;}
+        }
+    }
+
     /** A null session explicitly requests the local recording inventory. */
     List<Take> forSession(String session){
         synchronized(LOCK){
