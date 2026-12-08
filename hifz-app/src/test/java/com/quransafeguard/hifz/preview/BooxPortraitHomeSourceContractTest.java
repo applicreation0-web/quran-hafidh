@@ -334,11 +334,18 @@ public final class BooxPortraitHomeSourceContractTest {
         String back=read(RES+"ic_ui_back.xml");
         assertTrue(back.contains("m12 19-7-7 7-7") && back.contains("M19 12H5"));
         String resume=read(RES+"ic_ui_resume.xml");
-        assertTrue(resume.contains("M3 12a9 9"));
-        assertTrue(resume.contains("M21 3v5h-5"));
+        // Resume is circle-play; repeat is refresh-cw. Keep the two actions visually distinct.
+        assertTrue(resume.contains("M2,12 A10,10 0 1,0 22,12 A10,10 0 1,0 2,12 Z"));
+        assertTrue(resume.contains("M10 8 L16 12 L10 16 Z"));
+        String repeat=read(RES+"ic_ui_repeat.xml");
+        assertTrue(repeat.contains("M3 12a9 9"));
+        assertTrue(repeat.contains("M21 3v5h-5"));
+        assertTrue(repeat.contains("M21 12a9 9"));
+        assertTrue(repeat.contains("M8 16H3v5"));
+        assertFalse("Resume and repeat must remain distinct", resume.equals(repeat));
         String session=read("hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java");
         assertTrue(session.contains("addRoundAction(R.drawable.ic_ui_resume,"));
-        for (String xml : new String[]{quiz,progress,back,resume}) {
+        for (String xml : new String[]{quiz,progress,back,resume,repeat}) {
             assertTrue(xml.contains("android:strokeColor=\"#121211\""));
             assertTrue(xml.contains("android:viewportWidth=\"24\""));
         }
