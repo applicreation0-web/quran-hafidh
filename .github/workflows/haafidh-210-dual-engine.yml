@@ -33,13 +33,21 @@ jobs:
         with:
           node-version: '24'
       - name: Verify and install audio fixture decoder
+        timeout-minutes: 4
         run: |
           set -euo pipefail
           if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
+            python3 -m venv "$RUNNER_TEMP/fixture-decoder"
+            "$RUNNER_TEMP/fixture-decoder/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: --timeout 15 --retries 2 'imageio-ffmpeg==0.6.0'
+            decoder="$("$RUNNER_TEMP/fixture-decoder/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
+            test -x "$decoder"
+            mkdir -p "$RUNNER_TEMP/fixture-bin"
+            ln -s "$decoder" "$RUNNER_TEMP/fixture-bin/ffmpeg"
+            export PATH="$RUNNER_TEMP/fixture-bin:$PATH"
+            echo "$RUNNER_TEMP/fixture-bin" >> "$GITHUB_PATH"
           fi
           ffmpeg -version
+          sha256sum "$(readlink -f "$(command -v ffmpeg)")"
       - name: Stage official engine and public recording
         run: |
           set -euo pipefail
@@ -55,7 +63,7 @@ jobs:
           echo "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  $model" | sha256sum -c
           curl -fL --retry 3 'https://everyayah.com/data/Husary_Muallim_128kbps/002110.mp3' -o "$RUNNER_TEMP/public.mp3"
           echo "f536cb2b9757ae233681486688a2eb35eb39f6678e487766462e2e1fd0780aeb  $RUNNER_TEMP/public.mp3" | sha256sum -c
-          ffmpeg -v error -i "$RUNNER_TEMP/public.mp3" -ac 1 -ar 16000 -c:a pcm_s16le "$RUNNER_TEMP/phonetic-test/002110.wav"
+          timeout 60 ffmpeg -v error -i "$RUNNER_TEMP/public.mp3" -ac 1 -ar 16000 -c:a pcm_s16le "$RUNNER_TEMP/phonetic-test/002110.wav"
           echo "HAAFIDH_PHONETIC_HOST=$RUNNER_TEMP/zipformer-android/host-java" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_REPO=$RUNNER_TEMP/zipformer-android/module/build/host/outputs/repo" >> "$GITHUB_ENV"
           echo "HAAFIDH_PHONETIC_ASSETS=$RUNNER_TEMP/phonetic-assets" >> "$GITHUB_ENV"
