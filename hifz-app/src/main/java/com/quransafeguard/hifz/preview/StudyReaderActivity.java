@@ -99,6 +99,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private FrameLayout readerPane, mushafContainer;
     private View contextualActions, readerActionStrip;
     private TextView surahPicker;
+    private TextView readingVoiceStatus;
     private TextView rubPicker;
     private boolean controlsVisible = true;
     private boolean mapPreview;
@@ -251,6 +252,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         LinearLayout titleRow = Ui.row(this);
         Ui.weight(titleRow, 1f);
         titleRow.setGravity(Gravity.CENTER);
+        readingVoiceStatus=Ui.text(this,"",12f,false);
+        readingVoiceStatus.setGravity(Gravity.CENTER);
+        readingVoiceStatus.setMaxLines(2);
+        readingVoiceStatus.setVisibility(View.GONE);
+        titleRow.addView(readingVoiceStatus);
         // The rub'/hizb boundary is shown once, by the reader's right-gutter écusson; the header
         // no longer repeats it.
         TextView balance = Ui.text(this, "", 1f, false);
@@ -623,10 +629,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
             if(readingVoice==null)readingVoice=new ActiveVoiceController(this,mushafContainer,new ActiveVoiceController.Host(){
                 @Override public void captureStarted(){
+                    readingVoiceStatus.setText(R.string.voice_listening);
+                    readingVoiceStatus.setVisibility(View.VISIBLE);
                     if(readingMic!=null)Ui.setIconDescription(readingMic,getString(R.string.voice_listening));
                     if(readingResumed)Toast.makeText(StudyReaderActivity.this,R.string.voice_listening,Toast.LENGTH_SHORT).show();
                 }
                 @Override public void recordingChanged(boolean recording){
+                    readingVoiceStatus.setText(recording?R.string.voice_preparing:R.string.voice_microphone);
+                    readingVoiceStatus.setVisibility(recording?View.VISIBLE:View.GONE);
                     if(readingMic!=null){
                         readingMic.setSelected(recording);
                         Ui.setButtonIcon(readingMic,recording?R.drawable.ic_ui_stop:R.drawable.ic_ui_voice_mic);

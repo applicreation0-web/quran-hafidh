@@ -63,7 +63,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private Button annotationClearButton;
     // The pen starts closed; its undo/erase tools only appear while it is open.
     private boolean annotationEnabled = false;
-    private TextView program, progress, timerText;
+    private TextView program, progress, timerText, voiceStatus;
     private LinearLayout actions, audioHost;
     private ActiveVoiceController voiceController;
     private VoiceReviewDialog voiceReviewDialog;
@@ -438,6 +438,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if(activeVoiceActions==null&&!narrowVoiceHeader&&voiceActions.getChildCount()>0)meta.addView(voiceActions);
         root.addView(meta);
+        voiceStatus=Ui.text(this,"",11f,false);
+        voiceStatus.setTextColor(Ui.MUTED);
+        voiceStatus.setGravity(Gravity.CENTER);
+        voiceStatus.setVisibility(View.GONE);
+        root.addView(voiceStatus);
 
         audioHost = Ui.column(this);
         audioHost.setPadding(0,0,0,0);
@@ -618,6 +623,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     ()->{
                         if(sessionResumed&&!sessionCompleted){
                             voiceController.resumeAfterReview();
+                voiceStatus.setText(R.string.voice_preparing);
                             if(voiceMicButton!=null){
                                 Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
                                 Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));
@@ -685,10 +691,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
                 @Override public void captureStarted(){
+                    voiceStatus.setText(R.string.voice_listening);
+                    voiceStatus.setVisibility(View.VISIBLE);
                     if(voiceMicButton!=null)Ui.setIconDescription(voiceMicButton,getString(R.string.voice_listening));
                     if(sessionResumed)Toast.makeText(HifzSessionActivity.this,R.string.voice_listening,Toast.LENGTH_SHORT).show();
                 }
                 @Override public void recordingChanged(boolean recording){
+                    voiceStatus.setText(recording?R.string.voice_preparing:R.string.voice_microphone);
+                    voiceStatus.setVisibility(recording?View.VISIBLE:View.GONE);
                     if(voiceMicButton!=null){
                         voiceMicButton.setSelected(recording);
                         Ui.setButtonIcon(voiceMicButton,recording?R.drawable.ic_ui_stop:R.drawable.ic_ui_voice_mic);
@@ -740,6 +750,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(voiceController!=null&&voiceController.busy()){
             if(voiceController.paused()&&sessionResumed&&!sessionCompleted){
                 voiceController.resumeAfterReview();
+                voiceStatus.setText(R.string.voice_preparing);
                 Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
                 Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));
             }else voiceController.stop();
@@ -762,10 +773,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             }else passage=ActiveVoicePassage.create(geometry,WordGeometryRepository.shared(this),route,currentPage);
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
                 @Override public void captureStarted(){
+                    voiceStatus.setText(R.string.voice_listening);
+                    voiceStatus.setVisibility(View.VISIBLE);
                     if(voiceMicButton!=null)Ui.setIconDescription(voiceMicButton,getString(R.string.voice_listening));
                     if(sessionResumed)Toast.makeText(HifzSessionActivity.this,R.string.voice_listening,Toast.LENGTH_SHORT).show();
                 }
                 @Override public void recordingChanged(boolean recording){
+                    voiceStatus.setText(recording?R.string.voice_preparing:R.string.voice_microphone);
+                    voiceStatus.setVisibility(recording?View.VISIBLE:View.GONE);
                     if(voiceMicButton!=null){
                         voiceMicButton.setSelected(recording);
                         Ui.setButtonIcon(voiceMicButton,recording?R.drawable.ic_ui_stop:R.drawable.ic_ui_voice_mic);

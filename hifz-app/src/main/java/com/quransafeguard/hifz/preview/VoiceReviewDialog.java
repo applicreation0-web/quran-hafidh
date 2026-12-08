@@ -85,7 +85,7 @@ final class VoiceReviewDialog {
                         throw new IllegalStateException("Save failed");
                     show(reports);
                 }catch(RuntimeException failed){error();}
-            }).setNegativeButton(android.R.string.cancel,null).create();
+            }).setNegativeButton(R.string.voice_cancel,null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false));
         dialog.show();
     }
@@ -122,14 +122,14 @@ final class VoiceReviewDialog {
         new AlertDialog.Builder(activity).setTitle(label(r)).setItems(options,(d,i)->{
             if(i==0||i==1){
                 new AlertDialog.Builder(activity).setTitle(options[i]).setMessage(label(r))
-                    .setPositiveButton(android.R.string.ok,(a,b)->{
+                    .setPositiveButton(R.string.joker_confirm,(a,b)->{
                         try{
                             Event decision=Event.decision(UUID.randomUUID().toString(),r.session,r.mode,Instant.now(),r.id,
                                 i==0?Verdict.RETAINED:Verdict.REJECTED);
                             if(!journal.append(Collections.singletonList(decision)))throw new IllegalStateException("Save failed");
                             show(reports);
                         }catch(RuntimeException failed){error();}
-                    }).setNegativeButton(android.R.string.cancel,null).show();
+                    }).setNegativeButton(R.string.voice_cancel,null).show();
             }else if(i==2){
                 Intent inspect=new Intent(activity,StudyReaderActivity.class)
                     .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,r.word.page)
@@ -176,10 +176,10 @@ final class VoiceReviewDialog {
             if(i==0)playTake(take);
             else new AlertDialog.Builder(activity).setTitle(R.string.voice_delete_recording)
                 .setMessage(R.string.voice_delete_recording_confirm)
-                .setPositiveButton(android.R.string.ok,(a,b)->{
+                .setPositiveButton(R.string.joker_confirm,(a,b)->{
                     if(!takes.delete(take.id))error();
                     chooseRecording(reports,reportId);
-                }).setNegativeButton(android.R.string.cancel,null).show();
+                }).setNegativeButton(R.string.voice_cancel,null).show();
         }).setNegativeButton(R.string.ui_close,null).show();
     }
 

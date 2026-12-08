@@ -206,14 +206,15 @@ public final class IbnKathirMapActivity extends HaafidhNavigationActivity implem
 
         LinearLayout pageControls = Ui.row(this);
         pageControls.setGravity(Gravity.CENTER);
-        previousPage = Ui.iconButton(this, R.drawable.ic_ui_previous, "Page précédente", v -> turnPreviewPage(-1));
-        nextPage = Ui.iconButton(this, R.drawable.ic_ui_next, "Page suivante", v -> turnPreviewPage(1));
+        previousPage = Ui.iconButton(this, R.drawable.ic_ui_next, "Page précédente", v -> turnPreviewPage(-1));
+        nextPage = Ui.iconButton(this, R.drawable.ic_ui_previous, "Page suivante", v -> turnPreviewPage(1));
         pageIndicator = Ui.text(this, "", 12.5f, true);
         pageIndicator.setGravity(Gravity.CENTER);
-        pageControls.addView(previousPage);
+        pageControls.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        pageControls.addView(nextPage);
         pageControls.addView(pageIndicator, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        pageControls.addView(nextPage);
+        pageControls.addView(previousPage);
         preview.addView(pageControls);
 
         pagePreview = new MushafView(this);

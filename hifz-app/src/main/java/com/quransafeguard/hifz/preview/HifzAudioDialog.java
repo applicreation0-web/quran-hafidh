@@ -77,6 +77,7 @@ final class HifzAudioDialog {
         host.setPadding(Ui.dp(activity, 6), 0, Ui.dp(activity, 6), 0);
 
         panel = Ui.row(activity);
+        panel.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR);
         panel.setGravity(Gravity.CENTER_VERTICAL);
         panel.setPadding(Ui.dp(activity, 4), 0, Ui.dp(activity, 2), 0);
 
@@ -88,13 +89,13 @@ final class HifzAudioDialog {
         panel.addView(title);
 
         if (!targetedVerse)
-            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_next, activity.getString(R.string.reading_previous), v -> previous()));
+            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_previous, activity.getString(R.string.reading_next), v -> next()));
         playPause = Ui.iconButton(activity, R.drawable.ic_ui_play, activity.getString(R.string.audio_play_pause), v -> toggle());
         Button repeat = Ui.iconButton(activity, R.drawable.ic_ui_repeat, activity.getString(R.string.audio_repeat_verse), v -> playCurrent(false));
         Button close = Ui.iconButton(activity, R.drawable.ic_ui_close, activity.getString(R.string.ui_close), v -> detachInline());
         panel.addView(playPause);
         if (!targetedVerse)
-            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_previous, activity.getString(R.string.reading_next), v -> next()));
+            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_next, activity.getString(R.string.reading_previous), v -> previous()));
         panel.addView(repeat);
         panel.addView(close);
         host.addView(panel, new LinearLayout.LayoutParams(
