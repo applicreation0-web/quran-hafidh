@@ -5,6 +5,11 @@ Never interpret a successful process exit as product/acoustic qualification."""
 import hashlib, json, os, pathlib, subprocess, wave, sys
 from functools import lru_cache
 P=pathlib.Path
+# Do not let the corrective acoustic experiment modify the validated live path.
+BASELINE="57cc9df5ae87234316d420abfeb0b1bbf642ed0f"
+subprocess.run(["git","fetch","--depth=1","origin",BASELINE],check=True)
+subprocess.run(["git","diff","--exit-code",BASELINE,"HEAD","--","hifz-app","hifz-core","voice-runtime"],check=True)
+print("PASS: live reveal, Hifz and existing Android integration unchanged")
 ROOT=P(sys.argv[1]).resolve()
 ROOT.mkdir(parents=True, exist_ok=True)
 os.chdir(ROOT)
@@ -14,7 +19,8 @@ def fetch(url,p):
     p=P(p); p.parent.mkdir(parents=True,exist_ok=True)
     run("curl","-fL","--retry","3","--connect-timeout","30","-o",str(p),url)
     return p
-packages={"quran_library":"5.0.1","sherpa_onnx":"1.13.8","sherpa_onnx_linux":"1.13.8",
+UPSTREAM="c9297f4b8d85ef9bcf7fdf45101d4fc460505cee"
+packages={"sherpa_onnx":"1.13.8","sherpa_onnx_linux":"1.13.8",
           "archive":"4.3.0","posix":"6.0.2","ffi":"2.2.0","path":"1.9.1"}
 paths={}
 for name,version in packages.items():
@@ -22,10 +28,25 @@ for name,version in packages.items():
     archive=fetch(f"https://pub.dev/api/archives/{name}-{version}.tar.gz",ROOT/f"{name}.tar.gz")
     run("tar","-xzf",str(archive),"-C",str(dst))
     paths[name]=dst
+# 5.1.0 is the upstream source version, not a published pub.dev archive.
+# Fetch the exact official commit; no modifications to engine source or assets.
+upstream=ROOT/"packages/quran_library"
+upstream.mkdir(parents=True,exist_ok=True)
+run("git","-C",str(upstream),"init","-q")
+run("git","-C",str(upstream),"remote","add","origin","https://github.com/alheekmahlib/quran_library.git")
+run("git","-C",str(upstream),"fetch","--depth=1","--filter=blob:none","origin",UPSTREAM)
+run("git","-C",str(upstream),"sparse-checkout","init","--cone")
+run("git","-C",str(upstream),"sparse-checkout","set","lib","assets/quran_lab")
+run("git","-C",str(upstream),"checkout","--detach",UPSTREAM)
+assert subprocess.check_output(["git","-C",str(upstream),"rev-parse","HEAD"],text=True).strip()==UPSTREAM
+paths["quran_library"]=upstream
 model=fetch("https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx",ROOT/"model.onnx")
 assert sha(model)=="31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b"
 wordmap=paths["quran_library"]/"assets/quran_lab/unit_word_map.json.gz"
-assert wordmap.is_file() and wordmap.stat().st_size>0,"Pinned package has no official word map; hypothesis not applicable"
+assert wordmap.is_file() and wordmap.stat().st_size>0,"Pinned upstream commit lacks official word map"
+data=wordmap.read_bytes()
+assert hashlib.sha1(("blob "+str(len(data))+"\0").encode()+data).hexdigest()=="ca1e474804f72e6aded32bd4b21b4cd3f31fa799"
+
 audiohash={"26":"83353ee81e46bde64a63ec306043b1eb2cfc99c3a38f7fe504ebd538f4249ffe","27":"94cf1ddff18a0e675ce573ae2dab25ad867798877b8225fd92c977b9d640dc1a","30":"9597a5ab72e10476635fa9b86a74d5e8ae2ce1ea3ac1040f81bd641932cb93fc","31":"c7731fb854a3bb7240b442bca6c93cf2a853e84974ab9ff229b64d6a54c7a8ec","37":"9416d3ba73478afc41c4c2c19b89ea0fadc795ee8511e25f69947b5033f4b3d1","42":"557f5c1a7f9fcc15c207dde064a6ea581f70df7da0de6459b9f931ffd5b49f7f","68":"bbad840a9f58358df77589b76ac258a1b2a3c9b106098fed9cf746ad6d948c4f","74":"24c00654c1b4dabc1e736d979efc77e7c4a591fb725cabac6c6c9ce6d0f940ce","76":"1aec4c2bbfad1143eb77c657e1d8d917765a85eb01df653201e2b8df5f34f722","91":"727ec7832fef9fafeeac795f78379bf6cd2d5536daab3e270b6194194f507708","110":"f536cb2b9757ae233681486688a2eb35eb39f6678e487766462e2e1fd0780aeb","120":"e4de7017c659c4ab0889b113659fb0410862d04cdbabc103f2483430c4a7a395","134":"53f00dfd471aacf587d0f3e40fb0303308f3ddaddbac44f77c82396581581289","140":"aad3ec69870786839f4be61f48feefb0b66da0e3958c107af2ec163c782db985","141":"344b0e4ecc1c6f2506220156f26818b0c276cc41638c06f3fdad3e8b20a39a1a"}
 pairs=[("voyelle",27,6,120,19,7470,8420,34160,34900),("voyelle",42,3,26,17,2060,3180,26490,27560),("voyelle",31,2,37,2,1750,2830,3090,4240),("voyelle",30,3,68,4,1910,3090,2530,3700),("voyelle",91,4,76,4,2980,4350,2830,4110),("voyelle",37,2,31,2,3090,4240,1750,2830),("lettre",110,16,134,15,28980,30650,25520,27530),("lettre",134,15,110,16,25520,27530,28980,30650),("lettre",140,30,141,15,53300,55330,23670,25600),("lettre",141,15,140,30,23670,25600,53300,55330),("lettre",74,37,141,15,69970,71870,23670,25600)]
 @lru_cache(None)
@@ -115,7 +136,7 @@ lib=paths["sherpa_onnx_linux"]/"linux/x64"
 assert lib.is_dir(),str(lib)
 config={"configVersion":2,"packages":[dict(name=n,rootUri=p.as_uri()+"/",packageUri="lib/",languageVersion="3.3") for n,p in paths.items()]}
 (ROOT/"host-packages.json").write_text(json.dumps(config))
-(ROOT/"provenance.json").write_text(json.dumps({"versions":packages,"modelSha256":sha(model),"officialWordMapSha256":sha(wordmap),"mp3Sha256":audiohash},indent=2))
+(ROOT/"provenance.json").write_text(json.dumps({"versions":{**packages,"quran_library":"5.1.0-source"},"quranLibraryCommit":UPSTREAM,"liveBaseline":BASELINE,"modelSha256":sha(model),"officialWordMapSha256":sha(wordmap),"mp3Sha256":audiohash},indent=2))
 for mode in ["0","1"]:
     run("dart","--packages=host-packages.json","campaign.dart",str(paths["quran_library"]),f"results-{mode}.json",env={**os.environ,"LD_LIBRARY_PATH":str(lib),"HAAFIDH_WORD_MAP":mode})
 def score(path):
