@@ -81,7 +81,7 @@ final class VoiceTakeStore {
         synchronized(LOCK){
             File dir=directory(id);
             Take t=read(dir);
-            if(!t.evaluated||!t.complete||!t.observedPages.equals(Collections.singleton(reference.page)))return;
+            if(!t.evaluated||!t.complete||!t.observedPages.equals(reference.pages))return;
             AtomicFile file=new AtomicFile(new File(dir,"phonetic-reference.json"));
             FileOutputStream out=file.startWrite();
             try{out.write(reference.encode().toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
@@ -93,12 +93,12 @@ final class VoiceTakeStore {
             if(protectedTake(id))return null;
             try{
                 File dir=directory(id);Take t=read(dir);
-                if(!t.complete||!t.evaluated||t.observedPages.size()!=1||!hasPcm(dir))return null;
+                if(!t.complete||!t.evaluated||t.observedPages.isEmpty()||!hasPcm(dir))return null;
                 File source=new File(dir,"phonetic-reference.json");
                 if(!source.isFile()||source.length()>128*1024)return null;
                 PhoneticTakeReference r=PhoneticTakeReference.decode(new JSONObject(
                     new String(new AtomicFile(source).readFully(),StandardCharsets.UTF_8)));
-                return t.observedPages.contains(r.page)?r:null;
+                return t.observedPages.equals(r.pages)?r:null;
             }catch(Exception invalid){return null;}
         }
     }

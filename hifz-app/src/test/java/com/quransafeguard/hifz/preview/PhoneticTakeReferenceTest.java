@@ -21,6 +21,36 @@ public final class PhoneticTakeReferenceTest {
         assertEquals(3,r.encode().length());
         assertNull(PhoneticTakeReference.fromCompleted(null,null));
     }
+    private JSONObject multi(int[][] words)throws Exception{
+        JSONArray a=new JSONArray();
+        for(int[] w:words)a.put(new JSONArray().put(w[0]).put(w[1]).put(w[2]).put(w[3]));
+        return new JSONObject().put("version",2).put("page",words[0][0]).put("words",a);
+    }
+    @Test public void multipageReferencePreservesExactWordOwnership()throws Exception{
+        for(int count:new int[]{2,5,10,20}){
+            int[][] words=new int[count*2][4];
+            for(int i=0;i<count;i++){
+                words[2*i]=new int[]{2+i,2,1+i,1};
+                words[2*i+1]=new int[]{2+i,2,1+i,2};
+            }
+            PhoneticTakeReference r=PhoneticTakeReference.decode(multi(words));
+            assertEquals(count,r.pages.size());assertEquals(count,r.verses().size());
+            assertEquals(r.words,PhoneticTakeReference.decode(r.encode()).words);
+            for(int i=0;i<count;i++)assertEquals(new Word(2+i,2,1+i,2),r.resolve(2,1+i,2));
+            assertNull(r.resolve(2,count+1,1));
+        }
+    }
+    @Test public void verseCrossingPageKeepsItsWordIndex()throws Exception{
+        PhoneticTakeReference r=PhoneticTakeReference.decode(multi(new int[][]{{2,2,1,1},{3,2,1,2},{3,2,2,1}}));
+        assertEquals(new Word(3,2,1,2),r.resolve(2,1,2));
+        assertEquals(2,r.verses().size());
+    }
+    @Test(expected=IllegalArgumentException.class) public void reversePageRejected()throws Exception{
+        PhoneticTakeReference.decode(multi(new int[][]{{4,2,1,1},{3,2,2,1}}));
+    }
+    @Test(expected=IllegalArgumentException.class) public void missingPageRejected()throws Exception{
+        PhoneticTakeReference.decode(multi(new int[][]{{2,2,1,1},{4,2,2,1}}));
+    }
     @Test(expected=IllegalArgumentException.class) public void wordGapRejected()throws Exception{
         PhoneticTakeReference.decode(ref(2,new int[][]{{2,1,1},{2,1,3}}));
     }

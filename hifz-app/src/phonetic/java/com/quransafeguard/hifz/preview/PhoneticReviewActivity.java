@@ -58,7 +58,6 @@ public final class PhoneticReviewActivity extends Activity {
         if(!data.optBoolean("hasMatch",false)){unavailableResult();return;}
         JSONArray raw=data.optJSONArray("errors");
         if(raw==null){unavailableResult();return;}
-        Set<Word> allowed=new HashSet<>(scope.words);
         SortedMap<Integer,String> rows=new TreeMap<>();
         for(int i=0;i<raw.length();i++){
             JSONObject r=raw.optJSONObject(i);if(r==null)continue;
@@ -69,9 +68,9 @@ public final class PhoneticReviewActivity extends Activity {
             if(!((e.equals("تَ")&&p.equals("يَ"))||(e.equals("يَ")&&p.equals("تَ"))
                  ||(e.equals("ت")&&p.equals("ي"))||(e.equals("ي")&&p.equals("ت"))))continue;
             try{
-                Word word=new Word(scope.page,r.getInt("surah"),r.getInt("ayah"),r.getInt("word"));
-                if(allowed.contains(word))rows.put(scope.words.indexOf(word),
-                    word.surah+":"+word.ayah+" · "+getString(R.string.phonetic_review_word,word.index)
+                Word word=scope.resolve(r.getInt("surah"),r.getInt("ayah"),r.getInt("word"));
+                if(word!=null)rows.put(scope.words.indexOf(word),
+                    getString(R.string.voice_word_reference,word.page,word.surah,word.ayah,word.index)
                     +" — "+e+" / "+p);
             }catch(Exception invalid){/* invalid or out-of-scope result */}
         }
