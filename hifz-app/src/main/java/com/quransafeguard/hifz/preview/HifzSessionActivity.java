@@ -74,6 +74,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private boolean voiceAidEnabled, voiceManualBrowse;
     private VerseRef voiceNextSegment;
     private boolean voiceInterimRequested;
+    private String pendingFinalVoiceReview;
     private int voiceDisplayedPage=-1;
     private int structuredVoicePage=-1;
     private String voiceLastBoxes="";
@@ -543,6 +544,36 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
     }
 
+    /** Offer the consolidated report only after a successful active-review receipt.
+     * The receipt is already committed; dismissing the report never creates a fragility.
+     * A live or draining recorder must finish writing its evidence first. */
+    private void requestFinalVoiceReview(){
+        if(!MURAJAAH_ACTIVE.equals(mode)||voiceReviewDialog==null||standaloneFragility)return;
+        pendingFinalVoiceReview=voiceSessionId();
+        if(voiceHost!=null)voiceHost.post(this::maybeShowFinalVoiceReview);
+    }
+
+    private void maybeShowFinalVoiceReview(){
+        if(pendingFinalVoiceReview==null||!sessionResumed||!sessionCompleted
+                ||isFinishing()||isDestroyed()||voiceReviewDialog==null
+                ||(voiceController!=null&&voiceController.busy()))return;
+        String session=pendingFinalVoiceReview;
+        if(!session.equals(voiceSessionId())){pendingFinalVoiceReview=null;return;}
+        try{
+            reloadVoiceReports();
+            RecitationJournal.Snapshot snapshot=new RecitationJournalStore(this).snapshot(java.time.Instant.now());
+            boolean unresolved=false;
+            for(RecitationJournal.Event e:voiceReports){
+                RecitationJournal.Verdict verdict=snapshot.verdicts.get(e.id);
+                if(verdict==RecitationJournal.Verdict.SIGNALLED||verdict==RecitationJournal.Verdict.UNCERTAIN){
+                    unresolved=true;break;
+                }
+            }
+            pendingFinalVoiceReview=null;
+            if(unresolved)voiceReviewDialog.show(voiceReports,session);
+        }catch(RuntimeException invalid){pendingFinalVoiceReview=null;voiceNotice();}
+    }
+
     private java.util.Set<RecitationJournal.Word> eligibleAidWords(int page){
         java.util.Set<RecitationJournal.Word> out=new java.util.LinkedHashSet<>();
         if(!voiceAidEnabled||murajaahPlan==null||!activeAyahThemesReady)return out;
@@ -806,10 +837,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                         }
                     }
                     try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
+                    if(voiceHost!=null)voiceHost.post(HifzSessionActivity.this::maybeShowFinalVoiceReview);
                 }
                 @Override public void failure(){
                     try{reloadVoiceReports();}catch(RuntimeException ignored){}
                     voiceNotice();
+                    if(voiceHost!=null)voiceHost.post(HifzSessionActivity.this::maybeShowFinalVoiceReview);
                 }
             });
             java.util.Set<RecitationJournal.Word> hints=new java.util.HashSet<>(voicePaintedAid);
@@ -3022,6 +3055,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     correctionState=null;
                     closeClockForCompletedSession();
                     renderMode();
+                    requestFinalVoiceReview();
                 }else renderActiveCorrection(); // historical unscoped checkpoint only
                 return;
             }
@@ -3083,6 +3117,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         closeClockForCompletedSession();
         renderMode();
+        if(active)requestFinalVoiceReview();
     }
 
     private String confirmedCoverage(){
@@ -3944,6 +3979,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             correctionState=live;
             resumeFragilityClock();
         }else resumeSessionClock();
+        maybeShowFinalVoiceReview();
     }
 
     private long persistedSessionElapsed() {
