@@ -1,0 +1,100 @@
+name: Haafidh 2.1 acoustic reference qualification
+on:
+  push:
+    branches: [work/haafidh-210-acoustic-qualification]
+    paths: ['.github/workflows/haafidh-210-acoustic-reference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acoustic-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build exact pinned offline runtime
+        run: bash voice-runtime/stage.sh "$RUNNER_TEMP/haafidh-voice-assets"
+      - name: Prepare browser and reference audio
+        run: |
+          set -euo pipefail
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+          command -v ffmpeg
+          mkdir -p "$RUNNER_TEMP/reference-pcm" acoustic-evidence
+          for ayah in 002002 002003 112001; do
+            curl -fSL --retry 2 --max-time 90 "https://everyayah.com/data/Husary_Muallim_128kbps/$ayah.mp3" -o "$RUNNER_TEMP/reference-pcm/$ayah.mp3"
+            ffmpeg -nostdin -v error -i "$RUNNER_TEMP/reference-pcm/$ayah.mp3" -ar 16000 -ac 1 -f s16le "$RUNNER_TEMP/reference-pcm/$ayah.pcm"
+          done
+          sha256sum "$RUNNER_TEMP"/reference-pcm/*.mp3 > acoustic-evidence/reference-sha256.txt
+      - name: Exercise exact packaged bridge on real reference speech and silence
+        run: |
+          python3 - <<'PY'
+          import base64, functools, http.server, json, os, pathlib, threading, time
+          from playwright.sync_api import sync_playwright
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'haafidh-voice-assets'
+          pcm=pathlib.Path(os.environ['RUNNER_TEMP'])/'reference-pcm'
+          out=pathlib.Path('acoustic-evidence')
+          server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root)))
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          origin=f'http://127.0.0.1:{server.server_port}'
+          summary=[]
+          with sync_playwright() as p:
+              browser=p.chromium.launch(headless=True)
+              page=browser.new_page()
+              page.context.route('**/*',lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
+              page.add_init_script("""window.qa={ready:false,started:0,acks:0,events:[],done:null,failed:null};
+              window.HaafidhVoice={
+                ready(){qa.ready=true},
+                started(id){qa.started=id},
+                event(id,event){qa.events.push(JSON.parse(event))},
+                frameDone(id){qa.acks++},
+                finished(id,mistakes){qa.done=JSON.parse(mistakes)},
+                failed(error){qa.failed=String(error)}
+              };""")
+              page.goto(origin+'/voice/index.html')
+              page.wait_for_function('qa.ready',timeout=30000)
+              for i,(name,surah,ayah,data,expect_speech) in enumerate([
+                  ('baqarah-2',2,2,(pcm/'002002.pcm').read_bytes(),True),
+                  ('silence',2,2,bytes(16000*2*5),False),
+                  ('baqarah-3',2,3,(pcm/'002003.pcm').read_bytes(),True),
+                  ('ikhlas-1',112,1,(pcm/'112001.pcm').read_bytes(),True)
+              ],1):
+                  page.evaluate('()=>{qa.started=0;qa.acks=0;qa.events=[];qa.done=null;qa.failed=null}')
+                  t0=time.monotonic()
+                  page.evaluate('([id,passage])=>voiceStart(id,passage)',[i,dict(surah=surah,fromAyah=ayah,toAyah=ayah)])
+                  page.wait_for_function('(id)=>qa.started===id||qa.failed!==null',arg=i,timeout=110000)
+                  assert page.evaluate('qa.failed') is None,page.evaluate('qa.failed')
+                  started=time.monotonic()
+                  frames=0
+                  for off in range(0,len(data),2560):
+                      chunk=base64.b64encode(data[off:off+2560]).decode()
+                      page.evaluate('([id,frame])=>voiceFrame(id,frame,16000)',[i,chunk])
+                      frames+=1
+                      page.wait_for_function('(n)=>qa.acks>=n||qa.failed!==null',arg=frames,timeout=35000)
+                      assert page.evaluate('qa.failed') is None,page.evaluate('qa.failed')
+                  ended=time.monotonic()
+                  page.evaluate('(id)=>voiceEnd(id)',i)
+                  page.wait_for_function('qa.done!==null||qa.failed!==null',timeout=35000)
+                  state=page.evaluate('qa')
+                  assert state['failed'] is None,state['failed']
+                  locked=[e for e in state['events'] if e.get('type')=='position' and e.get('state')=='locked' and not e.get('hold') and not e.get('spanHold') and e.get('observed')]
+                  item=dict(case=name,surah=surah,ayah=ayah,frames=frames,audio_seconds=len(data)/32000,model_start_seconds=round(started-t0,3),feed_seconds=round(ended-started,3),finalization_seconds=round(time.monotonic()-ended,3),locked_event_count=len(locked),raw_checker_count=len(state['done']),gate_pass=bool(locked)==expect_speech)
+                  summary.append(item)
+                  (out/(name+'.json')).write_text(json.dumps(dict(summary=item,events=state['events'],mistakes=state['done']),ensure_ascii=False,indent=2))
+                  (out/'summary.json').write_text(json.dumps(summary,indent=2))
+                  print(json.dumps(item),flush=True)
+              browser.close()
+          server.shutdown()
+          assert all(x['gate_pass'] for x in summary),'Speech/silence smoke gate failed; inspect evidence'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: haafidh-210-acoustic-reference-evidence
+          path: acoustic-evidence/
+          if-no-files-found: warn
