@@ -1,8 +1,8 @@
-name: Quran Haafidh 2.1.0 unsigned public-asset staging
+name: Quran Haafidh 2.1.0 dual-engine unsigned public-asset staging
 on:
   push:
-    branches: [work/haafidh-210-joker-voice-20261207]
-    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml','hifz-app/**','scripts/haafidh_210_private_assets.sha256','voice-runtime/**']
+    branches: [work/haafidh-210-dual-engine-integration]
+    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   unsigned-only:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -32,6 +33,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.5.0'
@@ -41,6 +46,18 @@ jobs:
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           yes | "$sdkmanager" --licenses >/dev/null || true
           "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Stage official Zipformer and exact pinned model, no diagnostic audio
+        run: |
+          set -euo pipefail
+          bash scripts/stage_zipformer_android.sh "$RUNNER_TEMP/zipformer-android"
+          mkdir -p "$RUNNER_TEMP/phonetic-assets/phonetic" "$RUNNER_TEMP/empty-phonetic-test"
+          model="$RUNNER_TEMP/phonetic-assets/phonetic/model.onnx"
+          curl -fL --retry 3 'https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx' -o "$model"
+          echo "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  $model" | sha256sum -c
+          echo "HAAFIDH_PHONETIC_HOST=$RUNNER_TEMP/zipformer-android/host-java" >> "$GITHUB_ENV"
+          echo "HAAFIDH_PHONETIC_REPO=$RUNNER_TEMP/zipformer-android/module/build/host/outputs/repo" >> "$GITHUB_ENV"
+          echo "HAAFIDH_PHONETIC_ASSETS=$RUNNER_TEMP/phonetic-assets" >> "$GITHUB_ENV"
+          echo "HAAFIDH_PHONETIC_TEST_ASSETS=$RUNNER_TEMP/empty-phonetic-test" >> "$GITHUB_ENV"
       - name: Assemble unsigned private-feature skeleton, no private resources
         run: |
           set -euo pipefail
@@ -65,7 +82,7 @@ jobs:
             echo "::error::Signed APK forbidden in staging"; exit 1
           fi
           python3 - "$apk" <<'PY'
-          import sys, zipfile, hashlib, json
+          import sys, zipfile, hashlib, json, gzip
           from pathlib import Path
           forbidden=("assets/atlas_private/","assets/ayah_themes_private/","assets/tafsir/al_jalalayn_",
                      "assets/atlas/atlas_display_catalog_v1.json","assets/atlas/atlas_localized_titles_v1.json",
@@ -78,8 +95,39 @@ jobs:
               for e in json.loads(Path('voice-runtime/pinned-assets.json').read_text())['files']:
                   data=z.read('assets/voice/tilawa/v2/'+e['path'])
                   assert len(data)==e['bytes'] and hashlib.sha256(data).hexdigest()==e['sha256'], e['path']
-              print("PASS: unsigned skeleton, no private resources, official voice asset digests.")
+              prefix="assets/flutter_assets/packages/quran_library/assets/quran_lab/"
+              expected={"ordered_quran_phonemes.json.gz":"4dfbcb1fe72ddaa2de2665cf3787aa4e7de83970",
+                        "unit_word_map.json.gz":"ca1e474804f72e6aded32bd4b21b4cd3f31fa799"}
+              assert prefix+"tokens.txt" in names
+              for asset,sha in expected.items():
+                  raw=z.read(prefix+asset)
+                  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==sha,asset
+                  assert gzip.decompress(raw).startswith((b"{",b"[")),asset
+              assert hashlib.sha256(z.read("assets/phonetic/model.onnx")).hexdigest()=="31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b"
+              for abi in ("arm64-v8a","x86_64"):
+                  for lib in ("libflutter.so","libapp.so","libsherpa-onnx-c-api.so"):
+                      assert "lib/"+abi+"/"+lib in names,(abi,lib)
+              assert not any(n.startswith("assets/diagnostic-") or n.endswith((".wav",".mp3",".ogg")) for n in names)
+              print("PASS: unsigned dual-engine skeleton, no private resources or fixture audio, exact official model and voice assets.")
           PY
+      - name: Record manifest and unsigned APK provenance
+        run: |
+          set -euo pipefail
+          mkdir -p staging-evidence
+          apk="$(find hifz-app/build-private114/outputs/apk/release -name '*.apk' -print -quit)"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > staging-evidence/manifest.txt
+          grep -Fq 'PhoneticBatchService' staging-evidence/manifest.txt
+          grep -Fq ':phonetic' staging-evidence/manifest.txt
+          cp "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/permissions.txt" staging-evidence/
+          printf '%s\n' "$GITHUB_SHA" > staging-evidence/commit.txt
+          sha256sum "$apk" > staging-evidence/apk-sha256.txt
+          du -h "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-dual-engine-provenance
+          path: staging-evidence/
+          if-no-files-found: error
+          retention-days: 3
       - name: Collect public build tools for local assembly and verification
         run: |
           set -euo pipefail
@@ -95,7 +143,7 @@ jobs:
           retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
-          name: 210-unsigned-public-assets-only-${{ github.sha }}
+          name: 210-dual-engine-unsigned-public-assets-only-${{ github.sha }}
           path: hifz-app/build-private114/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 3
