@@ -40,26 +40,40 @@ def manifest(raw, digits):
     require(set(records) == EXPECTED, "Checksum inventory is not exactly 6236 canonical ayahs")
     return records
 
-def metadata(read):
+def metadata(read, delivery="embedded-in-personal-apk"):
     raw = read("sha256.txt")
     upstream = read("upstream_checksum.md5")
     source = json.loads(read("source.json"))
     require(source.get("fileCount") == 6236, "Incorrect source count")
     require(str(source.get("baseUrl", "")).rstrip("/") == BASE, "Wrong reciter/source")
-    require(source.get("delivery") == "embedded-in-personal-apk", "Not an embedded personal corpus")
+    require(source.get("delivery") == delivery, "Unexpected personal corpus delivery mode")
     require(source.get("runtimeNetwork") is False, "Audio must remain offline")
     require(source.get("sha256Manifest") == hashlib.sha256(raw).hexdigest(), "Manifest hash mismatch")
     require(source.get("upstreamChecksumSha256") == hashlib.sha256(upstream).hexdigest(), "Upstream evidence mismatch")
     return manifest(raw, 64), manifest(upstream, 32)
 
-def verify_members(read, opened, names):
+def verify_members(read, opened, names, delivery="embedded-in-personal-apk"):
     require(names == EXPECTED | META, "Missing, extra or noncanonical audio assets")
-    sha, md5 = metadata(read)
+    sha, md5 = metadata(read, delivery)
     for name in sorted(EXPECTED):
         with opened(name) as stream:
             require(digest(stream, "sha256") == sha[name], "SHA-256 mismatch: " + name)
         with opened(name) as stream:
             require(digest(stream, "md5") == md5[name], "Upstream MD5 mismatch: " + name)
+
+def verify_local_pack(pack):
+    """Read-only validation of a previously imported historical local corpus.
+    Never copy, transcode, delete or embed it; this is not an APK release gate.
+    """
+    require(pack.is_dir() and not pack.is_symlink(), "Local pack directory required")
+    candidates = [p for p in pack.iterdir() if p.suffix.lower() == ".mp3" or p.name in META]
+    require(all(p.is_file() and not p.is_symlink() for p in candidates),
+            "Non-regular or linked audio asset")
+    names = {p.name for p in candidates}
+    require(all((pack/n).stat().st_size > 0 for n in names), "Empty local audio asset")
+    verify_members(lambda n: (pack/n).read_bytes(), lambda n: (pack/n).open("rb"),
+                   names, "local-zip-import")
+    return 6236
 
 def verify_apk(apk):
     require(apk.stat().st_size <= MAX_APK_BYTES, "Single APK exceeds conservative 2 GiB boundary")
@@ -100,10 +114,17 @@ def embed(apk, pack, output):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("apk",type=Path)
+    p.add_argument("apk",type=Path,nargs="?")
+    p.add_argument("--verify-local-pack",type=Path,
+                   help="Read-only verification of an existing local corpus, not APK approval")
     p.add_argument("--pack",type=Path)
     p.add_argument("--output",type=Path)
     args=p.parse_args()
+    if args.verify_local_pack:
+        require(not (args.apk or args.pack or args.output), "Local verification is a separate operation")
+        print("PASS: %d local canonical ayahs, original upstream checksums; no APK approval" % verify_local_pack(args.verify_local_pack))
+        return
+    require(args.apk is not None, "APK required unless verifying the existing local pack")
     require(bool(args.pack)==bool(args.output),"--pack and --output must be supplied together")
     if args.pack:
         embed(args.apk,args.pack,args.output)
