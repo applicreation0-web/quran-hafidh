@@ -32,6 +32,32 @@ final class PhoneticTakeReference {
             return r.pages.equals(coverage.observedPages())?r:null;}
         catch(IllegalArgumentException invalid){return null;}
     }
+    /** Allow explicit partial-take diagnostics only for the contiguous observed
+     * prefix made of complete verses. An incomplete verse and all later words
+     * are excluded. The sealed PCM is not cut at an invented timestamp.
+     * This does not certify the unobserved tail or make a pedagogical receipt.
+     */
+    static PhoneticTakeReference fromObservedPrefix(VoiceWordScope scope,VoiceObservationWindow coverage){
+        PhoneticTakeReference complete=fromCompleted(scope,coverage);
+        if(complete!=null)return complete;
+        if(scope==null||coverage==null||!coverage.hasEvidence())return null;
+        List<Word> all=scope.words();
+        int covered=0,verseEnd=0;
+        for(int i=0;i<all.size();i++){
+            Word w=all.get(i);
+            if(!coverage.contains(w))break;
+            covered=i+1;
+            if(i+1<all.size()){
+                Word next=all.get(i+1);
+                if(w.surah!=next.surah||w.ayah!=next.ayah)verseEnd=covered;
+            }
+        }
+        // Reject noncontiguous observations after a gap: no reliable audio reference.
+        for(int i=covered;i<all.size();i++)if(coverage.contains(all.get(i)))return null;
+        if(verseEnd==0)return null;
+        try{return checked(all.get(0).page,all.subList(0,verseEnd));}
+        catch(IllegalArgumentException invalid){return null;}
+    }
     private static PhoneticTakeReference checked(int page,List<Word> words){
         if(words.isEmpty()||words.size()>3000||page<1||page>604)throw new IllegalArgumentException("Invalid reference");
         Word prior=null;

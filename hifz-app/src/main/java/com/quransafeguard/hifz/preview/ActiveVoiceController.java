@@ -91,7 +91,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         }
         List<Event> reports=new ArrayList<>();
         for(Event e:adapter.finalReports(confirmed,latest))
-            if(coverage.contains(e.word))reports.add(e);
+            { Event accepted=TilawaEvidenceAdapter.reviewable(e,coverage);if(accepted!=null)reports.add(accepted); }
         // These temporary objects never reach the journal or take metadata.
         return reports;
     }
@@ -150,14 +150,14 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             JSONArray observed=new JSONArray();for(JSONObject e:checker.values())observed.put(e);
             List<Event> reports=new ArrayList<>();
             for(Event r:adapter.finalReports(mistakes,observed))
-                if(coverage.contains(r.word))reports.add(r);
+                { Event accepted=TilawaEvidenceAdapter.reviewable(r,coverage);if(accepted!=null)reports.add(accepted); }
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");
             // A silence/partial take cannot become a zero-error completed evaluation.
             takeStore.finalized(takeId,reports,coverage.hasEvidence(),coverage.complete(),coverage.observedPages());
             // Capture is sealed here, never in onEvent. Optional reference failure
             // must not alter the existing Tilawa report or its completion status.
             try{takeStore.savePhoneticReference(takeId,
-                PhoneticTakeReference.fromCompleted(passage.scope,coverage));}
+                PhoneticTakeReference.fromObservedPrefix(passage.scope,coverage));}
             catch(Exception ignored){}
             takeStore.releaseFinalization(takeId); // inventory sees the committed take before refreshing UI
             if(coverage.complete())lastCompletedSegmentIndex=passage.lastRouteIndex;

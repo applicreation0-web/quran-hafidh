@@ -39,7 +39,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             if(savedFilter!=null)filter=Category.valueOf(savedFilter);
         }
         journal=new RecitationJournalStore(this);
-        if(state==null&&!FragilityHistory.pending(journal.snapshot(Instant.now())).isEmpty()){tab=1;pendingOnly=true;}
+        if(state==null)try{if(!FragilityHistory.pending(journal.snapshot(Instant.now())).isEmpty()){tab=1;pendingOnly=true;}}catch(RuntimeException invalid){/* refresh exposes the unreadable journal without deleting it */}
         review=new VoiceReviewDialog(this);
         LinearLayout root=Ui.column(this);
         LinearLayout top=Ui.row(this);

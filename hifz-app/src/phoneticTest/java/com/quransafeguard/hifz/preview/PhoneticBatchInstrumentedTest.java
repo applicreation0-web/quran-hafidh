@@ -115,6 +115,53 @@ public final class PhoneticBatchInstrumentedTest {
         }
     }
 
+    @Test public void partialTakeWithOneCompletedVerseCanBeAnalysedWithoutClaimingWholePassage()throws Exception{
+        android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
+        Context app=instrument.getTargetContext();
+        WordGeometryRepository geometry=WordGeometryRepository.shared(app);
+        java.util.Map<Integer,java.util.List<WordGeometryRepository.WordBox>> pages=new java.util.TreeMap<>();
+        java.util.List<String> keys=new java.util.ArrayList<>();
+        for(int p=16;p<=19;p++){
+            java.util.List<WordGeometryRepository.WordBox> words=geometry.wordsForPage(p);
+            pages.put(p,words);
+            for(WordGeometryRepository.WordBox w:words)if(w.surah==2&&w.ayah>=110&&w.ayah<=111)keys.add(w.key);
+        }
+        VoiceWordScope scope=VoiceWordScope.freeze(pages,keys);
+        VoiceObservationWindow coverage=new VoiceObservationWindow(scope);
+        RecitationJournal.Word first=scope.words().get(0),last=null;
+        for(RecitationJournal.Word w:scope.words())if(w.ayah==110)last=w;
+        assertNotNull(last);
+        JSONObject start=new JSONObject().put("surah",2).put("ayah",110).put("word",first.index);
+        JSONObject end=new JSONObject().put("surah",2).put("ayah",110).put("word",last.index);
+        coverage.accept(new JSONObject().put("type","position").put("state","locked").put("observed",
+            new org.json.JSONArray().put(new JSONObject().put("word",end).put("span",
+                new JSONObject().put("start",start).put("end",end)))));
+        assertFalse(coverage.complete());
+        PhoneticTakeReference reference=PhoneticTakeReference.fromObservedPrefix(scope,coverage);
+        assertNotNull(reference);assertTrue(reference.matchesGeometry(geometry));
+        assertEquals(1,reference.verses().size());assertNull(reference.resolve(2,111,1));
+        VoiceTakeStore store=new VoiceTakeStore(app);
+        String id=java.util.UUID.randomUUID().toString();File assembled=null;
+        try{
+            store.reserveFinalization(id);
+            try(VoicePcmSegments pcm=store.begin(id,"public-partial-qa");
+                DataInputStream in=new DataInputStream(instrument.getContext().getAssets().open("002110-substitution.wav"))){
+                byte[] header=new byte[44];in.readFully(header);byte[] buffer=new byte[64000];int n;
+                while((n=in.read(buffer))!=-1){
+                    if(n%2!=0){int extra=in.read();if(extra<0)throw new IOException("unaligned fixture");buffer[n++]=(byte)extra;}
+                    pcm.append(java.util.Arrays.copyOf(buffer,n));
+                }
+            }finally{store.ended(id);}
+            store.finalized(id,java.util.Collections.emptyList(),true,false,coverage.observedPages());
+            store.savePhoneticReference(id,reference);store.releaseFinalization(id);
+            assertNotNull(store.phoneticReference(id));
+            assertFalse(store.forSession("public-partial-qa").get(0).complete);
+            assembled=com.quransafeguard.phonetic.SealedPageWav.assemble(app.getCacheDir(),store.sealedPhoneticSegments(id));
+            JSONObject result=analyseWav(assembled,reference.page,new int[]{2,110});
+            assertTrue("Partial recording substitution must be located",containsTargetFamily(result,true));
+        }finally{store.releaseFinalization(id);store.ended(id);if(assembled!=null)assembled.delete();store.delete(id);}
+    }
+
     @Test public void newLiveCaptureRevokesBatchWithoutLateCallback()throws Exception{
         android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
         Context app=instrument.getTargetContext();

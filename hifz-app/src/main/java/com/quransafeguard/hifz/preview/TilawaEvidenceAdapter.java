@@ -48,6 +48,17 @@ final class TilawaEvidenceAdapter {
             if(word.equals(scope.get(key(word.surah,word.ayah,word.index))))assisted.add(word);
     }
 
+    /** A genuine final checker signal on an observed page is still worth examining
+     * when its exact anchor was skipped by the tracker. Downgrade rather than
+     * invent a locked observation, and never generate a report from a gap alone.
+     */
+    static Event reviewable(Event report,VoiceObservationWindow coverage){
+        if(coverage.contains(report.word))return report;
+        if(!coverage.hasEvidence()||!coverage.observedPages().contains(report.word.page))return null;
+        return Event.voice(report.id,report.session,report.mode,report.at,report.word,
+            report.category,true,report.assisted);
+    }
+
     private static String key(int s,int a,int w){return s+":"+a+":"+w;}
 
     private static int integer(JSONObject o,String key)throws JSONException {

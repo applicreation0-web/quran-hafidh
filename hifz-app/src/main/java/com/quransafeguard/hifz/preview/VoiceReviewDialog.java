@@ -68,8 +68,8 @@ final class VoiceReviewDialog {
         AlertDialog.Builder d=new AlertDialog.Builder(activity).setTitle(R.string.voice_report)
             .setNegativeButton(R.string.ui_close,null);
         List<VoiceTakeStore.Take> recordings=sessionId==null?Collections.emptyList():takes.forSession(sessionId);
-        boolean evaluated=!recordings.isEmpty();
-        for(VoiceTakeStore.Take t:recordings)if(!t.evaluated||!t.complete)evaluated=false;
+        boolean evaluated=false;
+        for(VoiceTakeStore.Take t:recordings)if(t.evaluated&&!t.observedPages.isEmpty())evaluated=true;
         if(labels.length==0)d.setMessage(evaluated?R.string.voice_no_reports:R.string.voice_no_final_report);
         else d.setItems(labels,(dialog,i)->details(ordered,ordered.get(i)));
         List<Event> eligible=new ArrayList<>();
@@ -77,7 +77,7 @@ final class VoiceReviewDialog {
             if(snapshot.verdicts.get(report.id)==Verdict.SIGNALLED)eligible.add(report);
         if(decisionsAllowed&&!eligible.isEmpty())
             d.setPositiveButton(R.string.voice_retain_selected,(dialog,which)->retainSelected(reports,eligible));
-        if(takes.hasAnyRecording())
+        if(!recordings.isEmpty())
             d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
         d.show();
     }
@@ -172,7 +172,7 @@ final class VoiceReviewDialog {
     private void chooseRecording(List<Event> reports,String reportId){
         closeAudio();
         List<VoiceTakeStore.Take> rows=new ArrayList<>();
-        for(VoiceTakeStore.Take t:takes.forSession(reportId==null?null:sessionId))
+        for(VoiceTakeStore.Take t:takes.forSession(sessionId))
             if(reportId==null||t.reports.contains(reportId))rows.add(t);
         AlertDialog.Builder dialog=new AlertDialog.Builder(activity)
             .setTitle(R.string.voice_own_recordings).setNegativeButton(R.string.ui_close,null);

@@ -57,6 +57,19 @@ public final class VoiceObservationWindowTest {
         assertFalse(w.contains(a));assertFalse(w.contains(b));assertTrue(w.contains(c));assertTrue(w.contains(d));assertFalse(w.complete());
         w.accept(lock(b,a,b));assertTrue(w.complete());
     }
+    @Test public void officialOmissionOnObservedPageIsReviewableButNotAutomaticallyRetained()throws Exception{
+        VoiceObservationWindow w=window();w.accept(lock(a,a,a));
+        RecitationJournal.Event raw=RecitationJournal.Event.voice("test","session","ACTIVE_REVIEW",
+            java.time.Instant.EPOCH,b,RecitationJournal.Category.OMITTED_WORD,false,false);
+        RecitationJournal.Event accepted=TilawaEvidenceAdapter.reviewable(raw,w);
+        assertNotNull(accepted);assertEquals(RecitationJournal.Verdict.UNCERTAIN,accepted.verdict);
+        assertFalse(w.contains(b));
+        assertTrue(RecitationJournal.project(Collections.singletonList(accepted),java.time.Instant.EPOCH).assistance.isEmpty());
+        assertNull(TilawaEvidenceAdapter.reviewable(raw,window()));
+        RecitationJournal.Event future=RecitationJournal.Event.voice("future","session","ACTIVE_REVIEW",
+            java.time.Instant.EPOCH,d,RecitationJournal.Category.OMITTED_WORD,false,false);
+        assertNull(TilawaEvidenceAdapter.reviewable(future,w));
+    }
     @Test public void silenceAndHeldPositionAreNotEvaluation()throws Exception{
         VoiceObservationWindow w=window();w.accept(lock(d,a,d).put("hold",true));
         assertFalse(w.hasEvidence());assertFalse(w.complete());assertFalse(w.contains(d));
