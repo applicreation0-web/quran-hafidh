@@ -13,6 +13,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import re
 import shutil
 import tempfile
 import urllib.request
@@ -37,6 +38,11 @@ AYAHS = [
     30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6,
 ]
 EXPECTED_COUNT = sum(AYAHS)
+# Recovered original Voice Lab pages 1–22 ZIP (152 canonical MP3s).
+# Pin the actual historical SHA-256 and upstream MD5 manifests, not a new recording.
+HISTORICAL_PREFIX_COUNT = 152
+HISTORICAL_PREFIX_SHA256 = "7375c2905e54df79aa694a00aa412bfe444e0d248d1be5ce3f2a014b0feb53d5"
+HISTORICAL_PREFIX_MD5_MANIFEST_SHA256 = "a64a68610234e73c6e40f6515231cf8056a6f3b99133fb2b039e09b0e0b8f196"
 
 
 def canonical_names() -> list[str]:
@@ -85,6 +91,26 @@ def fetch_surah(surah: int, output: Path, tmp: Path) -> None:
     archive.unlink(missing_ok=True)
 
 
+def upstream_manifest(raw: bytes) -> dict[str, str]:
+    expected = set(canonical_names())
+    records = {}
+    for line in raw.decode("utf-8-sig").splitlines():
+        match = re.fullmatch(r"([0-9a-fA-F]{32})\s+\*?(?:\./)?([0-9]{6}\.mp3)", line.strip())
+        if not match or match[2] not in expected:
+            continue
+        name = match[2]
+        if name in records:
+            raise RuntimeError("Duplicate upstream checksum: " + name)
+        records[name] = match[1].lower()
+    if set(records) != expected:
+        raise RuntimeError("Incomplete upstream canonical MD5 inventory")
+    prefix = canonical_names()[:HISTORICAL_PREFIX_COUNT]
+    historical = "".join(f"{records[n]}  {n}\n" for n in prefix).encode()
+    if hashlib.sha256(historical).hexdigest() != HISTORICAL_PREFIX_MD5_MANIFEST_SHA256:
+        raise RuntimeError("Upstream recitation differs from historical Voice Lab pack")
+    return records
+
+
 def verify(output: Path) -> tuple[list[str], str]:
     expected = canonical_names()
     expected_set = set(expected)
@@ -96,16 +122,30 @@ def verify(output: Path) -> tuple[list[str], str]:
             f"audio corpus mismatch: files={len(actual)} expected={EXPECTED_COUNT} "
             f"missing={missing[:3]} extra={extra[:3]}"
         )
+    upstream = upstream_manifest((output / "upstream_checksum.md5").read_bytes())
     lines: list[str] = []
     manifest_hash = hashlib.sha256()
     for name in expected:
         path = output / name
         if path.stat().st_size <= 0:
             raise RuntimeError(f"empty audio file: {name}")
-        digest = sha256(path)
+        sha = hashlib.sha256()
+        md5 = hashlib.md5()
+        with path.open("rb") as audio:
+            for chunk in iter(lambda: audio.read(1024 * 1024), b""):
+                sha.update(chunk)
+                md5.update(chunk)
+        if md5.hexdigest() != upstream[name]:
+            raise RuntimeError("Original upstream audio mismatch: " + name)
+        digest = sha.hexdigest()
         line = f"{digest}  {name}"
         lines.append(line)
         manifest_hash.update((line + "\n").encode("utf-8"))
+    prefix_hash = hashlib.sha256(
+        ("\n".join(lines[:HISTORICAL_PREFIX_COUNT]) + "\n").encode()
+    ).hexdigest()
+    if prefix_hash != HISTORICAL_PREFIX_SHA256:
+        raise RuntimeError("Historical Voice Lab audio is not byte-identical")
     return lines, manifest_hash.hexdigest()
 
 
@@ -122,10 +162,13 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--delivery", choices=("local-zip-import", "embedded-in-personal-apk"), default="local-zip-import")
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--zip-output", type=Path, help="Create the historical local-import ZIP after full original-byte verification; no overwrite")
     parser.add_argument("--clean", action="store_true", help="delete output before fetching")
     args = parser.parse_args()
 
     output: Path = args.output
+    if args.zip_output and (args.delivery != "local-zip-import" or args.zip_output.exists()):
+        raise RuntimeError("ZIP output requires local import mode and a new destination")
     if args.clean and output.exists() and not args.verify_only:
         shutil.rmtree(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -183,6 +226,22 @@ def main() -> int:
             "Usage personnel uniquement ; aucune autorisation de redistribution n'est revendiquée.\n",
             encoding="utf-8",
         )
+    if args.zip_output:
+        # ZIP64 is allowed for a local data archive, NOT for the signed APK.
+        target = args.zip_output.resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+            archive = Path(tmp) / PACK_FILE_NAME
+            with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as z:
+                for name in canonical_names() + ["source.json", "sha256.txt", "upstream_checksum.md5"]:
+                    z.write(output / name, name)
+            with zipfile.ZipFile(archive) as z:
+                if z.testzip() is not None:
+                    raise RuntimeError("Local ZIP integrity failure")
+            # Do not overwrite a historical pack, even if it appeared during preparation.
+            import os
+            os.link(archive, target)
+        print(f"Verified local ZIP: {target}")
     print(f"OK: {EXPECTED_COUNT} canonical ayah files")
     print(f"sha256 manifest: {aggregate}")
     print(f"provider checksum evidence sha256: {checksum_sha256}")
