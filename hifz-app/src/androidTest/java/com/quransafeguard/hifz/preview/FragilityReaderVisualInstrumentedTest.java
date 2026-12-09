@@ -888,6 +888,12 @@ public final class FragilityReaderVisualInstrumentedTest {
                             assertEquals(boundary==1?2:603,field(a,"page"));
                             assertNull(field(a,"readingVoice"));
                             a.onPageSwipe(0);
+                        });
+                        // Visibility changes schedule an asynchronous Android layout pass.
+                        // Check the actual settled geometry, not the pre-wake full-page bounds.
+                        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                        awaitReaderCommandLayout(scenario);
+                        scenario.onActivity(a->{
                             View mushaf=(View)field(a,"mushaf");
                             android.graphics.Rect rect=new android.graphics.Rect();
                             assertTrue("Reader must occupy a visible area",mushaf.getGlobalVisibleRect(rect));
@@ -1199,6 +1205,26 @@ public final class FragilityReaderVisualInstrumentedTest {
     private static int kForProfile(HaafidhActivity.DisplayProfile[] values,HaafidhActivity.DisplayProfile selected){
         for(int k=0;k<values.length;k++)if(values[k]==selected)return k;
         throw new AssertionError("Unexpected applied profile "+selected);
+    }
+
+    private static void awaitReaderCommandLayout(ActivityScenario<StudyReaderActivity> scenario){
+        // Do not wait for the overlap assertion to become true: that could hide
+        // a persistent layout defect. Wait only for the requested layout pass.
+        for(int attempt=0;attempt<30;attempt++){
+            java.util.concurrent.atomic.AtomicBoolean settled=new java.util.concurrent.atomic.AtomicBoolean();
+            scenario.onActivity(a->{
+                View mushaf=(View)field(a,"mushaf");
+                View strip=(View)field(a,"readerActionStrip");
+                View root=a.getWindow().getDecorView();
+                settled.set(strip.isShown()&&strip.isLaidOut()&&mushaf.isLaidOut()
+                    &&!root.isLayoutRequested()&&!strip.isLayoutRequested()&&!mushaf.isLayoutRequested()
+                    &&strip.getHeight()>0&&mushaf.getHeight()>0);
+            });
+            if(settled.get())return;
+            android.os.SystemClock.sleep(50);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        }
+        fail("Reader layout did not settle after waking controls");
     }
 
     private static void assertReaderCommandsReachable(StudyReaderActivity a,android.graphics.Rect page){
