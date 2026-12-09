@@ -1123,6 +1123,20 @@ public final class FragilityReaderVisualInstrumentedTest {
         }finally{HifzBackup.restore(context,original);HaafidhActivity.setLanguage(context,language);HaafidhActivity.setDisplayProfile(context,oldProfile);}
     }
 
+    private static void awaitFragilityPreviews(ActivityScenario<FragilityHistoryActivity> scenario,int expected){
+        for(int attempt=0;attempt<100;attempt++){
+            java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
+            scenario.onActivity(a->ready.set(a.previewsRendered(expected)));
+            if(ready.get()){
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                android.os.SystemClock.sleep(150);
+                return;
+            }
+            android.os.SystemClock.sleep(100);
+        }
+        fail("Expected "+expected+" composited Fragilities thumbnails");
+    }
+
     @Test public void populatedFragilityHistorySeparatesRecentArchiveAndPendingAcrossLocales()throws Exception{
         Context context=ApplicationProvider.getApplicationContext();
         new HifzPrefs(context);
@@ -1167,6 +1181,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                         assertEquals(2,history.retained.size());
                         assertEquals(1,((List<?>)field(activity,"previews")).size());
                     });
+                    awaitFragilityPreviews(scenario,1);
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-filled-recent-"+l+".png");
                     scenario.onActivity(activity->{
                         View archive=control(activity.getWindow().getDecorView(),activity.getString(R.string.fr_history_archive));
@@ -1174,6 +1189,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                         assertEquals(true,field(activity,"archive"));
                         assertEquals(2,((List<?>)field(activity,"previews")).size());
                     });
+                    awaitFragilityPreviews(scenario,2);
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-filled-archive-"+l+".png");
                     scenario.onActivity(activity->{
                         View evolution=control(activity.getWindow().getDecorView(),activity.getString(R.string.fr_history_evolution));

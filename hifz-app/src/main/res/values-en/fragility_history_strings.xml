@@ -28,4 +28,5 @@
     <string name="fr_history_pending_hint">Review, then confirm or dismiss</string>
     <string name="fr_history_diagnostic">Recognition details</string>
     <string name="fr_history_coverage_summary">Recordings: %1$d complete · %2$d partial · %3$d unanalysed</string>
+    <string name="fr_history_page_count_one">Page %1$d · %2$d error</string>
 </resources>

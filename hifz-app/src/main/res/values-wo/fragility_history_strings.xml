@@ -28,4 +28,5 @@
     <string name="fr_history_pending_hint">Seetal, nga nangu walla bañ</string>
     <string name="fr_history_diagnostic">Leral ci ràññee kàddu</string>
     <string name="fr_history_coverage_summary">Enregistrements : %1$d mat · %2$d matul · %3$d seetuwul</string>
+    <string name="fr_history_page_count_one">Xët %1$d · %2$d njuumte</string>
 </resources>

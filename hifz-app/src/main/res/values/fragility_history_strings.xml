@@ -28,4 +28,5 @@
     <string name="fr_history_pending_hint">Examiner puis confirmer ou rejeter</string>
     <string name="fr_history_diagnostic">Détails de reconnaissance</string>
     <string name="fr_history_coverage_summary">Prises : %1$d complètes · %2$d partielles · %3$d non analysées</string>
+    <string name="fr_history_page_count_one">Page %1$d · %2$d erreur</string>
 </resources>

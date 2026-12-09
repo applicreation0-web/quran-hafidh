@@ -22,6 +22,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
     private RecitationJournalStore journal;
     private LinearLayout content,tabs;
     private final List<WebView> previews=new ArrayList<>();
+    private final Set<WebView> renderedPreviews=Collections.newSetFromMap(new IdentityHashMap<>());
     private int tab=0,offset=0,days=14;
     private boolean archive=false;
     private Category filter;
@@ -68,6 +69,11 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             view.destroy();
         }
         previews.clear();
+        renderedPreviews.clear();
+    }
+    /** Instrumentation waits for real compositor readiness, not just WebView creation. */
+    boolean previewsRendered(int expected){
+        return previews.size()==expected&&renderedPreviews.containsAll(previews);
     }
     private void refresh(){
         clearPreviews();content.removeAllViews();tabs.removeAllViews();
@@ -139,7 +145,8 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             WebView preview=thumbnail(page,events);
             if(preview!=null)row.addView(preview,new LinearLayout.LayoutParams(Ui.dp(this,66),Ui.dp(this,105)));
             LinearLayout info=Ui.column(this);Ui.weight(info,1f);
-            info.addView(Ui.text(this,getString(R.string.fr_history_page_count,page,FragilityHistory.incidentCount(events)),15f,true));
+            int incidents=FragilityHistory.incidentCount(events);
+            info.addView(Ui.text(this,getString(incidents==1?R.string.fr_history_page_count_one:R.string.fr_history_page_count,page,incidents),15f,true));
             Set<String> refs=new LinkedHashSet<>();
             for(Event e:events)refs.add(e.word.surah+":"+e.word.ayah);
             List<String> references=new ArrayList<>(refs);
@@ -205,6 +212,14 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             view.getSettings().setJavaScriptEnabled(false);view.getSettings().setAllowFileAccess(false);view.getSettings().setAllowContentAccess(false);
             view.getSettings().setBlockNetworkLoads(true);
             view.setWebViewClient(new WebViewClient(){
+                @Override public void onPageFinished(WebView v,String url){
+                    if(!previews.contains(v))return;
+                    v.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+                        @Override public void onComplete(long requestId){
+                            if(previews.contains(v))renderedPreviews.add(v);
+                        }
+                    });
+                }
                 @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
                 @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                     return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
