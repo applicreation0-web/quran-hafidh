@@ -1,0 +1,17 @@
+name: Haafidh personal audio release gate
+on:
+  push:
+    branches: [work/haafidh-210-dual-engine-integration]
+    paths: ['scripts/verify_personal_audio_apk.py','scripts/test_personal_audio_apk.py','.github/workflows/haafidh-210-audio-gate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audio-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/test_personal_audio_apk.py
