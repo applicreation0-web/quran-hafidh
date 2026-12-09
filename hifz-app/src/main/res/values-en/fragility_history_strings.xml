@@ -22,4 +22,7 @@
     <string name="fr_history_aided">Words in error with aid: %1$d · voice without aid: %2$d</string>
     <string name="fr_history_weeks">By week</string>
     <string name="fr_history_months">By month</string>
+    <string name="fr_history_pending_count">To review: %1$d</string>
+    <string name="fr_history_retained_count">Retained: %1$d</string>
+    <string name="fr_history_pending_empty">No reports to review.</string>
 </resources>

@@ -27,6 +27,16 @@ final class FragilityHistory {
         this.assistedWords=assistedWords;this.autonomousWords=autonomousWords;
         this.weeks=Collections.unmodifiableMap(weeks);this.months=Collections.unmodifiableMap(months);this.events=events;
     }
+    /** Pending evidence is discoverable but never contributes to retained history or assistance. */
+    static List<Event> pending(Snapshot snapshot){
+        List<Event> pending=new ArrayList<>();
+        for(Event e:snapshot.reports){
+            Verdict v=snapshot.verdicts.get(e.id);
+            if(v==Verdict.SIGNALLED||v==Verdict.UNCERTAIN)pending.add(e);
+        }
+        pending.sort(Comparator.comparing((Event e)->e.at).reversed().thenComparing(e->e.id));
+        return Collections.unmodifiableList(pending);
+    }
     static int incidentCount(Collection<Event> reports){
         Set<String> incidents=new HashSet<>();
         for(Event report:reports)incidents.add(incidentKey(report));

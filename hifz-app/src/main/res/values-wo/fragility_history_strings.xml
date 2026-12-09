@@ -22,4 +22,7 @@
     <string name="fr_history_aided">Baat yu jafe ak ndimbal : %1$d · tari bu amul ndimbal : %2$d</string>
     <string name="fr_history_weeks">Ci ayubés</string>
     <string name="fr_history_months">Ci weer</string>
+    <string name="fr_history_pending_count">Lu war a seet : %1$d</string>
+    <string name="fr_history_retained_count">Yi ñu nangu : %1$d</string>
+    <string name="fr_history_pending_empty">Amul li war a seet.</string>
 </resources>

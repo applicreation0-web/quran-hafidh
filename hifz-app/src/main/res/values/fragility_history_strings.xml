@@ -22,4 +22,7 @@
     <string name="fr_history_aided">Mots en erreur avec aide : %1$d · sans aide vocale : %2$d</string>
     <string name="fr_history_weeks">Par semaine</string>
     <string name="fr_history_months">Par mois</string>
+    <string name="fr_history_pending_count">À vérifier : %1$d</string>
+    <string name="fr_history_retained_count">Retenues : %1$d</string>
+    <string name="fr_history_pending_empty">Aucun signalement à vérifier.</string>
 </resources>

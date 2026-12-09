@@ -9,6 +9,19 @@ public final class FragilityHistoryTest{
     private final Word word=new Word(17,2,110,1);
     private Instant ago(int d){return now.minus(Duration.ofDays(d));}
     private FragilityHistory history(List<Event> e,int days){return FragilityHistory.build(project(e,now),now,days,ZoneOffset.UTC);}
+    @Test public void pendingSignalsRemainDiscoverableWithoutCreditingFragility(){
+        Event uncertain=Event.voice("a","s1","ACTIVE_REVIEW",ago(1),word,Category.WRONG_WORD,true,false);
+        Event signal=Event.voice("b","s2","ACTIVE_REVIEW",ago(2),word,Category.OMITTED_WORD,false,false);
+        List<Event> rows=new ArrayList<>(Arrays.asList(uncertain,signal));
+        Snapshot before=project(rows,now);
+        assertEquals(Arrays.asList(uncertain,signal),FragilityHistory.pending(before));
+        assertTrue(before.assistance.isEmpty());
+        assertTrue(history(rows,14).retained.isEmpty());
+        rows.add(Event.decision("c","s1","ACTIVE_REVIEW",now,"a",Verdict.RETAINED));
+        rows.add(Event.decision("d","s2","ACTIVE_REVIEW",now,"b",Verdict.REJECTED));
+        assertTrue(FragilityHistory.pending(project(rows,now)).isEmpty());
+        assertEquals(Collections.singletonList(uncertain),history(rows,14).retained);
+    }
     @Test public void fourteenDaysFromRetentionNotSignalAndPermanentArchive(){
         Event a=Event.voice("a","s1","ACTIVE_REVIEW",ago(60),word,Category.WRONG_WORD,false,false);
         Event b=Event.decision("b","s1","ACTIVE_REVIEW",ago(1),"a",Verdict.RETAINED);

@@ -20,13 +20,15 @@ final class VoiceReviewDialog {
     private int playbackGeneration;
     private String sessionId;
     private boolean decisionsAllowed;
+    private Runnable onDecision=()->{};
+    private boolean playbackReady;
 
     VoiceReviewDialog(Activity activity){
         this.activity=activity;this.journal=new RecitationJournalStore(activity);
         this.takes=new VoiceTakeStore(activity);
     }
     void closeAudio(){
-        playbackGeneration++;
+        playbackGeneration++;playbackReady=false;
         releasePlayer();
         AlertDialog dialog=playbackDialog;playbackDialog=null;
         if(dialog!=null)dialog.dismiss();
@@ -37,9 +39,18 @@ final class VoiceReviewDialog {
         show(reports,session,true);
     }
     void show(List<Event> reports,String session,boolean allowDecisions){
+        onDecision=()->{};
         sessionId=session;
         decisionsAllowed=allowDecisions;
         show(reports);
+    }
+    void showSignal(Event report,Runnable changed){
+        onDecision=changed==null?()->{}:changed;
+        sessionId=report.session;decisionsAllowed=true;
+        Verdict verdict=journal.snapshot(Instant.now()).verdicts.get(report.id);
+        if(verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN)
+            details(Collections.singletonList(report),report);
+        else onDecision.run();
     }
     private void show(List<Event> reports){
         if(activity.isFinishing()||activity.isDestroyed())return;
@@ -138,7 +149,7 @@ final class VoiceReviewDialog {
                             Event decision=Event.decision(UUID.randomUUID().toString(),r.session,r.mode,Instant.now(),r.id,
                                 i==0?Verdict.RETAINED:Verdict.REJECTED);
                             if(!journal.append(Collections.singletonList(decision)))throw new IllegalStateException("Save failed");
-                            show(reports);
+                            onDecision.run();show(reports);
                         }catch(RuntimeException failed){error();}
                     }).setNegativeButton(R.string.voice_cancel,null).show();
             }else if(i==2){
@@ -232,21 +243,40 @@ final class VoiceReviewDialog {
             int generation=playbackGeneration;
             playbackDialog=new AlertDialog.Builder(activity).setTitle(R.string.voice_play_recording)
                 .setMessage(R.string.voice_whole_recording)
+                .setPositiveButton(R.string.voice_state_paused,null)
                 .setNegativeButton(R.string.ui_close,(d,w)->closeAudio()).create();
             playbackDialog.setOnCancelListener(d->closeAudio());
             playbackDialog.show();
+            android.widget.Button toggle=playbackDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            toggle.setText(activity.getString(R.string.voice_state_paused));
+            toggle.setEnabled(false);
+            toggle.setOnClickListener(v->{
+                if(!playbackReady||player==null)return;
+                try{
+                    if(player.isPlaying()){player.pause();toggle.setText(R.string.voice_resume);}
+                    else{player.start();toggle.setText(R.string.voice_state_paused);}
+                }catch(RuntimeException invalid){closeAudio();error();}
+            });
             playSegment(segments,0,generation);
         }catch(Exception invalid){closeAudio();error();}
     }
 
     private void playSegment(java.io.File[] segments,int index,int generation){
         if(generation!=playbackGeneration)return;
-        releasePlayer();
+        releasePlayer();playbackReady=false;
+        if(playbackDialog!=null)playbackDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
         if(index>=segments.length){closeAudio();return;}
         try{
             MediaPlayer next=new MediaPlayer();player=next;
             next.setDataSource(segments[index].getAbsolutePath());
-            next.setOnPreparedListener(p->{if(generation==playbackGeneration&&player==p)p.start();});
+            next.setOnPreparedListener(p->{if(generation==playbackGeneration&&player==p){
+                try{p.start();playbackReady=true;
+                    if(playbackDialog!=null){
+                        android.widget.Button button=playbackDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                        button.setText(R.string.voice_state_paused);button.setEnabled(true);
+                    }
+                }catch(RuntimeException invalid){closeAudio();error();}
+            }});
             next.setOnCompletionListener(p->{if(generation==playbackGeneration&&player==p)playSegment(segments,index+1,generation);});
             next.setOnErrorListener((p,w,e)->{if(generation==playbackGeneration){closeAudio();error();}return true;});
             next.prepareAsync();
