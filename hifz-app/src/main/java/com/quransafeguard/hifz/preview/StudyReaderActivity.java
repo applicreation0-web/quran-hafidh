@@ -2027,7 +2027,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override protected void onResume() {
         super.onResume();
         readingResumed=true;refreshReadingVoiceReport();updateReadingVoiceDisplay();showReadingVoiceSuspended();
-        if(readingVoiceReview!=null)readingVoiceReview.resumeAfterCorrection(readingSession());
+        if(readingVoiceReview!=null)readingVoiceReview.resumeAfterCorrection(readingSession(page));
         correspondenceLaunching=false;
         updateDiscriminantButton();
         if(controlsVisible)scheduleAutoHide();
