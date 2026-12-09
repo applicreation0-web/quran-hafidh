@@ -150,6 +150,16 @@ public final class VoicePauseAndOutlineContractTest{
         String permission=session.substring(session.indexOf("public void onRequestPermissionsResult"),session.indexOf("private void toggleAnnotationMode"));
         assertFalse(permission.contains("voiceController.start("));
     }
+    @Test public void closedCurrentTakeHasDirectPhoneticReviewWithoutWaitingForLearningCredit()throws Exception{
+        String review=source("VoiceReviewDialog.java");
+        assertTrue(review.contains("VoiceTakeStore.Take latest=recordings.isEmpty()?null:recordings.get(0)"));
+        assertTrue(review.contains("takes.phoneticReference(latest.id)!=null?latest.id:null"));
+        assertTrue(review.contains("if(i==ordered.size())openPhoneticReview(phoneticTake)"));
+        assertTrue(review.contains("else if(labels.length==0&&phoneticTake!=null)"));
+        assertTrue(review.contains("takes.phoneticReference(takeId)==null"));
+        String interim=review.substring(review.indexOf("void showInterim("),review.indexOf("private void details("));
+        assertFalse(interim.contains("openPhoneticReview"));
+    }
     @Test public void recordingsRemainAccessibleAndPartialTakesDoNotBecomeComplete()throws Exception{
         String store=source("VoiceTakeStore.java"),review=source("VoiceReviewDialog.java");
         assertTrue(store.contains("session==null||t.session.equals(session)"));

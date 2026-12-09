@@ -73,13 +73,29 @@ final class VoiceReviewDialog {
         boolean evaluated=!recordings.isEmpty();
         for(VoiceTakeStore.Take t:recordings)
             if(!t.evaluated||!t.complete||t.observedPages.isEmpty())evaluated=false;
+        // Offer the newest closed, eligible take from THIS session, without
+        // waiting for the pedagogical timer or browsing old recordings.
+        // A live capture is not eligible; partial diagnostics remain explicit.
+        VoiceTakeStore.Take latest=recordings.isEmpty()?null:recordings.get(0);
+        final String phoneticTake=BuildConfig.PHONETIC_ENABLED&&latest!=null
+            &&takes.phoneticReference(latest.id)!=null?latest.id:null;
         if(labels.length==0)d.setMessage(evaluated?R.string.voice_no_reports:R.string.voice_no_final_report);
-        else d.setItems(labels,(dialog,i)->details(ordered,ordered.get(i)));
+        else if(phoneticTake==null)d.setItems(labels,(dialog,i)->details(ordered,ordered.get(i)));
+        else{
+            String[] actions=Arrays.copyOf(labels,labels.length+1);
+            actions[labels.length]=activity.getString(R.string.phonetic_review_title);
+            d.setItems(actions,(dialog,i)->{
+                if(i==ordered.size())openPhoneticReview(phoneticTake);
+                else details(ordered,ordered.get(i));
+            });
+        }
         List<Event> eligible=new ArrayList<>();
         for(Event report:ordered)
             if(snapshot.verdicts.get(report.id)==Verdict.SIGNALLED)eligible.add(report);
         if(decisionsAllowed&&!eligible.isEmpty())
             d.setPositiveButton(R.string.voice_retain_selected,(dialog,which)->retainSelected(reports,eligible));
+        else if(labels.length==0&&phoneticTake!=null)
+            d.setPositiveButton(R.string.phonetic_review_title,(dialog,which)->openPhoneticReview(phoneticTake));
         if(takes.hasAnyRecording())
             d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
         d.show();
@@ -225,12 +241,7 @@ final class VoiceReviewDialog {
         if(recoverable)options.add(activity.getString(R.string.voice_open_page));
         new AlertDialog.Builder(activity).setTitle(R.string.voice_own_recordings).setItems(options.toArray(new String[0]),(d,i)->{
             if(i==0)playTake(take);
-            else if(phonetic&&i==2){
-                closeAudio();
-                Intent intent=new Intent().setClassName(activity,
-                    "com.quransafeguard.hifz.preview.PhoneticReviewActivity").putExtra("take",take.id);
-                try{activity.startActivity(intent);}catch(android.content.ActivityNotFoundException unavailable){error();}
-            }
+            else if(phonetic&&i==2)openPhoneticReview(take.id);
             else if(recoverable&&i==recoveryIndex){
                 // Deliberate read-only recovery at the last proven word, not a fabricated native state.
                 closeAudio();
@@ -248,6 +259,16 @@ final class VoiceReviewDialog {
                     chooseRecording(reports,reportId);
                 }).setNegativeButton(R.string.voice_cancel,null).show();
         }).setNegativeButton(R.string.ui_close,null).show();
+    }
+
+    private void openPhoneticReview(String takeId){
+        // Recheck eligibility at the actual click; the worker also verifies
+        // canonical coverage and sealed PCM independently before analysis.
+        if(!BuildConfig.PHONETIC_ENABLED||takes.phoneticReference(takeId)==null){error();return;}
+        closeAudio();
+        Intent intent=new Intent().setClassName(activity,
+            "com.quransafeguard.hifz.preview.PhoneticReviewActivity").putExtra("take",takeId);
+        try{activity.startActivity(intent);}catch(android.content.ActivityNotFoundException unavailable){error();}
     }
 
     /** Replay the entire actual take, not a fabricated error timestamp. */
