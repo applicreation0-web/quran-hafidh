@@ -257,7 +257,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             String label=getString(category(e.category))+" · "+getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index);
             Verdict verdict=snapshot.verdicts.get(e.id);
             String status=date+" · "+getString(pendingOnly?(verdict==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified):
-                e.origin==Origin.MANUAL?R.string.fr_history_manual_origin:R.string.fr_history_voice_origin);
+                e.origin==Origin.MANUAL?R.string.fr_history_manual_origin:e.origin==Origin.PHONETIC?R.string.phonetic_review_title:R.string.fr_history_voice_origin);
             actionRow(label,status,v->{
                 if(pendingOnly)review.showSignal(e,this::refresh);else errorDetails(e);
             });

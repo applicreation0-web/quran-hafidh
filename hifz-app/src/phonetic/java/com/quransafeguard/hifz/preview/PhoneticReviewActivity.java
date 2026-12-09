@@ -11,7 +11,7 @@ import org.json.*;
 import com.quransafeguard.phonetic.SealedPageWav;
 import static com.quransafeguard.hifz.preview.RecitationJournal.Word;
 
-/** Explicit experimental batch review; no Hifz credit, journal, mask or live callbacks. */
+/** Explicit batch review; only an individual human decision may write evidence. No credit or live callbacks. */
 public final class PhoneticReviewActivity extends HaafidhActivity {
     // This build exposes only the supported substitution family, never unqualified vowel/tajweed categories.
     static final boolean ENABLE_UNQUALIFIED_CATEGORIES=false;
@@ -21,15 +21,23 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
     private volatile boolean closed;
     private File prepared;
     private AlertDialog screen;
+    private VoiceReviewDialog playback;
+    private String takeId;
+    private PhoneticTakeReference shownScope;
+    private SortedMap<Integer,SortedMap<Integer,String>> shownRows;
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
         if(saved!=null||!BuildConfig.PHONETIC_ENABLED){finish();return;}
         if(!PhoneticCapturePriority.PROCESS.openReview(this,this::abortReview)){finish();return;}
-        final String takeId=getIntent().getStringExtra("take");
+        takeId=getIntent().getStringExtra("take");
+        playback=new VoiceReviewDialog(this);
         screen=new AlertDialog.Builder(this).setTitle(R.string.phonetic_review_title)
-            .setMessage(R.string.phonetic_review_running).setNegativeButton(R.string.voice_cancel,(d,w)->finish())
+            .setMessage(R.string.phonetic_review_running).setPositiveButton(R.string.phonetic_review_examine,null)
+            .setNegativeButton(R.string.voice_cancel,(d,w)->finish())
             .setOnCancelListener(d->finish()).create();
         screen.show();
+        screen.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.GONE);
+        screen.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->chooseSignal());
         io.execute(()->{
             File temp=null;
             try{
@@ -67,6 +75,9 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
             else for(String row:page.getValue().values())message.append("\n").append(row);
         }
         screen.setMessage(message.toString());
+        shownScope=scope;shownRows=rows;
+        if(rows.values().stream().anyMatch(r->!r.isEmpty()))
+            screen.getButton(AlertDialog.BUTTON_POSITIVE).setVisibility(android.view.View.VISIBLE);
     }
 
     /** Use only exact canonical word ownership. Never split PCM on an inferred
@@ -92,9 +103,59 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
         }
         return rows;
     }
+    private VoiceTakeStore.Take exactTake(){
+        VoiceTakeStore store=new VoiceTakeStore(this);
+        PhoneticTakeReference live=store.phoneticReference(takeId);
+        if(closed||shownScope==null||live==null||!live.words.equals(shownScope.words)
+                ||!PhoneticCapturePriority.PROCESS.ownsReview(this))return null;
+        for(VoiceTakeStore.Take take:store.forSession(null))if(take.id.equals(takeId))return take;
+        return null;
+    }
+
+    private void chooseSignal(){
+        if(exactTake()==null||shownRows==null)return;
+        List<Integer> indices=new ArrayList<>();List<String> labels=new ArrayList<>();
+        for(SortedMap<Integer,String> rows:shownRows.values())for(Map.Entry<Integer,String> row:rows.entrySet()){
+            indices.add(row.getKey());labels.add(row.getValue());
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.phonetic_review_examine)
+            .setItems(labels.toArray(new String[0]),(d,i)->examine(indices.get(i),labels.get(i)))
+            .setNegativeButton(R.string.ui_close,null).show();
+    }
+
+    private void examine(int index,String label){
+        VoiceTakeStore.Take take=exactTake();
+        if(take==null||index<0||index>=shownScope.words.size())return;
+        Word word=shownScope.words.get(index);
+        if(!shownRows.get(word.page).containsKey(index))return;
+        String[] options={getString(R.string.voice_husary),getString(R.string.voice_play_recording),
+            getString(R.string.voice_retain),getString(R.string.voice_reject)};
+        new AlertDialog.Builder(this).setTitle(label).setItems(options,(d,i)->{
+            if(exactTake()==null)return;
+            if(i==0)playback.playVerse(RecitationJournal.Event.phonetic(
+                RecitationJournalStore.phoneticId(take.id,word),take.session,java.time.Instant.now(),word));
+            else if(i==1)playback.playTake(take);
+            else new AlertDialog.Builder(this).setTitle(options[i]).setMessage(label)
+                .setPositiveButton(R.string.joker_confirm,(a,b)->{
+                    VoiceTakeStore.Take actual=exactTake();
+                    if(actual==null)return;
+                    try{
+                        if(!new RecitationJournalStore(this).decidePhonetic(actual.id,actual.session,
+                                actual.reports,word,i==2,java.time.Instant.now()))
+                            throw new IllegalStateException("decision not saved");
+                        android.widget.Toast.makeText(this,i==2?R.string.voice_retained:R.string.voice_rejected,
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    }catch(RuntimeException failure){
+                        android.widget.Toast.makeText(this,R.string.voice_error,android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                }).setNegativeButton(R.string.voice_cancel,null).show();
+        }).setNegativeButton(R.string.ui_close,null).show();
+    }
+
     private void releaseAudio(){if(client!=null){client.close();client=null;}if(prepared!=null){prepared.delete();prepared=null;}}
     private void abortReview(){
         closed=true;PhoneticCapturePriority.PROCESS.closeReview(this);
+        if(playback!=null)playback.closeAudio();
         releaseAudio();io.shutdownNow();
         if(!isFinishing())finish();
     }

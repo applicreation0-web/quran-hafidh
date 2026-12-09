@@ -81,6 +81,45 @@ final class RecitationJournalStore {
         }
     }
 
+    /** An explicit individual human decision, never automatic inference.
+     * Reuse an already retained incident or a matching pending Tilawa signal
+     * from this exact take; rejection of Zipformer does not reject Tilawa.
+     */
+    boolean decidePhonetic(String takeId,String session,Set<String> takeReports,Word word,
+            boolean retain,Instant now){
+        synchronized(LOCK){
+            UUID.fromString(takeId);
+            String id=phoneticId(takeId,word);
+            Snapshot current=snapshot(now);
+            Event prior=null,matching=null;
+            for(Event e:current.reports){
+                if(e.id.equals(id)){prior=e;continue;}
+                if(!e.session.equals(session)||!e.word.equals(word)||e.category!=Category.WRONG_WORD)continue;
+                Verdict v=current.verdicts.get(e.id);
+                if(retain&&v==Verdict.RETAINED)return true;
+                if(retain&&takeReports.contains(e.id)&&e.origin==Origin.VOICE
+                        &&(v==Verdict.UNCERTAIN||v==Verdict.SIGNALLED))matching=e;
+            }
+            Verdict decision=retain?Verdict.RETAINED:Verdict.REJECTED;
+            if(matching!=null&&prior==null)
+                return append(Collections.singletonList(Event.decision(UUID.randomUUID().toString(),
+                    session,matching.mode,now,matching.id,decision)));
+            if(prior!=null){
+                if(prior.origin!=Origin.PHONETIC||!prior.session.equals(session)||!prior.word.equals(word))
+                    throw new IllegalArgumentException("Conflicting phonetic identity");
+                if(current.verdicts.get(id)==decision)return true;
+            }
+            List<Event> batch=new ArrayList<>();
+            if(prior==null)batch.add(Event.phonetic(id,session,now,word));
+            batch.add(Event.decision(UUID.randomUUID().toString(),session,"PHONETIC_REVIEW",now,id,decision));
+            return append(batch);
+        }
+    }
+
+    static String phoneticId(String takeId,Word word){
+        return "phonetic:"+takeId+":"+word.page+":"+word.surah+":"+word.ayah+":"+word.index;
+    }
+
     static String encode(List<Event> events) {
         try{
             JSONArray arr=new JSONArray();
@@ -94,6 +133,7 @@ final class RecitationJournalStore {
                 if(e.report!=null)o.put("report",e.report);
                 if(e.type==Type.REPORT)o.put("assisted",e.assisted);
                 if(e.origin==Origin.VOICE)o.put("engine","Tilawa Core 2.1.0");
+                if(e.origin==Origin.PHONETIC)o.put("engine","Zipformer Quran v3.1");
                 arr.put(o);
             }
             return new JSONObject().put("version",1).put("events",arr).toString();
@@ -132,6 +172,12 @@ final class RecitationJournalStore {
                         if(origin==Origin.MANUAL){
                             if(verdict!=Verdict.RETAINED || (Boolean)assisted)throw new IllegalArgumentException("Invalid manual report");
                             e=Event.manual(id,session,mode,at,word,cat);
+                        }else if(origin==Origin.PHONETIC){
+                            if(!"Zipformer Quran v3.1".equals(string(o,"engine"))
+                                    || !"PHONETIC_REVIEW".equals(mode)||cat!=Category.WRONG_WORD
+                                    ||verdict!=Verdict.UNCERTAIN||(Boolean)assisted)
+                                throw new IllegalArgumentException("Invalid phonetic report");
+                            e=Event.phonetic(id,session,at,word);
                         }else{
                             if(!"Tilawa Core 2.1.0".equals(string(o,"engine"))
                                     || (verdict!=Verdict.SIGNALLED&&verdict!=Verdict.UNCERTAIN))

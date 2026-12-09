@@ -11,7 +11,7 @@ import java.util.*;
  */
 final class RecitationJournal {
     enum Category { WRONG_WORD, OMITTED_WORD, ADDED_WORD, SKIPPED_PASSAGE }
-    enum Origin { VOICE, MANUAL }
+    enum Origin { VOICE, MANUAL, PHONETIC }
     enum Verdict { SIGNALLED, UNCERTAIN, RETAINED, REJECTED, AUTOCORRECTED }
     enum Type { REPORT, DECISION, ASSISTED_EXPOSURE }
 
@@ -50,6 +50,10 @@ final class RecitationJournal {
                 Category category,boolean uncertain,boolean assisted){
             return new Event(id,session,null,mode,at,Type.REPORT,Objects.requireNonNull(word),
                 Objects.requireNonNull(category),Origin.VOICE,uncertain?Verdict.UNCERTAIN:Verdict.SIGNALLED,assisted);
+        }
+        static Event phonetic(String id,String session,Instant at,Word word){
+            return new Event(id,session,null,"PHONETIC_REVIEW",at,Type.REPORT,Objects.requireNonNull(word),
+                Category.WRONG_WORD,Origin.PHONETIC,Verdict.UNCERTAIN,false);
         }
         static Event manual(String id,String session,String mode,Instant at,Word word,Category category){
             return new Event(id,session,null,mode,at,Type.REPORT,Objects.requireNonNull(word),

@@ -205,7 +205,7 @@ final class VoiceReviewDialog {
         List<VoiceTakeStore.Take> rows=new ArrayList<>();
         // General inventory includes earlier local takes; a specific signal remains session-bound.
         for(VoiceTakeStore.Take t:takes.forSession(reportId==null?null:sessionId))
-            if(reportId==null||t.reports.contains(reportId))rows.add(t);
+            if(reportId==null||t.reports.contains(reportId)||reportId.startsWith("phonetic:"+t.id+":"))rows.add(t);
         AlertDialog.Builder dialog=new AlertDialog.Builder(activity)
             .setTitle(R.string.voice_own_recordings).setNegativeButton(R.string.ui_close,null);
         if(rows.isEmpty())dialog.setMessage(R.string.voice_recording_missing);
@@ -290,7 +290,7 @@ final class VoiceReviewDialog {
     }
 
     /** Replay the entire actual take, not a fabricated error timestamp. */
-    private void playTake(VoiceTakeStore.Take take){
+    void playTake(VoiceTakeStore.Take take){
         closeAudio();
         try{
             java.io.File[] segments=takes.playable(take.id);
@@ -350,7 +350,7 @@ final class VoiceReviewDialog {
         }catch(Exception invalid){closeAudio();error();}
     }
 
-    private void playVerse(Event r){
+    void playVerse(Event r){
         closeAudio();
         try{
             HifzAudioPack pack=new HifzAudioPack(activity);
