@@ -71,3 +71,20 @@ for name in ["001001.mp3","114006.mp3","002110.mp3"]+[f"002{a:03d}.mp3" for a in
     assert hashlib.md5(raw).hexdigest()==expected[name],name
     (samples/name).write_bytes(raw)
 print("PASS: original historical MP3 samples for shared reader instrumentation")
+
+# Complete physical first folio: all seven Fatiha ayahs, unchanged public
+# recordings, provider checksum verified, not a continuous human test.
+fatiha=[]
+for ayah in range(1,8):
+    name=f"001{ayah:03d}.mp3"
+    mp3=root/name
+    if not mp3.exists():
+        subprocess.run(["curl","-fL","--retry","3","--connect-timeout","20","--max-time","90",BASE+"/"+name,"-o",str(mp3)],check=True)
+    assert hashlib.md5(mp3.read_bytes()).hexdigest()==expected[name],name
+    samples_pcm=subprocess.check_output(["ffmpeg","-v","error","-i",str(mp3),"-ar","16000","-ac","1","-f","s16le","-"],timeout=60)
+    assert samples_pcm and len(samples_pcm)%2==0
+    fatiha.append(samples_pcm)
+digest=write("full-fatiha-control.wav",b"".join(fatiha))
+proof=json.loads((root/"dual-fixture-provenance.txt").read_text())
+proof["fullFatiha"]={"verses":"1:1-7","wavSha256":digest,"kind":"concatenated original public ayahs"}
+(root/"dual-fixture-provenance.txt").write_text(json.dumps(proof,indent=2))

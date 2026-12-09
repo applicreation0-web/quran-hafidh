@@ -100,6 +100,96 @@ public final class PhoneticScreenAuditInstrumentedTest {
         }
     }
 
+    /** Test the real UI launch boundary with an already finalized public fixture.
+     * This isolates the post-capture path: it is not a simulated Tilawa accuracy test.
+     */
+    @Test public void automaticPhoneticLaunchRequiresExactClosedFullPage()throws Exception{
+        Context app=ApplicationProvider.getApplicationContext();
+        android.app.Instrumentation instrument=InstrumentationRegistry.getInstrumentation();
+        VoiceTakeStore store=new VoiceTakeStore(app);
+        String full=UUID.randomUUID().toString(),partial=UUID.randomUUID().toString();
+        int acquired=new HifzPrefs(app).acquiredLineCountV6();
+        int journal=new RecitationJournalStore(app).events().size();
+        WordGeometryRepository geometry=WordGeometryRepository.shared(app);
+        JSONArray all=new JSONArray(),prefix=new JSONArray();
+        for(WordGeometryRepository.WordBox w:geometry.wordsForPage(1)){
+            assertEquals(1,w.surah);
+            all.put(new JSONArray().put(w.surah).put(w.ayah).put(w.word));
+            if(w.ayah==1)prefix.put(new JSONArray().put(w.surah).put(w.ayah).put(w.word));
+        }
+        assertTrue(all.length()>prefix.length()&&prefix.length()>0);
+        PhoneticTakeReference whole=PhoneticTakeReference.decode(new JSONObject()
+            .put("version",1).put("page",1).put("words",all));
+        PhoneticTakeReference shortRef=PhoneticTakeReference.decode(new JSONObject()
+            .put("version",1).put("page",1).put("words",prefix));
+        assertTrue(whole.matchesGeometry(geometry));assertTrue(shortRef.matchesGeometry(geometry));
+        android.app.Instrumentation.ActivityMonitor monitor=instrument.addMonitor(
+            PhoneticReviewActivity.class.getName(),null,false);
+        try{
+            for(String id:new String[]{full,partial}){
+                store.reserveFinalization(id);
+                try(VoicePcmSegments writer=store.begin(id,"qa-automatic-page");
+                    DataInputStream in=new DataInputStream(instrument.getContext().getAssets().open("full-fatiha-control.wav"))){
+                    byte[] header=new byte[44];in.readFully(header);
+                    byte[] buffer=new byte[64000];int n;
+                    while((n=in.read(buffer))!=-1){
+                        if(n%2!=0){int extra=in.read();if(extra<0)throw new IOException("unaligned PCM");buffer[n++]=(byte)extra;}
+                        writer.append(Arrays.copyOf(buffer,n));
+                    }
+                }finally{store.ended(id);}
+                store.finalized(id,Collections.emptyList(),true,id.equals(full),Collections.singleton(1));
+                store.savePhoneticReference(id,id.equals(full)?whole:shortRef);
+                store.releaseFinalization(id);
+            }
+            try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                    new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,1))){
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Automatic review boundary");
+                for(int attempt=0;attempt<50;attempt++){
+                    java.util.concurrent.atomic.AtomicBoolean focused=new java.util.concurrent.atomic.AtomicBoolean();
+                    scenario.onActivity(a->focused.set(a.hasWindowFocus()));
+                    if(focused.get())break;
+                    android.os.SystemClock.sleep(100);
+                }
+                scenario.onActivity(a->{
+                    assertTrue("Reader must have focus",a.hasWindowFocus());
+                    VoiceReviewDialog review=new VoiceReviewDialog(a);
+                    review.openAutomaticPageReview(partial,1);
+                    review.openAutomaticPageReview(full,2);
+                });
+                instrument.waitForIdleSync();
+                assertEquals("No launch for partial or wrong page",0,monitor.getHits());
+                scenario.onActivity(a->new VoiceReviewDialog(a).openAutomaticPageReview(full,1));
+                android.app.Activity launched=instrument.waitForMonitorWithTimeout(monitor,10000);
+                assertNotNull("Full sealed page must open phonetic review",launched);
+                assertEquals(full,launched.getIntent().getStringExtra("take"));
+                boolean done=false;
+                for(int attempt=0;attempt<500;attempt++){
+                    java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
+                    instrument.runOnMainSync(()->{
+                        AlertDialog screen=(AlertDialog)field(launched,"screen");
+                        if(screen==null)return;
+                        TextView msg=screen.findViewById(android.R.id.message);
+                        if(msg==null)return;
+                        String shown=msg.getText().toString();
+                        if(shown.contains(launched.getString(R.string.phonetic_review_unavailable)))
+                            fail("Complete page analysis unavailable");
+                        ready.set(shown.contains(launched.getString(R.string.phonetic_review_page_scope,1)));
+                    });
+                    if(ready.get()){done=true;break;}
+                    android.os.SystemClock.sleep(250);
+                }
+                assertTrue("Automatic full-page result must appear",done);
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-phonetic-auto-fatiha.png");
+                instrument.runOnMainSync(launched::finish);
+            }
+            assertEquals(acquired,new HifzPrefs(app).acquiredLineCountV6());
+            assertEquals(journal,new RecitationJournalStore(app).events().size());
+        }finally{
+            instrument.removeMonitor(monitor);
+            for(String id:new String[]{full,partial}){store.ended(id);store.releaseFinalization(id);store.delete(id);}
+        }
+    }
+
     @Test public void sharedReaderAudioSurvivesBackgroundWithoutAutomaticPlayback() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
         int originalLanguage=HaafidhActivity.languageIndex(app);
