@@ -12,7 +12,7 @@
     <string name="joker_confirm">Confirm</string>
     <string name="joker_date_range">Monday %1$s to Saturday %2$s inclusive. Sunday keeps its normal schedule.</string>
     <string name="joker_full_week">Full week (from Monday)</string>
-    <string name="joker_from_date">From %1$s</string>
-    <string name="joker_actual_range">From %1$s to %2$s inclusive. Sunday keeps its normal schedule.</string>
+    <string name="joker_from_date">7 days from %1$s</string>
+    <string name="joker_actual_range">From %1$s to %2$s inclusive.</string>
     <string name="joker_sunday_normal">Sunday keeps its normal schedule.</string>
 </resources>

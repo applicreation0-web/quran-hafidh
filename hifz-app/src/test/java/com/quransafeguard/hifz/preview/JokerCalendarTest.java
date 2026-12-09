@@ -29,28 +29,53 @@ public final class JokerCalendarTest {
         assertEquals(1, c.reserved(2026));
     }
 
-    @Test public void partialWeekPreservesEarlierWorkAndSunday() {
+    @Test public void rollingWeekPreservesEarlierWorkAndResumesSameWeekday() {
         LocalDate today=day("2026-12-09"), thursday=today.plusDays(1);
         JokerCalendar c=JokerCalendar.empty(5).reserveRemaining(thursday,today);
         for(int i=0;i<3;i++)assertFalse(c.isJoker(day("2026-12-07").plusDays(i)));
-        for(int i=0;i<3;i++)assertTrue(c.isJoker(thursday.plusDays(i)));
-        assertFalse(c.isJoker(day("2026-12-13")));
+        for(int i=0;i<7;i++)assertTrue(c.isJoker(thursday.plusDays(i)));
+        assertFalse(c.isJoker(thursday.plusDays(7)));
         assertEquals(4,c.remaining(2026));
         assertSame(c,c.reserve(today,today));
         assertSame(c,c.reserveRemaining(today,today));
         assertEquals(c.reservations(),JokerCalendar.decode(c.encode()).reservations());
-        assertEquals("2|5|2026-12-07,2026-12-10",c.encode());
+        assertEquals("3|5|2026-12-07,2026-12-10,2026-12-16",c.encode());
     }
 
     @Test public void partialStartTodayAndMixedReservationsRoundTrip() {
         LocalDate today=day("2026-12-09");
         JokerCalendar c=JokerCalendar.empty(5).reserveRemaining(today,today)
-            .reserve(today.plusWeeks(1),today);
+            .reserve(today.plusWeeks(2),today);
         assertFalse(c.isJoker(today.minusDays(1)));
         assertTrue(c.isJoker(today));
-        assertTrue(c.isJoker(today.plusWeeks(1).minusDays(2)));
+        assertTrue(c.isJoker(today.plusWeeks(2).minusDays(2)));
         assertEquals(3,c.remaining(2026));
         assertEquals(c.encode(),JokerCalendar.decode(c.encode()).encode());
+    }
+
+    @Test public void rollingWednesdayToTuesdayAndNextWednesdayResumes(){
+        LocalDate wed=day("2026-12-09");
+        JokerCalendar c=JokerCalendar.empty(5).reserveRemaining(wed,wed);
+        for(int i=0;i<7;i++)assertTrue(c.isJoker(wed.plusDays(i)));
+        assertFalse(c.isJoker(wed.minusDays(1)));
+        assertFalse(c.isJoker(wed.plusWeeks(1)));
+        assertEquals(4,c.remaining(2026));
+        assertEquals(c.encode(),JokerCalendar.decode(c.encode()).encode());
+        JokerCalendar next=c.reserveRemaining(wed.plusWeeks(1),wed.plusWeeks(1));
+        assertEquals(3,next.remaining(2026));
+        assertTrue(next.isJoker(wed.plusDays(13)));
+        assertFalse(next.isJoker(wed.plusDays(14)));
+    }
+    @Test(expected=IllegalArgumentException.class)
+    public void overlappingNextCivilWeekRejected(){
+        LocalDate wed=day("2026-12-09");
+        JokerCalendar.empty(5).reserveRemaining(wed,wed).reserve(wed.plusWeeks(1),wed);
+    }
+    @Test public void legacyPartialDatesUnchanged(){
+        JokerCalendar c=JokerCalendar.decode("2|5|2026-12-07,2026-12-09");
+        assertTrue(c.isJoker(day("2026-12-12")));
+        assertFalse(c.isJoker(day("2026-12-13")));
+        assertEquals(4,c.remaining(2026));
     }
 
     @Test(expected=IllegalArgumentException.class)

@@ -12,7 +12,7 @@
     <string name="joker_confirm">Confirmer</string>
     <string name="joker_date_range">Du lundi %1$s au samedi %2$s inclus. Le dimanche conserve son programme habituel.</string>
     <string name="joker_full_week">Semaine entière (depuis lundi)</string>
-    <string name="joker_from_date">À partir du %1$s</string>
-    <string name="joker_actual_range">Du %1$s au %2$s inclus. Le dimanche conserve son programme habituel.</string>
+    <string name="joker_from_date">7 jours à partir du %1$s</string>
+    <string name="joker_actual_range">Du %1$s au %2$s inclus.</string>
     <string name="joker_sunday_normal">Le dimanche conserve son programme habituel.</string>
 </resources>

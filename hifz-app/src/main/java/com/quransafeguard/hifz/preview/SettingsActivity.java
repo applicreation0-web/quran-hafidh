@@ -403,10 +403,12 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
     private void chooseJokerStart(LinearLayout row,LocalDate today){
         LocalDate monday=JokerCalendar.monday(today), saturday=monday.plusDays(5);
         java.time.format.DateTimeFormatter date=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        LocalDate existing=prefs.jokerCalendar().reservations().get(monday);
+        JokerCalendar calendar=prefs.jokerCalendar();
+        LocalDate existing=calendar.activeStart(today);
+        if(existing==null)existing=calendar.reservations().get(monday);
         if(existing!=null){
             new AlertDialog.Builder(this).setTitle(R.string.joker_title)
-                .setMessage(getString(R.string.joker_actual_range,existing.format(date),saturday.format(date)))
+                .setMessage(getString(R.string.joker_actual_range,existing.format(date),calendar.endForWeek(JokerCalendar.monday(existing)).format(date)))
                 .setPositiveButton(R.string.ui_close,null).show();
             return;
         }
@@ -429,7 +431,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             .setItems(labels.toArray(new String[0]),(dialog,index)->{
                 LocalDate start=starts.get(index);
                 new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
-                    .setMessage(getString(R.string.joker_actual_range,start.format(date),saturday.format(date))
+                    .setMessage(getString(R.string.joker_actual_range,start.format(date),(index==0?saturday:start.plusDays(6)).format(date))
                         +"\n\n"+getString(R.string.joker_suspended))
                     .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->
                         index==0?prefs.reserveJoker(today):prefs.reserveRemainingJoker(start)))
