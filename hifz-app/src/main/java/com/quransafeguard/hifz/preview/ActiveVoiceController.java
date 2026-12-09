@@ -49,7 +49,19 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     /** Only the exact finished take, after its metadata is committed. */
     String completedTakeId(){return !busy()&&lastCompletedSegmentIndex>=0&&coverage!=null&&coverage.complete()?takeId:null;}
     boolean paused(){return runtime.paused();}
-    boolean pauseForReview(Runnable ready){return runtime.pauseForReview(ready);}
+    boolean pauseForReview(Runnable ready){
+        return runtime.pauseForReview(()->{
+            saveDrainedPauseCheckpoint();
+            ready.run();
+        });
+    }
+    private void saveDrainedPauseCheckpoint(){
+        if(!runtime.paused())return;
+        try{
+            if(tracker!=null&&passage!=null)takeStore.savePauseCheckpoint(takeId,
+                VoicePauseCheckpoint.capture(passage.scope,tracker.visible(),recoveryAnchor));
+        }catch(Exception failed){/* retain the actual PCM; do not claim an unsaved checkpoint */}
+    }
     void resumeAfterReview(){lifecycleSuspended=false;lifecycleSettled=false;runtime.resumeAfterReview();}
     boolean suspendedForLifecycle(){return lifecycleSuspended&&runtime.busy();}
     /** Keep the official tracker and its PCM take alive, but release the microphone.
@@ -61,10 +73,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         lifecycleSuspended=true;lifecycleSettled=false;
         if(runtime.pauseForReview(()->{
             if(!lifecycleSuspended||!runtime.paused())return;
-            try{
-                if(tracker!=null&&passage!=null)takeStore.savePauseCheckpoint(takeId,
-                    VoicePauseCheckpoint.capture(passage.scope,tracker.visible(),recoveryAnchor));
-            }catch(Exception failed){/* live take remains intact; no fabricated saved state */}
+            saveDrainedPauseCheckpoint();
             lifecycleSettled=true;
             settled.run();
         }))return true;

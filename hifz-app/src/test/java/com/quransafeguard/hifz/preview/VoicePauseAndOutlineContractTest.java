@@ -29,6 +29,24 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(adapter.contains("if(!coverage.hasEvidence()||!coverage.observedPages().contains(report.word.page))return null"));
         assertTrue(adapter.contains("report.category,true,report.assisted"));
     }
+    @Test public void manualAndLifecyclePauseBothPersistOnlyDrainedCheckpoint()throws Exception{
+        String controller=source("ActiveVoiceController.java");
+        String manual=controller.substring(controller.indexOf("boolean pauseForReview("),
+            controller.indexOf("void resumeAfterReview()"));
+        assertTrue(manual.contains("return runtime.pauseForReview(()->{"));
+        assertTrue(manual.indexOf("saveDrainedPauseCheckpoint();")<manual.indexOf("ready.run();"));
+        assertTrue(manual.contains("if(!runtime.paused())return;"));
+        assertTrue(manual.contains("takeStore.savePauseCheckpoint(takeId"));
+        assertFalse(manual.contains("takeStore.finalized"));
+        assertFalse(manual.contains("journal.append"));
+        String lifecycle=controller.substring(controller.indexOf("boolean suspendForLifecycle("),
+            controller.indexOf("boolean resumeLifecycle("));
+        assertTrue(lifecycle.contains("saveDrainedPauseCheckpoint();"));
+        String review=source("VoiceReviewDialog.java");
+        assertTrue(review.contains("setNeutralButton(R.string.voice_replay_take,null)"));
+        assertTrue(review.contains("int nextGeneration=++playbackGeneration;"));
+        assertTrue(review.contains("playSegment(segments,0,nextGeneration)"));
+    }
     @Test public void shortInterimReviewOpensActualSignalPageEvenAfterManualBrowse(){
         RecitationJournal.Event signal=RecitationJournal.Event.voice("short-test","session","ACTIVE_REVIEW",
             java.time.Instant.EPOCH,new RecitationJournal.Word(18,2,110,1),

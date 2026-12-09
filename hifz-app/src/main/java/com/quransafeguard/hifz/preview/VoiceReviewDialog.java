@@ -299,6 +299,7 @@ final class VoiceReviewDialog {
             playbackDialog=new AlertDialog.Builder(activity).setTitle(R.string.voice_play_recording)
                 .setMessage(R.string.voice_whole_recording)
                 .setPositiveButton(R.string.voice_pause_action,null)
+                .setNeutralButton(R.string.voice_replay_take,null)
                 .setNegativeButton(R.string.ui_close,(d,w)->closeAudio()).create();
             final AlertDialog recordingDialog=playbackDialog;
             recordingDialog.setOnDismissListener(d->{if(playbackDialog==recordingDialog)closeAudio();});
@@ -314,6 +315,12 @@ final class VoiceReviewDialog {
                     else{player.start();toggle.setText(R.string.voice_pause_action);}
                 }catch(RuntimeException invalid){closeAudio();error();}
             });
+            playbackDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                if(playbackDialog!=recordingDialog)return;
+                // Replaying invalidates any outstanding completion/prepared callback.
+                int nextGeneration=++playbackGeneration;
+                playSegment(segments,0,nextGeneration);
+            });
             playSegment(segments,0,generation);
         }catch(Exception invalid){closeAudio();error();}
     }
@@ -322,7 +329,10 @@ final class VoiceReviewDialog {
         if(generation!=playbackGeneration)return;
         releasePlayer();playbackReady=false;
         if(playbackDialog!=null)playbackDialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-        if(index>=segments.length){closeAudio();return;}
+        if(index>=segments.length){
+            // Keep the recording controls open for deliberate replay; no loop.
+            return;
+        }
         try{
             MediaPlayer next=new MediaPlayer();player=next;
             next.setDataSource(segments[index].getAbsolutePath());

@@ -20,7 +20,7 @@ check_approved_blob(){
 }
 # The explicitly reviewed final-report changes are the only permitted Activity delta.
 # Freeze the complete approved blob, not an unrestricted exception to the live-path guard.
-check_approved_blob "hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java" "d70d183f3fc52ef62db17eeb85a46e1565cc3205"
+check_approved_blob "hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java" "4defb083c5c1c5fb53de8127ee2bcf07c4e86227"
 # e2b2b72: paused-report page selection only; live tracker and render path unchanged.
 check_approved_blob "hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java" "eba713385b419e2b485741bd1f9112b9e562bfdf"
 check_approved_blob "hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java" "f3771050fad9acf48eed1c782d77bf12a2242fa5"

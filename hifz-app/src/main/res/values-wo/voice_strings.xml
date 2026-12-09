@@ -50,4 +50,5 @@
     <string name="voice_resume_verse">Tambaliwaat ci njàlbéenu aaya %1$s</string>
     <string name="voice_new_take">Jàngat bu bees</string>
     <string name="voice_pause_action">Taxawal</string>
+    <string name="voice_replay_take">Déglu ko</string>
 </resources>
