@@ -49,4 +49,5 @@
     <string name="voice_state_finishing">Finalizing report…</string>
     <string name="voice_resume_verse">Resume at the start of verse %1$s</string>
     <string name="voice_new_take">New recitation</string>
+    <string name="voice_pause_action">Pause</string>
 </resources>

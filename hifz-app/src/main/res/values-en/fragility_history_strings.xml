@@ -25,4 +25,7 @@
     <string name="fr_history_pending_count">To review: %1$d</string>
     <string name="fr_history_retained_count">Retained: %1$d</string>
     <string name="fr_history_pending_empty">No reports to review.</string>
+    <string name="fr_history_pending_hint">Review, then confirm or dismiss</string>
+    <string name="fr_history_diagnostic">Recognition details</string>
+    <string name="fr_history_coverage_summary">Recordings: %1$d complete · %2$d partial · %3$d unanalysed</string>
 </resources>

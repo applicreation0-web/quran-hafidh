@@ -25,4 +25,7 @@
     <string name="fr_history_pending_count">À vérifier : %1$d</string>
     <string name="fr_history_retained_count">Retenues : %1$d</string>
     <string name="fr_history_pending_empty">Aucun signalement à vérifier.</string>
+    <string name="fr_history_pending_hint">Examiner puis confirmer ou rejeter</string>
+    <string name="fr_history_diagnostic">Détails de reconnaissance</string>
+    <string name="fr_history_coverage_summary">Prises : %1$d complètes · %2$d partielles · %3$d non analysées</string>
 </resources>

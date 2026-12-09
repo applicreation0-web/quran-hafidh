@@ -243,12 +243,12 @@ final class VoiceReviewDialog {
             int generation=playbackGeneration;
             playbackDialog=new AlertDialog.Builder(activity).setTitle(R.string.voice_play_recording)
                 .setMessage(R.string.voice_whole_recording)
-                .setPositiveButton(R.string.voice_state_paused,null)
+                .setPositiveButton(R.string.voice_pause_action,null)
                 .setNegativeButton(R.string.ui_close,(d,w)->closeAudio()).create();
             playbackDialog.setOnCancelListener(d->closeAudio());
             playbackDialog.show();
             android.widget.Button toggle=playbackDialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            toggle.setText(activity.getString(R.string.voice_state_paused));
+            toggle.setText(activity.getString(R.string.voice_pause_action));
             toggle.setEnabled(false);
             toggle.setOnClickListener(v->{
                 if(!playbackReady||player==null)return;
@@ -273,7 +273,7 @@ final class VoiceReviewDialog {
                 try{p.start();playbackReady=true;
                     if(playbackDialog!=null){
                         android.widget.Button button=playbackDialog.getButton(AlertDialog.BUTTON_POSITIVE);
-                        button.setText(R.string.voice_state_paused);button.setEnabled(true);
+                        button.setText(R.string.voice_pause_action);button.setEnabled(true);
                     }
                 }catch(RuntimeException invalid){closeAudio();error();}
             }});

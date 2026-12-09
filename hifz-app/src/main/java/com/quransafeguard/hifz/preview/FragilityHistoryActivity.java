@@ -29,15 +29,17 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
     private FragilityHistory history;
     private VoiceReviewDialog review;
     private boolean pendingOnly;
+    private boolean diagnosticExpanded;
     private static final int PAGE_BATCH=4,ERROR_BATCH=20;
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         if(state!=null){
-            pendingOnly=state.getBoolean("pendingOnly");tab=state.getInt("tab");offset=state.getInt("offset");days=state.getInt("days",14);archive=state.getBoolean("archive");
+            diagnosticExpanded=state.getBoolean("diagnosticExpanded");pendingOnly=state.getBoolean("pendingOnly");tab=state.getInt("tab");offset=state.getInt("offset");days=state.getInt("days",14);archive=state.getBoolean("archive");
             String savedFilter=state.getString("filter");
             if(savedFilter!=null)filter=Category.valueOf(savedFilter);
         }
         journal=new RecitationJournalStore(this);
+        if(state==null&&!FragilityHistory.pending(journal.snapshot(Instant.now())).isEmpty()){tab=1;pendingOnly=true;}
         review=new VoiceReviewDialog(this);
         LinearLayout root=Ui.column(this);
         LinearLayout top=Ui.row(this);
@@ -53,7 +55,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
     }
     @Override protected void onResume(){super.onResume();refresh();}
     @Override protected void onSaveInstanceState(Bundle out){
-        out.putBoolean("pendingOnly",pendingOnly);out.putInt("tab",tab);out.putInt("offset",offset);out.putInt("days",days);out.putBoolean("archive",archive);
+        out.putBoolean("diagnosticExpanded",diagnosticExpanded);out.putBoolean("pendingOnly",pendingOnly);out.putInt("tab",tab);out.putInt("offset",offset);out.putInt("days",days);out.putBoolean("archive",archive);
         if(filter!=null)out.putString("filter",filter.name());
         super.onSaveInstanceState(out);
     }
@@ -71,7 +73,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
         int[] labels={R.string.fr_history_pages,R.string.fr_history_errors,R.string.fr_history_evolution};
         for(int i=0;i<3;i++){
             final int selected=i;
-            Button b=Ui.smallButton(this,0,getString(labels[i]),v->{tab=selected;offset=0;pendingOnly=false;refresh();});
+            Button b=flat(getString(labels[i]),i==tab,v->{tab=selected;offset=0;pendingOnly=selected==1&&!FragilityHistory.pending(snapshot).isEmpty();refresh();});
             b.setSelected(i==tab);
             b.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
             if(Ui.windowWidthDp(this)<420)b.setTextSize(14f);
@@ -83,20 +85,41 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             if(tab==0)pages();else if(tab==1)errors();else evolution(now);
         }catch(RuntimeException invalid){line(getString(R.string.home_fragility_queue_error),false);}
     }
+    /** Flat 48dp touch targets: no heavy filled panels or permanent outlines on e-ink. */
+    private Button flat(String label,boolean selected,View.OnClickListener listener){
+        Button b=Ui.smallButton(this,0,label,listener);
+        b.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        b.setTextColor(Ui.INK);
+        b.setTypeface(Ui.text(this,"",14,selected).getTypeface());
+        b.setTextSize(14f);
+        b.setMinHeight(Ui.dp(this,48));
+        b.setMinimumHeight(Ui.dp(this,48));
+        b.setPadding(Ui.dp(this,3),0,Ui.dp(this,3),0);
+        b.setPaintFlags(selected?b.getPaintFlags()|android.graphics.Paint.UNDERLINE_TEXT_FLAG:
+            b.getPaintFlags()&~android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        b.setSelected(selected);
+        return b;
+    }
+    private void actionRow(String title,String subtitle,View.OnClickListener listener){
+        content.addView(Ui.settingRow(this,title,subtitle,listener));
+        content.addView(Ui.divider(this));
+    }
     private void line(String text,boolean strong){
         TextView view=Ui.text(this,text,strong?15f:13f,strong);view.setPadding(0,Ui.dp(this,5),0,Ui.dp(this,5));content.addView(view);
     }
     private void pendingShortcut(){
         int count=FragilityHistory.pending(snapshot).size();
         if(count==0)return;
-        content.addView(Ui.smallButton(this,0,getString(R.string.fr_history_pending_count,count),v->{
+        actionRow(getString(R.string.fr_history_pending_count,count),getString(R.string.fr_history_pending_hint),v->{
             tab=1;pendingOnly=true;filter=null;offset=0;refresh();
-        }));
+        });
     }
     private void pages(){
         pendingShortcut();
-        line(getString(archive?R.string.fr_history_archive:R.string.fr_history_recent),true);
-        content.addView(Ui.smallButton(this,0,getString(archive?R.string.fr_history_recent:R.string.fr_history_archive),v->{archive=!archive;offset=0;refresh();}));
+        LinearLayout period=Ui.row(this);
+        period.addView(flat(getString(R.string.fr_history_recent),!archive,v->{archive=false;offset=0;refresh();}),new LinearLayout.LayoutParams(0,-2,1f));
+        period.addView(flat(getString(R.string.fr_history_archive),archive,v->{archive=true;offset=0;refresh();}),new LinearLayout.LayoutParams(0,-2,1f));
+        content.addView(period);
         Map<Integer,List<Event>> rows=new TreeMap<>();
         if(archive)for(Event e:history.retained)rows.computeIfAbsent(e.word.page,k->new ArrayList<>()).add(e);
         else rows.putAll(history.recentPages);
@@ -126,7 +149,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
                 for(Event e:events)if(e.category==c)matching.add(e);
                 info.addView(Ui.text(this,getString(category(c))+" · "+FragilityHistory.incidentCount(matching),12f,false));
             }
-            info.addView(Ui.smallButton(this,0,getString(R.string.voice_open_page),v->inspect(events.get(0))));
+            info.addView(flat(getString(R.string.voice_open_page),false,v->inspect(events.get(0))));
             row.addView(info);content.addView(row);content.addView(Ui.divider(this));
         }
         pager(keys.size(),PAGE_BATCH);
@@ -148,7 +171,7 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             final List<Integer> choices=legacy;
             String[] labels=new String[choices.size()];
             for(int i=0;i<labels.length;i++)labels[i]=getString(R.string.home_fragility_page,choices.get(i));
-            content.addView(Ui.smallButton(this,0,getString(R.string.fr_history_legacy_open),v->new AlertDialog.Builder(this)
+            content.addView(flat(getString(R.string.fr_history_legacy_open),false,v->new AlertDialog.Builder(this)
                 .setTitle(R.string.fr_history_legacy).setItems(labels,(d,i)->{
                     // Read freely, without clearing any old queue or creating a receipt.
                     startActivity(new Intent(this,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,choices.get(i)));
@@ -193,15 +216,17 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
         List<Event> pending=FragilityHistory.pending(snapshot);
         if(!pending.isEmpty()||pendingOnly){
             LinearLayout selection=Ui.row(this);
-            Button todo=Ui.smallButton(this,0,getString(R.string.fr_history_pending_count,pending.size()),v->{pendingOnly=true;offset=0;refresh();});
+            Button todo=flat(getString(R.string.fr_history_pending_count,pending.size()),pendingOnly,v->{pendingOnly=true;offset=0;refresh();});
             todo.setSelected(pendingOnly);
-            Button all=Ui.smallButton(this,0,getString(R.string.fr_history_retained_count,history.retained.size()),v->{pendingOnly=false;offset=0;refresh();});
+            Button all=flat(getString(R.string.fr_history_retained_count,history.retained.size()),!pendingOnly,v->{pendingOnly=false;offset=0;refresh();});
             all.setSelected(!pendingOnly);
             selection.addView(todo,new LinearLayout.LayoutParams(0,-2,1f));
             selection.addView(all,new LinearLayout.LayoutParams(0,-2,1f));content.addView(selection);
         }
-        content.addView(Ui.smallButton(this,0,getString(filter==null?R.string.fr_history_all:category(filter)),v->chooseFilter()));
-        content.addView(Ui.smallButton(this,0,getString(R.string.fr_history_manual),v->manualPage()));
+        LinearLayout actions=Ui.row(this);
+        actions.addView(flat(getString(filter==null?R.string.fr_history_all:category(filter)),false,v->chooseFilter()),new LinearLayout.LayoutParams(0,-2,1f));
+        actions.addView(flat(getString(R.string.fr_history_manual),false,v->manualPage()),new LinearLayout.LayoutParams(0,-2,1f));
+        content.addView(actions);content.addView(Ui.divider(this));
         List<Event> rows=new ArrayList<>();
         for(Event e:pendingOnly?pending:history.retained)if(filter==null||filter==e.category)rows.add(e);
         offset=boundedOffset(offset,rows.size(),ERROR_BATCH);
@@ -211,13 +236,12 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             Instant evidenceDate=pendingOnly?e.at:snapshot.confirmedAt.get(e.id);
             String date=evidenceDate.atZone(ZoneId.systemDefault()).toLocalDate().toString();
             String label=getString(category(e.category))+" · "+getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index);
-            content.addView(Ui.smallButton(this,0,label,v->{
-                if(pendingOnly)review.showSignal(e,this::refresh);else errorDetails(e);
-            }));
             Verdict verdict=snapshot.verdicts.get(e.id);
-            line(date+" · "+getString(pendingOnly?(verdict==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified):
-                e.origin==Origin.MANUAL?R.string.fr_history_manual_origin:R.string.fr_history_voice_origin),false);
-            content.addView(Ui.divider(this));
+            String status=date+" · "+getString(pendingOnly?(verdict==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified):
+                e.origin==Origin.MANUAL?R.string.fr_history_manual_origin:R.string.fr_history_voice_origin);
+            actionRow(label,status,v->{
+                if(pendingOnly)review.showSignal(e,this::refresh);else errorDetails(e);
+            });
         }
         pager(rows.size(),ERROR_BATCH);
     }
@@ -276,23 +300,27 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
     private void evolution(Instant now){
         LinearLayout periods=Ui.row(this);
         for(int interval:new int[]{14,30,90}){
-            Button b=Ui.smallButton(this,0,getString(R.string.fr_history_days,interval),v->{days=interval;refresh();});
+            Button b=flat(getString(R.string.fr_history_days,interval),days==interval,v->{days=interval;refresh();});
             b.setSelected(days==interval);periods.addView(b,new LinearLayout.LayoutParams(0,-2,1f));
         }
         content.addView(periods);
         VoiceStatistics voice=VoiceStatistics.build(snapshot,new VoiceTakeStore(this).forSession(null),now,days);
         pendingShortcut();
-        line(getString(R.string.voice_stats_reports,voice.automatic,voice.manual),true);
-        line(getString(R.string.voice_unverified)+" : "+voice.count(Verdict.SIGNALLED),false);
-        line(getString(R.string.voice_uncertain)+" : "+voice.count(Verdict.UNCERTAIN),false);
-        line(getString(R.string.voice_retained)+" : "+voice.count(Verdict.RETAINED),false);
-        line(getString(R.string.voice_rejected)+" : "+voice.count(Verdict.REJECTED),false);
-        line(getString(R.string.voice_stats_autocorrected)+" : "+voice.count(Verdict.AUTOCORRECTED),false);
-        line(getString(R.string.voice_stats_recordings,voice.complete,voice.partial,voice.unevaluated,voice.observedPages.size()),false);
-        content.addView(Ui.divider(this));
-        line(getString(R.string.fr_history_stats_note),false);
-        if(history.events==0){line(getString(R.string.fr_history_no_data),true);return;}
         line(getString(R.string.fr_history_events,history.events),true);
+        line(getString(R.string.fr_history_coverage_summary,voice.complete,voice.partial,voice.unevaluated),false);
+        content.addView(flat(getString(R.string.fr_history_diagnostic),diagnosticExpanded,v->{diagnosticExpanded=!diagnosticExpanded;refresh();}));
+        if(diagnosticExpanded){
+            line(getString(R.string.voice_stats_reports,voice.automatic,voice.manual),true);
+            line(getString(R.string.voice_unverified)+" : "+voice.count(Verdict.SIGNALLED),false);
+            line(getString(R.string.voice_uncertain)+" : "+voice.count(Verdict.UNCERTAIN),false);
+            line(getString(R.string.voice_retained)+" : "+voice.count(Verdict.RETAINED),false);
+            line(getString(R.string.voice_rejected)+" : "+voice.count(Verdict.REJECTED),false);
+            line(getString(R.string.voice_stats_autocorrected)+" : "+voice.count(Verdict.AUTOCORRECTED),false);
+            line(getString(R.string.voice_stats_recordings,voice.complete,voice.partial,voice.unevaluated,voice.observedPages.size()),false);
+            content.addView(Ui.divider(this));
+            line(getString(R.string.fr_history_stats_note),false);
+            }
+        if(history.events==0){line(getString(R.string.fr_history_no_data),false);return;}
         line(getString(R.string.fr_history_words,history.distinctWords,history.recurringWords,history.newWords),false);
         for(Map.Entry<Category,Integer> e:history.categories.entrySet())line(getString(category(e.getKey()))+" : "+e.getValue(),false);
         line(getString(R.string.fr_history_aided,history.assistedWords,history.autonomousWords),false);

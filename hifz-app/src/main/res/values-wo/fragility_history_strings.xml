@@ -25,4 +25,7 @@
     <string name="fr_history_pending_count">Lu war a seet : %1$d</string>
     <string name="fr_history_retained_count">Yi ñu nangu : %1$d</string>
     <string name="fr_history_pending_empty">Amul li war a seet.</string>
+    <string name="fr_history_pending_hint">Seetal, nga nangu walla bañ</string>
+    <string name="fr_history_diagnostic">Leral ci ràññee kàddu</string>
+    <string name="fr_history_coverage_summary">Enregistrements : %1$d mat · %2$d matul · %3$d seetuwul</string>
 </resources>
