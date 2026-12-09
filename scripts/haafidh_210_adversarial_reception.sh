@@ -32,3 +32,14 @@ test "$(find adversarial-evidence/screens -name 'approved-bar-*.png' | wc -l)" -
 adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.FragilityReaderVisualInstrumentedTest#jokerVoiceJournalBackupAndNineProfileLocaleCombinations' "$runner" | tee adversarial-evidence/joker-voice-backup-instrumentation.txt
 grep -F 'test=jokerVoiceJournalBackupAndNineProfileLocaleCombinations' adversarial-evidence/joker-voice-backup-instrumentation.txt
 grep -F 'OK (1 test)' adversarial-evidence/joker-voice-backup-instrumentation.txt
+
+# Run the compact Fragilities test explicitly: the earlier green job omitted it.
+adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.FragilityReaderVisualInstrumentedTest#compactFragilityHistoryExposesUncertainSignalWithoutCreatingCredit' "$runner" | tee adversarial-evidence/compact-fragilities-instrumentation.txt
+grep -F 'test=compactFragilityHistoryExposesUncertainSignalWithoutCreatingCredit' adversarial-evidence/compact-fragilities-instrumentation.txt
+grep -F 'OK (1 test)' adversarial-evidence/compact-fragilities-instrumentation.txt
+if grep -E 'FAILURES|INSTRUMENTATION_FAILED' adversarial-evidence/compact-fragilities-instrumentation.txt; then exit 1; fi
+adb pull "/sdcard/Android/data/$package/files" adversarial-evidence/compact-fragilities-screens
+for locale in 0 1 2; do
+  test "$(find adversarial-evidence/compact-fragilities-screens -name "fragility-pending-compact-$locale.png" -size +0c | wc -l)" -eq 1
+  test "$(find adversarial-evidence/compact-fragilities-screens -name "fragility-evolution-compact-$locale.png" -size +0c | wc -l)" -eq 1
+done
