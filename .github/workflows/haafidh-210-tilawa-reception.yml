@@ -29,6 +29,7 @@ jobs:
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           yes | "$sdkmanager" --licenses >/dev/null || true
           "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
           bash voice-runtime/stage.sh "$RUNNER_TEMP/voice"
           echo "HAAFIDH_VOICE_ASSETS=$RUNNER_TEMP/voice" >> "$GITHUB_ENV"
       - name: Compile isolated test APK
@@ -36,7 +37,7 @@ jobs:
           set -euo pipefail
           test -z "${HAAFIDH_PHONETIC_REPO:-}"
           test -z "${HIFZ_KEYSTORE_PATH:-}"
-          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
           apk="$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
           test -s "$apk"
           mkdir -p reception
@@ -66,3 +67,18 @@ jobs:
           if-no-files-found: error
       - name: Regression tests
         run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
+      - name: End-to-end Android reception
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: bash scripts/haafidh_210_adversarial_reception.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: haafidh-tilawa-end-to-end-evidence
+          path: adversarial-evidence/
+          if-no-files-found: warn

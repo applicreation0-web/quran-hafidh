@@ -961,6 +961,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                             a.getString(R.string.voice_report),a.getString(R.string.reading_recall),a.getString(R.string.itqan_reader_reveal),
                             a.getString(R.string.review_confirm_through_here),a.getString(R.string.review_previous_corpus_passage)};
                         int touch=Ui.dp(a,48);
+                        int top=Integer.MIN_VALUE;
                         for(int i=0;i<commands.size();i++){
                             android.widget.Button button=commands.get(i);
                             assertEquals("Command position "+i,labels[i],button.getContentDescription().toString());
@@ -968,6 +969,8 @@ public final class FragilityReaderVisualInstrumentedTest {
                             assertTrue(button.getWidth()>=touch&&button.getHeight()>=touch);
                             android.graphics.Rect r=new android.graphics.Rect(0,0,button.getWidth(),button.getHeight());
                             row.offsetDescendantRectToMyCoords(button,r);
+                            if(i==0)top=r.top;
+                            assertEquals("All eight commands must occupy one horizontal row",top,r.top);
                             if(i>0){
                                 android.widget.Button previous=commands.get(i-1);
                                 android.graphics.Rect p=new android.graphics.Rect(0,0,previous.getWidth(),previous.getHeight());
@@ -977,12 +980,19 @@ public final class FragilityReaderVisualInstrumentedTest {
                         }
                         assertFalse(commands.get(6).isEnabled());
                         assertNull(field(a,"voiceController"));
+                        assertTrue("Public APK must still have a usable canonical mask", (Boolean)field(a,"activeAyahThemesReady"));
+                        assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                        assertTrue("Mask button actually restores canonical mask",commands.get(4).performClick());
                         assertTrue(((View)field(a,"voiceAidButton")).performClick());
                         assertTrue((Boolean)field(a,"voiceAidEnabled"));
                         assertTrue(((View)field(a,"voiceAidButton")).performClick());
                         assertFalse((Boolean)field(a,"voiceAidEnabled"));
                     });
                     HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Approved bar after aid toggle");
+                    activity.onActivity(a->{
+                        assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                        assertEquals(6,((org.json.JSONArray)field(a,"activePageLandmarks")).length());
+                    });
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("approved-bar-"+profiles[k].name()+".png");
                 }
                 assertEquals(acquired,prefs.acquiredLineCountV6());

@@ -16,9 +16,12 @@ public final class VoiceErgonomicsContractTest {
     }
     @Test public void preserveSingleLineAndProgressOnNarrowScreens()throws Exception{
         String s=java("HifzSessionActivity"),r=java("StudyReaderActivity"),u=java("Ui");
-        assertTrue(s.contains("boolean narrowVoiceHeader=Ui.windowWidthDp(this)<420"));
-        assertTrue(s.contains("if(activeVoiceActions==null&&!narrowVoiceHeader&&voiceActions.getChildCount()>0)meta.addView(voiceActions)"));
-        assertTrue(s.contains("if(activeVoiceActions==null&&narrowVoiceHeader&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions)"));
+        // No voice controls in the progress header on ANY display profile.
+        assertFalse(s.contains("meta.addView(voiceActions)"));
+        assertTrue(s.contains("if(activeVoiceActions==null&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions)"));
+        assertTrue(s.contains("if(active && activeVoiceActions!=null)actions.addView(activeVoiceActions)"));
+        assertTrue(s.contains("R.drawable.ic_ui_mask_restore"));
+        assertTrue(r.contains("freeActiveMaskButton.setVisibility(View.VISIBLE)"));
         assertTrue(s.contains("Ui.readerActionStrip(this, controlBar)"));
         assertTrue(r.contains("Ui.readerActionStrip(this, readerActions)"));
         assertTrue(u.contains("DisplayLayout.MIN_TOUCH_DP"));
