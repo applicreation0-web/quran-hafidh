@@ -2,7 +2,7 @@ name: Quran Haafidh 2.1.0 dual-engine unsigned public-asset staging
 on:
   push:
     branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml','hifz-app/src/release/AndroidManifest.xml','hifz-app/src/phonetic/java/**','hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoicePauseCheckpoint.java']
+    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml','hifz-app/src/release/AndroidManifest.xml','hifz-app/src/phonetic/java/**','hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoicePauseCheckpoint.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/JokerCalendar.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java','hifz-app/src/main/res/values*/joker_strings.xml']
   workflow_dispatch:
 permissions:
   contents: read

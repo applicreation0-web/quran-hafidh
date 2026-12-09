@@ -1056,7 +1056,8 @@ public final class FragilityReaderVisualInstrumentedTest {
                 new VerseRange(first,new VerseRef(2,74))),geo));
             prefs.setActiveMurajaahCursor(first);
             assertTrue(prefs.reserveJoker(day));
-            assertFalse(prefs.isJoker(day.minusDays(1)));
+            assertTrue("Midweek activation covers the preceding Monday",prefs.isJoker(day.minusDays(1)));
+            assertFalse("Sunday is not Joker",prefs.isJoker(JokerCalendar.monday(day).plusDays(6)));
             assertTrue(prefs.isJoker(day));
             ActiveReviewSlots slots=prefs.activeReviewSlots();
             int page=geo.pageForVerse(first);

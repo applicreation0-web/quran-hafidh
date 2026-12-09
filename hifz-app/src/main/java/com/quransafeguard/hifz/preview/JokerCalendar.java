@@ -11,8 +11,8 @@ import java.util.TreeMap;
 
 /**
  * Immutable Joker calendar. No learning cursor, receipt or acquisition is mutated here.
- * Keys are ISO Mondays; values are the first effective suspension day, so an activation
- * midweek never retroactively suppresses completed or uncompleted earlier dates.
+ * Keys are ISO Mondays; each reservation covers Monday through Saturday, even
+ * when activated midweek. Completed receipts and acquisitions are never mutated.
  * A started week cannot be cancelled; a future reservation can be cancelled.
  */
 final class JokerCalendar {
@@ -30,7 +30,7 @@ final class JokerCalendar {
             if (!week.equals(monday(week)) || start.isBefore(week)
                     || start.isAfter(week.plusDays(6)))
                 throw new IllegalArgumentException("Invalid Joker week");
-            copy.put(week, start);
+            copy.put(week, week); // normalize legacy partial-week reservations without changing quota
             int year = isoYear(week);
             int count = counts.getOrDefault(year, 0) + 1;
             if (count > quota) throw new IllegalArgumentException("Joker quota exceeded");
@@ -66,7 +66,7 @@ final class JokerCalendar {
 
     boolean isJoker(LocalDate date) {
         LocalDate start = weeks.get(monday(date));
-        return start != null && !date.isBefore(start);
+        return start != null && date.getDayOfWeek() != DayOfWeek.SUNDAY;
     }
 
     JokerCalendar reserve(LocalDate selectedDate, LocalDate today) {
@@ -77,7 +77,7 @@ final class JokerCalendar {
         if (weeks.containsKey(week)) return this;
         if (remaining(isoYear(week)) == 0) throw new IllegalStateException("Joker quota exhausted");
         Map<LocalDate, LocalDate> next = new TreeMap<>(weeks);
-        next.put(week, week.equals(currentWeek) ? today : week);
+        next.put(week, week);
         return new JokerCalendar(quota, next);
     }
 

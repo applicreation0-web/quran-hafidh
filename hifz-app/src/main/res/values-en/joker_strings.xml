@@ -10,4 +10,5 @@
     <string name="joker_cancel_week">Cancel week of %1$s</string>
     <string name="joker_change_error">Unable to change. Check the allowance and weeks already started.</string>
     <string name="joker_confirm">Confirm</string>
+    <string name="joker_date_range">Monday %1$s to Saturday %2$s inclusive. Sunday keeps its normal schedule.</string>
 </resources>

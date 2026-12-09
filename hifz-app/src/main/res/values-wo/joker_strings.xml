@@ -10,4 +10,5 @@
     <string name="joker_cancel_week">Neenal Joker bu %1$s</string>
     <string name="joker_change_error">Mëneesul soppi. Seetal limu Joker yi ak ayubés yi tàmbali.</string>
     <string name="joker_confirm">Dëggal</string>
+    <string name="joker_date_range">Bésu altine %1$s ba bésu gaawu %2$s. Dibéer topp na tëralin wi njëkk.</string>
 </resources>

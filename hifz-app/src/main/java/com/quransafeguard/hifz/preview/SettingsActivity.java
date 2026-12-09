@@ -377,7 +377,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             .setItems(choices.toArray(new String[0]),(dialog,index)->{
                 if(index==0){
                     new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
-                        .setMessage(R.string.joker_suspended)
+                        .setMessage(getString(R.string.joker_date_range,
+                            JokerCalendar.monday(today).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                            JokerCalendar.monday(today).plusDays(5).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+                            +"\n\n"+getString(R.string.joker_suspended))
                         .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.reserveJoker(today)))
                         .setNegativeButton(R.string.voice_cancel,null).show();
                 }else if(index==1){

@@ -11,16 +11,20 @@ public final class JokerCalendarTest {
         LocalDate today = day("2026-12-07");
         JokerCalendar c = JokerCalendar.empty(5).reserve(today, today);
         assertFalse(c.isJoker(today.minusDays(1)));
-        for (int i = 0; i < 7; i++) assertTrue(c.isJoker(today.plusDays(i)));
+        for (int i = 0; i < 6; i++) assertTrue(c.isJoker(today.plusDays(i)));
+        assertFalse(c.isJoker(today.plusDays(6)));
         assertFalse(c.isJoker(today.plusDays(7)));
         assertEquals(4, c.remaining(2026));
     }
 
-    @Test public void midweekIsNotRetroactive() {
+    @Test public void midweekCoversWholeMondayToSaturday() {
         LocalDate today = day("2026-12-09");
         JokerCalendar c = JokerCalendar.empty(5).reserve(day("2026-12-07"), today);
-        assertFalse(c.isJoker(today.minusDays(1)));
+        assertTrue(c.isJoker(today.minusDays(2)));
+        assertTrue(c.isJoker(today.minusDays(1)));
         assertTrue(c.isJoker(today));
+        assertTrue(c.isJoker(day("2026-12-12")));
+        assertFalse(c.isJoker(day("2026-12-13")));
         assertSame(c, c.reserve(today.plusDays(1), today));
         assertEquals(1, c.reserved(2026));
     }
@@ -30,7 +34,9 @@ public final class JokerCalendarTest {
         JokerCalendar c = JokerCalendar.empty(5)
                 .reserve(day("2026-12-28"), today).reserve(day("2027-01-04"), today);
         assertTrue(c.isJoker(day("2027-01-01")));
-        assertTrue(c.isJoker(day("2027-01-10")));
+        assertTrue(c.isJoker(day("2027-01-09")));
+        assertFalse(c.isJoker(day("2027-01-03")));
+        assertFalse(c.isJoker(day("2027-01-10")));
         assertFalse(c.isJoker(day("2027-01-11")));
         assertEquals(1, c.reserved(2026));
         assertEquals(1, c.reserved(2027));
@@ -72,6 +78,15 @@ public final class JokerCalendarTest {
         assertFalse(JokerCalendar.decode("").isJoker(today));
     }
 
+    @Test public void existingMidweekReservationMigratesWithoutExtraQuota() {
+        JokerCalendar c=JokerCalendar.decode("1|5|2026-12-07,2026-12-09");
+        assertTrue(c.isJoker(day("2026-12-07")));
+        assertTrue(c.isJoker(day("2026-12-12")));
+        assertFalse(c.isJoker(day("2026-12-13")));
+        assertEquals(4,c.remaining(2026));
+        assertEquals("1|5|2026-12-07,2026-12-07",c.encode());
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void duplicateRecordsRejected() {
         JokerCalendar.decode("1|5|2026-12-07,2026-12-07|2026-12-07,2026-12-08");
@@ -97,8 +112,8 @@ public final class JokerCalendarTest {
             for (int i = 0; i < days; i++) {
                 if (c.isJoker(start.plusDays(i))) joker++; else normal++;
             }
-            assertEquals(35, joker);
-            assertEquals(days - 35, normal);
+            assertEquals(30, joker);
+            assertEquals(days - 30, normal);
         }
     }
 }
