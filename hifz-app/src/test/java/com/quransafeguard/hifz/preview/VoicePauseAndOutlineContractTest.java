@@ -20,7 +20,7 @@ public final class VoicePauseAndOutlineContractTest{
         assertFalse(interim.contains("journal.append"));
         // A real checker signal can survive as uncertain on an observed page;
         // do not demand the obsolete exact-word-only filter.
-        assertTrue(interim.contains("if(!runtime.paused())return Collections.emptyList()"));
+        assertTrue(interim.contains("if(!paused())return Collections.emptyList()"));
         assertTrue(interim.contains("TilawaEvidenceAdapter.reviewable(e,coverage)"));
         assertTrue(interim.contains("if(accepted!=null)reports.add(accepted)"));
         assertFalse(interim.contains("takeStore.finalized"));
@@ -46,6 +46,25 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(review.contains("setNeutralButton(R.string.voice_replay_take,null)"));
         assertTrue(review.contains("int nextGeneration=++playbackGeneration;"));
         assertTrue(review.contains("playSegment(segments,0,nextGeneration)"));
+    }
+    @Test public void microphoneReleaseAloneNeverAllowsInterimReportOrResume()throws Exception{
+        String controller=source("ActiveVoiceController.java");
+        String runtime=source("OfflineTilawa.java");
+        assertTrue(controller.contains("boolean paused(){return pauseSettled&&runtime.paused();}"));
+        String manual=controller.substring(controller.indexOf("boolean pauseForReview("),
+            controller.indexOf("private void saveDrainedPauseCheckpoint()"));
+        assertTrue(manual.indexOf("return runtime.pauseForReview(()->{")<manual.indexOf("pauseSettled=true;"));
+        assertTrue(manual.indexOf("saveDrainedPauseCheckpoint();")<manual.indexOf("pauseSettled=true;"));
+        assertTrue(manual.indexOf("pauseSettled=true;")<manual.lastIndexOf("ready.run();"));
+        String lifecycle=controller.substring(controller.indexOf("boolean suspendForLifecycle("),
+            controller.indexOf("boolean resumeLifecycle("));
+        assertTrue(lifecycle.contains("if(paused()){"));
+        assertTrue(lifecycle.indexOf("if(runtime.pauseForReview(()->{")<lifecycle.indexOf("pauseSettled=true;"));
+        assertTrue(controller.contains("void resumeAfterReview(){\n        if(!paused())return;"));
+        assertTrue(controller.contains("lifecycleSuspended=false;lifecycleSettled=false;pauseSettled=false;"));
+        String pump=runtime.substring(runtime.indexOf("private void pump()"),runtime.indexOf("void stop()"));
+        assertTrue(pump.indexOf("if(inFlight)return;")<pump.indexOf("frames.poll()"));
+        assertTrue(pump.indexOf("frames.poll()")<pump.indexOf("else if(capturePaused&&pauseRequested)"));
     }
     @Test public void shortInterimReviewOpensActualSignalPageEvenAfterManualBrowse(){
         RecitationJournal.Event signal=RecitationJournal.Event.voice("short-test","session","ACTIVE_REVIEW",
@@ -109,7 +128,7 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(reading.contains("readingVoice.suspendForLifecycle(this::showReadingVoiceSuspended)"));
         assertTrue(reading.contains("isFinishing()||!readingVoice.suspendForLifecycle"));
         assertTrue(reading.contains("if(!readingVoice.resumeLifecycle())return;"));
-        assertTrue(controller.contains("!lifecycleSettled||!runtime.paused()"));
+        assertTrue(controller.contains("!lifecycleSettled||!paused()"));
         assertTrue(controller.contains("takeStore.savePauseCheckpoint(takeId"));
         assertFalse(reading.contains("readingResumed=false;stopReadingVoice();"));
         assertTrue(reading.contains("if(readingVoice!=null)readingVoice.close();"));
