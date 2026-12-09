@@ -1,6 +1,6 @@
 import hashlib, json, tempfile, unittest, zipfile
 from pathlib import Path
-from verify_personal_audio_apk import ROOT, EXPECTED, BASE, verify_apk, embed
+from verify_personal_audio_apk import ROOT, EXPECTED, BASE, verify_apk, embed, verify_local_pack
 
 class PersonalAudioGateTest(unittest.TestCase):
     # Synthetic bytes only. These tests exercise packaging integrity, not audio quality.
@@ -41,5 +41,30 @@ class PersonalAudioGateTest(unittest.TestCase):
     def test_compressed_mp3_rejected(self):
         with zipfile.ZipFile(self.apk,"a") as z:z.writestr(ROOT+"001001.mp3",b"fixture",compress_type=zipfile.ZIP_DEFLATED)
         with self.assertRaises(ValueError):verify_apk(self.apk)
+
+    def mark_local(self):
+        source=self.pack/"source.json"
+        data=json.loads(source.read_text())
+        data["delivery"]="local-zip-import"
+        source.write_text(json.dumps(data))
+
+    def test_existing_local_pack_verified_without_copy_or_mutation(self):
+        self.mark_local()
+        before={p.name:(p.stat().st_size,p.stat().st_mtime_ns) for p in self.pack.iterdir()}
+        self.assertEqual(6236,verify_local_pack(self.pack))
+        self.assertEqual(before,{p.name:(p.stat().st_size,p.stat().st_mtime_ns) for p in self.pack.iterdir()})
+        with self.assertRaises(ValueError):embed(self.apk,self.pack,self.base/"not-embedded.apk")
+
+    def test_local_pack_missing_middle_or_wrong_bytes_rejected(self):
+        self.mark_local()
+        target=self.pack/"002075.mp3"
+        original=target.read_bytes()
+        target.unlink()
+        with self.assertRaises(ValueError):verify_local_pack(self.pack)
+        target.write_bytes(original+b"bad")
+        with self.assertRaises(ValueError):verify_local_pack(self.pack)
+
+    def test_embedded_delivery_not_misrepresented_as_historical_local_pack(self):
+        with self.assertRaises(ValueError):verify_local_pack(self.pack)
 
 if __name__=="__main__":unittest.main()
