@@ -288,18 +288,49 @@ final class VoiceReviewDialog {
     }
 
     private void playVerse(Event r){
+        closeAudio();
         try{
             HifzAudioPack pack=new HifzAudioPack(activity);
             VerseRef verse=new VerseRef(r.word.surah,r.word.ayah);
             if(!pack.hasVerse(verse)){error();return;}
+            // Reference uses the very same original local MP3 and preparation path
+            // as Sabqi, Itqan and Lecture. No additional audio assets.
+            AlertDialog dialog=new AlertDialog.Builder(activity)
+                .setTitle(R.string.voice_husary)
+                .setMessage(QuranSurahNames.name(verse.getSurah())+" · "+verse)
+                .setPositiveButton(R.string.voice_pause_action,null)
+                .setNeutralButton(R.string.audio_repeat_verse,null)
+                .setNegativeButton(R.string.ui_close,null).create();
+            playbackDialog=dialog;
+            dialog.setOnDismissListener(d->{if(playbackDialog==dialog)closeAudio();});
+            dialog.show();
+            android.widget.Button toggle=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            android.widget.Button repeat=dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            toggle.setEnabled(false);repeat.setEnabled(false);
+            toggle.setOnClickListener(v->{
+                if(!playbackReady||player==null)return;
+                try{
+                    if(player.isPlaying()){player.pause();toggle.setText(R.string.voice_resume);}
+                    else{player.start();toggle.setText(R.string.voice_pause_action);}
+                }catch(RuntimeException failure){closeAudio();error();}
+            });
+            repeat.setOnClickListener(v->{
+                if(!playbackReady||player==null)return;
+                try{player.seekTo(0);player.start();toggle.setText(R.string.voice_pause_action);}
+                catch(RuntimeException failure){closeAudio();error();}
+            });
             player=new MediaPlayer();
             int generation=playbackGeneration;
             HifzAudioDialog.prepareVerse(player,pack,verse,p->{
-                if(generation==playbackGeneration&&player==p){
-                    try{p.start();}catch(RuntimeException failure){closeAudio();error();}
+                if(generation==playbackGeneration&&player==p&&playbackDialog==dialog){
+                    try{p.start();playbackReady=true;toggle.setEnabled(true);repeat.setEnabled(true);}
+                    catch(RuntimeException failure){closeAudio();error();}
                 }
-            },p->{if(generation==playbackGeneration&&player==p)closeAudio();},
-                (p,w,e)->{if(generation==playbackGeneration&&player==p){closeAudio();error();}return true;});
+            },p->{
+                if(generation==playbackGeneration&&player==p){
+                    toggle.setText(R.string.audio_play);
+                }
+            },(p,w,e)->{if(generation==playbackGeneration&&player==p){closeAudio();error();}return true;});
         }catch(Exception failure){closeAudio();error();}
     }
     private void error(){Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();}
