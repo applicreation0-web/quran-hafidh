@@ -4059,6 +4059,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             return;
         }
         clock.syncPersistedElapsed(persistedSessionElapsed());
+        if(voiceReviewDialog!=null&&voiceHost!=null)voiceHost.post(()->{
+            if(sessionResumed&&!isFinishing()&&!isDestroyed()&&(voiceController==null||!voiceController.busy()))
+                voiceReviewDialog.resumeAfterCorrection(voiceSessionId());
+        });
         if(correspondenceSelector==null&&correspondenceSelectorVerse!=null){
             VerseRef verse=correspondenceSelectorVerse;
             List<CorrespondenceCases.Entry> entries=CorrespondenceCases.forVerse(verse);

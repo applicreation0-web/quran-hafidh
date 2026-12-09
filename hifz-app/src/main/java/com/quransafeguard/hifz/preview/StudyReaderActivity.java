@@ -59,6 +59,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     static final String EXTRA_VOICE_UNCERTAIN = "voiceWordUncertain";
     static final String EXTRA_TILAWA_CORRECTION="tilawaCorrectionReport";
     private RecitationJournal.Event tilawaCorrection;
+    private boolean correctionRendered;
+    private AlertDialog tilawaCorrectionDialog;
     private RecitationJournal.Word voiceInspectionWord;
     private boolean voiceInspectionUncertain;
     private ActiveVoiceController readingVoice;
@@ -205,7 +207,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     (s.verdicts.get(e.id)==RecitationJournal.Verdict.SIGNALLED||
                     s.verdicts.get(e.id)==RecitationJournal.Verdict.UNCERTAIN)){tilawaCorrection=e;break;}
         }catch(RuntimeException invalid){/* never acknowledge unknown evidence */}
-        if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
+        if (!mapPreview&&!getIntent().hasExtra(EXTRA_TILAWA_CORRECTION)) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         hifzPrefs = new HifzPrefs(this);
         translationStore = new PrivateTranslationStore(this);
         largeScreen = usesSideConsultation();
@@ -312,10 +314,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             v -> toggleFreeActiveMask());
         freeActiveMaskButton.setVisibility(View.VISIBLE);
         readerActions.addView(freeActiveMaskButton);
-        if(!mapPreview&&voiceInspectionWord==null)
+        if(!mapPreview&&(voiceInspectionWord==null||tilawaCorrection!=null))
             readerActions.addView(Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->toggleReadingAudio()));
         updateFreeActiveMaskButton();
-        if(!mapPreview&&voiceInspectionWord==null&&OfflineTilawa.assetsAvailable(this)){
+        if(!mapPreview&&voiceInspectionWord==null&&tilawaCorrection==null&&OfflineTilawa.assetsAvailable(this)){
             readingVoiceReview=new VoiceReviewDialog(this);
             readingMic=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleReadingVoice());
             readingReport=Ui.iconButton(this,R.drawable.ic_ui_voice_report,getString(R.string.voice_report),v->openReadingVoiceReport());
@@ -555,7 +557,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         selected = null;
         refreshReadingVoiceReport();
 
-        if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
+        if (!mapPreview&&!getIntent().hasExtra(EXTRA_TILAWA_CORRECTION)) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         updateSurahPickerLabel();
         updateRubPickerLabel();
         // Masked folios must never be cleared and then repainted in the open:
@@ -613,7 +615,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             closeReadingAudio();
             if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
-            List<VerseRef> verses=geometry.versesOnLines(geometry.lineIdsOnPage(page));
+            List<VerseRef> verses=tilawaCorrection!=null&&tilawaCorrection.word.page==page
+                ?Collections.singletonList(new VerseRef(tilawaCorrection.word.surah,tilawaCorrection.word.ayah))
+                :geometry.versesOnLines(geometry.lineIdsOnPage(page));
             if(verses.isEmpty())return;
             readingAudio=new HifzAudioDialog(this,mushaf,verses);
             readingAudio.attachInline(readingAudioHost);
@@ -1868,8 +1872,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void acknowledgeTilawaCorrection(){
         RecitationJournal.Event e=tilawaCorrection;
-        if(e==null||page!=e.word.page||freeActiveMask)return;
-        new android.app.AlertDialog.Builder(this).setTitle(R.string.voice_retain)
+        if(e==null||page!=e.word.page||freeActiveMask||!correctionRendered)return;
+        if(tilawaCorrectionDialog!=null&&tilawaCorrectionDialog.isShowing())return;
+        tilawaCorrectionDialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.voice_retain)
             .setMessage(getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index))
             .setPositiveButton(R.string.joker_confirm,(dialog,w)->{
                 try{
@@ -1940,6 +1945,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override public void onPageShown(int shown) {
         if(shown!=page)closeSemanticTitle();
         page = shown;
+        correctionRendered=tilawaCorrection!=null&&shown==tilawaCorrection.word.page;
         // The glyph SVG is never changed: add only safe outside-gutter markers.
         try {
             GeometryRepository original=freeActiveMask?null:GeometryRepository.get(this);
@@ -2021,12 +2027,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override protected void onResume() {
         super.onResume();
         readingResumed=true;refreshReadingVoiceReport();updateReadingVoiceDisplay();showReadingVoiceSuspended();
+        if(readingVoiceReview!=null)readingVoiceReview.resumeAfterCorrection(readingSession());
         correspondenceLaunching=false;
         updateDiscriminantButton();
         if(controlsVisible)scheduleAutoHide();
     }
 
     @Override protected void onDestroy() {
+        if(tilawaCorrectionDialog!=null)tilawaCorrectionDialog.dismiss();
         closeReadingAudio();
         if(readingVoice!=null)readingVoice.close();
         if(readingVoiceReview!=null)readingVoiceReview.closeAudio();

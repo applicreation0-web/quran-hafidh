@@ -23,5 +23,6 @@ run_case 'FragilityReaderVisualInstrumentedTest#pausedMaintenanceClosesFromReade
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sabqiItqanAndVoiceReferenceUseOriginalLocalReader' 1 audio
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sharedReaderAudioSurvivesBackgroundWithoutAutomaticPlayback' 1 reading
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence' 1 pause
+run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid' 1 session-correction
 adb pull "/sdcard/Android/data/$pkg/files" adversarial-evidence/learner/screens || status=1
 exit "$status"

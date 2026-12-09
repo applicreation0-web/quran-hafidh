@@ -25,6 +25,57 @@ import static org.junit.Assert.*;
 
 /** Reused independent audio and transport scenarios; no phonetic engine required. */
 public final class TilawaLearnerAudioAndPauseInstrumentedTest {
+    @Test public void sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid()throws Exception{
+        Context app=ApplicationProvider.getApplicationContext();
+        JSONObject original=HifzBackup.export(app);
+        android.content.SharedPreferences reading=app.getSharedPreferences("hifz_study",0);
+        boolean hadPage=reading.contains("page");int oldPage=reading.getInt("page",1);
+        int originalCredit=new HifzPrefs(app).acquiredLineCountV6();
+        RecitationJournalStore store=new RecitationJournalStore(app);
+        WordGeometryRepository.WordBox box=WordGeometryRepository.shared(app).wordsForPage(17).get(0);
+        RecitationJournal.Word word=new RecitationJournal.Word(17,box.surah,box.ayah,box.word);
+        RecitationJournal.Event event=RecitationJournal.Event.voice(UUID.randomUUID().toString(),
+            "active|2026-12-09|MORNING","ACTIVE_REVIEW",java.time.Instant.now(),word,
+            RecitationJournal.Category.WRONG_WORD,false,false).sessionOnlyVoice();
+        try{
+            assertTrue(store.append(Collections.singletonList(event)));
+            assertFalse(FragilityHistory.pending(store.snapshot(java.time.Instant.now())).stream().anyMatch(e->e.id.equals(event.id)));
+            Intent intent=new Intent(app,StudyReaderActivity.class)
+                .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,word.page)
+                .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE,word.surah+":"+word.ayah)
+                .putExtra(StudyReaderActivity.EXTRA_VOICE_WORD,word.page+":"+word.surah+":"+word.ayah+":"+word.index)
+                .putExtra(StudyReaderActivity.EXTRA_TILAWA_CORRECTION,event.id);
+            try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(intent)){
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Tilawa correction");
+                scenario.onActivity(a->{
+                    assertEquals(word,field(a,"voiceInspectionWord"));
+                    assertTrue((Boolean)field(a,"correctionRendered"));
+                    assertNotNull(field(a,"tilawaCorrection"));
+                    assertNull(field(a,"readingMic"));
+                });
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("tilawa-session-correction.png");
+                scenario.onActivity(a->{
+                    View button=findControl((View)field(a,"readerActions"),a.getString(R.string.voice_retain));
+                    assertNotNull(button);assertTrue(button.performClick());
+                    AlertDialog dialog=(AlertDialog)field(a,"tilawaCorrectionDialog");
+                    assertNotNull(dialog);assertTrue(dialog.isShowing());
+                    assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+                });
+            }
+            RecitationJournal.Snapshot after=store.snapshot(java.time.Instant.now());
+            assertEquals(RecitationJournal.Verdict.RETAINED,after.verdicts.get(event.id));
+            assertFalse(FragilityHistory.pending(after).stream().anyMatch(e->e.id.equals(event.id)));
+            assertEquals(originalCredit,new HifzPrefs(app).acquiredLineCountV6());
+            assertEquals(hadPage,reading.contains("page"));assertEquals(oldPage,reading.getInt("page",1));
+            assertTrue(FragilityHistory.build(after,java.time.Instant.now(),14,java.time.ZoneOffset.UTC)
+                .retained.stream().anyMatch(e->e.id.equals(event.id)));
+            assertTrue(RecitationJournalStore.decode(RecitationJournalStore.encode(store.events())).stream()
+                .anyMatch(e->e.id.equals(event.id)&&e.sessionOnly));
+        }finally{
+            HifzBackup.restore(app,original);
+            if(hadPage)reading.edit().putInt("page",oldPage).commit();else reading.edit().remove("page").commit();
+        }
+    }
     @Test public void sharedReaderAudioSurvivesBackgroundWithoutAutomaticPlayback() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
         int originalLanguage=HaafidhActivity.languageIndex(app);

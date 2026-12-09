@@ -20,6 +20,9 @@ public final class TilawaSessionOnlyFragilityTest {
   assertEquals(Integer.valueOf(1),s.categories.get(Category.WRONG_WORD));
   assertEquals(1,FragilityHistory.build(s,t.plusSeconds(2),14,ZoneOffset.UTC).retained.size());
   assertTrue(s.assistance.isEmpty());assertTrue(FragilityHistory.pending(s).isEmpty());
+  assertEquals(1,VoiceReviewDialog.tilawaPages(Arrays.asList(r,r,uncertain),s).size());
+  assertEquals(2,VoiceReviewDialog.tilawaPages(Arrays.asList(r,r,uncertain),s).get(w.page).size());
+  assertEquals(uncertain.id,VoiceReviewDialog.tilawaPages(Arrays.asList(r,uncertain),s).get(w.page).get(0).id);
   Event manual=Event.manual("m","manual","ACTIVE_REVIEW",t,w,Category.WRONG_WORD);
   assertFalse(project(Arrays.asList(r,retained,manual),t.plusSeconds(2)).assistance.isEmpty());
  }

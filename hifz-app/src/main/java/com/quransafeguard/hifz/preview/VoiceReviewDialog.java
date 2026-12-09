@@ -22,6 +22,9 @@ final class VoiceReviewDialog {
     private boolean decisionsAllowed;
     private Runnable onDecision=()->{};
     private boolean playbackReady;
+    private List<Event> correctionReturnReports;
+    private int correctionReturnPage;
+    private int preferredReportPage;
 
     VoiceReviewDialog(Activity activity){
         this.activity=activity;this.journal=new RecitationJournalStore(activity);
@@ -41,6 +44,7 @@ final class VoiceReviewDialog {
     void show(List<Event> reports,String session,boolean allowDecisions){
         onDecision=()->{};
         sessionId=session;
+        preferredReportPage=0;
         decisionsAllowed=allowDecisions;
         show(reports);
     }
@@ -56,6 +60,10 @@ final class VoiceReviewDialog {
         if(activity.isFinishing()||activity.isDestroyed())return;
         closeAudio();
         Snapshot snapshot=journal.snapshot(Instant.now());
+        if(!BuildConfig.PHONETIC_ENABLED&&!reports.isEmpty()&&reports.stream().allMatch(e->e.sessionOnly)){
+            showTilawaPage(reports,snapshot,preferredReportPage);
+            return;
+        }
         List<Event> ordered=new ArrayList<>(reports);
         ordered.sort(Comparator.comparingInt((Event r)->r.word.page)
             .thenComparingInt(r->r.word.surah).thenComparingInt(r->r.word.ayah).thenComparingInt(r->r.word.index)
@@ -100,6 +108,72 @@ final class VoiceReviewDialog {
             d.setNeutralButton(R.string.voice_own_recordings,(dialog,which)->chooseRecording(reports,null));
         d.show();
     }
+    /** Read one observed page at a time; confirmed and uncertain evidence remain separate. */
+    static Map<Integer,List<Event>> tilawaPages(List<Event> reports,Snapshot snapshot){
+        Map<Integer,List<Event>> pages=new TreeMap<>();
+        Set<String> seen=new HashSet<>();
+        for(Event r:reports)
+            if(r.sessionOnly&&seen.add(r.id)&&snapshot.verdicts.containsKey(r.id))
+                pages.computeIfAbsent(r.word.page,k->new ArrayList<>()).add(r);
+        for(List<Event> rows:pages.values())rows.sort(Comparator
+            .comparingInt((Event e)->reviewPriority(snapshot.verdicts.get(e.id)))
+            .thenComparingInt(e->e.word.surah).thenComparingInt(e->e.word.ayah)
+            .thenComparingInt(e->e.word.index).thenComparing(e->e.at));
+        return pages;
+    }
+    private static int reviewPriority(Verdict v){
+        return v==Verdict.SIGNALLED?0:v==Verdict.UNCERTAIN?1:2;
+    }
+    private String pageTitle(int page){
+        return activity.getString(R.string.home_fragility_page,page);
+    }
+    private void showTilawaPage(List<Event> reports,Snapshot snapshot,int preferred){
+        Map<Integer,List<Event>> pages=tilawaPages(reports,snapshot);
+        if(pages.isEmpty())return;
+        int page=pages.containsKey(preferred)?preferred:0;
+        if(page==0){
+            for(Map.Entry<Integer,List<Event>> entry:pages.entrySet())
+                if(entry.getValue().stream().anyMatch(e->reviewPriority(snapshot.verdicts.get(e.id))<2))
+                    page=entry.getKey();
+            if(page==0)page=Collections.max(pages.keySet());
+        }
+        preferredReportPage=page;
+        List<Event> rows=pages.get(page);
+        String[] labels=new String[rows.size()];
+        for(int i=0;i<rows.size();i++){
+            Event e=rows.get(i);labels[i]=label(e)+" · "+verdict(snapshot.verdicts.get(e.id));
+        }
+        AlertDialog.Builder d=new AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.voice_report)+" · "+pageTitle(page))
+            .setItems(labels,(dialog,i)->details(reports,rows.get(i)))
+            .setNegativeButton(R.string.ui_close,null);
+        if(pages.size()>1)d.setNeutralButton(R.string.voice_other_page,(dialog,w)->{
+            List<Integer> numbers=new ArrayList<>(pages.keySet());
+            String[] titles=new String[numbers.size()];
+            for(int i=0;i<titles.length;i++){
+                int p=numbers.get(i);
+                long pending=pages.get(p).stream().filter(e->reviewPriority(snapshot.verdicts.get(e.id))<2).count();
+                titles[i]=pageTitle(p)+" · "+pending+" / "+pages.get(p).size();
+            }
+            new AlertDialog.Builder(activity).setTitle(R.string.voice_other_page)
+                .setItems(titles,(a,i)->showTilawaPage(reports,journal.snapshot(Instant.now()),numbers.get(i)))
+                .setNegativeButton(R.string.ui_close,null).show();
+        });
+        if(takes.hasAnyRecording())d.setPositiveButton(R.string.voice_own_recordings,
+            (dialog,w)->chooseRecording(reports,null));
+        d.show();
+    }
+
+    /** Return only to the original session and page; a decision never advances a cursor. */
+    void resumeAfterCorrection(String expectedSession){
+        List<Event> reports=correctionReturnReports;
+        if(reports==null)return;
+        correctionReturnReports=null;
+        if(!Objects.equals(sessionId,expectedSession)||activity.isFinishing()||activity.isDestroyed())return;
+        preferredReportPage=correctionReturnPage;
+        show(reports);
+    }
+
     /** No preselection and no implicit retention of uncertain signals. */
     private void retainSelected(List<Event> reports,List<Event> eligible){
         if(!decisionsAllowed)return;
@@ -167,13 +241,14 @@ final class VoiceReviewDialog {
         String[] options={activity.getString(R.string.voice_retain),activity.getString(R.string.voice_reject),
             activity.getString(R.string.voice_open_page),activity.getString(R.string.voice_husary),
             activity.getString(R.string.voice_own_recordings)};
-        final boolean canDecide=decisionsAllowed;
+        Verdict current=journal.snapshot(Instant.now()).verdicts.get(r.id);
+        final boolean canDecide=decisionsAllowed&&(!r.sessionOnly||reviewPriority(current)<2);
         String[] visible=canDecide?options:Arrays.copyOfRange(options,2,options.length);
         new AlertDialog.Builder(activity).setTitle(label(r)).setItems(visible,(d,selected)->{
             final int i=canDecide?selected:selected+2;
             if(i==0||i==1){
                 if(!canDecide||!decisionsAllowed)return;
-                if(i==0&&r.sessionOnly){openCorrection(r);return;}
+                if(i==0&&r.sessionOnly){openCorrection(reports,r);return;}
                 new AlertDialog.Builder(activity).setTitle(options[i]).setMessage(label(r))
                     .setPositiveButton(R.string.joker_confirm,(a,b)->{
                         if(!decisionsAllowed)return;
@@ -201,7 +276,8 @@ final class VoiceReviewDialog {
             else chooseRecording(reports,r.id);
         }).setNegativeButton(R.string.ui_close,null).show();
     }
-    private void openCorrection(Event r){
+    private void openCorrection(List<Event> reports,Event r){
+        correctionReturnReports=new ArrayList<>(reports);correctionReturnPage=r.word.page;
         Intent inspect=new Intent(activity,StudyReaderActivity.class)
             .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,r.word.page)
             .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE,r.word.surah+":"+r.word.ayah)
