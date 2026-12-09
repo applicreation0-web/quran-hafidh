@@ -16,7 +16,7 @@
     <string name="fr_history_reject_note">Dindi njuumte li ci ndimbal li? Jaar-jaaram dina des.</string>
     <string name="fr_history_days">%1$d fan</string>
     <string name="fr_history_stats_note">Lim njuumte yi ñu dëggal rekk, du limu ndam. Tari yu ñu seetluwul duñu leen lim ni tari yu jub.</string>
-    <string name="fr_history_no_data">Amul jumtukaay bu ñu dëggal ci diir bii. Limu ndam amul.</string>
+    <string name="fr_history_no_data">Amul njuumte bu ñu dëggal ci diir bii.</string>
     <string name="fr_history_events">Njuumte yi ñu dëggal : %1$d</string>
     <string name="fr_history_words">Baat yu wuute : %1$d · yu dellusi : %2$d · yu bees : %3$d</string>
     <string name="fr_history_aided">Baat yu jafe ak ndimbal : %1$d · tari bu amul ndimbal : %2$d</string>
