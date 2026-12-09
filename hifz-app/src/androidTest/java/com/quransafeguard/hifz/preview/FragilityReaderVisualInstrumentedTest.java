@@ -1089,6 +1089,13 @@ public final class FragilityReaderVisualInstrumentedTest {
                     });
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-pending-compact-"+l+".png");
                     scenario.onActivity(a->{
+                        View pages=control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_pages));
+                        assertNotNull(pages);assertTrue(pages.performClick());
+                        assertEquals(0,field(a,"tab"));
+                        assertNotNull(control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_pending_count,1)));
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-pages-compact-"+l+".png");
+                    scenario.onActivity(a->{
                         View evolution=control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_evolution));
                         assertNotNull(evolution);assertTrue(evolution.performClick());
                         assertEquals(false,field(a,"diagnosticExpanded"));

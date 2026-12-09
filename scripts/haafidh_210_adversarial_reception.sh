@@ -40,6 +40,7 @@ grep -F 'OK (1 test)' adversarial-evidence/compact-fragilities-instrumentation.t
 if grep -E 'FAILURES|INSTRUMENTATION_FAILED' adversarial-evidence/compact-fragilities-instrumentation.txt; then exit 1; fi
 adb pull "/sdcard/Android/data/$package/files" adversarial-evidence/compact-fragilities-screens
 for locale in 0 1 2; do
+  test "$(find adversarial-evidence/compact-fragilities-screens -name "fragility-pages-compact-$locale.png" -size +0c | wc -l)" -eq 1
   test "$(find adversarial-evidence/compact-fragilities-screens -name "fragility-pending-compact-$locale.png" -size +0c | wc -l)" -eq 1
   test "$(find adversarial-evidence/compact-fragilities-screens -name "fragility-evolution-compact-$locale.png" -size +0c | wc -l)" -eq 1
 done
