@@ -9,12 +9,22 @@ git -C "$root" diff --exit-code "$base" HEAD -- hifz-core voice-runtime \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceTrackerProjection.java \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceObservationWindow.java \
   hifz-app/src/main/java/com/quransafeguard/hifz/preview/MushafView.java
+check_approved_blob(){
+  local path="$1" expected="$2" actual
+  actual="$(git -C "$root" rev-parse "HEAD:$path")"
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'Unreviewed source delta: %s\nExpected: %s\nActual:   %s\n' "$path" "$expected" "$actual" >&2
+    return 1
+  fi
+  printf 'Approved source: %s %s\n' "$path" "$actual"
+}
 # The explicitly reviewed final-report changes are the only permitted Activity delta.
 # Freeze the complete approved blob, not an unrestricted exception to the live-path guard.
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java)" = 46ea7ab33f7e816f9b2975bed09a50eb2abb7a3c
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java)" = eeda502cf0281a0c4046b6eecb1993ee7d07675e
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java)" = f3771050fad9acf48eed1c782d77bf12a2242fa5
-test "$(git -C "$root" rev-parse HEAD:hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzAudioDialog.java)" = ae095b0544e27e99b648e33b57e02cd940c63d22
+check_approved_blob "hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java" "46ea7ab33f7e816f9b2975bed09a50eb2abb7a3c"
+# e2b2b72: paused-report page selection only; live tracker and render path unchanged.
+check_approved_blob "hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java" "3c4d023ed2f3e9f76b9116259e5b3a4ff7b806a9"
+check_approved_blob "hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java" "f3771050fad9acf48eed1c782d77bf12a2242fa5"
+check_approved_blob "hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzAudioDialog.java" "ae095b0544e27e99b648e33b57e02cd940c63d22"
 mkdir -p "$out"
 # Stage production transport only; never package host stress programs.
 mkdir -p "$out/host-java/com/quransafeguard/phonetic"

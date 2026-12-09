@@ -2,7 +2,7 @@ name: Haafidh dual-engine Android public audio reception
 on:
   push:
     branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['hifz-app/src/androidTest/java/com/quransafeguard/hifz/preview/FragilityReaderVisualInstrumentedTest.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java','hifz-app/src/debug/AndroidManifest.xml','hifz-app/src/release/AndroidManifest.xml','hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','scripts/haafidh_210_adversarial_reception.sh','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','zipformer-android/main.dart','scripts/haafidh_dual_engine_android_test.sh','scripts/prepare_dual_engine_fixtures.py','.github/workflows/haafidh-210-dual-engine.yml']
+    paths: ['hifz-app/src/androidTest/java/com/quransafeguard/hifz/preview/FragilityReaderVisualInstrumentedTest.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/StudyReaderActivity.java','hifz-app/src/debug/AndroidManifest.xml','hifz-app/src/release/AndroidManifest.xml','hifz-app/src/phonetic/**','hifz-app/src/phoneticTest/**','scripts/haafidh_210_adversarial_reception.sh','hifz-app/build.gradle.kts','settings.gradle.kts','scripts/stage_zipformer_android.sh','zipformer-android/main.dart','scripts/haafidh_dual_engine_android_test.sh','scripts/prepare_dual_engine_fixtures.py','.github/workflows/haafidh-210-dual-engine.yml','hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceReviewDialog.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/FragilityHistoryActivity.java','hifz-app/src/main/res/values*/fragility_history_strings.xml']
   workflow_dispatch:
 permissions:
   contents: read
