@@ -334,6 +334,12 @@ public final class FragilityReaderVisualInstrumentedTest {
             HifzClock.setClockForTests(java.time.Clock.fixed(
                 saturday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
             assertTrue(raw.edit().clear().commit());
+            // Historical synthetic clock must not inherit the attendance ledger of a later fixture.
+            // The original complete backup (including the ledger) is restored in finally.
+            assertTrue(context.getSharedPreferences("quran_hifz_dashboard_ledger_v1",0)
+                .edit().clear().commit());
+            DashboardLedger attendance=new DashboardLedger(context);
+            assertEquals(saturday,attendance.coverageStartDate());
             assertTrue(HaafidhActivity.setLanguage(context, 0));
             HifzPrefs prefs = new HifzPrefs(context, true);
             GeometryRepository geometry = GeometryRepository.get(context);
@@ -385,6 +391,16 @@ public final class FragilityReaderVisualInstrumentedTest {
             HifzClock.setClockForTests(java.time.Clock.fixed(
                 tuesday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(), java.time.ZoneOffset.UTC));
             assertTrue(prefs.setUniversalItqanDisciplines(true, true));
+            assertTrue("Frozen maintenance remains available",prefs.universalMaintenanceDue(tuesday));
+            assertTrue(prefs.universalItqanAvailable(tuesday,geometry));
+            attendance.capture(prefs,tuesday);
+            RoadmapPolicy.Decision roadmap=prefs.currentRoadmapDecision(geometry);
+            int learningDays=roadmap==null?prefs.learningDaysPerWeek():roadmap.learningDays;
+            HifzBacklog.Due slot=HifzBacklog.onDate(HifzBacklog.pending(
+                prefs,attendance,tuesday,learningDays),tuesday);
+            assertNotNull("Tuesday has its genuine own-family slot",slot);
+            assertEquals(HifzSessionActivity.ITQAN,slot.mode);
+            assertEquals(last.raw,store.read().raw);
             Intent intent = new Intent(context, HifzSessionActivity.class)
                 .putExtra(HifzSessionActivity.EXTRA_MODE, HifzSessionActivity.ITQAN);
             try (ActivityScenario<HifzSessionActivity> activity = ActivityScenario.launch(intent)) {
