@@ -100,6 +100,105 @@ public final class PhoneticScreenAuditInstrumentedTest {
         }
     }
 
+    @Test public void phoneticHumanDecisionsSurviveJsonAndDoNotDoubleCount()throws Exception{
+        Context app=ApplicationProvider.getApplicationContext();
+        new HifzPrefs(app);
+        JSONObject original=HifzBackup.export(app);
+        int originalLanguage=HaafidhActivity.languageIndex(app);
+        HaafidhActivity.DisplayProfile originalProfile=HaafidhActivity.displayProfile(app);
+        VoiceTakeStore store=new VoiceTakeStore(app);
+        String id=UUID.randomUUID().toString(),session="phonetic-decision-"+id;
+        RecitationJournalStore journal=new RecitationJournalStore(app);
+        RecitationJournal.Word word=new RecitationJournal.Word(17,2,110,16);
+        String report=RecitationJournalStore.phoneticId(id,word);
+        int acquired=new HifzPrefs(app).acquiredLineCountV6();
+        try{
+            assertTrue(app.getSharedPreferences("quran_hifz_preview_v1",0).edit().remove(RecitationJournalStore.KEY).commit());
+            assertTrue(HaafidhActivity.setLanguage(app,0));
+            assertTrue(HaafidhActivity.setDisplayProfile(app,HaafidhActivity.DisplayProfile.BOOX));
+            JSONArray words=new JSONArray();
+            WordGeometryRepository geometry=WordGeometryRepository.shared(app);
+            for(WordGeometryRepository.WordBox w:geometry.wordsForPage(17))
+                if(w.surah==2&&w.ayah==110)words.put(new JSONArray().put(2).put(110).put(w.word));
+            PhoneticTakeReference ref=PhoneticTakeReference.decode(new JSONObject()
+                .put("version",1).put("page",17).put("words",words));
+            assertTrue(ref.matchesGeometry(geometry));
+            store.reserveFinalization(id);
+            try(VoicePcmSegments writer=store.begin(id,session);
+                DataInputStream in=new DataInputStream(InstrumentationRegistry.getInstrumentation()
+                    .getContext().getAssets().open("002110-substitution.wav"))){
+                byte[] header=new byte[44];in.readFully(header);
+                byte[] buffer=new byte[64000];int n;
+                while((n=in.read(buffer))!=-1){
+                    if(n%2!=0){int extra=in.read();if(extra<0)throw new IOException("unaligned PCM");buffer[n++]=(byte)extra;}
+                    writer.append(Arrays.copyOf(buffer,n));
+                }
+            }finally{store.ended(id);}
+            store.finalized(id,Collections.emptyList(),true,true,ref.pages);
+            store.savePhoneticReference(id,ref);store.releaseFinalization(id);
+            try(ActivityScenario<PhoneticReviewActivity> scenario=ActivityScenario.launch(
+                new Intent(app,PhoneticReviewActivity.class).putExtra("take",id))){
+                boolean ready=false;
+                for(int attempt=0;attempt<500;attempt++){
+                    java.util.concurrent.atomic.AtomicBoolean visible=new java.util.concurrent.atomic.AtomicBoolean();
+                    scenario.onActivity(a->{
+                        AlertDialog screen=(AlertDialog)field(a,"screen");
+                        visible.set(screen.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
+                    });
+                    if(visible.get()){ready=true;break;}
+                    android.os.SystemClock.sleep(250);
+                }
+                assertTrue("Qualified signal never appeared",ready);
+                assertTrue("No automatic journal entry",journal.events().isEmpty());
+                for(int decision:new int[]{3,2,2}){
+                    scenario.onActivity(a->assertTrue(((AlertDialog)field(a,"screen")).getButton(AlertDialog.BUTTON_POSITIVE).performClick()));
+                    scenario.onActivity(a->{
+                        AlertDialog list=(AlertDialog)field(a,"signalDialog");
+                        String reference=a.getString(R.string.voice_word_reference,17,2,110,16);
+                        int target=-1;
+                        for(int i=0;i<list.getListView().getCount();i++)
+                            if(list.getListView().getAdapter().getItem(i).toString().contains(reference)){target=i;break;}
+                        assertTrue("Exact acoustic target missing",target>=0);
+                        assertTrue(list.getListView().performItemClick(null,target,list.getListView().getItemIdAtPosition(target)));
+                    });
+                    if(decision==3)HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-phonetic-decision-options.png");
+                    scenario.onActivity(a->{
+                        AlertDialog exam=(AlertDialog)field(a,"examDialog");
+                        assertTrue(exam.getListView().performItemClick(null,decision,exam.getListView().getItemIdAtPosition(decision)));
+                    });
+                    int beforeDecision=journal.events().size();
+                    assertEquals(decision==3?0:beforeDecision,beforeDecision);
+                    scenario.onActivity(a->assertTrue(((AlertDialog)field(a,"decisionDialog")).getButton(AlertDialog.BUTTON_POSITIVE).performClick()));
+                    RecitationJournal.Snapshot projected=journal.snapshot(java.time.Instant.now());
+                    assertEquals(decision==3?RecitationJournal.Verdict.REJECTED:RecitationJournal.Verdict.RETAINED,
+                        projected.verdicts.get(report));
+                    assertEquals(decision==3?null:Integer.valueOf(1),projected.categories.get(RecitationJournal.Category.WRONG_WORD));
+                    assertEquals(decision==3?2:3,journal.events().size());
+                }
+            }
+            JSONObject backup=HifzBackup.export(app);
+            String saved=RecitationJournalStore.encode(journal.events());
+            assertTrue(app.getSharedPreferences("quran_hifz_preview_v1",0).edit().remove(RecitationJournalStore.KEY).commit());
+            HifzBackup.restore(app,backup);
+            assertEquals(saved,RecitationJournalStore.encode(new RecitationJournalStore(app).events()));
+            assertEquals(acquired,new HifzPrefs(app).acquiredLineCountV6());
+            try(ActivityScenario<FragilityHistoryActivity> scenario=ActivityScenario.launch(new Intent(app,FragilityHistoryActivity.class))){
+                scenario.onActivity(a->{
+                    FragilityHistory history=FragilityHistory.build(journal.snapshot(java.time.Instant.now()),
+                        java.time.Instant.now(),14,java.time.ZoneId.systemDefault());
+                    assertEquals(1,history.events);
+                    assertEquals(1,history.retained.size());
+                    assertEquals(RecitationJournal.Origin.PHONETIC,history.retained.get(0).origin);
+                });
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-phonetic-retained-fragility.png");
+            }
+        }finally{
+            store.ended(id);store.releaseFinalization(id);store.delete(id);
+            HifzBackup.restore(app,original);
+            HaafidhActivity.setLanguage(app,originalLanguage);HaafidhActivity.setDisplayProfile(app,originalProfile);
+        }
+    }
+
     /** Test the real UI launch boundary with an already finalized public fixture.
      * This isolates the post-capture path: it is not a simulated Tilawa accuracy test.
      */

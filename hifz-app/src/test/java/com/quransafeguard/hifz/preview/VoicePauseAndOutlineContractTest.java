@@ -197,7 +197,7 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(store.contains("!child.getName().equals(\"take.json\")"));
         assertTrue(review.contains("takes.forSession(reportId==null?null:sessionId)"));
         assertTrue(review.contains("if(takes.hasAnyRecording())"));
-        assertTrue(review.contains("if(reportId==null||t.reports.contains(reportId))rows.add(t)"));
+        assertTrue(review.contains("if(reportId==null||t.reports.contains(reportId)||reportId.startsWith(\"phonetic:\"+t.id+\":\"))rows.add(t)"));
         assertTrue(review.contains("boolean evaluated=!recordings.isEmpty()"));
         assertTrue(review.contains("if(!t.evaluated||!t.complete||t.observedPages.isEmpty())evaluated=false"));
         assertTrue(review.contains("sessionId==null?Collections.emptyList():takes.forSession(sessionId)"));

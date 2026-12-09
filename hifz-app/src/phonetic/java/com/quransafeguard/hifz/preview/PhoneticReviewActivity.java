@@ -21,6 +21,7 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
     private volatile boolean closed;
     private File prepared;
     private AlertDialog screen;
+    private AlertDialog signalDialog,examDialog,decisionDialog;
     private VoiceReviewDialog playback;
     private String takeId;
     private PhoneticTakeReference shownScope;
@@ -118,7 +119,7 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
         for(SortedMap<Integer,String> rows:shownRows.values())for(Map.Entry<Integer,String> row:rows.entrySet()){
             indices.add(row.getKey());labels.add(row.getValue());
         }
-        new AlertDialog.Builder(this).setTitle(R.string.phonetic_review_examine)
+        signalDialog=new AlertDialog.Builder(this).setTitle(R.string.phonetic_review_examine)
             .setItems(labels.toArray(new String[0]),(d,i)->examine(indices.get(i),labels.get(i)))
             .setNegativeButton(R.string.ui_close,null).show();
     }
@@ -130,12 +131,12 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
         if(!shownRows.get(word.page).containsKey(index))return;
         String[] options={getString(R.string.voice_husary),getString(R.string.voice_play_recording),
             getString(R.string.voice_retain),getString(R.string.voice_reject)};
-        new AlertDialog.Builder(this).setTitle(label).setItems(options,(d,i)->{
+        examDialog=new AlertDialog.Builder(this).setTitle(label).setItems(options,(d,i)->{
             if(exactTake()==null)return;
             if(i==0)playback.playVerse(RecitationJournal.Event.phonetic(
                 RecitationJournalStore.phoneticId(take.id,word),take.session,java.time.Instant.now(),word));
             else if(i==1)playback.playTake(take);
-            else new AlertDialog.Builder(this).setTitle(options[i]).setMessage(label)
+            else decisionDialog=new AlertDialog.Builder(this).setTitle(options[i]).setMessage(label)
                 .setPositiveButton(R.string.joker_confirm,(a,b)->{
                     VoiceTakeStore.Take actual=exactTake();
                     if(actual==null)return;
@@ -156,13 +157,19 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
     private void abortReview(){
         closed=true;PhoneticCapturePriority.PROCESS.closeReview(this);
         if(playback!=null)playback.closeAudio();
+        dismissEvidenceDialogs();
         releaseAudio();io.shutdownNow();
         if(!isFinishing())finish();
     }
     @Override protected void onPause(){super.onPause();abortReview();}
+    private void dismissEvidenceDialogs(){
+        for(AlertDialog d:new AlertDialog[]{signalDialog,examDialog,decisionDialog})if(d!=null)d.dismiss();
+        signalDialog=null;examDialog=null;decisionDialog=null;
+    }
     @Override protected void onDestroy(){
         closed=true;PhoneticCapturePriority.PROCESS.closeReview(this);
         releaseAudio();io.shutdownNow();
+        dismissEvidenceDialogs();
         if(screen!=null){screen.dismiss();screen=null;}
         super.onDestroy();
     }

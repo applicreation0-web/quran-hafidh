@@ -29,6 +29,7 @@ if grep -E 'FAILURES|INSTRUMENTATION_FAILED' dual-engine-instrumentation.txt; th
 
 # Actual localized results and local playback lifecycle, not just source contracts.
 adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.PhoneticScreenAuditInstrumentedTest "$component" | tee dual-engine-screen-audit.txt
-grep -F 'OK (4 tests)' dual-engine-screen-audit.txt
+grep -F 'OK (5 tests)' dual-engine-screen-audit.txt
+ grep -F 'test=phoneticHumanDecisionsSurviveJsonAndDoNotDoubleCount' dual-engine-screen-audit.txt
  grep -F 'test=automaticPhoneticLaunchRequiresExactClosedFullPage' dual-engine-screen-audit.txt
 if grep -E 'FAILURES|INSTRUMENTATION_FAILED' dual-engine-screen-audit.txt; then exit 1; fi
