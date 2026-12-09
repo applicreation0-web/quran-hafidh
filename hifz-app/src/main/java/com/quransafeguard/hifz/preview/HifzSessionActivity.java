@@ -645,13 +645,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 int reached=voiceController.lastReachedPage();
                 int page=reached>0?reached:currentPage;
                 java.util.Set<Integer> observed=voiceController.observedPages();
-                if(observed.contains(page-1))page--;
+                java.util.List<RecitationJournal.Event> interim=voiceController.interimReports();
+                page=VoiceReviewDialog.initialInterimPage(interim,observed,page);
                 voiceStatus.setText(R.string.voice_state_paused);
                 if(voiceMicButton!=null){
                     Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_resume);
                     Ui.setIconDescription(voiceMicButton,getString(R.string.voice_resume));
                 }
-                voiceReviewDialog.showInterim(voiceController.interimReports(),observed,page,
+                voiceReviewDialog.showInterim(interim,observed,page,
                     ()->{
                         if(sessionResumed&&!sessionCompleted){
                             voiceController.resumeAfterReview();

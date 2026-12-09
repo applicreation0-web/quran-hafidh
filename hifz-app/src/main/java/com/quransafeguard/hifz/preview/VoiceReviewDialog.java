@@ -110,6 +110,18 @@ final class VoiceReviewDialog {
         dialog.show();
     }
 
+    /** Open the latest page containing actual signals, preferring the current
+     * observed page when it has a signal. Never select a non-observed page
+     * ahead of real evidence merely because it is currently displayed. */
+    static int initialInterimPage(List<Event> reports,Set<Integer> observedPages,int preferred){
+        TreeSet<Integer> signals=new TreeSet<>();
+        for(Event report:reports)if(observedPages.contains(report.word.page))signals.add(report.word.page);
+        if(signals.contains(preferred))return preferred;
+        if(!signals.isEmpty())return signals.last();
+        if(observedPages.contains(preferred)||observedPages.isEmpty())return preferred;
+        return Collections.max(observedPages);
+    }
+
     /** Read-only snapshot during a paused take. No retain/reject actions before finalization. */
     void showInterim(List<Event> reports,Set<Integer> observedPages,int page,Runnable resume,Runnable finish){
         if(activity.isFinishing()||activity.isDestroyed())return;
@@ -249,6 +261,8 @@ final class VoiceReviewDialog {
                 .setMessage(R.string.voice_whole_recording)
                 .setPositiveButton(R.string.voice_pause_action,null)
                 .setNegativeButton(R.string.ui_close,(d,w)->closeAudio()).create();
+            final AlertDialog recordingDialog=playbackDialog;
+            recordingDialog.setOnDismissListener(d->{if(playbackDialog==recordingDialog)closeAudio();});
             playbackDialog.setOnCancelListener(d->closeAudio());
             playbackDialog.show();
             android.widget.Button toggle=playbackDialog.getButton(AlertDialog.BUTTON_POSITIVE);
@@ -258,7 +272,7 @@ final class VoiceReviewDialog {
                 if(!playbackReady||player==null)return;
                 try{
                     if(player.isPlaying()){player.pause();toggle.setText(R.string.voice_resume);}
-                    else{player.start();toggle.setText(R.string.voice_state_paused);}
+                    else{player.start();toggle.setText(R.string.voice_pause_action);}
                 }catch(RuntimeException invalid){closeAudio();error();}
             });
             playSegment(segments,0,generation);

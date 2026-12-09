@@ -29,6 +29,21 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(adapter.contains("if(!coverage.hasEvidence()||!coverage.observedPages().contains(report.word.page))return null"));
         assertTrue(adapter.contains("report.category,true,report.assisted"));
     }
+    @Test public void shortInterimReviewOpensActualSignalPageEvenAfterManualBrowse(){
+        RecitationJournal.Event signal=RecitationJournal.Event.voice("short-test","session","ACTIVE_REVIEW",
+            java.time.Instant.EPOCH,new RecitationJournal.Word(18,2,110,1),
+            RecitationJournal.Category.OMITTED_WORD,true,false);
+        java.util.List<RecitationJournal.Event> reports=java.util.Collections.singletonList(signal);
+        java.util.Set<Integer> pages=new java.util.TreeSet<>(java.util.Arrays.asList(17,18));
+        assertEquals(18,VoiceReviewDialog.initialInterimPage(reports,pages,18));
+        assertEquals(18,VoiceReviewDialog.initialInterimPage(reports,pages,17));
+        assertEquals(18,VoiceReviewDialog.initialInterimPage(reports,pages,19));
+        assertEquals(18,VoiceReviewDialog.initialInterimPage(java.util.Collections.emptyList(),pages,19));
+        assertEquals(17,VoiceReviewDialog.initialInterimPage(java.util.Collections.emptyList(),pages,17));
+        assertEquals(17,VoiceReviewDialog.initialInterimPage(reports,java.util.Collections.singleton(17),19));
+        assertEquals(19,VoiceReviewDialog.initialInterimPage(java.util.Collections.emptyList(),
+            java.util.Collections.emptySet(),19));
+    }
     @Test public void outlinesUseExactUnmirroredGeometryAndNoFilledOverlay()throws Exception{
         String outline=source("VoiceWordOutline.java");
         assertTrue(outline.contains("b.surah==word.surah&&b.ayah==word.ayah&&b.word==word.index"));
