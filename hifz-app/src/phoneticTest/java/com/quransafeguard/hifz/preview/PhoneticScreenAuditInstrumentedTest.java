@@ -150,6 +150,7 @@ public final class PhoneticScreenAuditInstrumentedTest {
                 }
                 assertTrue("Qualified signal never appeared",ready);
                 assertTrue("No automatic journal entry",journal.events().isEmpty());
+                int iteration=0;
                 for(int decision:new int[]{3,2,2}){
                     scenario.onActivity(a->assertTrue(((AlertDialog)field(a,"screen")).getButton(AlertDialog.BUTTON_POSITIVE).performClick()));
                     scenario.onActivity(a->{
@@ -166,14 +167,22 @@ public final class PhoneticScreenAuditInstrumentedTest {
                         AlertDialog exam=(AlertDialog)field(a,"examDialog");
                         assertTrue(exam.getListView().performItemClick(null,decision,exam.getListView().getItemIdAtPosition(decision)));
                     });
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                     int beforeDecision=journal.events().size();
-                    assertEquals(decision==3?0:beforeDecision,beforeDecision);
-                    scenario.onActivity(a->assertTrue(((AlertDialog)field(a,"decisionDialog")).getButton(AlertDialog.BUTTON_POSITIVE).performClick()));
+                    assertEquals("Opening confirmation must not write evidence",iteration==0?0:iteration==1?2:3,beforeDecision);
+                    scenario.onActivity(a->{
+                        AlertDialog confirmation=(AlertDialog)field(a,"decisionDialog");
+                        assertNotNull(confirmation);assertTrue(confirmation.isShowing());
+                        assertTrue(confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+                        assertFalse("Successful save must close confirmation",confirmation.isShowing());
+                    });
+                    InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                     RecitationJournal.Snapshot projected=journal.snapshot(java.time.Instant.now());
                     assertEquals(decision==3?RecitationJournal.Verdict.REJECTED:RecitationJournal.Verdict.RETAINED,
                         projected.verdicts.get(report));
                     assertEquals(decision==3?null:Integer.valueOf(1),projected.categories.get(RecitationJournal.Category.WRONG_WORD));
                     assertEquals(decision==3?2:3,journal.events().size());
+                    iteration++;
                 }
             }
             JSONObject backup=HifzBackup.export(app);
@@ -190,6 +199,16 @@ public final class PhoneticScreenAuditInstrumentedTest {
                     assertEquals(1,history.retained.size());
                     assertEquals(RecitationJournal.Origin.PHONETIC,history.retained.get(0).origin);
                 });
+                boolean rendered=false;
+                for(int attempt=0;attempt<100;attempt++){
+                    java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
+                    scenario.onActivity(a->ready.set(a.previewsRendered(1)));
+                    if(ready.get()){rendered=true;break;}
+                    android.os.SystemClock.sleep(100);
+                }
+                assertTrue("Retained word page must actually be rendered",rendered);
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                android.os.SystemClock.sleep(150);
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-phonetic-retained-fragility.png");
             }
         }finally{

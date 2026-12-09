@@ -136,21 +136,35 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
             if(i==0)playback.playVerse(RecitationJournal.Event.phonetic(
                 RecitationJournalStore.phoneticId(take.id,word),take.session,java.time.Instant.now(),word));
             else if(i==1)playback.playTake(take);
-            else decisionDialog=new AlertDialog.Builder(this).setTitle(options[i]).setMessage(label)
-                .setPositiveButton(R.string.joker_confirm,(a,b)->{
-                    VoiceTakeStore.Take actual=exactTake();
-                    if(actual==null)return;
-                    try{
-                        if(!new RecitationJournalStore(this).decidePhonetic(actual.id,actual.session,
-                                actual.reports,word,i==2,java.time.Instant.now()))
-                            throw new IllegalStateException("decision not saved");
-                        android.widget.Toast.makeText(this,i==2?R.string.voice_retained:R.string.voice_rejected,
-                            android.widget.Toast.LENGTH_SHORT).show();
-                    }catch(RuntimeException failure){
-                        android.widget.Toast.makeText(this,R.string.voice_error,android.widget.Toast.LENGTH_SHORT).show();
-                    }
-                }).setNegativeButton(R.string.voice_cancel,null).show();
+            else confirmDecision(word,label,options[i],i==2);
         }).setNegativeButton(R.string.ui_close,null).show();
+    }
+
+    /** Do not dismiss the confirmation until the synchronous journal commit succeeds.
+     * A stale or unavailable take fails closed and leaves a visible error.
+     */
+    private void confirmDecision(Word word,String label,String title,boolean retain){
+        final AlertDialog confirm=new AlertDialog.Builder(this).setTitle(title).setMessage(label)
+            .setPositiveButton(R.string.joker_confirm,null)
+            .setNegativeButton(R.string.voice_cancel,null).create();
+        decisionDialog=confirm;
+        confirm.show();
+        confirm.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try{
+                VoiceTakeStore.Take actual=exactTake();
+                if(actual==null)throw new IllegalStateException("take unavailable");
+                RecitationJournalStore journal=new RecitationJournalStore(this);
+                if(!journal.decidePhonetic(actual.id,actual.session,actual.reports,word,retain,
+                        java.time.Instant.now()))throw new IllegalStateException("decision not saved");
+                confirm.dismiss();
+                android.widget.Toast.makeText(this,retain?R.string.voice_retained:R.string.voice_rejected,
+                    android.widget.Toast.LENGTH_SHORT).show();
+            }catch(RuntimeException failure){
+                // No paths, word coordinates, recordings, or user data in logs.
+                android.util.Log.w("HaafidhVoice","Phonetic decision not saved");
+                confirm.setMessage(label+"\n\n"+getString(R.string.voice_error));
+            }
+        });
     }
 
     private void releaseAudio(){if(client!=null){client.close();client=null;}if(prepared!=null){prepared.delete();prepared=null;}}
