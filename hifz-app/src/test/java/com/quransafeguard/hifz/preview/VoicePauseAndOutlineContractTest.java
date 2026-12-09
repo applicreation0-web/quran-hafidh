@@ -18,7 +18,16 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(session.contains("voiceController.resumeAfterReview()"));
         String interim=controller.substring(controller.indexOf("List<Event> interimReports()"),controller.indexOf("void start(ActiveVoicePassage"));
         assertFalse(interim.contains("journal.append"));
-        assertTrue(controller.contains("if(coverage.contains(r.word))reports.add(r)"));
+        // A real checker signal can survive as uncertain on an observed page;
+        // do not demand the obsolete exact-word-only filter.
+        assertTrue(interim.contains("if(!runtime.paused())return Collections.emptyList()"));
+        assertTrue(interim.contains("TilawaEvidenceAdapter.reviewable(e,coverage)"));
+        assertTrue(interim.contains("if(accepted!=null)reports.add(accepted)"));
+        assertFalse(interim.contains("takeStore.finalized"));
+        String adapter=source("TilawaEvidenceAdapter.java");
+        assertTrue(adapter.contains("if(coverage.contains(report.word))return report"));
+        assertTrue(adapter.contains("if(!coverage.hasEvidence()||!coverage.observedPages().contains(report.word.page))return null"));
+        assertTrue(adapter.contains("report.category,true,report.assisted"));
     }
     @Test public void outlinesUseExactUnmirroredGeometryAndNoFilledOverlay()throws Exception{
         String outline=source("VoiceWordOutline.java");
@@ -132,7 +141,11 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(store.contains("if(metadataOnly)delete(t.id);"));
         assertTrue(store.contains("!child.getName().equals(\"take.json\")"));
         assertTrue(review.contains("takes.forSession(reportId==null?null:sessionId)"));
-        assertTrue(review.contains("if(!t.evaluated||!t.complete)evaluated=false"));
+        assertTrue(review.contains("if(takes.hasAnyRecording())"));
+        assertTrue(review.contains("if(reportId==null||t.reports.contains(reportId))rows.add(t)"));
+        assertTrue(review.contains("boolean evaluated=!recordings.isEmpty()"));
+        assertTrue(review.contains("if(!t.evaluated||!t.complete||t.observedPages.isEmpty())evaluated=false"));
+        assertTrue(review.contains("sessionId==null?Collections.emptyList():takes.forSession(sessionId)"));
         assertTrue(source("VoicePcmSegments.java").contains("VoiceTakeStore.requireFreeSpace(directory.getUsableSpace())"));
         VoiceTakeStore.requireFreeSpace(17L*1024*1024);
         try{VoiceTakeStore.requireFreeSpace(1);fail("Low storage not guarded");}
