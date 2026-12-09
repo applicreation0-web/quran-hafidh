@@ -571,6 +571,123 @@ public final class PhoneticScreenAuditInstrumentedTest {
         }
         fail("Local audio did not start");
     }
+    /** Native transport boundary stress. The PCM fixture is public audio;
+     * checker events and frame acknowledgement are injected deliberately.
+     * This is not a measurement of Tilawa acoustic accuracy or BOOX sleep. */
+    @Test public void delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence()throws Exception{
+        Context app=ApplicationProvider.getApplicationContext();
+        VoiceTakeStore store=new VoiceTakeStore(app);
+        RecitationJournalStore journal=new RecitationJournalStore(app);
+        int originalCount=journal.events().size(),acquired=new HifzPrefs(app).acquiredLineCountV6();
+        String id=UUID.randomUUID().toString(),session="public-drain-stress-"+id;
+        ActiveVoicePassage passage=ActiveVoicePassage.createAt(GeometryRepository.get(app),
+            WordGeometryRepository.shared(app),Arrays.asList(new VerseRef(2,110),new VerseRef(2,111)),0);
+        RecitationJournal.Word first=passage.scope.words().get(0);
+        RecitationJournal.Word second=passage.scope.words().get(1);
+        store.reserveFinalization(id);
+        try{
+            try(VoicePcmSegments writer=store.begin(id,session);
+                DataInputStream in=new DataInputStream(InstrumentationRegistry.getInstrumentation()
+                    .getContext().getAssets().open("002110.wav"))){
+                byte[] header=new byte[44],pcm=new byte[64000];
+                in.readFully(header);in.readFully(pcm);writer.append(pcm);writer.checkpoint();
+            }finally{store.ended(id);}
+            try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,first.page))){
+                scenario.onActivity(a->{
+                    android.widget.FrameLayout host=new android.widget.FrameLayout(a);
+                    ActiveVoiceController controller=new ActiveVoiceController(a,host,new ActiveVoiceController.Host(){
+                        public void recordingChanged(boolean recording){}
+                        public void displayChanged(int nextPage){}
+                        public void reportAvailable(List<RecitationJournal.Event> reports){fail("Unexpected finalization");}
+                        public void failure(){fail("Unexpected transport failure");}
+                    });
+                    OfflineTilawa runtime=(OfflineTilawa)field(controller,"runtime");
+                    try{
+                        setField(controller,"takeId",id);
+                        setField(controller,"passage",passage);
+                        setField(controller,"tracker",new VoiceTrackerProjection(passage.scope));
+                        setField(controller,"coverage",new VoiceObservationWindow(passage.scope));
+                        setField(controller,"adapter",new TilawaEvidenceAdapter(session,id,"ACTIVE_REVIEW",
+                            java.time.Instant.now(),passage.scope.words(),Collections.emptyList()));
+                        setField(controller,"tracking",true);
+                        android.webkit.WebView web=new android.webkit.WebView(a);
+                        host.addView(web);
+                        setField(runtime,"web",web);
+                        setField(runtime,"takeId",id);
+                        setField(runtime,"active",true);
+                        setField(runtime,"capturing",true);
+                        setField(runtime,"recordEnded",false);
+                        setField(runtime,"recordStarted",true);
+                        setField(runtime,"inFlight",true);
+                        java.util.concurrent.atomic.AtomicInteger manual=new java.util.concurrent.atomic.AtomicInteger();
+                        java.util.concurrent.atomic.AtomicInteger lifecycle=new java.util.concurrent.atomic.AtomicInteger();
+                        assertTrue(controller.pauseForReview(manual::incrementAndGet));
+                        setField(runtime,"capturePaused",true);
+                        pumpForTest(runtime);
+                        assertTrue(runtime.paused());assertFalse(controller.paused());
+                        assertTrue(controller.interimReports().isEmpty());
+                        controller.resumeAfterReview();
+                        assertTrue("Early resume must not release the pause",runtime.paused());
+                        assertEquals(0,manual.get());
+
+                        // Simulate the late genuine-format checker callback while
+                        // the final frame is still outstanding. It must not be
+                        // visible before the bridge acknowledgement.
+                        JSONObject anchor=new JSONObject().put("surah",first.surah).put("ayah",first.ayah).put("word",first.index);
+                        controller.onEvent(new JSONObject().put("type","position").put("state","locked")
+                            .put("observed",new JSONArray().put(new JSONObject().put("word",anchor)
+                                .put("span",new JSONObject().put("start",anchor).put("end",anchor)))));
+                        JSONObject location=new JSONObject().put("surah",second.surah).put("ayah",second.ayah).put("word",second.index);
+                        controller.onEvent(new JSONObject().put("type","checker").put("id","late-one")
+                            .put("state","uncertain").put("errorClass","omitted_word").put("location",location));
+                        assertTrue(controller.interimReports().isEmpty());
+                        // A background transition supersedes the manual callback;
+                        // repeat transitions must not discard the paused take.
+                        assertTrue(controller.suspendForLifecycle(lifecycle::incrementAndGet));
+                        assertTrue(controller.suspendForLifecycle(lifecycle::incrementAndGet));
+                        assertFalse(controller.resumeLifecycle());
+                        assertEquals(0,lifecycle.get());
+                        setField(runtime,"inFlight",false);
+                        pumpForTest(runtime);
+                        assertEquals(0,manual.get());assertEquals(1,lifecycle.get());
+                        assertTrue(controller.paused());assertTrue(controller.suspendedForLifecycle());
+                        List<RecitationJournal.Event> reports=controller.interimReports();
+                        assertEquals(1,reports.size());
+                        assertEquals(second,reports.get(0).word);
+                        assertEquals(RecitationJournal.Verdict.UNCERTAIN,reports.get(0).verdict);
+                        assertEquals(originalCount,journal.events().size());
+                        assertEquals(acquired,new HifzPrefs(app).acquiredLineCountV6());
+                        assertTrue(controller.resumeLifecycle());
+                        assertFalse(controller.paused());
+                        assertFalse(runtime.paused());
+                        assertTrue(controller.interimReports().isEmpty());
+                    }catch(Exception invalid){throw new AssertionError(invalid);}
+                    finally{controller.close();}
+                });
+            }
+            VoicePauseCheckpoint checkpoint=store.pauseCheckpoint(id);
+            assertNotNull("Drained checkpoint not durable",checkpoint);
+            assertEquals(first,checkpoint.last);
+            assertTrue(checkpoint.matchesGeometry(WordGeometryRepository.shared(app)));
+            assertEquals(1,store.playable(id).length);
+            assertFalse(store.forSession(session).get(0).evaluated);
+            assertEquals(originalCount,journal.events().size());
+            assertEquals(acquired,new HifzPrefs(app).acquiredLineCountV6());
+            android.util.Log.i("HaafidhPublicQA","PASS injected late checker / drain / repeated lifecycle pause / durable PCM / no credit");
+        }finally{store.ended(id);store.releaseFinalization(id);store.delete(id);}
+    }
+
+    private static void setField(Object target,String name,Object value){
+        try{java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);f.set(target,value);}
+        catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    }
+    private static void pumpForTest(OfflineTilawa runtime){
+        try{java.lang.reflect.Method method=OfflineTilawa.class.getDeclaredMethod("pump");
+            method.setAccessible(true);method.invoke(runtime);}
+        catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    }
+
     private static Object field(Object target,String name){
         try{java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}
         catch(ReflectiveOperationException e){throw new AssertionError(e);}
