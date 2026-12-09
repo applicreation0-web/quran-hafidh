@@ -2,7 +2,7 @@ name: Haafidh personal audio release gate
 on:
   push:
     branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['scripts/verify_personal_audio_apk.py','scripts/test_personal_audio_apk.py','.github/workflows/haafidh-210-audio-gate.yml']
+    paths: ['scripts/prepare_husary_muallim_audio.py','scripts/verify_personal_audio_apk.py','scripts/test_personal_audio_apk.py','.github/workflows/haafidh-210-audio-gate.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,3 +15,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 scripts/test_personal_audio_apk.py
+      - name: Verify live source identity against recovered historical checksum
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 120 'https://everyayah.com/data/Husary_Muallim_128kbps/000_checksum.md5' -o "$RUNNER_TEMP/husary-original.md5"
+          PYTHONPATH=scripts python3 - "$RUNNER_TEMP/husary-original.md5" <<'PY'
+          from pathlib import Path
+          import sys
+          from prepare_husary_muallim_audio import upstream_manifest, HISTORICAL_PREFIX_COUNT
+          records = upstream_manifest(Path(sys.argv[1]).read_bytes())
+          assert len(records) == 6236
+          print(f"PASS: {len(records)} canonical upstream checksums; {HISTORICAL_PREFIX_COUNT} historical checksums match")
+          PY
