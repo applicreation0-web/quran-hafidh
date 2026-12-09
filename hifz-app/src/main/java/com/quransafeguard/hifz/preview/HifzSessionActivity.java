@@ -423,7 +423,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 if(voiceController!=null&&voiceController.busy()){
                     requestVoiceInterim();return;
                 }
-                try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,ActiveAidSession.session(sessionDate,activeSlot),sessionCompleted);}catch(RuntimeException invalid){voiceNotice();}
+                try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,ActiveAidSession.session(sessionDate,activeSlot),!BuildConfig.PHONETIC_ENABLED||sessionCompleted);}catch(RuntimeException invalid){voiceNotice();}
             });
             voiceReportButton.setVisibility(View.GONE);
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
@@ -635,6 +635,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         showCurrent(); // atomic boot with exact additional word holes
     }
 
+    private boolean reviewAfterExplicitVoiceStop;
+
     private void requestVoiceInterim(){
         if(voiceInterimRequested||voiceController==null)return;
         Runnable ready=()->{
@@ -661,7 +663,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                                 Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));
                             }
                         }
-                    },()->{voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();});
+                    },()->{reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();});
             }catch(Exception invalid){voiceNotice();}
         };
         if(voiceController.paused()){ready.run();return;}
@@ -820,7 +822,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 voiceStatus.setText(R.string.voice_preparing);
                 Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
                 Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));
-            }else{voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();}
+            }else{reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();}
             return;
         }
         if(sessionCompleted||correctionState!=null||murajaahPlan==null||!activeAyahThemesReady
@@ -896,6 +898,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     }
                     try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
                     if(voiceHost!=null){
+                        boolean explicit=reviewAfterExplicitVoiceStop;reviewAfterExplicitVoiceStop=false;
+                        if(explicit&&!sessionCompleted)voiceHost.post(()->{
+                            if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()
+                                    &&voiceController!=null&&!voiceController.busy()){
+                                try{reloadVoiceReports();voiceReviewDialog.show(voiceReports,voiceSessionId(),true);}
+                                catch(RuntimeException invalid){voiceNotice();}
+                            }
+                        });
                         voiceHost.post(HifzSessionActivity.this::maybeShowFinalVoiceReview);
                         // No work during live tracking and no forced end at a guessed
                         // audio boundary. Only a truly finished page may auto-open.
@@ -915,6 +925,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     }
                 }
                 @Override public void failure(){
+                    reviewAfterExplicitVoiceStop=false;
                     try{reloadVoiceReports();}catch(RuntimeException ignored){}
                     voiceNotice();
                     if(voiceHost!=null)voiceHost.post(HifzSessionActivity.this::maybeShowFinalVoiceReview);

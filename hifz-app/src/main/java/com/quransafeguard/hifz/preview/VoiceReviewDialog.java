@@ -91,7 +91,7 @@ final class VoiceReviewDialog {
         }
         List<Event> eligible=new ArrayList<>();
         for(Event report:ordered)
-            if(snapshot.verdicts.get(report.id)==Verdict.SIGNALLED)eligible.add(report);
+            if(!report.sessionOnly&&snapshot.verdicts.get(report.id)==Verdict.SIGNALLED)eligible.add(report);
         if(decisionsAllowed&&!eligible.isEmpty())
             d.setPositiveButton(R.string.voice_retain_selected,(dialog,which)->retainSelected(reports,eligible));
         else if(labels.length==0&&phoneticTake!=null)
@@ -173,6 +173,7 @@ final class VoiceReviewDialog {
             final int i=canDecide?selected:selected+2;
             if(i==0||i==1){
                 if(!canDecide||!decisionsAllowed)return;
+                if(i==0&&r.sessionOnly){openCorrection(r);return;}
                 new AlertDialog.Builder(activity).setTitle(options[i]).setMessage(label(r))
                     .setPositiveButton(R.string.joker_confirm,(a,b)->{
                         if(!decisionsAllowed)return;
@@ -200,6 +201,20 @@ final class VoiceReviewDialog {
             else chooseRecording(reports,r.id);
         }).setNegativeButton(R.string.ui_close,null).show();
     }
+    private void openCorrection(Event r){
+        Intent inspect=new Intent(activity,StudyReaderActivity.class)
+            .putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,r.word.page)
+            .putExtra(StudyReaderActivity.EXTRA_JUMP_VERSE,r.word.surah+":"+r.word.ayah)
+            .putExtra(StudyReaderActivity.EXTRA_TILAWA_CORRECTION,r.id);
+        if(r.category==Category.WRONG_WORD||r.category==Category.OMITTED_WORD){
+            inspect.putExtra(StudyReaderActivity.EXTRA_VOICE_WORD,
+                r.word.page+":"+r.word.surah+":"+r.word.ayah+":"+r.word.index);
+            inspect.putExtra(StudyReaderActivity.EXTRA_VOICE_UNCERTAIN,
+                journal.snapshot(Instant.now()).verdicts.get(r.id)==Verdict.UNCERTAIN);
+        }
+        activity.startActivity(inspect);
+    }
+
     private void chooseRecording(List<Event> reports,String reportId){
         closeAudio();
         List<VoiceTakeStore.Take> rows=new ArrayList<>();

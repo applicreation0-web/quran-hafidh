@@ -74,7 +74,8 @@ final class RecitationJournalStore {
             List<Event> batch=new ArrayList<>();
             for(String id:new LinkedHashSet<>(reportIds)){
                 Verdict v=current.verdicts.get(id);
-                if(v!=Verdict.SIGNALLED)throw new IllegalArgumentException("Report not eligible for bulk retention");
+                if(v!=Verdict.SIGNALLED||current.reports.stream().anyMatch(r->r.id.equals(id)&&r.sessionOnly))
+                    throw new IllegalArgumentException("Report not eligible for bulk retention");
                 batch.add(Event.decision(UUID.randomUUID().toString(),decisionSession,mode,now,id,Verdict.RETAINED));
             }
             return append(batch);
@@ -133,6 +134,7 @@ final class RecitationJournalStore {
                 if(e.report!=null)o.put("report",e.report);
                 if(e.type==Type.REPORT)o.put("assisted",e.assisted);
                 if(e.origin==Origin.VOICE)o.put("engine","Tilawa Core 2.1.0");
+                if(e.sessionOnly)o.put("sessionOnly",true);
                 if(e.origin==Origin.PHONETIC)o.put("engine","Zipformer Quran v3.1");
                 arr.put(o);
             }
@@ -185,6 +187,12 @@ final class RecitationJournalStore {
                             e=Event.voice(id,session,mode,at,word,cat,verdict==Verdict.UNCERTAIN,(Boolean)assisted);
                         }
                     }
+                }
+                if(o.has("sessionOnly")){
+                    Object scoped=o.get("sessionOnly");
+                    if(!(scoped instanceof Boolean)||!(Boolean)scoped||e.origin!=Origin.VOICE||e.type!=Type.REPORT)
+                        throw new IllegalArgumentException("Invalid session-only report");
+                    e=e.sessionOnlyVoice();
                 }
                 Event prior=seen.putIfAbsent(id,e);
                 if(prior!=null&&!prior.same(e))throw new IllegalArgumentException("Conflicting journal identity");

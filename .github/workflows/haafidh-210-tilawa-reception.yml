@@ -90,11 +90,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            status=0
-            bash scripts/haafidh_210_adversarial_reception.sh || status=1
-            bash scripts/haafidh_tilawa_learner_reception.sh || status=1
-            exit "$status"
+          script: bash scripts/haafidh_tilawa_full_reception.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

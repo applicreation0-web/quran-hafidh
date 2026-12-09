@@ -39,17 +39,26 @@ final class RecitationJournal {
         final Origin origin;
         final Verdict verdict;
         final boolean assisted;
+        final boolean sessionOnly;
         private Event(String id,String session,String report,String mode,Instant at,Type type,
                 Word word,Category category,Origin origin,Verdict verdict,boolean assisted) {
+            this(id,session,report,mode,at,type,word,category,origin,verdict,assisted,false);
+        }
+        private Event(String id,String session,String report,String mode,Instant at,Type type,
+                Word word,Category category,Origin origin,Verdict verdict,boolean assisted,boolean sessionOnly) {
             this.id=required(id);this.session=required(session);this.report=report;this.mode=required(mode);
             this.at=Objects.requireNonNull(at);this.type=Objects.requireNonNull(type);
             this.word=word;this.category=category;this.origin=origin;this.verdict=verdict;
-            this.assisted=assisted;
+            this.assisted=assisted;this.sessionOnly=sessionOnly;
         }
         static Event voice(String id,String session,String mode,Instant at,Word word,
                 Category category,boolean uncertain,boolean assisted){
             return new Event(id,session,null,mode,at,Type.REPORT,Objects.requireNonNull(word),
                 Objects.requireNonNull(category),Origin.VOICE,uncertain?Verdict.UNCERTAIN:Verdict.SIGNALLED,assisted);
+        }
+        Event sessionOnlyVoice(){
+            if(type!=Type.REPORT||origin!=Origin.VOICE)throw new IllegalStateException("Only Tilawa reports");
+            return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,true);
         }
         static Event phonetic(String id,String session,Instant at,Word word){
             return new Event(id,session,null,"PHONETIC_REVIEW",at,Type.REPORT,Objects.requireNonNull(word),
@@ -77,7 +86,7 @@ final class RecitationJournal {
         boolean same(Event e){
             return id.equals(e.id)&&session.equals(e.session)&&Objects.equals(report,e.report)&&mode.equals(e.mode)
                 &&at.equals(e.at)&&type==e.type&&Objects.equals(word,e.word)&&category==e.category
-                &&origin==e.origin&&verdict==e.verdict&&assisted==e.assisted;
+                &&origin==e.origin&&verdict==e.verdict&&assisted==e.assisted&&sessionOnly==e.sessionOnly;
         }
     }
 
@@ -147,14 +156,14 @@ final class RecitationJournal {
         Instant cutoff=now.minus(Duration.ofDays(14));
         for(Event r:reports.values()){
             Verdict verdict=verdicts.get(r.id);
-            if(verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN){unverified++;continue;}
+            if(verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN){if(!r.sessionOnly)unverified++;continue;}
             if(verdict!=Verdict.RETAINED)continue;
             String incident=incidentKey(r);
             if(seenIncidents.add(incident))categories.merge(r.category,1,Integer::sum);
             Instant confirmed=retainedAt.get(r.id);
             if(confirmed!=null&&!confirmed.isBefore(cutoff)&&!confirmed.isAfter(now))pages.add(r.word.page);
             // An addition has no expected word of its own. Do not reveal its anchor.
-            if(r.category==Category.WRONG_WORD || r.category==Category.OMITTED_WORD)
+            if(!r.sessionOnly&&(r.category==Category.WRONG_WORD || r.category==Category.OMITTED_WORD))
                 retainedByWord.computeIfAbsent(r.word,k->new ArrayList<>()).add(r);
         }
         Map<Word,Integer> assistance=new LinkedHashMap<>();

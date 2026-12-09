@@ -32,7 +32,7 @@ final class FragilityHistory {
         List<Event> pending=new ArrayList<>();
         for(Event e:snapshot.reports){
             Verdict v=snapshot.verdicts.get(e.id);
-            if(v==Verdict.SIGNALLED||v==Verdict.UNCERTAIN)pending.add(e);
+            if(!e.sessionOnly&&(v==Verdict.SIGNALLED||v==Verdict.UNCERTAIN))pending.add(e);
         }
         pending.sort(Comparator.comparing((Event e)->e.at).reversed().thenComparing(e->e.id));
         return Collections.unmodifiableList(pending);

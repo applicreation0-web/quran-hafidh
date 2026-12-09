@@ -57,6 +57,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     public static final String EXTRA_JUMP_VERSE = "jumpVerse";
     static final String EXTRA_VOICE_WORD = "voiceWordOutline";
     static final String EXTRA_VOICE_UNCERTAIN = "voiceWordUncertain";
+    static final String EXTRA_TILAWA_CORRECTION="tilawaCorrectionReport";
+    private RecitationJournal.Event tilawaCorrection;
     private RecitationJournal.Word voiceInspectionWord;
     private boolean voiceInspectionUncertain;
     private ActiveVoiceController readingVoice;
@@ -195,6 +197,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     :state.getBoolean(EXTRA_VOICE_UNCERTAIN,false);
             }catch(RuntimeException invalid){voiceInspectionWord=null;}
         }
+        String correctionId=getIntent().getStringExtra(EXTRA_TILAWA_CORRECTION);
+        if(!mapPreview&&correctionId!=null)try{
+            RecitationJournal.Snapshot s=new RecitationJournalStore(this).snapshot(java.time.Instant.now());
+            for(RecitationJournal.Event e:s.reports)
+                if(e.sessionOnly&&e.id.equals(correctionId)&&
+                    (s.verdicts.get(e.id)==RecitationJournal.Verdict.SIGNALLED||
+                    s.verdicts.get(e.id)==RecitationJournal.Verdict.UNCERTAIN)){tilawaCorrection=e;break;}
+        }catch(RuntimeException invalid){/* never acknowledge unknown evidence */}
         if (!mapPreview) getSharedPreferences("hifz_study", MODE_PRIVATE).edit().putInt("page", page).apply();
         hifzPrefs = new HifzPrefs(this);
         translationStore = new PrivateTranslationStore(this);
@@ -318,6 +328,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         Ui.setIconDescription(annotationButton, getString(annotationEnabled
             ? R.string.reading_pen_disable : R.string.reading_pen_enable));
         readerActions.addView(annotationButton);
+        if(tilawaCorrection!=null)readerActions.addView(Ui.iconButton(this,R.drawable.ic_ui_validate,
+            getString(R.string.voice_retain),v->acknowledgeTilawaCorrection()));
         annotationUndoButton = Ui.iconButton(this, R.drawable.ic_ui_undo, getString(R.string.reading_annotation_undo),
             v -> annotationOverlay.undoLastStroke());
         annotationClearButton = Ui.iconButton(this, R.drawable.ic_ui_annotation_erase, getString(R.string.reading_annotation_clear),
@@ -1854,6 +1866,25 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             return true;
         } catch(RuntimeException invalidMapFocus) {return false;}
     }
+    private void acknowledgeTilawaCorrection(){
+        RecitationJournal.Event e=tilawaCorrection;
+        if(e==null||page!=e.word.page||freeActiveMask)return;
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.voice_retain)
+            .setMessage(getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index))
+            .setPositiveButton(R.string.joker_confirm,(dialog,w)->{
+                try{
+                    RecitationJournalStore journal=new RecitationJournalStore(this);
+                    java.time.Instant now=java.time.Instant.now();
+                    RecitationJournal.Verdict verdict=journal.snapshot(now).verdicts.get(e.id);
+                    if(verdict!=RecitationJournal.Verdict.SIGNALLED&&verdict!=RecitationJournal.Verdict.UNCERTAIN)return;
+                    if(!journal.append(java.util.Collections.singletonList(RecitationJournal.Event.decision(
+                        java.util.UUID.randomUUID().toString(),e.session,e.mode,now,e.id,RecitationJournal.Verdict.RETAINED))))
+                        throw new IllegalStateException("Save failed");
+                    tilawaCorrection=null;finish();
+                }catch(RuntimeException failed){android.widget.Toast.makeText(this,R.string.voice_error,android.widget.Toast.LENGTH_SHORT).show();}
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+
     @Override protected void onSaveInstanceState(Bundle out) {
         // All Lecture entry points consume their Intent jump only once.
         out.putInt("map114ReaderPage",page);
