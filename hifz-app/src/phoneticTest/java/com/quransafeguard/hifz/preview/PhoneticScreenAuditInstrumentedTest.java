@@ -183,6 +183,135 @@ public final class PhoneticScreenAuditInstrumentedTest {
         }
     }
 
+    /** Isolated sample fixture only: never represented as a verified full corpus.
+     * Original provider MP3s were checked against the historical checksum in CI.
+     */
+    @Test public void sabqiItqanAndVoiceReferenceUseOriginalLocalReader()throws Exception{
+        Context app=ApplicationProvider.getApplicationContext();
+        new HifzPrefs(app);
+        JSONObject original=HifzBackup.export(app);
+        int originalLanguage=HaafidhActivity.languageIndex(app);
+        HaafidhActivity.DisplayProfile originalProfile=HaafidhActivity.displayProfile(app);
+        File folder=new File(app.getFilesDir(),"audio/husary-muallim");
+        assertFalse("Do not overwrite any historical audio",folder.exists());
+        java.time.LocalDate monday=java.time.LocalDate.of(2026,12,7);
+        try{
+            assertTrue(folder.mkdirs());
+            android.content.res.AssetManager assets=InstrumentationRegistry.getInstrumentation().getContext().getAssets();
+            for(String name:assets.list("original-reader")){
+                try(InputStream in=assets.open("original-reader/"+name);
+                    OutputStream out=new FileOutputStream(new File(folder,name))){
+                    byte[] buffer=new byte[65536];int n;
+                    while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                }
+            }
+            // Gate marker is synthetic ONLY in this sandbox; the samples are real.
+            for(String name:new String[]{".verified-6236-v1","source.json","sha256.txt"})
+                Files.write(new File(folder,name).toPath(),new byte[]{1});
+            GeometryRepository geo=GeometryRepository.get(app);
+            for(String mode:new String[]{HifzSessionActivity.SABQI,HifzSessionActivity.ITQAN}){
+                HifzClock.setClockForTests(java.time.Clock.fixed(monday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(),java.time.ZoneOffset.UTC));
+                assertTrue(app.getSharedPreferences("quran_hifz_preview_v1",0).edit().clear().commit());
+                assertTrue(app.getSharedPreferences("quran_hifz_dashboard_ledger_v1",0).edit().clear().commit());
+                assertTrue(HaafidhActivity.setLanguage(app,0));
+                assertTrue(HaafidhActivity.setDisplayProfile(app,HaafidhActivity.DisplayProfile.BOOX));
+                HifzPrefs prefs=new HifzPrefs(app,true);
+                if(HifzSessionActivity.SABQI.equals(mode)){
+                    assertTrue(prefs.configureNewProfile(UniversalLearningRoute.parse("2:84-2:88"),
+                        Collections.emptyList(),Collections.emptyList(),false,false,3,geo));
+                    assertTrue(prefs.setConfiguredSabqiReps(10));
+                    prefs.setSabqiLineCursor(prefs.universalLearningRoute(geo).at(0).first);
+                    assertEquals(monday,prefs.openSabqiLesson(geo,monday));
+                }else{
+                    List<com.quransafeguard.hifz.core.VerseRange> ranges=UniversalLearningRoute.parse("1:1-1:1");
+                    assertTrue(prefs.configureNewProfile(Collections.emptyList(),ranges,ranges,true,false,0,geo));
+                }
+                int acquired=prefs.acquiredLineCountV6(), sabqi=prefs.sabqiRep(), itqan=prefs.itqanRep();
+                try(ActivityScenario<HifzSessionActivity> scenario=ActivityScenario.launch(
+                    new Intent(app,HifzSessionActivity.class).putExtra(HifzSessionActivity.EXTRA_MODE,mode)
+                        .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE,monday.toString()))){
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Historical audio "+mode);
+                    final int[] mask={0};
+                    scenario.onActivity(a->{
+                        mask[0]=(Integer)field(a,"currentMask");
+                        Button button=(Button)field(a,"generalAudioButton");
+                        assertNotNull(button);assertTrue(button.isShown());assertTrue(button.performClick());
+                        Object reader=field(a,"audioPlayer");assertNotNull(reader);
+                        List<?> queue=(List<?>)field(reader,"queue");assertFalse(queue.isEmpty());
+                        VerseRef first=(VerseRef)queue.get(0);
+                        assertTrue(new HifzAudioPack(app).hasVerse(first));
+                        assertTrue(((Button)field(reader,"playPause")).performClick());
+                    });
+                    boolean started=false;
+                    for(int i=0;i<100;i++){
+                        java.util.concurrent.atomic.AtomicBoolean playing=new java.util.concurrent.atomic.AtomicBoolean();
+                        scenario.onActivity(a->{
+                            MediaPlayer p=(MediaPlayer)field(field(a,"audioPlayer"),"player");
+                            playing.set(p!=null&&!((Boolean)field(field(a,"audioPlayer"),"preparing"))&&p.isPlaying());
+                        });
+                        if(playing.get()){started=true;break;}
+                        android.os.SystemClock.sleep(50);
+                    }
+                    assertTrue("Real original MP3 did not play in "+mode,started);
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-original-"+mode+".png");
+                    scenario.onActivity(a->{
+                        Object reader=field(a,"audioPlayer");
+                        assertTrue(((Button)field(reader,"playPause")).performClick());
+                        assertFalse(((MediaPlayer)field(reader,"player")).isPlaying());
+                        assertEquals(mask[0],field(a,"currentMask"));
+                        ((HifzAudioDialog)reader).close();
+                    });
+                    assertEquals(sabqi,prefs.sabqiRep());
+                    assertEquals(itqan,prefs.itqanRep());
+                    assertEquals(acquired,prefs.acquiredLineCountV6());
+                }
+            }
+            // A genuine reference selected from the vocal report must be
+            // playable with pause/resume/repeat via the same original local pack.
+            try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,17))){
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Original reference");
+                final VoiceReviewDialog[] review={null};
+                scenario.onActivity(a->{
+                    review[0]=new VoiceReviewDialog(a);
+                    RecitationJournal.Event event=RecitationJournal.Event.voice("sample-ref","sample-session",
+                        "ACTIVE_REVIEW",java.time.Instant.now(),new RecitationJournal.Word(17,2,110,1),
+                        RecitationJournal.Category.WRONG_WORD,true,false);
+                    try{
+                        java.lang.reflect.Method method=VoiceReviewDialog.class.getDeclaredMethod("playVerse",RecitationJournal.Event.class);
+                        method.setAccessible(true);method.invoke(review[0],event);
+                    }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+                });
+                boolean ready=false;
+                for(int i=0;i<100;i++){
+                    java.util.concurrent.atomic.AtomicBoolean playing=new java.util.concurrent.atomic.AtomicBoolean();
+                    scenario.onActivity(a->playing.set((Boolean)field(review[0],"playbackReady")));
+                    if(playing.get()){ready=true;break;}
+                    android.os.SystemClock.sleep(50);
+                }
+                assertTrue("Original reference never became ready",ready);
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-original-voice-reference.png");
+                scenario.onActivity(a->{
+                    AlertDialog dialog=(AlertDialog)field(review[0],"playbackDialog");
+                    MediaPlayer player=(MediaPlayer)field(review[0],"player");
+                    assertNotNull(dialog);assertTrue(player.isPlaying());
+                    assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+                    assertFalse(player.isPlaying());
+                    assertTrue(dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick());
+                    assertTrue(player.isPlaying());
+                    review[0].closeAudio();
+                    assertNull(field(review[0],"player"));
+                });
+            }
+        }finally{
+            HifzClock.resetClockForTests();
+            File[] contents=folder.listFiles();if(contents!=null)for(File f:contents)f.delete();
+            folder.delete();
+            HifzBackup.restore(app,original);
+            HaafidhActivity.setLanguage(app,originalLanguage);HaafidhActivity.setDisplayProfile(app,originalProfile);
+        }
+    }
+
     private static void awaitPlaying(ActivityScenario<StudyReaderActivity> scenario){
         for(int i=0;i<60;i++){
             java.util.concurrent.atomic.AtomicBoolean playing=new java.util.concurrent.atomic.AtomicBoolean();

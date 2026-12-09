@@ -54,3 +54,20 @@ write("multipage-control.wav",pcm(110)+tail)
 write("multipage-edited.wav",edited110+tail)
 (out/"diagnostic-manifest.json").write_text(json.dumps(manifest))
 (root/"dual-fixture-provenance.txt").write_text(json.dumps({"mp3Sha256":hashes,"cases":manifest,"multipage":"2:110-113; concatenated public ayah recordings, not continuous human take"},indent=2))
+
+# Original-byte samples for the shared historical reader. No conversion or
+# distribution in the application; these are instrumentation-only assets.
+from prepare_husary_muallim_audio import upstream_manifest, BASE
+checksum=root/"reader-original.md5"
+subprocess.run(["curl","-fL","--retry","3","--connect-timeout","20","--max-time","120",BASE+"/000_checksum.md5","-o",str(checksum)],check=True)
+expected=upstream_manifest(checksum.read_bytes())
+samples=out/"original-reader"
+samples.mkdir(exist_ok=True)
+for name in ["001001.mp3","114006.mp3","002110.mp3"]+[f"002{a:03d}.mp3" for a in range(80,91)]:
+    mp3=root/name
+    if not mp3.exists():
+        subprocess.run(["curl","-fL","--retry","3","--connect-timeout","20","--max-time","90",BASE+"/"+name,"-o",str(mp3)],check=True)
+    raw=mp3.read_bytes()
+    assert hashlib.md5(raw).hexdigest()==expected[name],name
+    (samples/name).write_bytes(raw)
+print("PASS: original historical MP3 samples for shared reader instrumentation")
