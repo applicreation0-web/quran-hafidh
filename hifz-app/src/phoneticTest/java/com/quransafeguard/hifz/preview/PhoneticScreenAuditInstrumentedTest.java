@@ -208,6 +208,14 @@ public final class PhoneticScreenAuditInstrumentedTest {
             // Gate marker is synthetic ONLY in this sandbox; the samples are real.
             for(String name:new String[]{".verified-6236-v1","source.json","sha256.txt"})
                 Files.write(new File(folder,name).toPath(),new byte[]{1});
+            Map<String,String> originalBytes=audioFileDigests(folder);
+            assertTrue(originalBytes.containsKey("001001.mp3"));
+            assertTrue(originalBytes.containsKey("114006.mp3"));
+            assertTrue(originalBytes.containsKey("002110.mp3"));
+            // A portable JSON restore must not touch an existing installed pack.
+            HifzBackup.restore(app,original);
+            assertEquals("Restore must leave every audio file byte-identical",originalBytes,audioFileDigests(folder));
+            assertTrue(new HifzAudioPack(app).installed());
             GeometryRepository geo=GeometryRepository.get(app);
             for(String mode:new String[]{HifzSessionActivity.SABQI,HifzSessionActivity.ITQAN}){
                 HifzClock.setClockForTests(java.time.Clock.fixed(monday.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(),java.time.ZoneOffset.UTC));
@@ -303,6 +311,17 @@ public final class PhoneticScreenAuditInstrumentedTest {
                     assertNull(field(review[0],"player"));
                 });
             }
+            HifzClock.resetClockForTests();
+            HifzBackup.restore(app,original);
+            assertEquals("No audio rewrite, deletion or duplicate in the historical pack",
+                originalBytes,audioFileDigests(folder));
+            assertTrue(new HifzAudioPack(app).hasVerse(new VerseRef(2,110)));
+            File audioRoot=folder.getParentFile();
+            File[] siblings=audioRoot.listFiles();
+            assertNotNull(siblings);
+            for(File sibling:siblings)assertFalse("Unexpected duplicate/import directory",
+                sibling.getName().equals("husary-muallim.previous")||
+                sibling.getName().startsWith("husary-muallim.importing-"));
         }finally{
             HifzClock.resetClockForTests();
             File[] contents=folder.listFiles();if(contents!=null)for(File f:contents)f.delete();
@@ -310,6 +329,24 @@ public final class PhoneticScreenAuditInstrumentedTest {
             HifzBackup.restore(app,original);
             HaafidhActivity.setLanguage(app,originalLanguage);HaafidhActivity.setDisplayProfile(app,originalProfile);
         }
+    }
+
+    private static Map<String,String> audioFileDigests(File folder)throws Exception{
+        File[] files=folder.listFiles();
+        assertNotNull(files);
+        Map<String,String> result=new TreeMap<>();
+        for(File f:files){
+            assertTrue("Unexpected non-file in pack: "+f.getName(),f.isFile());
+            java.security.MessageDigest sha=java.security.MessageDigest.getInstance("SHA-256");
+            try(InputStream in=new FileInputStream(f)){
+                byte[] buffer=new byte[65536];int n;
+                while((n=in.read(buffer))!=-1)sha.update(buffer,0,n);
+            }
+            StringBuilder hex=new StringBuilder();
+            for(byte value:sha.digest())hex.append(String.format(Locale.ROOT,"%02x",value&255));
+            result.put(f.getName(),hex.toString());
+        }
+        return result;
     }
 
     private static void awaitPlaying(ActivityScenario<StudyReaderActivity> scenario){
