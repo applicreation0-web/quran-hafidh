@@ -34,7 +34,12 @@ public final class VoicePauseAndOutlineContractTest{
         String manual=controller.substring(controller.indexOf("boolean pauseForReview("),
             controller.indexOf("void resumeAfterReview()"));
         assertTrue(manual.contains("return runtime.pauseForReview(()->{"));
-        assertTrue(manual.indexOf("saveDrainedPauseCheckpoint();")<manual.indexOf("ready.run();"));
+        // A previously drained pause may reuse its already persisted checkpoint.
+        assertTrue(manual.contains("if(paused()){ready.run();return true;}"));
+        String fresh=manual.substring(manual.indexOf("return runtime.pauseForReview(()->{"));
+        assertTrue(fresh.indexOf("saveDrainedPauseCheckpoint();")>=0);
+        assertTrue(fresh.indexOf("saveDrainedPauseCheckpoint();")<fresh.indexOf("pauseSettled=true;"));
+        assertTrue(fresh.indexOf("pauseSettled=true;")<fresh.indexOf("ready.run();"));
         assertTrue(manual.contains("if(!runtime.paused())return;"));
         assertTrue(manual.contains("takeStore.savePauseCheckpoint(takeId"));
         assertFalse(manual.contains("takeStore.finalized"));

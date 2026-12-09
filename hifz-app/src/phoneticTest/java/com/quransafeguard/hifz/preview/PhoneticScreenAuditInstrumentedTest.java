@@ -584,11 +584,12 @@ public final class PhoneticScreenAuditInstrumentedTest {
             WordGeometryRepository.shared(app),Arrays.asList(new VerseRef(2,110),new VerseRef(2,111)),0);
         RecitationJournal.Word first=passage.scope.words().get(0);
         RecitationJournal.Word second=passage.scope.words().get(1);
+        assertEquals(first.page,second.page);
         store.reserveFinalization(id);
         try{
             try(VoicePcmSegments writer=store.begin(id,session);
                 DataInputStream in=new DataInputStream(InstrumentationRegistry.getInstrumentation()
-                    .getContext().getAssets().open("002110.wav"))){
+                    .getContext().getAssets().open("002110-substitution.wav"))){
                 byte[] header=new byte[44],pcm=new byte[64000];
                 in.readFully(header);in.readFully(pcm);writer.append(pcm);writer.checkpoint();
             }finally{store.ended(id);}
@@ -652,6 +653,7 @@ public final class PhoneticScreenAuditInstrumentedTest {
                         pumpForTest(runtime);
                         assertEquals(0,manual.get());assertEquals(1,lifecycle.get());
                         assertTrue(controller.paused());assertTrue(controller.suspendedForLifecycle());
+                        assertTrue(((VoiceTrackerProjection)field(controller,"tracker")).visible().isEmpty());
                         List<RecitationJournal.Event> reports=controller.interimReports();
                         assertEquals(1,reports.size());
                         assertEquals(second,reports.get(0).word);
