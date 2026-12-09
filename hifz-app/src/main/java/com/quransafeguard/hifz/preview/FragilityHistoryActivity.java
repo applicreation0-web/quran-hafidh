@@ -104,7 +104,11 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
         return b;
     }
     private void actionRow(String title,String subtitle,View.OnClickListener listener){
-        content.addView(Ui.settingRow(this,title,subtitle,listener));
+        LinearLayout row=Ui.settingRow(this,title,subtitle,listener);
+        // One accessible action with its visible title and explanatory subtitle.
+        row.setContentDescription(title+" · "+subtitle);
+        row.setFocusable(true);
+        content.addView(row);
         content.addView(Ui.divider(this));
     }
     private void line(String text,boolean strong){

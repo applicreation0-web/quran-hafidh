@@ -1092,9 +1092,22 @@ public final class FragilityReaderVisualInstrumentedTest {
                         View pages=control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_pages));
                         assertNotNull(pages);assertTrue(pages.performClick());
                         assertEquals(0,field(a,"tab"));
-                        assertNotNull(control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_pending_count,1)));
+                        String shortcut=a.getString(R.string.fr_history_pending_count,1)+" · "+
+                            a.getString(R.string.fr_history_pending_hint);
+                        View pending=control(a.getWindow().getDecorView(),shortcut);
+                        assertNotNull("Accessible pending shortcut in Pages",pending);
+                        assertTrue(pending.isClickable()&&pending.isEnabled());
                     });
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-pages-compact-"+l+".png");
+                    scenario.onActivity(a->{
+                        String shortcut=a.getString(R.string.fr_history_pending_count,1)+" · "+
+                            a.getString(R.string.fr_history_pending_hint);
+                        View pending=control(a.getWindow().getDecorView(),shortcut);
+                        assertNotNull(pending);assertTrue(pending.performClick());
+                        assertEquals(1,field(a,"tab"));
+                        assertEquals(true,field(a,"pendingOnly"));
+                        assertNull(field(a,"filter"));
+                    });
                     scenario.onActivity(a->{
                         View evolution=control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_evolution));
                         assertNotNull(evolution);assertTrue(evolution.performClick());
