@@ -29,6 +29,48 @@ public final class JokerCalendarTest {
         assertEquals(1, c.reserved(2026));
     }
 
+    @Test public void partialWeekPreservesEarlierWorkAndSunday() {
+        LocalDate today=day("2026-12-09"), thursday=today.plusDays(1);
+        JokerCalendar c=JokerCalendar.empty(5).reserveRemaining(thursday,today);
+        for(int i=0;i<3;i++)assertFalse(c.isJoker(day("2026-12-07").plusDays(i)));
+        for(int i=0;i<3;i++)assertTrue(c.isJoker(thursday.plusDays(i)));
+        assertFalse(c.isJoker(day("2026-12-13")));
+        assertEquals(4,c.remaining(2026));
+        assertSame(c,c.reserve(today,today));
+        assertSame(c,c.reserveRemaining(today,today));
+        assertEquals(c.reservations(),JokerCalendar.decode(c.encode()).reservations());
+        assertEquals("2|5|2026-12-07,2026-12-10",c.encode());
+    }
+
+    @Test public void partialStartTodayAndMixedReservationsRoundTrip() {
+        LocalDate today=day("2026-12-09");
+        JokerCalendar c=JokerCalendar.empty(5).reserveRemaining(today,today)
+            .reserve(today.plusWeeks(1),today);
+        assertFalse(c.isJoker(today.minusDays(1)));
+        assertTrue(c.isJoker(today));
+        assertTrue(c.isJoker(today.plusWeeks(1).minusDays(2)));
+        assertEquals(3,c.remaining(2026));
+        assertEquals(c.encode(),JokerCalendar.decode(c.encode()).encode());
+    }
+
+    @Test(expected=IllegalArgumentException.class)
+    public void partialCannotRewritePastDay() {
+        LocalDate today=day("2026-12-09");
+        JokerCalendar.empty(5).reserveRemaining(today.minusDays(1),today);
+    }
+
+    @Test(expected=IllegalArgumentException.class)
+    public void partialCannotStartSunday() {
+        LocalDate sunday=day("2026-12-13");
+        JokerCalendar.empty(5).reserveRemaining(sunday,sunday);
+    }
+
+    @Test(expected=IllegalArgumentException.class)
+    public void partialCannotCrossWeekBoundary() {
+        LocalDate today=day("2026-12-09");
+        JokerCalendar.empty(5).reserveRemaining(day("2026-12-14"),today);
+    }
+
     @Test public void consecutiveWeeksAndIsoYear53() {
         LocalDate today = day("2026-12-07");
         JokerCalendar c = JokerCalendar.empty(5)

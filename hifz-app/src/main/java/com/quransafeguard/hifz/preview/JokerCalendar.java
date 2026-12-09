@@ -11,8 +11,9 @@ import java.util.TreeMap;
 
 /**
  * Immutable Joker calendar. No learning cursor, receipt or acquisition is mutated here.
- * Keys are ISO Mondays; each reservation covers Monday through Saturday, even
- * when activated midweek. Completed receipts and acquisitions are never mutated.
+ * Keys are ISO Mondays; each reservation covers its explicit start through Saturday.
+ * Full-week reservations start Monday; partial reservations preserve preceding dates.
+ * Completed receipts and acquisitions are never mutated.
  * A started week cannot be cancelled; a future reservation can be cancelled.
  */
 final class JokerCalendar {
@@ -28,9 +29,9 @@ final class JokerCalendar {
             LocalDate week = Objects.requireNonNull(entry.getKey());
             LocalDate start = Objects.requireNonNull(entry.getValue());
             if (!week.equals(monday(week)) || start.isBefore(week)
-                    || start.isAfter(week.plusDays(6)))
+                    || start.isAfter(week.plusDays(5)))
                 throw new IllegalArgumentException("Invalid Joker week");
-            copy.put(week, week); // normalize legacy partial-week reservations without changing quota
+            copy.put(week, start);
             int year = isoYear(week);
             int count = counts.getOrDefault(year, 0) + 1;
             if (count > quota) throw new IllegalArgumentException("Joker quota exceeded");
@@ -66,18 +67,33 @@ final class JokerCalendar {
 
     boolean isJoker(LocalDate date) {
         LocalDate start = weeks.get(monday(date));
-        return start != null && date.getDayOfWeek() != DayOfWeek.SUNDAY;
+        return start != null && !date.isBefore(start) && date.getDayOfWeek() != DayOfWeek.SUNDAY;
     }
 
     JokerCalendar reserve(LocalDate selectedDate, LocalDate today) {
+        return reserveFrom(monday(selectedDate), today, true);
+    }
+
+    /** Explicit rest-of-week choice: no retroactivity, no Sunday start. */
+    JokerCalendar reserveRemaining(LocalDate start, LocalDate today) {
+        Objects.requireNonNull(start);
         Objects.requireNonNull(today);
-        LocalDate week = monday(selectedDate);
+        if (start.isBefore(today) || !monday(start).equals(monday(today)))
+            throw new IllegalArgumentException("Start must be in the remaining current week");
+        return reserveFrom(start, today, false);
+    }
+
+    private JokerCalendar reserveFrom(LocalDate start, LocalDate today, boolean fullWeek) {
+        Objects.requireNonNull(today);
+        LocalDate week = monday(start);
+        if (start.getDayOfWeek() == DayOfWeek.SUNDAY)
+            throw new IllegalArgumentException("Sunday is not a Joker day");
         LocalDate currentWeek = monday(today);
         if (week.isBefore(currentWeek)) throw new IllegalArgumentException("Past Joker week");
         if (weeks.containsKey(week)) return this;
         if (remaining(isoYear(week)) == 0) throw new IllegalStateException("Joker quota exhausted");
         Map<LocalDate, LocalDate> next = new TreeMap<>(weeks);
-        next.put(week, week);
+        next.put(week, fullWeek ? week : start);
         return new JokerCalendar(quota, next);
     }
 
@@ -97,7 +113,8 @@ final class JokerCalendar {
     // Versioned deterministic representation for an additive preference/backup field.
     // Invalid or duplicate records are rejected atomically, never silently discarded.
     String encode() {
-        StringBuilder out = new StringBuilder("1|").append(quota);
+        boolean partial = weeks.entrySet().stream().anyMatch(e -> !e.getKey().equals(e.getValue()));
+        StringBuilder out = new StringBuilder(partial ? "2|" : "1|").append(quota);
         for (Map.Entry<LocalDate, LocalDate> entry : weeks.entrySet())
             out.append('|').append(entry.getKey()).append(',').append(entry.getValue());
         return out.toString();
@@ -106,7 +123,7 @@ final class JokerCalendar {
     static JokerCalendar decode(String raw) {
         if (raw == null || raw.isEmpty()) return empty(DEFAULT_QUOTA);
         String[] parts = raw.split("\\|", -1);
-        if (parts.length < 2 || !"1".equals(parts[0]))
+        if (parts.length < 2 || !("1".equals(parts[0]) || "2".equals(parts[0])))
             throw new IllegalArgumentException("Invalid Joker calendar version");
         int quota = Integer.parseInt(parts[1]);
         Map<LocalDate, LocalDate> entries = new TreeMap<>();
@@ -115,7 +132,11 @@ final class JokerCalendar {
             if (pair.length != 2) throw new IllegalArgumentException("Invalid Joker record");
             LocalDate week = LocalDate.parse(pair[0]);
             LocalDate start = LocalDate.parse(pair[1]);
-            if (entries.put(week, start) != null)
+            // V1 always represented a full week in the shipped retroactive contract.
+            // Preserve that behavior for historical backups; V2 stores explicit starts.
+            if (!week.equals(monday(week)) || start.isBefore(week) || start.isAfter(week.plusDays(6)))
+                throw new IllegalArgumentException("Invalid Joker record dates");
+            if (entries.put(week, "1".equals(parts[0]) ? week : start) != null)
                 throw new IllegalArgumentException("Duplicate Joker week");
         }
         return new JokerCalendar(quota, entries);

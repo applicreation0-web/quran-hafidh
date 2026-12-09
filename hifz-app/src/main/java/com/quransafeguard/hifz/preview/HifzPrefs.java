@@ -122,6 +122,12 @@ public final class HifzPrefs {
         }
     }
 
+    boolean reserveRemainingJoker(LocalDate date) {
+        synchronized (V6_STATE_LOCK) {
+            return p.edit().putString(JOKER_CALENDAR, jokerCalendar().reserveRemaining(date, HifzClock.today()).encode()).commit();
+        }
+    }
+
     boolean cancelJoker(LocalDate date) {
         synchronized (V6_STATE_LOCK) {
             return p.edit().putString(JOKER_CALENDAR, jokerCalendar().cancel(date, HifzClock.today()).encode()).commit();

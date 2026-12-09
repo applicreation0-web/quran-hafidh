@@ -376,13 +376,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         new AlertDialog.Builder(this).setTitle(getString(R.string.joker_title)+" · "+jokerSummary())
             .setItems(choices.toArray(new String[0]),(dialog,index)->{
                 if(index==0){
-                    new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
-                        .setMessage(getString(R.string.joker_date_range,
-                            JokerCalendar.monday(today).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
-                            JokerCalendar.monday(today).plusDays(5).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))
-                            +"\n\n"+getString(R.string.joker_suspended))
-                        .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.reserveJoker(today)))
-                        .setNegativeButton(R.string.voice_cancel,null).show();
+                    chooseJokerStart(row,today);
                 }else if(index==1){
                     LocalDate earliest=JokerCalendar.monday(today).plusWeeks(1);
                     android.app.DatePickerDialog picker=new android.app.DatePickerDialog(this,(view,y,m,day)->{
@@ -404,6 +398,43 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                         .setNegativeButton(R.string.voice_cancel,null).show();
                 }
             }).setNegativeButton(R.string.ui_close,null).show();
+    }
+
+    private void chooseJokerStart(LinearLayout row,LocalDate today){
+        LocalDate monday=JokerCalendar.monday(today), saturday=monday.plusDays(5);
+        java.time.format.DateTimeFormatter date=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        LocalDate existing=prefs.jokerCalendar().reservations().get(monday);
+        if(existing!=null){
+            new AlertDialog.Builder(this).setTitle(R.string.joker_title)
+                .setMessage(getString(R.string.joker_actual_range,existing.format(date),saturday.format(date)))
+                .setPositiveButton(R.string.ui_close,null).show();
+            return;
+        }
+        if(today.isAfter(saturday)){
+            new AlertDialog.Builder(this).setTitle(R.string.joker_title)
+                .setMessage(R.string.joker_sunday_normal)
+                .setPositiveButton(R.string.ui_close,null).show();
+            return;
+        }
+        java.util.ArrayList<LocalDate> starts=new java.util.ArrayList<>();
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        starts.add(monday);
+        labels.add(getString(R.string.joker_full_week));
+        for(LocalDate day=today;!day.isAfter(saturday);day=day.plusDays(1)){
+            if(day.equals(monday))continue;
+            starts.add(day);
+            labels.add(getString(R.string.joker_from_date,day.format(date)));
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
+            .setItems(labels.toArray(new String[0]),(dialog,index)->{
+                LocalDate start=starts.get(index);
+                new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
+                    .setMessage(getString(R.string.joker_actual_range,start.format(date),saturday.format(date))
+                        +"\n\n"+getString(R.string.joker_suspended))
+                    .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->
+                        index==0?prefs.reserveJoker(today):prefs.reserveRemainingJoker(start)))
+                    .setNegativeButton(R.string.voice_cancel,null).show();
+            }).setNegativeButton(R.string.voice_cancel,null).show();
     }
 
     private void applyJokerChange(LinearLayout row,java.util.function.BooleanSupplier change){
