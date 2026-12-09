@@ -1124,17 +1124,55 @@ public final class FragilityReaderVisualInstrumentedTest {
     }
 
     private static void awaitFragilityPreviews(ActivityScenario<FragilityHistoryActivity> scenario,int expected){
+        // A compositor callback is necessary but insufficient: a visible
+        // screenshot can still contain a completely blank second WebView.
         for(int attempt=0;attempt<100;attempt++){
             java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
-            scenario.onActivity(a->ready.set(a.previewsRendered(expected)));
+            java.util.List<android.graphics.Rect> bounds=new java.util.ArrayList<>();
+            scenario.onActivity(a->{
+                if(!a.previewsRendered(expected))return;
+                for(Object value:(java.util.List<?>)field(a,"previews")){
+                    android.view.View v=(android.view.View)value;
+                    android.graphics.Rect visible=new android.graphics.Rect();
+                    int[] xy=new int[2];v.getLocationOnScreen(xy);
+                    if(!v.getGlobalVisibleRect(visible)||visible.width()<v.getWidth()-2||
+                            visible.height()<v.getHeight()-2)return;
+                    bounds.add(new android.graphics.Rect(xy[0],xy[1],xy[0]+v.getWidth(),xy[1]+v.getHeight()));
+                }
+                ready.set(bounds.size()==expected);
+            });
             if(ready.get()){
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-                android.os.SystemClock.sleep(150);
-                return;
+                android.graphics.Bitmap screenshot=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+                if(screenshot!=null)try{
+                    boolean all=true;
+                    for(android.graphics.Rect r:bounds){
+                        if(r.left<0||r.top<0||r.right>screenshot.getWidth()||r.bottom>screenshot.getHeight()){
+                            all=false;break;
+                        }
+                        // Require ink across many horizontal bands of the
+                        // actual displayed miniature, not just one annotation.
+                        int bands=0;
+                        for(int band=1;band<11;band++){
+                            int y0=r.top+r.height()*band/12,y1=r.top+r.height()*(band+1)/12;
+                            int x0=r.left+r.width()/10,x1=r.right-r.width()/10;
+                            int dark=0,total=0;
+                            for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++){
+                                int pixel=screenshot.getPixel(x,y);
+                                if(android.graphics.Color.red(pixel)<175&&android.graphics.Color.green(pixel)<175
+                                        &&android.graphics.Color.blue(pixel)<175)dark++;
+                                total++;
+                            }
+                            if(total>0&&dark*200>=total)bands++;
+                        }
+                        if(bands<6){all=false;break;}
+                    }
+                    if(all)return;
+                }finally{screenshot.recycle();}
             }
             android.os.SystemClock.sleep(100);
         }
-        fail("Expected "+expected+" composited Fragilities thumbnails");
+        fail("Expected "+expected+" visible nonblank Fragilities thumbnails with distributed Quran ink");
     }
 
     @Test public void populatedFragilityHistorySeparatesRecentArchiveAndPendingAcrossLocales()throws Exception{

@@ -381,7 +381,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                     LocalDate earliest=JokerCalendar.monday(today).plusWeeks(1);
                     android.app.DatePickerDialog picker=new android.app.DatePickerDialog(this,(view,y,m,day)->{
                         LocalDate selected=LocalDate.of(y,m+1,day);
-                        applyJokerChange(row,()->prefs.reserveJoker(selected));
+                        LocalDate start=JokerCalendar.monday(selected),end=start.plusDays(5);
+                        java.time.format.DateTimeFormatter date=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                        new AlertDialog.Builder(this).setTitle(R.string.joker_schedule)
+                            .setMessage(getString(R.string.joker_actual_range,start.format(date),end.format(date))
+                                +"\n"+getString(R.string.joker_resume_date,end.plusDays(1).format(date))
+                                +"\n\n"+getString(R.string.joker_suspended))
+                            .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.reserveJoker(selected)))
+                            .setNegativeButton(R.string.voice_cancel,null).show();
                     },earliest.getYear(),earliest.getMonthValue()-1,earliest.getDayOfMonth());
                     picker.getDatePicker().setMinDate(earliest.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
                     picker.show();

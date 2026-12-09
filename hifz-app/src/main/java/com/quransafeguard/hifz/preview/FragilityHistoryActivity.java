@@ -208,7 +208,12 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
             marks.append("</g>");
             String html="<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>html,body{margin:0;background:#faf8f2;overflow:hidden}svg{display:block;width:100%;height:100vh}</style></head><body>"
                 +svg.substring(start,end)+marks+"</svg></body></html>";
-            WebView view=new WebView(this);view.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            WebView view=new WebView(this);
+            // Tiny static previews do not need a hardware compositor surface.
+            // Avoid transparent WebView layers disappearing in a scrolling list.
+            // The main MushafView and its live reveal path are untouched.
+            view.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
+            view.setBackgroundColor(Ui.PAPER);
             view.getSettings().setJavaScriptEnabled(false);view.getSettings().setAllowFileAccess(false);view.getSettings().setAllowContentAccess(false);
             view.getSettings().setBlockNetworkLoads(true);
             view.setWebViewClient(new WebViewClient(){
@@ -216,7 +221,10 @@ public final class FragilityHistoryActivity extends HaafidhActivity {
                     if(!previews.contains(v))return;
                     v.postVisualStateCallback(0,new WebView.VisualStateCallback(){
                         @Override public void onComplete(long requestId){
-                            if(previews.contains(v))renderedPreviews.add(v);
+                            if(previews.contains(v)){
+                                renderedPreviews.add(v);
+                                v.postInvalidateOnAnimation();
+                            }
                         }
                     });
                 }
