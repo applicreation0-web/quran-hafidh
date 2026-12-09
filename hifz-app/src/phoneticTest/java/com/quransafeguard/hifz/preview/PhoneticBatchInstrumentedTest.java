@@ -107,6 +107,20 @@ public final class PhoneticBatchInstrumentedTest {
                 android.util.Log.i("HaafidhPublicQA","MULTIPAGE "+asset+" pages="+pages+" segments="+segments.length+" elapsedMs="+result.getLong("elapsedMs")+" raw="+result.getJSONArray("errors"));
                 if(edited)assertTrue("Multipage substitution not localized",containsTargetFamily(result,true));
                 else assertFalse("Multipage correct control substitution",containsTargetFamily(result,false));
+                java.util.SortedMap<Integer,java.util.SortedMap<Integer,String>> grouped=
+                    PhoneticReviewActivity.qualifiedRows(app,restored,result.getJSONArray("errors"));
+                assertEquals(pages,grouped.keySet());
+                if(edited)assertTrue("Qualified signal belongs to page 17",
+                    grouped.get(17).containsKey(restored.words.indexOf(restored.resolve(2,110,16))));
+                // Inject an impossible reference and an unqualified category;
+                // neither may create a row on a different or unevaluated folio.
+                org.json.JSONArray extra=new org.json.JSONArray().put(new JSONObject()
+                    .put("type","normal").put("operation","replace").put("expected","ت").put("predicted","ي")
+                    .put("surah",2).put("ayah",114).put("word",1))
+                    .put(new JSONObject().put("type","normal").put("operation","replace")
+                    .put("expected","َ").put("predicted","ِ").put("surah",2).put("ayah",110).put("word",16));
+                for(java.util.Map<Integer,String> rowsOnPage:PhoneticReviewActivity.qualifiedRows(app,restored,extra).values())
+                    assertTrue("Reject out-of-scope or unqualified rows",rowsOnPage.isEmpty());
             }finally{
                 store.releaseFinalization(id);store.ended(id);
                 if(assembled!=null)assembled.delete();

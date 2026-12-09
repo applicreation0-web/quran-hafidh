@@ -6,4 +6,5 @@
     <string name="phonetic_review_limit">Trial limited to ي / ت substitutions. Check signals by listening; no score or change to progress.</string>
     <string name="phonetic_review_no_signal">No signal in this category. This does not validate the recitation.</string>
     <string name="phonetic_review_word">word %1$d</string>
+    <string name="phonetic_review_page_scope">Analysed passage · page %1$d</string>
 </resources>

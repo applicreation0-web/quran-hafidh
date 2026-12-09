@@ -59,7 +59,22 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
         if(!data.optBoolean("hasMatch",false)){unavailableResult();return;}
         JSONArray raw=data.optJSONArray("errors");
         if(raw==null){unavailableResult();return;}
-        SortedMap<Integer,String> rows=new TreeMap<>();
+        SortedMap<Integer,SortedMap<Integer,String>> rows=qualifiedRows(this,scope,raw);
+        StringBuilder message=new StringBuilder(getString(R.string.phonetic_review_limit));
+        for(Map.Entry<Integer,SortedMap<Integer,String>> page:rows.entrySet()){
+            message.append("\n\n").append(getString(R.string.phonetic_review_page_scope,page.getKey()));
+            if(page.getValue().isEmpty())message.append("\n").append(getString(R.string.phonetic_review_no_signal));
+            else for(String row:page.getValue().values())message.append("\n").append(row);
+        }
+        screen.setMessage(message.toString());
+    }
+
+    /** Use only exact canonical word ownership. Never split PCM on an inferred
+     * page boundary and never count an unobserved page as evaluated. */
+    static SortedMap<Integer,SortedMap<Integer,String>> qualifiedRows(
+            android.content.Context context,PhoneticTakeReference scope,JSONArray raw){
+        SortedMap<Integer,SortedMap<Integer,String>> rows=new TreeMap<>();
+        for(int page:scope.pages)rows.put(page,new TreeMap<>());
         for(int i=0;i<raw.length();i++){
             JSONObject r=raw.optJSONObject(i);if(r==null)continue;
             // Display only the specific experimentally supported substitution family.
@@ -70,15 +85,12 @@ public final class PhoneticReviewActivity extends HaafidhActivity {
                  ||(e.equals("ت")&&p.equals("ي"))||(e.equals("ي")&&p.equals("ت"))))continue;
             try{
                 Word word=scope.resolve(r.getInt("surah"),r.getInt("ayah"),r.getInt("word"));
-                if(word!=null)rows.put(scope.words.indexOf(word),
-                    getString(R.string.voice_word_reference,word.page,word.surah,word.ayah,word.index)
+                if(word!=null)rows.get(word.page).put(scope.words.indexOf(word),
+                    context.getString(R.string.voice_word_reference,word.page,word.surah,word.ayah,word.index)
                     +" — "+e+" / "+p);
             }catch(Exception invalid){/* invalid or out-of-scope result */}
         }
-        StringBuilder message=new StringBuilder(getString(R.string.phonetic_review_limit));
-        if(rows.isEmpty())message.append("\n\n").append(getString(R.string.phonetic_review_no_signal));
-        else for(String row:rows.values())message.append("\n\n").append(row);
-        screen.setMessage(message.toString());
+        return rows;
     }
     private void releaseAudio(){if(client!=null){client.close();client=null;}if(prepared!=null){prepared.delete();prepared=null;}}
     private void abortReview(){

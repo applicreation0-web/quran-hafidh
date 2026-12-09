@@ -6,4 +6,5 @@
     <string name="phonetic_review_limit">Essai limité à la substitution ي / ت. Signaux à vérifier à l’écoute ; aucune note ni modification des acquis.</string>
     <string name="phonetic_review_no_signal">Aucun signal de cette catégorie. Ce n’est pas une validation de la récitation.</string>
     <string name="phonetic_review_word">mot %1$d</string>
+    <string name="phonetic_review_page_scope">Passage analysé · page %1$d</string>
 </resources>
