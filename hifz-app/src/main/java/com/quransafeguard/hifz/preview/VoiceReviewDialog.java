@@ -261,6 +261,24 @@ final class VoiceReviewDialog {
         }).setNegativeButton(R.string.ui_close,null).show();
     }
 
+    /** Automatic only after a complete, sealed, single physical page.
+     * Do not infer a page cut, auto-open a partial take, or steal focus.
+     */
+    void openAutomaticPageReview(String takeId,int page){
+        if(!BuildConfig.PHONETIC_ENABLED||takeId==null||activity.isFinishing()
+                ||activity.isDestroyed()||!activity.hasWindowFocus())return;
+        PhoneticTakeReference scope=takes.phoneticReference(takeId);
+        if(scope==null||scope.pages.size()!=1||scope.page!=page)return;
+        List<Word> canonical=new ArrayList<>();
+        for(WordGeometryRepository.WordBox b:WordGeometryRepository.shared(activity).wordsForPage(page))
+            canonical.add(new Word(page,b.surah,b.ayah,b.word));
+        if(!scope.coversWholePage(page,canonical))return;
+        // Actual take must be fully sealed; the worker independently rechecks geometry.
+        try{if(takes.sealedPhoneticSegments(takeId).length==0)return;}
+        catch(java.io.IOException invalid){return;}
+        openPhoneticReview(takeId);
+    }
+
     private void openPhoneticReview(String takeId){
         // Recheck eligibility at the actual click; the worker also verifies
         // canonical coverage and sealed PCM independently before analysis.

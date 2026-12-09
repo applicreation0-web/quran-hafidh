@@ -40,6 +40,20 @@ public final class PhoneticTakeReferenceTest {
             assertNull(r.resolve(2,count+1,1));
         }
     }
+    @Test public void automaticReviewRequiresExactCompletePhysicalPage()throws Exception{
+        PhoneticTakeReference full=PhoneticTakeReference.decode(ref(17,new int[][]{{2,110,1},{2,110,2},{2,111,1}}));
+        List<Word> canonical=Arrays.asList(new Word(17,2,110,1),new Word(17,2,110,2),new Word(17,2,111,1));
+        assertTrue(full.coversWholePage(17,canonical));
+        assertFalse(full.coversWholePage(18,canonical));
+        assertFalse(full.coversWholePage(17,Collections.emptyList()));
+        assertFalse(full.coversWholePage(17,canonical.subList(0,2)));
+        List<Word> extra=new ArrayList<>(canonical);extra.add(new Word(17,2,111,2));
+        assertFalse(full.coversWholePage(17,extra));
+        extra=new ArrayList<>(canonical);extra.add(canonical.get(0));
+        assertFalse(full.coversWholePage(17,extra));
+        PhoneticTakeReference multi=PhoneticTakeReference.decode(multi(new int[][]{{17,2,110,1},{18,2,110,2},{18,2,111,1}}));
+        assertFalse(multi.coversWholePage(17,canonical));
+    }
     @Test public void verseCrossingPageKeepsItsWordIndex()throws Exception{
         PhoneticTakeReference r=PhoneticTakeReference.decode(multi(new int[][]{{2,2,1,1},{3,2,1,2},{3,2,2,1}}));
         assertEquals(new Word(3,2,1,2),r.resolve(2,1,2));

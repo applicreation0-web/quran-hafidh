@@ -46,6 +46,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     boolean busy(){return runtime.busy();}
     boolean tracking(){return tracking;}
     int completedRouteIndex(){return lastCompletedSegmentIndex;}
+    /** Only the exact finished take, after its metadata is committed. */
+    String completedTakeId(){return !busy()&&lastCompletedSegmentIndex>=0&&coverage!=null&&coverage.complete()?takeId:null;}
     boolean paused(){return runtime.paused();}
     boolean pauseForReview(Runnable ready){return runtime.pauseForReview(ready);}
     void resumeAfterReview(){lifecycleSuspended=false;lifecycleSettled=false;runtime.resumeAfterReview();}

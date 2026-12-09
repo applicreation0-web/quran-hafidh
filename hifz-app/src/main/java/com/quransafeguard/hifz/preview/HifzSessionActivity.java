@@ -896,7 +896,24 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                         }
                     }
                     try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
-                    if(voiceHost!=null)voiceHost.post(HifzSessionActivity.this::maybeShowFinalVoiceReview);
+                    if(voiceHost!=null){
+                        voiceHost.post(HifzSessionActivity.this::maybeShowFinalVoiceReview);
+                        // No work during live tracking and no forced end at a guessed
+                        // audio boundary. Only a truly finished page may auto-open.
+                        final String take=voiceController.completedTakeId();
+                        final int folio=currentPage;
+                        if(BuildConfig.PHONETIC_ENABLED&&take!=null&&!voiceManualBrowse)
+                            voiceHost.post(()->{
+                                if(sessionResumed&&!sessionCompleted&&correctionState==null
+                                        &&!voiceManualBrowse&&currentPage==folio
+                                        &&voiceController!=null&&!voiceController.busy()
+                                        &&take.equals(voiceController.completedTakeId())
+                                        &&voiceReviewDialog!=null&&!isFinishing()&&!isDestroyed()){
+                                    try{voiceReviewDialog.openAutomaticPageReview(take,folio);}
+                                    catch(RuntimeException invalid){/* optional; manual review remains available */}
+                                }
+                            });
+                    }
                 }
                 @Override public void failure(){
                     try{reloadVoiceReports();}catch(RuntimeException ignored){}

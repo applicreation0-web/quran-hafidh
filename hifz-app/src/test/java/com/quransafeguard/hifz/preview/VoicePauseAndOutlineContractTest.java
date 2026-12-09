@@ -150,6 +150,18 @@ public final class VoicePauseAndOutlineContractTest{
         String permission=session.substring(session.indexOf("public void onRequestPermissionsResult"),session.indexOf("private void toggleAnnotationMode"));
         assertFalse(permission.contains("voiceController.start("));
     }
+    @Test public void automaticPhoneticOnlyAfterExactClosedPageAndNeverInLiveTracker()throws Exception{
+        String controller=source("ActiveVoiceController.java"),session=source("HifzSessionActivity.java"),review=source("VoiceReviewDialog.java");
+        String event=controller.substring(controller.indexOf("void onEvent("),controller.indexOf("void onFinished("));
+        assertFalse(event.contains("PhoneticReview"));
+        assertFalse(event.contains("stop()"));
+        assertTrue(controller.contains("lastCompletedSegmentIndex>=0&&coverage!=null&&coverage.complete()?takeId:null"));
+        assertTrue(session.contains("take.equals(voiceController.completedTakeId())"));
+        assertTrue(session.contains("voiceController!=null&&!voiceController.busy()"));
+        assertTrue(review.contains("scope.coversWholePage(page,canonical)"));
+        assertTrue(review.contains("takes.sealedPhoneticSegments(takeId)"));
+        assertTrue(review.contains("!activity.hasWindowFocus()"));
+    }
     @Test public void closedCurrentTakeHasDirectPhoneticReviewWithoutWaitingForLearningCredit()throws Exception{
         String review=source("VoiceReviewDialog.java");
         assertTrue(review.contains("VoiceTakeStore.Take latest=recordings.isEmpty()?null:recordings.get(0)"));

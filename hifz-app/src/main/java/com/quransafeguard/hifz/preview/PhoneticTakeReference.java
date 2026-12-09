@@ -92,6 +92,17 @@ final class PhoneticTakeReference {
                 if(verses.contains(b.surah+":"+b.ayah))all.add(new Word(p,b.surah,b.ayah,b.word));
         return all.equals(new HashSet<>(words));
     }
+    /** Automatic review is restricted to a genuinely complete physical folio.
+     * A partial lesson or a verse crossing onto another folio stays manual.
+     */
+    boolean coversWholePage(int folio,Collection<Word> canonical){
+        if(canonical==null||canonical.isEmpty()||page!=folio||pages.size()!=1)return false;
+        Set<Word> exact=new HashSet<>(canonical);
+        if(exact.size()!=canonical.size()||exact.size()!=words.size())return false;
+        for(Word w:exact)if(w==null||w.page!=folio)return false;
+        return exact.equals(new HashSet<>(words));
+    }
+
     JSONObject encode()throws JSONException{
         JSONArray a=new JSONArray();
         boolean multi=pages.size()>1;
