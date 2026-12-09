@@ -960,13 +960,16 @@ public final class FragilityReaderVisualInstrumentedTest {
                             a.getString(R.string.voice_assistance),a.getString(R.string.voice_microphone),
                             a.getString(R.string.voice_report),a.getString(R.string.reading_recall),a.getString(R.string.itqan_reader_reveal),
                             a.getString(R.string.review_confirm_through_here),a.getString(R.string.review_previous_corpus_passage)};
-                        int touch=Ui.dp(a,48);
+                        int touch=Ui.dp(a,48),minWidth=Ui.dp(a,44);
                         int top=Integer.MIN_VALUE;
                         for(int i=0;i<commands.size();i++){
                             android.widget.Button button=commands.get(i);
                             assertEquals("Command position "+i,labels[i],button.getContentDescription().toString());
                             assertEquals("",button.getText().toString());
-                            assertTrue(button.getWidth()>=touch&&button.getHeight()>=touch);
+                            assertTrue(button.getWidth()>=minWidth&&button.getHeight()>=touch);
+                            android.graphics.Rect visible=new android.graphics.Rect();
+                            assertTrue("All commands must be immediately visible at 360dp",button.getGlobalVisibleRect(visible));
+                            assertTrue("Command clipped "+i,visible.width()>=button.getWidth()-1);
                             android.graphics.Rect r=new android.graphics.Rect(0,0,button.getWidth(),button.getHeight());
                             row.offsetDescendantRectToMyCoords(button,r);
                             if(i==0)top=r.top;

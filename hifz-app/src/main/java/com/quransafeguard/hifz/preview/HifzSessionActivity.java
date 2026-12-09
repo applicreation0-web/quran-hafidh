@@ -504,7 +504,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         // Preserve the established 48dp touch targets. Only narrow windows that
         // cannot accommodate every visible command need horizontal scrolling.
-        android.widget.HorizontalScrollView commandScroll=Ui.readerActionStrip(this, controlBar);
+        android.widget.HorizontalScrollView commandScroll=MURAJAAH_ACTIVE.equals(mode)
+            ?Ui.readerActionStrip(this, controlBar,true):Ui.readerActionStrip(this, controlBar);
         root.addView(commandScroll,new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
 

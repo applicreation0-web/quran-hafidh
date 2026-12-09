@@ -475,6 +475,8 @@ android {
     }
     // An isolated, verified runtime is staged by voice-runtime/prepare-assets.py and Vite.
     // Ordinary code-only tests still run without model bytes; never download on device.
+    val learnerTestAssets = providers.environmentVariable("HAAFIDH_TILAWA_TEST_ASSETS").orNull
+    if (learnerTestAssets != null) sourceSets.getByName("androidTest").assets.srcDir(file(learnerTestAssets))
     val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
     if (voiceAssets != null) {
         val staged = file(voiceAssets)

@@ -126,11 +126,23 @@ final class Ui {
     }
 
     static android.widget.HorizontalScrollView readerActionStrip(Context context, LinearLayout row) {
+        return readerActionStrip(context,row,false);
+    }
+
+    static android.widget.HorizontalScrollView readerActionStrip(Context context, LinearLayout row, boolean fitReview) {
         android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(context) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {
-                if (HaafidhActivity.appliedDisplayProfile(context)
+                if (fitReview || HaafidhActivity.appliedDisplayProfile(context)
                         == HaafidhActivity.DisplayProfile.SMARTPHONE) {
                     int cell = readerActionWidth(context);
+                    if (fitReview && View.MeasureSpec.getMode(widthSpec)!=View.MeasureSpec.UNSPECIFIED) {
+                        int count=countVisibleIconActions(row);
+                        int available=View.MeasureSpec.getSize(widthSpec)-row.getPaddingLeft()-row.getPaddingRight()
+                            -getPaddingLeft()-getPaddingRight();
+                        // Eight 44dp-wide, 48dp-high touch targets fit a 360dp phone.
+                        // Retain 48dp on wider devices and scrolling below the 44dp floor.
+                        if(count>0)cell=Math.max(dp(context,44),Math.min(cell,available/count));
+                    }
                     compactReaderActions(row, cell, dp(context, 48));
                 }
                 super.onMeasure(widthSpec, heightSpec);
@@ -143,6 +155,20 @@ final class Ui {
         strip.addView(row, new android.widget.FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return strip;
+    }
+
+    private static int countVisibleIconActions(View view) {
+        if(view.getVisibility()!=View.VISIBLE)return 0;
+        if(view instanceof Button) {
+            Button b=(Button)view;
+            return b.getCompoundDrawables()[0]!=null&&b.getText().length()==0?1:0;
+        }
+        int count=0;
+        if(view instanceof ViewGroup){
+            ViewGroup g=(ViewGroup)view;
+            for(int i=0;i<g.getChildCount();i++)count+=countVisibleIconActions(g.getChildAt(i));
+        }
+        return count;
     }
 
     private static void compactReaderActions(View view, int width, int height) {

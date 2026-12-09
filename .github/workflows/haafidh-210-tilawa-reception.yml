@@ -32,6 +32,12 @@ jobs:
           sudo chown "$(id -u):$(id -g)" /dev/kvm
           bash voice-runtime/stage.sh "$RUNNER_TEMP/voice"
           echo "HAAFIDH_VOICE_ASSETS=$RUNNER_TEMP/voice" >> "$GITHUB_ENV"
+      - name: Stage checksum-verified reference audio for test APK only
+        run: |
+          set -euo pipefail
+          command -v ffmpeg
+          python3 scripts/prepare_tilawa_learner_fixtures.py "$RUNNER_TEMP/tilawa-learner-fixtures"
+          echo "HAAFIDH_TILAWA_TEST_ASSETS=$RUNNER_TEMP/tilawa-learner-fixtures" >> "$GITHUB_ENV"
       - name: Compile isolated test APK
         run: |
           set -euo pipefail
@@ -75,7 +81,11 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: bash scripts/haafidh_210_adversarial_reception.sh
+          script: |
+            status=0
+            bash scripts/haafidh_210_adversarial_reception.sh || status=1
+            bash scripts/haafidh_tilawa_learner_reception.sh || status=1
+            exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
