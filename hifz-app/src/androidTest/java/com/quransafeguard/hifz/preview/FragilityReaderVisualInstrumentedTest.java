@@ -1123,6 +1123,81 @@ public final class FragilityReaderVisualInstrumentedTest {
         }finally{HifzBackup.restore(context,original);HaafidhActivity.setLanguage(context,language);HaafidhActivity.setDisplayProfile(context,oldProfile);}
     }
 
+    @Test public void populatedFragilityHistorySeparatesRecentArchiveAndPendingAcrossLocales()throws Exception{
+        Context context=ApplicationProvider.getApplicationContext();
+        new HifzPrefs(context);
+        JSONObject original=HifzBackup.export(context);
+        int language=HaafidhActivity.languageIndex(context);
+        HaafidhActivity.DisplayProfile oldProfile=HaafidhActivity.displayProfile(context);
+        RecitationJournalStore journal=new RecitationJournalStore(context);
+        try{
+            assertTrue(context.getSharedPreferences("quran_hifz_preview_v1",0).edit()
+                .remove(RecitationJournalStore.KEY).commit());
+            WordGeometryRepository geo=WordGeometryRepository.shared(context);
+            WordGeometryRepository.WordBox recent=geo.wordsForPage(17).get(0),old=geo.wordsForPage(18).get(0);
+            RecitationJournal.Word a=new RecitationJournal.Word(17,recent.surah,recent.ayah,recent.word);
+            RecitationJournal.Word b=new RecitationJournal.Word(18,old.surah,old.ayah,old.word);
+            java.time.Instant now=java.time.Instant.now().minusSeconds(10);
+            assertTrue(journal.append(java.util.Arrays.asList(
+                RecitationJournal.Event.manual("populated-recent","populated-session-a","MANUAL",now,a,RecitationJournal.Category.WRONG_WORD),
+                RecitationJournal.Event.manual("populated-archive","populated-session-b","MANUAL",now.minus(java.time.Duration.ofDays(40)),b,RecitationJournal.Category.OMITTED_WORD),
+                RecitationJournal.Event.voice("populated-pending","populated-session-c","ACTIVE_REVIEW",now,b,RecitationJournal.Category.OMITTED_WORD,true,false))));
+            int acquired=new HifzPrefs(context).acquiredLineCountV6();
+            HaafidhActivity.DisplayProfile[] profiles={HaafidhActivity.DisplayProfile.BOOX,
+                HaafidhActivity.DisplayProfile.SMARTPHONE,HaafidhActivity.DisplayProfile.TABLET};
+            for(int l=0;l<3;l++){
+                assertTrue(HaafidhActivity.setLanguage(context,l));
+                assertTrue(HaafidhActivity.setDisplayProfile(context,profiles[l]));
+                try(ActivityScenario<FragilityHistoryActivity> scenario=ActivityScenario.launch(
+                    new Intent(context,FragilityHistoryActivity.class))){
+                    scenario.onActivity(activity->{
+                        assertEquals(1,field(activity,"tab"));
+                        assertEquals(true,field(activity,"pendingOnly"));
+                        View retained=control(activity.getWindow().getDecorView(),activity.getString(R.string.fr_history_retained_count,2));
+                        assertNotNull(retained);assertTrue(retained.performClick());
+                        assertEquals(false,field(activity,"pendingOnly"));
+                        assertNull(field(activity,"filter"));
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-filled-errors-"+l+".png");
+                    scenario.onActivity(activity->{
+                        View pages=control(activity.getWindow().getDecorView(),activity.getString(R.string.fr_history_pages));
+                        assertNotNull(pages);assertTrue(pages.performClick());
+                        FragilityHistory history=(FragilityHistory)field(activity,"history");
+                        assertEquals(java.util.Collections.singleton(17),history.recentPages.keySet());
+                        assertEquals(2,history.retained.size());
+                        assertEquals(1,((List<?>)field(activity,"previews")).size());
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-filled-recent-"+l+".png");
+                    scenario.onActivity(activity->{
+                        View archive=control(activity.getWindow().getDecorView(),activity.getString(R.string.fr_history_archive));
+                        assertNotNull(archive);assertTrue(archive.performClick());
+                        assertEquals(true,field(activity,"archive"));
+                        assertEquals(2,((List<?>)field(activity,"previews")).size());
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-filled-archive-"+l+".png");
+                    scenario.onActivity(activity->{
+                        View evolution=control(activity.getWindow().getDecorView(),activity.getString(R.string.fr_history_evolution));
+                        assertNotNull(evolution);assertTrue(evolution.performClick());
+                        assertEquals(false,field(activity,"diagnosticExpanded"));
+                        assertEquals(1,((FragilityHistory)field(activity,"history")).events);
+                        View ninety=control(activity.getWindow().getDecorView(),activity.getString(R.string.fr_history_days,90));
+                        assertNotNull(ninety);assertTrue(ninety.performClick());
+                        assertEquals(2,((FragilityHistory)field(activity,"history")).events);
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-filled-evolution-"+l+".png");
+                    scenario.onActivity(activity->{
+                        View diagnostic=control(activity.getWindow().getDecorView(),activity.getString(R.string.fr_history_diagnostic));
+                        assertNotNull(diagnostic);assertTrue(diagnostic.performClick());
+                        assertEquals(true,field(activity,"diagnosticExpanded"));
+                    });
+                }
+                assertEquals(acquired,new HifzPrefs(context).acquiredLineCountV6());
+                assertEquals(3,journal.events().size());
+                assertEquals(1,FragilityHistory.pending(journal.snapshot(java.time.Instant.now())).size());
+            }
+        }finally{HifzBackup.restore(context,original);HaafidhActivity.setLanguage(context,language);HaafidhActivity.setDisplayProfile(context,oldProfile);}
+    }
+
     @Test public void jokerVoiceJournalBackupAndNineProfileLocaleCombinations()throws Exception{
         Context context=ApplicationProvider.getApplicationContext();
         new HifzPrefs(context);
