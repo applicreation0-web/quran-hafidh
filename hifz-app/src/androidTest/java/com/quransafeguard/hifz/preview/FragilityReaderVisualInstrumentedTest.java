@@ -1035,6 +1035,52 @@ public final class FragilityReaderVisualInstrumentedTest {
         }
     }
 
+    @Test public void compactFragilityHistoryExposesUncertainSignalWithoutCreatingCredit()throws Exception{
+        Context context=ApplicationProvider.getApplicationContext();
+        JSONObject original=HifzBackup.export(context);
+        int language=HaafidhActivity.languageIndex(context);
+        HaafidhActivity.DisplayProfile oldProfile=HaafidhActivity.displayProfile(context);
+        RecitationJournalStore journal=new RecitationJournalStore(context);
+        try{
+            assertTrue(context.getSharedPreferences("quran_hifz_preview_v1",0).edit()
+                .remove(RecitationJournalStore.KEY).commit());
+            GeometryRepository geo=GeometryRepository.get(context);
+            int page=geo.pageForVerse(new VerseRef(2,110));
+            WordGeometryRepository.WordBox box=WordGeometryRepository.shared(context).wordsForPage(page).get(0);
+            RecitationJournal.Word word=new RecitationJournal.Word(page,box.surah,box.ayah,box.word);
+            java.time.Instant now=java.time.Instant.now().minusSeconds(1);
+            assertTrue(journal.append(Collections.singletonList(RecitationJournal.Event.voice("ui-audit-signal","ui-audit-session",
+                "ACTIVE_REVIEW",now,word,RecitationJournal.Category.OMITTED_WORD,true,false))));
+            int acquired=new HifzPrefs(context).acquiredLineCountV6();
+            for(int l=0;l<3;l++){
+                assertTrue(HaafidhActivity.setLanguage(context,l));
+                assertTrue(HaafidhActivity.setDisplayProfile(context,HaafidhActivity.DisplayProfile.SMARTPHONE));
+                try(ActivityScenario<FragilityHistoryActivity> scenario=ActivityScenario.launch(
+                    new Intent(context,FragilityHistoryActivity.class))){
+                    scenario.onActivity(a->{
+                        assertEquals(1,field(a,"tab"));
+                        assertEquals(true,field(a,"pendingOnly"));
+                        ViewGroup tabs=(ViewGroup)field(a,"tabs");
+                        assertEquals(3,tabs.getChildCount());
+                        for(int i=0;i<3;i++)assertTrue(tabs.getChildAt(i).getBackground() instanceof android.graphics.drawable.ColorDrawable);
+                        assertNotNull(control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_pending_count,1)));
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-pending-compact-"+l+".png");
+                    scenario.onActivity(a->{
+                        View evolution=control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_evolution));
+                        assertNotNull(evolution);assertTrue(evolution.performClick());
+                        assertEquals(false,field(a,"diagnosticExpanded"));
+                        assertNotNull(control(a.getWindow().getDecorView(),a.getString(R.string.fr_history_diagnostic)));
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("fragility-evolution-compact-"+l+".png");
+                }
+                assertEquals(acquired,new HifzPrefs(context).acquiredLineCountV6());
+                assertEquals(1,journal.events().size());
+                assertTrue(journal.snapshot(java.time.Instant.now()).assistance.isEmpty());
+            }
+        }finally{HifzBackup.restore(context,original);HaafidhActivity.setLanguage(context,language);HaafidhActivity.setDisplayProfile(context,oldProfile);}
+    }
+
     @Test public void jokerVoiceJournalBackupAndNineProfileLocaleCombinations()throws Exception{
         Context context=ApplicationProvider.getApplicationContext();
         new HifzPrefs(context);
