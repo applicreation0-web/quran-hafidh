@@ -71,6 +71,17 @@ public final class JokerCalendarTest {
         LocalDate wed=day("2026-12-09");
         JokerCalendar.empty(5).reserveRemaining(wed,wed).reserve(wed.plusWeeks(1),wed);
     }
+    @Test public void rollingNewYearCountsOnlyInStartingIsoYear(){
+        LocalDate start=day("2026-12-31");
+        JokerCalendar c=JokerCalendar.empty(5).reserveRemaining(start,start);
+        for(int i=0;i<7;i++)assertTrue(c.isJoker(start.plusDays(i)));
+        assertFalse(c.isJoker(day("2027-01-07")));
+        assertEquals(4,c.remaining(2026));
+        assertEquals(5,c.remaining(2027));
+        JokerCalendar restored=JokerCalendar.decode(c.encode());
+        assertEquals(c.encode(),restored.encode());
+        assertTrue(restored.isJoker(day("2027-01-06")));
+    }
     @Test public void legacyPartialDatesUnchanged(){
         JokerCalendar c=JokerCalendar.decode("2|5|2026-12-07,2026-12-09");
         assertTrue(c.isJoker(day("2026-12-12")));

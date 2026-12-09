@@ -111,6 +111,51 @@ public final class WeeklyProgramPolicyTest {
         assertTrue(itqan.contains("50:1–5"));
     }
 
+    @Test public void rollingJokerRemovesOneFullCadenceWithoutMovingReceiptsOrCursors(){
+        LocalDate monday=LocalDate.of(2026,12,7);
+        for(int startOffset=0;startOffset<6;startOffset++){
+            LocalDate start=monday.plusDays(startOffset);
+            InMemoryPrefs disk=new InMemoryPrefs();
+            disk.disk.put("weeklyProgramTransitionsV1",
+                "[{\"from\":\"2026-12-07\",\"mode\":\"RECOMMENDED\"}]");
+            disk.disk.put("v6LearnedLineIds","[\"p520-l07\"]");
+            disk.disk.put("v6AcquiredCreditLineIds","[\"p518-l01\"]");
+            disk.disk.put("itqanRep",18);
+            disk.disk.put("itqanUnitStart","50:1");
+            disk.disk.put("murajaahCursor","50:1");
+            HifzPrefs prefs=new HifzPrefs(disk);
+            Map<String,Object> before=new LinkedHashMap<>(disk.disk);
+            JokerCalendar calendar=JokerCalendar.empty(5).reserveRemaining(start,start);
+            disk.disk.put(HifzPrefs.JOKER_CALENDAR,calendar.encode());
+            HifzPrefs restored=new HifzPrefs(disk);
+            int removedSabqi=0,removedItqan=0,removedSunday=0;
+            for(int i=0;i<7;i++){
+                LocalDate date=start.plusDays(i);
+                assertTrue(restored.isJoker(date));
+                assertNull(WeeklyProgramPolicy.lessonActionFor(restored,date,3));
+                CadenceAction normal=WeeklyProgramPolicy.actionFor(date.getDayOfWeek(),
+                    HifzPrefs.WeeklyProgram.RECOMMENDED,3);
+                if(normal==CadenceAction.LEARNING)removedSabqi++;
+                else if(normal==CadenceAction.STABILIZATION)removedItqan++;
+                else removedSunday++;
+            }
+            assertEquals(3,removedSabqi);
+            assertEquals(3,removedItqan);
+            assertEquals(1,removedSunday);
+            assertEquals(4,restored.jokerCalendar().remaining(2026));
+            assertFalse(restored.isJoker(start.minusDays(1)));
+            assertFalse(restored.isJoker(start.plusWeeks(1)));
+            ScheduledCadence due=WeeklyProgramPolicy.nextDue(restored,start,start.plusWeeks(1),
+                new HashSet<>(),3);
+            assertNotNull(due);
+            assertEquals(start.plusWeeks(1),due.getScheduledDate());
+            assertEquals(WeeklyProgramPolicy.actionFor(start.getDayOfWeek(),
+                HifzPrefs.WeeklyProgram.RECOMMENDED,3),due.getAction());
+            for(Map.Entry<String,Object> e:before.entrySet())
+                assertEquals("No mutation of "+e.getKey(),e.getValue(),disk.disk.get(e.getKey()));
+        }
+    }
+
     @Test public void classicDelegatesOriginalCanonicalCadenceWithoutChange() {
         for(int ratio=0;ratio<=6;ratio++)
             for(DayOfWeek day:DayOfWeek.values())

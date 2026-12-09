@@ -407,8 +407,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         LocalDate existing=calendar.activeStart(today);
         if(existing==null)existing=calendar.reservations().get(monday);
         if(existing!=null){
+            LocalDate end=calendar.endForWeek(JokerCalendar.monday(existing));
             new AlertDialog.Builder(this).setTitle(R.string.joker_title)
-                .setMessage(getString(R.string.joker_actual_range,existing.format(date),calendar.endForWeek(JokerCalendar.monday(existing)).format(date)))
+                .setMessage(getString(R.string.joker_actual_range,existing.format(date),end.format(date))
+                    +"\n"+getString(R.string.joker_resume_date,end.plusDays(1).format(date)))
                 .setPositiveButton(R.string.ui_close,null).show();
             return;
         }
@@ -430,8 +432,10 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
             .setItems(labels.toArray(new String[0]),(dialog,index)->{
                 LocalDate start=starts.get(index);
+                LocalDate end=index==0?saturday:start.plusDays(6);
                 new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
-                    .setMessage(getString(R.string.joker_actual_range,start.format(date),(index==0?saturday:start.plusDays(6)).format(date))
+                    .setMessage(getString(R.string.joker_actual_range,start.format(date),end.format(date))
+                        +"\n"+getString(R.string.joker_resume_date,end.plusDays(1).format(date))
                         +"\n\n"+getString(R.string.joker_suspended))
                     .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->
                         index==0?prefs.reserveJoker(today):prefs.reserveRemainingJoker(start)))
