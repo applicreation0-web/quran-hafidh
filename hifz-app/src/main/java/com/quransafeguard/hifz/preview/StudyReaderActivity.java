@@ -207,7 +207,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 .getBoolean("ayah_themes_start_markers_visible",true));
 
         if(state!=null){
-            freeActiveMask=ayahThemesCues!=null&&state.getBoolean("readerFreeActiveMask",false);
+            freeActiveMask=state.getBoolean("readerFreeActiveMask",false);
             semanticCuesEnabled=ayahThemesCues!=null&&state.getBoolean("map114SemanticCues",semanticCuesEnabled);
             controlsVisible=state.getBoolean("map114ControlsVisible",true);
             restoreAtlasTafsir=state.getBoolean("map114TafsirOpen",false);
@@ -298,9 +298,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         // Correspondences are reached through the single contextual QCF margin mark.
         // One discreet access point, using the existing Révision pictogram.
         // The 100% mask only affects the current Lecture surface.
-        freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.reading_recall),
+        freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_ui_mask_restore,getString(R.string.reading_recall),
             v -> toggleFreeActiveMask());
-        freeActiveMaskButton.setVisibility(ayahThemesCues!=null?View.VISIBLE:View.GONE);
+        freeActiveMaskButton.setVisibility(View.VISIBLE);
         readerActions.addView(freeActiveMaskButton);
         if(!mapPreview&&voiceInspectionWord==null)
             readerActions.addView(Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->toggleReadingAudio()));
@@ -905,9 +905,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         org.json.JSONArray landmarks=new org.json.JSONArray();
         org.json.JSONArray anchors=new org.json.JSONArray();
         try {
-            if(ayahThemesCues!=null && !pageLines.isEmpty()) {
+            if(!pageLines.isEmpty()) {
                 landmarks=WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
-                anchors=ayahThemesCues.forPage(page);
+                anchors=ayahThemesCues==null?new org.json.JSONArray():ayahThemesCues.forPage(page);
                 if(landmarks.length()==6) {
                     freeActiveMaskPageReady=true;
                     for(int i=0;i<anchors.length();i++) {
@@ -940,9 +940,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         org.json.JSONArray landmarks=new org.json.JSONArray();
         org.json.JSONArray anchors=new org.json.JSONArray();
         try {
-            if(ayahThemesCues!=null) {
+            {
                 landmarks=WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
-                anchors=ayahThemesCues.forPage(page);
+                anchors=ayahThemesCues==null?new org.json.JSONArray():ayahThemesCues.forPage(page);
                 // Do not report a ready mask if WebView cannot mask any physical QCF line.
                 if(!GeometryRepository.get(this).lineIdsOnPage(page).isEmpty() && landmarks.length()==6) {
                     freeActiveMaskPageReady=true;
@@ -977,7 +977,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
 
     private void toggleFreeActiveMask() {
         if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
-        if(ayahThemesCues==null)return;
         freeActiveMask=!freeActiveMask;
         if (freeActiveMask) closeTafsirPanels();
         // Remove relation links before showing the first masked frame.

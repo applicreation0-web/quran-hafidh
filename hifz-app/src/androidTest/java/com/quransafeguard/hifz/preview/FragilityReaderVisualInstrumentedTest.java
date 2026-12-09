@@ -955,10 +955,10 @@ public final class FragilityReaderVisualInstrumentedTest {
                         ViewGroup row=(ViewGroup)field(a,"actions");
                         java.util.ArrayList<android.widget.Button> commands=new java.util.ArrayList<>();
                         collectVisibleButtons(row,commands);
-                        assertEquals("Seven fixed positions",7,commands.size());
+                        assertEquals("Eight fixed positions",8,commands.size());
                         String[] labels={a.getString(R.string.review_next_corpus_passage),
                             a.getString(R.string.voice_assistance),a.getString(R.string.voice_microphone),
-                            a.getString(R.string.voice_report),a.getString(R.string.itqan_reader_reveal),
+                            a.getString(R.string.voice_report),a.getString(R.string.reading_recall),a.getString(R.string.itqan_reader_reveal),
                             a.getString(R.string.review_confirm_through_here),a.getString(R.string.review_previous_corpus_passage)};
                         int touch=Ui.dp(a,48);
                         for(int i=0;i<commands.size();i++){
@@ -975,7 +975,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                                 assertTrue("Commands overlap or reverse",p.right<=r.left);
                             }
                         }
-                        assertFalse(commands.get(5).isEnabled());
+                        assertFalse(commands.get(6).isEnabled());
                         assertNull(field(a,"voiceController"));
                         assertTrue(((View)field(a,"voiceAidButton")).performClick());
                         assertTrue((Boolean)field(a,"voiceAidEnabled"));

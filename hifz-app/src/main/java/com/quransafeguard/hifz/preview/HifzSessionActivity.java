@@ -405,7 +405,6 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         // Keep the progress/time header readable on narrow windows. Voice actions
         // use the existing one-line scrollable strip there, without shrinking touch targets.
-        boolean narrowVoiceHeader=Ui.windowWidthDp(this)<420;
         LinearLayout voiceActions=Ui.row(this);
         if(MURAJAAH_ACTIVE.equals(mode)&&activeSlot!=null&&!standaloneFragility){
             activeVoiceActions=voiceActions;
@@ -437,7 +436,6 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceActions.addView(voiceMicButton);voiceActions.addView(voiceReportButton);
             reloadVoiceReports();
         }
-        if(activeVoiceActions==null&&!narrowVoiceHeader&&voiceActions.getChildCount()>0)meta.addView(voiceActions);
         root.addView(meta);
         voiceStatus=Ui.text(this,"",11f,false);
         voiceStatus.setTextColor(Ui.MUTED);
@@ -477,7 +475,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         voiceActions.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         controlBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         // Keep the entire command bar on one line, including contextual controls.
-        if(activeVoiceActions==null&&narrowVoiceHeader&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions);
+        if(activeVoiceActions==null&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions);
         controlBar.addView(actions);
         discriminantButton=Ui.iconButton(this,R.drawable.ic_ui_atlas_similar,getString(R.string.atlas_marker_similarity),v->openRevisionDiscriminant());
         discriminantButton.setVisibility(View.GONE);
@@ -500,7 +498,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             controlBar.addView(annotationClearButton);
         }
         // Audio only when the recitation pack is actually installed.
-        if (new HifzAudioGate(this).installed()) {
+        if (!MURAJAAH_ACTIVE.equals(mode) || new HifzAudioGate(this).installed()) {
             generalAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio());
             controlBar.addView(generalAudioButton);
         }
@@ -2828,9 +2826,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         org.json.JSONArray firstLast = new org.json.JSONArray();
         org.json.JSONArray newStarts = new org.json.JSONArray();
         try {
-            if (ayahThemesTitles != null) {
+            {
                 firstLast = WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
-                newStarts = ayahThemesTitles.forPage(page);
+                // The public test APK has no private themes. Exact canonical
+                // first/last word boxes remain sufficient for an ordinary mask.
+                // A malformed present theme pack still fails open.
+                newStarts = ayahThemesTitles == null ? new org.json.JSONArray() : ayahThemesTitles.forPage(page);
                 if (firstLast.length() == 6) {
                     // One exact source-word box per new Ayah Themes passage start.
                     // Do not synthesize cues or approximate a word position.
@@ -2891,9 +2892,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             LinearLayout unavailable=Ui.roundAction(this,R.drawable.ic_ui_jump_next,getString(R.string.review_next_corpus_passage),null);
             unavailable.getChildAt(0).setEnabled(false);actions.addView(unavailable);
         }
-        // Validated physical order: next, aid, mic, report, reveal, validate, previous.
+        // One physical row: next, aid, mic, report, mask, reveal, validate, previous.
         if(active && activeVoiceActions!=null)actions.addView(activeVoiceActions);
         if (active) {
+            addRoundAction(R.drawable.ic_ui_mask_restore,getString(R.string.reading_recall),v->{
+                if(sessionCompleted||correctionState!=null||voiceController!=null&&voiceController.busy())return;
+                currentMask=100;
+                currentLineIds=applyActiveLandmarks(currentPage);
+                showCurrent();updateRevealButton();
+            });
             LinearLayout revealAction = Ui.roundAction(this, R.drawable.ic_ui_reveal, getString(R.string.itqan_reader_reveal), null);
             revealButton = (Button) revealAction.getChildAt(0);
             configureRevealButton(revealButton);

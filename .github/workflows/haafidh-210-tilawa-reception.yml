@@ -1,0 +1,68 @@
+name: Haafidh Tilawa only reception
+on:
+  push:
+    branches: [work/haafidh-210-tilawa-reception]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reception:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Stage pinned Tilawa only
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          bash voice-runtime/stage.sh "$RUNNER_TEMP/voice"
+          echo "HAAFIDH_VOICE_ASSETS=$RUNNER_TEMP/voice" >> "$GITHUB_ENV"
+      - name: Compile isolated test APK
+        run: |
+          set -euo pipefail
+          test -z "${HAAFIDH_PHONETIC_REPO:-}"
+          test -z "${HIFZ_KEYSTORE_PATH:-}"
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug
+          apk="$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -s "$apk"
+          mkdir -p reception
+          cp "$apk" reception/Haafidh-2.1.0-Tilawa-TEST.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > reception/badging.txt
+          grep -Fq "package: name='com.quransafeguard.hifz.ibnkathirtest'" reception/badging.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > reception/permissions.txt
+          ! grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' reception/permissions.txt
+          grep -Fq 'android.permission.RECORD_AUDIO' reception/permissions.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" > reception/test-signature.txt
+          python3 - "$apk" <<'PY'
+          import hashlib, json, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              assert 'assets/voice/index.html' in z.namelist()
+              assert not any('phonetic/model.onnx' in n or 'flutter_assets' in n or 'libflutter.so' in n for n in z.namelist())
+              for e in json.load(open('voice-runtime/pinned-assets.json'))['files']:
+                  data=z.read('assets/voice/tilawa/v2/'+e['path'])
+                  assert len(data)==e['bytes'] and hashlib.sha256(data).hexdigest()==e['sha256'],e['path']
+          PY
+          sha256sum reception/*.apk > reception/SHA256.txt
+          git rev-parse HEAD > reception/COMMIT.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haafidh-tilawa-reception
+          path: reception/
+          if-no-files-found: error
+      - name: Regression tests
+        run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
