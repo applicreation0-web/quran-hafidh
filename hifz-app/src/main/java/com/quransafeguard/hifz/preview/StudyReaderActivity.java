@@ -646,7 +646,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         if(readingVoice!=null&&readingVoice.busy()){readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();return;}
         if(!readingResumed||geometry==null||annotationEnabled||isTafsirOpen()
-                ||mapPreview||voiceInspectionWord!=null){readingVoiceError();return;}
+                ||mapPreview||voiceInspectionWord!=null||tilawaCorrection!=null){readingVoiceError();return;}
         try{
             final int folio=page;
             List<VerseRef> route=ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio));
@@ -2027,7 +2027,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override protected void onResume() {
         super.onResume();
         readingResumed=true;refreshReadingVoiceReport();updateReadingVoiceDisplay();showReadingVoiceSuspended();
-        if(readingVoiceReview!=null)readingVoiceReview.resumeAfterCorrection(readingSession(page));
+        if(readingVoiceReview!=null)readingVoiceReview.resumeAfterCorrection(currentReadingReportSession());
         correspondenceLaunching=false;
         updateDiscriminantButton();
         if(controlsVisible)scheduleAutoHide();

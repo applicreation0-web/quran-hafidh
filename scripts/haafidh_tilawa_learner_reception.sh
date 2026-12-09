@@ -24,5 +24,7 @@ run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sabqiItqanAndVoiceReference
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sharedReaderAudioSurvivesBackgroundWithoutAutomaticPlayback' 1 reading
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence' 1 pause
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid' 1 session-correction
+# Actual APK-bundled model and browser bridge. No injected checker events.
+run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic
 adb pull "/sdcard/Android/data/$pkg/files" adversarial-evidence/learner/screens || status=1
 exit "$status"

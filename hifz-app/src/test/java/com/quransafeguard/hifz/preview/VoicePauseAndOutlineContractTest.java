@@ -125,7 +125,8 @@ public final class VoicePauseAndOutlineContractTest{
     }
     @Test public void ordinaryReadingVoiceRemainsOptionalAndIndependentOfProgression()throws Exception{
         String reading=source("StudyReaderActivity.java"),controller=source("ActiveVoiceController.java");
-        assertTrue(reading.contains("!mapPreview&&voiceInspectionWord==null&&OfflineTilawa.assetsAvailable(this)"));
+        assertTrue(reading.contains("!mapPreview&&voiceInspectionWord==null&&tilawaCorrection==null&&OfflineTilawa.assetsAvailable(this)"));
+        assertTrue(reading.contains("||mapPreview||voiceInspectionWord!=null||tilawaCorrection!=null){readingVoiceError();return;}"));
         assertTrue(reading.contains("ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio))"));
         assertTrue(reading.contains("readingVoice.start(passage,visible,readingVoiceSession,\"READING\")"));
         assertTrue(reading.contains("if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.words())"));
