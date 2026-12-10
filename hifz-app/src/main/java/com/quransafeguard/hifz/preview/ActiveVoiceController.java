@@ -21,6 +21,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         void failure();
     }
     private final OfflineTilawa runtime;
+    private final Activity activity;
+    private boolean ownsKeepScreenOn;
     private final RecitationJournalStore journal;
     private final VoiceTakeStore takeStore;
     private String takeId;
@@ -38,9 +40,28 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
 
     ActiveVoiceController(Activity activity,FrameLayout viewHost,Host host){
         this.host=host;
+        this.activity=activity;
         journal=new RecitationJournalStore(activity);
         takeStore=new VoiceTakeStore(activity);
         runtime=new OfflineTilawa(activity,viewHost,this);
+    }
+
+    /** Keep a foreground recitation from triggering Android's inactivity timeout.
+     * No background microphone or wake lock: explicit sleep still follows the
+     * existing checkpoint/pause/resume path. Restore only the flag we own. */
+    private void keepScreenAwake(boolean keep){
+        android.view.Window window=activity.getWindow();
+        int flag=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        if(keep){
+            if((window.getAttributes().flags&flag)==0){
+                window.addFlags(flag);ownsKeepScreenOn=true;
+            }
+        }else if(ownsKeepScreenOn){
+            ownsKeepScreenOn=false;window.clearFlags(flag);
+        }
+    }
+    private void recordingChanged(boolean recording){
+        keepScreenAwake(recording);host.recordingChanged(recording);
     }
 
     boolean busy(){return runtime.busy();}
@@ -138,18 +159,19 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         adapter=new TilawaEvidenceAdapter(sessionId,takeId,mode,Instant.now(),
             passage.scope.words(),preVisible);
         PhoneticCapturePriority.PROCESS.captureStarting(this);
+        keepScreenAwake(true);
         try{runtime.start(passage.request,sessionId,takeId);}
-        finally{if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);}
-        host.recordingChanged(runtime.busy());
+        finally{if(!runtime.busy()){keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);}}
+        recordingChanged(runtime.busy());
     }
-    void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);host.recordingChanged(runtime.busy());}
-    void stop(){lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);}}
-    void close(){lifecycleSuspended=false;pauseSettled=false;runtime.close();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}
-    void cancel(){lifecycleSuspended=false;pauseSettled=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);}
+    void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);recordingChanged(runtime.busy());}
+    void stop(){lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);}}
+    void close(){lifecycleSuspended=false;pauseSettled=false;try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}}
+    void cancel(){lifecycleSuspended=false;pauseSettled=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);}
     JSONArray visibleBoxes(int page){
         return tracking&&tracker!=null?passage.scope.visibleBoxes(page,tracker.visibleForRender()):new JSONArray();
     }
-    @Override public void onStarted(){tracking=true;host.recordingChanged(true);host.captureStarted();}
+    @Override public void onStarted(){tracking=true;recordingChanged(true);host.captureStarted();}
     @Override public void onEvent(JSONObject event){
         if(!tracking)return;
         if("checker".equals(event.optString("type"))){
@@ -171,7 +193,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     @Override public void onFinished(JSONArray mistakes){
         lifecycleSuspended=false;pauseSettled=false;
         PhoneticCapturePriority.PROCESS.captureEnded(this);
-        tracking=false;host.recordingChanged(false);
+        tracking=false;recordingChanged(false);
         try{
             JSONArray observed=new JSONArray();for(JSONObject e:checker.values())observed.put(e);
             List<Event> reports=new ArrayList<>();
@@ -190,5 +212,5 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             host.reportAvailable(reports);
         }catch(Exception invalid){takeStore.releaseFinalization(takeId);host.failure();}
     }
-    @Override public void onFailure(){lifecycleSuspended=false;pauseSettled=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;host.recordingChanged(false);host.failure();}
+    @Override public void onFailure(){lifecycleSuspended=false;pauseSettled=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);host.failure();}
 }
