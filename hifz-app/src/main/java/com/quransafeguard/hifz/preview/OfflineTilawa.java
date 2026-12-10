@@ -76,7 +76,9 @@ final class OfflineTilawa {
     boolean busy(){return awaitingPermission||active;}
     boolean paused(){return active&&pauseRequested&&capturePaused;}
     boolean pauseForReview(Runnable callback){
-        if(!active||!capturing||endSent||recordEnded)return false;
+        // A lifecycle interruption during model preparation must not cancel the take.
+        // When the worker starts it will observe pauseRequested before opening the mic.
+        if(!active||endSent||(recordStarted&&(!capturing||recordEnded)))return false;
         pauseRequested=true;pausedCallback=callback;
         main.post(pump);
         return true;
@@ -234,8 +236,12 @@ final class OfflineTilawa {
                 }
                 byte[] frame=new byte[bytes];
                 int count=record.read(frame,0,frame.length);
-                if(count<=0||count%2!=0)throw new IllegalStateException("Audio read failed");
+                // Android may interrupt a blocking read while the Activity is being paused.
+                // Honour the stop/pause first; never turn that expected interruption into
+                // cancellation of the entire take. Retain genuine errors during live capture.
                 if(!capturing)break;
+                if(count<=0&&pauseRequested)continue;
+                if(count<=0||count%2!=0)throw new IllegalStateException("Audio read failed");
                 if(count!=frame.length)frame=java.util.Arrays.copyOf(frame,count);
                 if(frame.length>audio.remainingBytes())
                     frame=java.util.Arrays.copyOf(frame,(int)audio.remainingBytes());
