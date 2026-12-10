@@ -75,11 +75,21 @@ public final class TilawaAcousticReceptionInstrumentedTest {
         capture.await("start:"+take,105);
         long initialized=SystemClock.elapsedRealtime()-begin;
         long started=SystemClock.elapsedRealtime();
+        long maxDispatchLag=0,maxAckLag=0;
+        // Fixed arrival deadlines model a microphone producing PCM at 16 kHz.
+        // The bridge is still serial like production; lateness becomes backlog,
+        // not a slower source clock. No frames are silently dropped.
         for(int offset=0;offset<raw.length;offset+=FRAME){
+            long arrival=started+(Math.min(raw.length,offset+FRAME)*1000L)/(RATE*2);
+            long remaining=arrival-SystemClock.elapsedRealtime();
+            if(remaining>0)SystemClock.sleep(remaining);
+            maxDispatchLag=Math.max(maxDispatchLag,Math.max(0,SystemClock.elapsedRealtime()-arrival));
             byte[] chunk=Arrays.copyOfRange(raw,offset,Math.min(raw.length,offset+FRAME));
             evaluate(scenario,web,"window.voiceFrame("+take+","+JSONObject.quote(Base64.encodeToString(chunk,Base64.NO_WRAP))+","+RATE+")");
             capture.await("frame:"+take,35);
+            maxAckLag=Math.max(maxAckLag,Math.max(0,SystemClock.elapsedRealtime()-arrival));
         }
+        long audioDrainMs=SystemClock.elapsedRealtime()-started;
         evaluate(scenario,web,"window.voiceEnd("+take+")");capture.await("end:"+take,40);
         long elapsed=SystemClock.elapsedRealtime()-started;
         VoiceTrackerProjection tracker=new VoiceTrackerProjection(passage.scope);
@@ -106,6 +116,8 @@ public final class TilawaAcousticReceptionInstrumentedTest {
         for(Word w:tracker.visible())visible.put(new JSONArray().put(w.page).put(w.surah).put(w.ayah).put(w.index));
         return new JSONObject().put("case",name).put("initializationMs",initialized)
             .put("audioMs",raw.length*1000L/(RATE*2)).put("processingMs",elapsed)
+            .put("pacedReplay",true).put("audioDrainMs",audioDrainMs)
+            .put("maxDispatchLagMs",maxDispatchLag).put("maxAckLagMs",maxAckLag)
             .put("firstObservedProcessingMs",capture.firstObserved).put("events",events.size())
             .put("scopeWords",passage.scope.words().size()).put("visibleWords",visible.length())
             .put("visible",visible).put("coverageComplete",coverage.complete())
@@ -183,6 +195,10 @@ public final class TilawaAcousticReceptionInstrumentedTest {
                 metrics.put(measure(scenario,web[0],capture,single,join(a,silence),3,"correct-repeat"));
                 metrics.put(measure(scenario,web[0],capture,multi,join(a,b,c,silence),4,"correct-contiguous"));
                 metrics.put(measure(scenario,web[0],capture,multi,join(a,c,silence),5,"middle-ayah-omitted"));
+                int take=6;
+                for(String speed:new String[]{"1.25","1.50","1.75","2.00"})
+                    metrics.put(measure(scenario,web[0],capture,multi,
+                        join(pcm("continuous-x"+speed+".pcm"),silence),take++,"tempo-x"+speed));
             }finally{
                 scenario.onActivity(activity->{if(runtime[0]!=null)runtime[0].close();});
                 File evidence=new File(app.getExternalFilesDir(null),"tilawa-real-pcm-metrics.json");
@@ -231,6 +247,25 @@ public final class TilawaAcousticReceptionInstrumentedTest {
                 failures.add("False definite error outside omitted ayah: "+report);
         }
         if(!skipReported)failures.add("Missing reviewable skipped-passage report");
+        // Preserve exact correctness at the normal tempo. At accelerated
+        // tempos report the first loss and transport lag separately; do not
+        // treat x2 stress as an implicit release requirement.
+        for(int i=0;i<metrics.length();i++){
+            JSONObject m=metrics.getJSONObject(i);
+            // 224 * 80ms is the actual production queue capacity.
+            if(m.getLong("maxDispatchLagMs")>=224L*80)
+                failures.add(m.getString("case")+": production PCM queue capacity exceeded");
+            if(i>=5){
+                Set<String> tempoActual=coordinates(m.getJSONArray("visible"));
+                Set<String> tempoExpected=expectedCoordinates(multi,-1);
+                Set<String> tempoMissing=new TreeSet<>(tempoExpected);tempoMissing.removeAll(tempoActual);
+                Set<String> tempoExtra=new TreeSet<>(tempoActual);tempoExtra.removeAll(tempoExpected);
+                android.util.Log.i("HaafidhTempo",m.getString("case")+" missing="+tempoMissing+
+                    " extra="+tempoExtra+" maxAckLagMs="+m.getLong("maxAckLagMs")+
+                    " definiteReports="+m.getInt("definiteReports"));
+                if(!tempoExtra.isEmpty())failures.add(m.getString("case")+": unexpected words revealed "+tempoExtra);
+            }
+        }
         assertEquals(acquired,new HifzPrefs(app).acquiredLineCountV6());
         assertEquals(journal,new RecitationJournalStore(app).events().size());
         assertTrue("Acoustic reception gates (see saved event trace): "+failures,failures.isEmpty());

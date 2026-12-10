@@ -108,8 +108,13 @@ public final class VoicePauseAndOutlineContractTest{
         String runtime=source("OfflineTilawa.java");
         assertTrue(runtime.contains("final int epoch=++webEpoch"));
         assertTrue(runtime.contains("new Bridge(epoch)"));
-        assertTrue(runtime.contains("if(!closed&&epoch==webEpoch){ready=true;launch();}"));
-        assertTrue(runtime.contains("if(!closed&&epoch==webEpoch)fail();"));
+        // Warmup must remain within the same WebView epoch guard, and must
+        // never launch capture while idle.
+        assertTrue(runtime.contains("if(!closed&&epoch==webEpoch){ready=true;if(active)launch();else if(web!=null)web.evaluateJavascript(\"window.voiceWarmup()\",null);}"));
+        assertTrue(runtime.contains("if(!closed&&epoch==webEpoch){if(active)fail();else cancel();}"));
+        assertTrue(runtime.contains("if(active&&web!=null)web.evaluateJavascript"));
+        assertTrue(runtime.contains("return active&&!closed&&id==generation;"));
+        assertTrue(runtime.contains("if(!active||closed||web==null||endSent||!recordStarted)return;"));
         assertTrue(runtime.contains("generation++;webEpoch++;"));
     }
     @Test public void stalledBridgeCannotLeaveCaptureOrEndPendingIndefinitely()throws Exception{

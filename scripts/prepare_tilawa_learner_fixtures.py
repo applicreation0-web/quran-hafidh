@@ -16,6 +16,13 @@ for name in ["001001.mp3","114006.mp3","002110.mp3","002111.mp3","002112.mp3"]+[
 for ayah in (110,111,112):
     name=f"002{ayah:03d}"
     subprocess.run(["ffmpeg","-v","error","-i",str(samples/(name+".mp3")),"-ar","16000","-ac","1","-f","s16le",str(root/(name+".pcm"))],check=True)
+# Accelerate the original continuous reference without raising its pitch.
+# These are controlled tempo stress fixtures, not new human recitations.
+continuous=b"".join((root/f"002{a:03d}.pcm").read_bytes() for a in (110,111,112))
+for speed in ("1.25","1.50","1.75","2.00"):
+    subprocess.run(["ffmpeg","-v","error","-f","s16le","-ar","16000","-ac","1","-i","pipe:0",
+        "-af","atempo="+speed,"-f","s16le",str(root/("continuous-x"+speed+".pcm"))],
+        input=continuous,check=True)
 # Preserve existing pause-transport fixture contract (standard 44-byte WAV).
 import wave
 with wave.open(str(root/"002110.wav"),"wb") as out:
