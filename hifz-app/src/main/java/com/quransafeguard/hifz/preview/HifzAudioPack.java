@@ -45,6 +45,9 @@ final class HifzAudioPack {
     private static final String SHA256_MANIFEST = "sha256.txt";
     private static final String UPSTREAM_CHECKSUM = "upstream_checksum.md5";
     private static final String VERIFIED_MARKER = ".verified-6236-v1";
+    private static final String TEST_MARKER = ".verified-152-voice-lab-v1";
+    private static final int TEST_COUNT = 152;
+    private static final String TEST_MANIFEST_SHA256 = "7375c2905e54df79aa694a00aa412bfe444e0d248d1be5ce3f2a014b0feb53d5";
     private static final String EMBEDDED_ROOT = "audio/husary-muallim";
     private static final String EMBEDDED_MANIFEST = EMBEDDED_ROOT + "/source.json";
     private static final String BACKUP_DIR = "husary-muallim.previous";
@@ -95,7 +98,7 @@ final class HifzAudioPack {
     boolean embeddedInstalled() { return embedded().valid; }
 
     int installedFileCount() {
-        if (localInstalled()) return EXPECTED_VERSE_FILES;
+        if (localInstalled()) return new File(dir, VERIFIED_MARKER).isFile()?EXPECTED_VERSE_FILES:TEST_COUNT;
         EmbeddedInfo info = embedded();
         return info.valid ? info.count : 0;
     }
@@ -143,9 +146,10 @@ final class HifzAudioPack {
         recoverInterruptedActivation();
         cleanupStaleImports(parent);
         long usable = parent.getUsableSpace();
-        if (usable > 0L && usable < MIN_IMPORT_FREE_BYTES) {
+        long minFree=parallelTest()?200_000_000L:MIN_IMPORT_FREE_BYTES;
+        if (usable > 0L && usable < minFree) {
             return new ImportResult(false, 0,
-                "Espace insuffisant pour installer l’audio. Libérez au moins 3,2 Go puis réessayez.");
+                "Espace insuffisant pour installer l’audio. Libérez davantage d’espace puis réessayez.");
         }
 
         File staging = new File(parent, IMPORT_PREFIX + System.currentTimeMillis());
@@ -194,17 +198,26 @@ final class HifzAudioPack {
                 }
             }
 
-            if (copiedNames.size() != EXPECTED_VERSE_FILES || !hasAllCanonicalFiles(staging)) {
+            boolean partial=parallelTest()&&copiedNames.size()==TEST_COUNT&&hasAllTestFiles(staging);
+            if (!partial&&(copiedNames.size() != EXPECTED_VERSE_FILES || !hasAllCanonicalFiles(staging))) {
                 throw new IllegalStateException(
                     "Pack incomplet : " + copiedNames.size() + " / " + EXPECTED_VERSE_FILES + " versets canoniques trouvés");
             }
 
-            verifySourceMetadata(staging);
-            verifySha256Manifest(staging);
-            writeVerifiedMarker(staging);
+            if(partial&&isVerifiedFullDirectory(dir))throw new IllegalStateException("Le pack complet est déjà installé ; il est conservé.");
+            verifySourceMetadata(staging,partial?TEST_COUNT:EXPECTED_VERSE_FILES);
+            verifySha256Manifest(staging,partial?TEST_COUNT:EXPECTED_VERSE_FILES);
+            if(partial){
+                if(!TEST_MANIFEST_SHA256.equals(sha256(new File(staging,SHA256_MANIFEST))))
+                    throw new IllegalStateException("Empreinte du pack historique de test incorrecte");
+                try(FileOutputStream out=new FileOutputStream(new File(staging,TEST_MARKER))){
+                    out.write(TEST_MANIFEST_SHA256.getBytes(StandardCharsets.UTF_8));
+                }
+            }else writeVerifiedMarker(staging);
             activateVerifiedPack(staging);
             localInstalledCache = Boolean.TRUE;
-            return new ImportResult(true, EXPECTED_VERSE_FILES,
+            return new ImportResult(true, partial?TEST_COUNT:EXPECTED_VERSE_FILES,
+                partial?"152 / 6 236 · Al-Husary Muʿallim · TEST p. 1–22":
                 "✓ 6 236 / 6 236 versets vérifiés · Al-Husary Muʿallim · audio hors ligne prêt.");
         } catch (Throwable error) {
             deleteRecursive(staging);
@@ -294,7 +307,21 @@ final class HifzAudioPack {
     }
 
     /** The marker is written only after all 6,236 files and SHA-256 values have been verified. */
-    private static boolean isVerifiedLocalDirectory(File folder) {
+    private boolean parallelTest(){return "com.quransafeguard.hifz.ibnkathirtest".equals(context.getPackageName());}
+    private boolean isVerifiedLocalDirectory(File folder){
+        if(isVerifiedFullDirectory(folder))return true;
+        return parallelTest()&&folder!=null&&new File(folder,TEST_MARKER).isFile()
+            &&new File(folder,SOURCE_JSON).isFile()&&new File(folder,SHA256_MANIFEST).isFile()
+            &&hasAllTestFiles(folder);
+    }
+    private static boolean hasAllTestFiles(File folder){
+        for(int s=1;s<=2;s++)for(int a=1;a<=(s==1?7:145);a++){
+            File f=new File(folder,String.format(Locale.ROOT,"%03d%03d.mp3",s,a));
+            if(!f.isFile()||f.length()<=0)return false;
+        }
+        return true;
+    }
+    private static boolean isVerifiedFullDirectory(File folder) {
         File first = folder == null ? null : new File(folder, "001001.mp3");
         File last = folder == null ? null : new File(folder, "114006.mp3");
         return folder != null && folder.isDirectory()
@@ -327,14 +354,14 @@ final class HifzAudioPack {
         }
     }
 
-    private static void verifySourceMetadata(File folder) throws Exception {
+    private static void verifySourceMetadata(File folder,int count) throws Exception {
         File sourceFile = new File(folder, SOURCE_JSON);
         if (!sourceFile.isFile()) throw new IllegalStateException("source.json absent du pack audio");
         JSONObject root;
         try (InputStream in = new FileInputStream(sourceFile)) {
             root = new JSONObject(readUtf8(in));
         }
-        if (root.optInt("fileCount", 0) != EXPECTED_VERSE_FILES) {
+        if (root.optInt("fileCount", 0) != count) {
             throw new IllegalStateException("source.json annonce un nombre de versets incorrect");
         }
         if (!isMuallimMetadata(root)) throw new IllegalStateException("source.json ne correspond pas à Al-Husary Muʿallim");
@@ -352,7 +379,7 @@ final class HifzAudioPack {
             &&!identity.contains("murattal")&&!identity.contains("mujawwad");
     }
 
-    private static void verifySha256Manifest(File folder) throws Exception {
+    private static void verifySha256Manifest(File folder,int count) throws Exception {
         File manifest = new File(folder, SHA256_MANIFEST);
         if (!manifest.isFile()) throw new IllegalStateException("sha256.txt absent du pack audio");
         Map<String,String> expected = new HashMap<>();
@@ -369,8 +396,8 @@ final class HifzAudioPack {
                 if (expected.put(name, hash) != null) throw new IllegalStateException("Doublon SHA-256 : " + name);
             }
         }
-        if (expected.size() != EXPECTED_VERSE_FILES) {
-            throw new IllegalStateException("Manifest SHA-256 incomplet : " + expected.size() + " / " + EXPECTED_VERSE_FILES);
+        if (expected.size() != count) {
+            throw new IllegalStateException("Manifest SHA-256 incomplet : " + expected.size() + " / " + count);
         }
         for (Map.Entry<String,String> entry : expected.entrySet()) {
             String actual = sha256(new File(folder, entry.getKey()));
