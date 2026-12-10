@@ -64,6 +64,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         keepScreenAwake(recording);host.recordingChanged(recording);
     }
 
+    void prewarm(){runtime.prewarm();}
     boolean busy(){return runtime.busy();}
     boolean tracking(){return tracking;}
     int completedRouteIndex(){return lastCompletedSegmentIndex;}

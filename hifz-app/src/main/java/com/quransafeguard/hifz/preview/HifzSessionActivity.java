@@ -847,22 +847,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         startActiveVoice(-1);
     }
 
-    private void startActiveVoice(int recovered){
-        if(sessionCompleted||correctionState!=null||murajaahPlan==null||!activeAyahThemesReady
-                ||activeSlot==null||!sessionResumed||voiceController!=null&&voiceController.busy())return;
-        try{
-            closeAudio();
-            if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
-            List<VerseRef> route=murajaahPlan.traversalVerses;
-            int continuation=recovered>=0?recovered:voiceNextSegment==null?-1:route.indexOf(voiceNextSegment);
-            ActiveVoicePassage passage;
-            if(continuation>=0&&!voiceManualBrowse){
-                passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,continuation);
-                int nextPage=passage.scope.words().get(0).page;
-                if(nextPage!=currentPage){
-                    currentPage=nextPage;currentLineIds=applyActiveLandmarks(currentPage);showCurrent();
-                }
-            }else passage=ActiveVoicePassage.create(geometry,WordGeometryRepository.shared(this),route,currentPage);
+    private void ensureActiveVoiceController(){
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
                 @Override public void captureStarted(){
                     voiceStatus.setText(R.string.voice_listening);
@@ -931,6 +916,25 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     if(voiceHost!=null)voiceHost.post(HifzSessionActivity.this::maybeShowFinalVoiceReview);
                 }
             });
+    }
+
+    private void startActiveVoice(int recovered){
+        if(sessionCompleted||correctionState!=null||murajaahPlan==null||!activeAyahThemesReady
+                ||activeSlot==null||!sessionResumed||voiceController!=null&&voiceController.busy())return;
+        try{
+            closeAudio();
+            if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
+            List<VerseRef> route=murajaahPlan.traversalVerses;
+            int continuation=recovered>=0?recovered:voiceNextSegment==null?-1:route.indexOf(voiceNextSegment);
+            ActiveVoicePassage passage;
+            if(continuation>=0&&!voiceManualBrowse){
+                passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,continuation);
+                int nextPage=passage.scope.words().get(0).page;
+                if(nextPage!=currentPage){
+                    currentPage=nextPage;currentLineIds=applyActiveLandmarks(currentPage);showCurrent();
+                }
+            }else passage=ActiveVoicePassage.create(geometry,WordGeometryRepository.shared(this),route,currentPage);
+            ensureActiveVoiceController();
             java.util.Set<RecitationJournal.Word> hints=new java.util.HashSet<>(voicePaintedAid);
             hints.retainAll(passage.scope.words());
             voiceManualBrowse=false;
@@ -4034,6 +4038,19 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         super.onResume();
         sessionResumed=true;
         showSuspendedVoice();
+        // Only active review: after the screen is built, warm the pinned local model
+        // without opening the microphone. Avoid idle loads in other Hifz modes.
+        if(MURAJAAH_ACTIVE.equals(mode)&&voiceMicButton!=null&&voiceHost!=null
+                &&murajaahPlan!=null&&!sessionCompleted&&correctionState==null
+                &&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED){
+            voiceHost.post(()->{
+                if(sessionResumed&&!isFinishing()&&!isDestroyed()&&!sessionCompleted
+                        &&correctionState==null){
+                    try{ensureActiveVoiceController();voiceController.prewarm();}
+                    catch(RuntimeException ignored){/* explicit microphone start remains available */}
+                }
+            });
+        }
         if(voiceReviewDialog!=null&&(voiceController==null||!voiceController.busy())){
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
         }

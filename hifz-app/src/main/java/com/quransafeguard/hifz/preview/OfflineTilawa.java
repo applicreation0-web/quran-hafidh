@@ -73,6 +73,12 @@ final class OfflineTilawa {
         }catch(java.io.IOException absent){return false;}
     }
 
+    /** Prepare only the local worker/model; never request permission or capture PCM. */
+    void prewarm(){
+        if(closed||busy()||!assetsAvailable(activity))return;
+        if(web==null)createWeb();
+        else if(ready)web.evaluateJavascript("window.voiceWarmup()",null);
+    }
     boolean busy(){return awaitingPermission||active;}
     boolean paused(){return active&&pauseRequested&&capturePaused;}
     boolean pauseForReview(Runnable callback){
@@ -174,7 +180,7 @@ final class OfflineTilawa {
     private final class Bridge {
         private final int epoch;
         Bridge(int epoch){this.epoch=epoch;}
-        @JavascriptInterface public void ready(){main.post(()->{if(!closed&&epoch==webEpoch){ready=true;launch();}});}
+        @JavascriptInterface public void ready(){main.post(()->{if(!closed&&epoch==webEpoch){ready=true;if(active)launch();else if(web!=null)web.evaluateJavascript("window.voiceWarmup()",null);}});}
         @JavascriptInterface public void started(int id){main.post(()->{if(current(id)&&!endSent)startRecording(id);});}
         @JavascriptInterface public void event(int id,String json){
             if(json==null||json.length()>256000)return;
@@ -189,7 +195,7 @@ final class OfflineTilawa {
                 finally{takeStore.releaseFinalization(completedTake);}
             }});
         }
-        @JavascriptInterface public void failed(String ignored){main.post(()->{if(!closed&&epoch==webEpoch)fail();});}
+        @JavascriptInterface public void failed(String ignored){main.post(()->{if(!closed&&epoch==webEpoch){if(active)fail();else cancel();}});}
     }
 
     private void startRecording(int id){
@@ -270,7 +276,9 @@ final class OfflineTilawa {
 
     private void pump(){
         main.removeCallbacks(pump);
-        if(!active||closed||web==null||endSent)return;
+        // Before the worker acknowledges start, recordEnded describes the previous take.
+        // Never send voiceEnd for a new take that has not started its PCM worker.
+        if(!active||closed||web==null||endSent||!recordStarted)return;
         if(captureFailed){fail();return;}
         if(inFlight)return;
         byte[] frame=frames.poll();

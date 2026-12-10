@@ -35,10 +35,14 @@ function decode(frame){
   return out;
 }
 let loaded;
+function warmup(){
+  loaded??=request('load',[new URL('./tilawa/v2/',location.href).href,'lite']);
+  return loaded;
+}
+window.voiceWarmup=()=>{warmup().catch(fail)};
 window.voiceStart=(id,passage)=>{
   chain=chain.then(async()=>{
-    loaded??=request('load',[new URL('./tilawa/v2/',location.href).href,'lite']);
-    await loaded;take=id;active=true;
+    await warmup();take=id;active=true;
     await request('start',[id,passage]);native.started(id);
   }).catch(fail);
 };
