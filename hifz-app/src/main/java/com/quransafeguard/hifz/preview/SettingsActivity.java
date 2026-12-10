@@ -1187,7 +1187,11 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
     private void refreshAudio(){
         HifzAudioPack pack=new HifzAudioPack(this);
-        if(pack.installed()) audioStatus.setText(R.string.settings_audio_ready);
+        if(pack.installed()){
+            int count=pack.installedFileCount();
+            if(count==HifzAudioPack.EXPECTED_VERSE_FILES)audioStatus.setText(R.string.settings_audio_ready);
+            else audioStatus.setText(count+" / 6 236 · Al-Husary Muʿallim · TEST p. 1–22");
+        }
         else audioStatus.setText(getString(R.string.settings_choose_audio));
     }
 
@@ -1233,7 +1237,7 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             HifzAudioPack.ImportResult result=new HifzAudioPack(getApplicationContext()).importZip(uri);
             runOnUiThread(()->{
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                if(result.ok){refreshAudio();Toast.makeText(this,R.string.settings_audio_installed,Toast.LENGTH_LONG).show();}
+                if(result.ok){refreshAudio();if(result.files==HifzAudioPack.EXPECTED_VERSE_FILES)Toast.makeText(this,R.string.settings_audio_installed,Toast.LENGTH_LONG).show();else Toast.makeText(this,result.message,Toast.LENGTH_LONG).show();}
                 else{audioStatus.setText(result.message);Toast.makeText(this,result.message,Toast.LENGTH_LONG).show();}
             });
         },"hifz-audio-import").start();
