@@ -252,9 +252,9 @@ public final class TilawaAcousticReceptionInstrumentedTest {
         // treat x2 stress as an implicit release requirement.
         for(int i=0;i<metrics.length();i++){
             JSONObject m=metrics.getJSONObject(i);
-            // 224 * 80ms is the actual production queue capacity.
+            // Retain the previous 17.92 s service-lag gate; the larger cold-start buffer is not permission to increase live lag.
             if(m.getLong("maxDispatchLagMs")>=224L*80)
-                failures.add(m.getString("case")+": production PCM queue capacity exceeded");
+                failures.add(m.getString("case")+": live dispatch lag exceeded 17.92 s");
             if(i>=5){
                 Set<String> tempoActual=coordinates(m.getJSONArray("visible"));
                 Set<String> tempoExpected=expectedCoordinates(multi,-1);

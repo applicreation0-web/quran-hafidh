@@ -166,9 +166,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         keepScreenAwake(true);
         try{runtime.start(passage.request,sessionId,takeId);}
         finally{if(!runtime.busy()){keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);}}
-        recordingChanged(runtime.busy());
+        recordingChanged(runtime.captureRequested());
     }
-    void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);recordingChanged(runtime.busy());}
+    void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);recordingChanged(runtime.captureRequested());}
     void stop(){lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);}}
     void close(){lifecycleSuspended=false;pauseSettled=false;try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}}
     void cancel(){lifecycleSuspended=false;pauseSettled=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);}
@@ -220,8 +220,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         failureCode=runtime.lastFailureCode();
         // Only already delivered native observations are recoverable. This is not
         // a drained or evaluated take; resume still requires an explicit tap.
-        if(tracking&&tracker!=null&&passage!=null&&recoveryAnchor!=null&&coverage.contains(recoveryAnchor)){
-            try{takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.capture(passage.scope,tracker.visible(),recoveryAnchor));}
+        if(tracking&&tracker!=null&&passage!=null){
+            Word anchor=recoveryAnchor!=null&&coverage.contains(recoveryAnchor)?recoveryAnchor:null;
+            // Overwrite stale pause checkpoints too if the native anchor was withdrawn.
+            try{takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.capture(passage.scope,tracker.visible(),anchor));}
             catch(Exception unavailable){android.util.Log.w("HaafidhVoice","Interrupted checkpoint unavailable");}
         }
         lifecycleSuspended=false;pauseSettled=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);host.failure();

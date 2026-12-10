@@ -43,13 +43,21 @@ final class OfflineTilawa {
     private final FrameLayout host;
     private final Listener listener;
     private final Handler main=new Handler(Looper.getMainLooper());
-    private final ArrayBlockingQueue<byte[]> frames=new ArrayBlockingQueue<>(224);
+    // Up to 120s of bounded PCM while the pinned model initializes (3.84 MB raw).
+    // A full queue is a visible failure, never a silent drop or fabricated word.
+    static final int PCM_QUEUE_FRAMES=1500;
+    private final ArrayBlockingQueue<byte[]> frames=new ArrayBlockingQueue<>(PCM_QUEUE_FRAMES);
     private WebView web;
     private int generation;
     private JSONObject passage;
     private String takeId,sessionId;
     private final VoiceTakeStore takeStore;
-    private boolean ready,awaitingPermission,active,inFlight,endSent,closed,recordStarted;
+    private boolean ready,awaitingPermission,active,inFlight,endSent,closed,recordStarted,engineStarted;
+    private long startMs,engineMs;
+    private volatile long micMs;
+    private volatile int peakQueued;
+    private long dispatchedBytes,acknowledgedBytes;
+    private int inFlightBytes;
     private int webEpoch;
     private volatile boolean capturing,recordEnded=true,captureFailed;
     private volatile String captureFailureCode="PCM";
@@ -83,6 +91,11 @@ final class OfflineTilawa {
         else if(ready)web.evaluateJavascript("window.voiceWarmup()",null);
     }
     boolean busy(){return awaitingPermission||active;}
+    boolean captureRequested(){return active;}
+    private void diagnostic(String state){
+        android.util.Log.i("HaafidhVoice","Voice "+state+" micMs="+micMs+" engineMs="+engineMs+
+            " peakFrames="+peakQueued+" dispatchedBytes="+dispatchedBytes+" ackBytes="+acknowledgedBytes);
+    }
     boolean paused(){return active&&pauseRequested&&capturePaused;}
     boolean pauseForReview(Runnable callback){
         // A lifecycle interruption during model preparation must not cancel the take.
@@ -169,12 +182,17 @@ final class OfflineTilawa {
     private void begin(){
         if(closed||active)return;
         if(!recordEnded){fail("MIC_DRAIN");return;}
-        generation++;active=true;inFlight=false;endSent=false;recordStarted=false;captureFailed=false;captureFailureCode="PCM";frames.clear();
+        generation++;active=true;inFlight=false;endSent=false;recordStarted=false;engineStarted=false;captureFailed=false;captureFailureCode="PCM";frames.clear();
+        startMs=android.os.SystemClock.elapsedRealtime();engineMs=-1;micMs=-1;peakQueued=0;dispatchedBytes=0;acknowledgedBytes=0;inFlightBytes=0;
         pauseRequested=false;capturePaused=false;pausedCallback=null;
-        if(web==null)createWeb();
-        if(ready)launch();
         final int id=generation;
-        main.postDelayed(()->{if(current(id)&&!recordStarted&&!endSent)fail("START_TIMEOUT");},95000);
+        // The user has explicitly requested capture and permission is granted.
+        // Open the microphone independently; PCM waits in order for the official session.
+        startRecording(id);
+        if(!current(id))return;
+        try{if(web==null)createWeb();if(ready)launch();}
+        catch(RuntimeException failure){fail("WEB_INIT");return;}
+        main.postDelayed(()->{if(current(id)&&!engineStarted&&!endSent)fail("START_TIMEOUT");},95000);
     }
     private void launch(){
         if(active&&web!=null)web.evaluateJavascript("window.voiceStart("+generation+","+passage.toString()+")",null);
@@ -185,15 +203,17 @@ final class OfflineTilawa {
         private final int epoch;
         Bridge(int epoch){this.epoch=epoch;}
         @JavascriptInterface public void ready(){main.post(()->{if(!closed&&epoch==webEpoch){ready=true;if(active)launch();else if(web!=null)web.evaluateJavascript("window.voiceWarmup()",null);}});}
-        @JavascriptInterface public void started(int id){main.post(()->{if(current(id)&&!endSent)startRecording(id);});}
+        @JavascriptInterface public void started(int id){main.post(()->{
+            if(current(id)&&!endSent&&!engineStarted){engineStarted=true;engineMs=android.os.SystemClock.elapsedRealtime()-startMs;diagnostic("engine-ready");main.post(pump);}
+        });}
         @JavascriptInterface public void event(int id,String json){
             if(json==null||json.length()>256000)return;
             main.post(()->{if(current(id))try{listener.onEvent(new JSONObject(json));}catch(Exception invalid){fail("EVENT");}});
         }
-        @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)&&inFlight){clearBridgeTimeout();inFlight=false;main.post(pump);}});}
+        @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)&&inFlight){clearBridgeTimeout();acknowledgedBytes+=inFlightBytes;inFlightBytes=0;inFlight=false;main.post(pump);}});}
         @JavascriptInterface public void finished(int id,String json){
             main.post(()->{if(current(id)&&endSent){
-                clearBridgeTimeout();active=false;inFlight=false;main.removeCallbacks(pump);
+                clearBridgeTimeout();active=false;inFlight=false;main.removeCallbacks(pump);diagnostic("finished");
                 String completedTake=takeId;
                 try{listener.onFinished(new JSONArray(json));}catch(Exception invalid){fail("FINAL_RESULT");}
                 finally{takeStore.releaseFinalization(completedTake);}
@@ -201,7 +221,7 @@ final class OfflineTilawa {
         }
         @JavascriptInterface public void failed(String message){
             final String code=message!=null&&message.contains("timeout")?"WORKER_TIMEOUT":"WORKER";
-            main.post(()->{if(!closed&&epoch==webEpoch){if(active)fail(code);else cancel();}});
+            main.post(()->{if(!closed&&epoch==webEpoch){if(active)fail(code);else{android.util.Log.w("HaafidhVoice","Prewarm failure: "+code);cancel();}}});
         }
     }
 
@@ -249,7 +269,10 @@ final class OfflineTilawa {
                     record.startRecording();
                     if(record.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)
                         throw new IllegalStateException("Microphone not recording");
-                    main.post(()->{if(current(id)&&capturing&&!pauseRequested)listener.onStarted();});
+                    if(micMs<0)micMs=android.os.SystemClock.elapsedRealtime()-startMs;
+                    // Deliver the hardware-open event before any queued PCM can reach the engine,
+                    // even when Stop/Pause was tapped immediately after opening.
+                    main.post(()->{if(current(id))listener.onStarted();});
                 }
                 byte[] frame=new byte[bytes];
                 captureFailureCode="MIC_READ";
@@ -275,6 +298,7 @@ final class OfflineTilawa {
                     audio.append(frame);
                     captureFailureCode="QUEUE_FULL";
                     if(!frames.offer(frame))throw new IllegalStateException("Audio queue overrun");
+                    peakQueued=Math.max(peakQueued,frames.size());
                     // Wake the transport as soon as audio arrives.
                     main.post(pump);
                 }
@@ -301,11 +325,15 @@ final class OfflineTilawa {
         main.removeCallbacks(pump);
         // Before the worker acknowledges start, recordEnded describes the previous take.
         // Never send voiceEnd for a new take that has not started its PCM worker.
-        if(!active||closed||web==null||endSent||!recordStarted)return;
+        if(!active||closed||endSent||!recordStarted)return;
+        // A native capture failure must surface even before WebView/model readiness.
         if(captureFailed){fail(captureFailureCode);return;}
+        if(web==null||!engineStarted)return;
         if(inFlight)return;
         byte[] frame=frames.poll();
         if(frame!=null){
+            frame=VoicePcmBatch.coalesce(frame,frames);
+            inFlightBytes=frame.length;dispatchedBytes+=frame.length;
             inFlight=true;armBridgeTimeout();
             web.evaluateJavascript("window.voiceFrame("+generation+","+JSONObject.quote(Base64.encodeToString(frame,Base64.NO_WRAP))+","+RATE+")",null);
         }else if(recordEnded&&!capturing){
@@ -337,13 +365,14 @@ final class OfflineTilawa {
         pausedCallback=null;
         frames.clear();main.removeCallbacks(pump);clearBridgeTimeout();
         if(web!=null){web.removeJavascriptInterface("HaafidhVoice");host.removeView(web);web.destroy();web=null;}
-        ready=false;inFlight=false;endSent=false;
+        ready=false;engineStarted=false;inFlight=false;endSent=false;inFlightBytes=0;
     }
 
     private void fail(String code){
         lastFailureCode=code;
         // Stable local diagnostic only: never log PCM, words or raw worker exceptions.
         android.util.Log.w("HaafidhVoice","Capture failure: "+code);
+        diagnostic("failure-"+code);
         cancel();listener.onFailure();
     }
     void close(){cancel();closed=true;}

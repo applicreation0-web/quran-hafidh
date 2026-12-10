@@ -763,7 +763,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             structuredVoicePage=page;
             Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
             voiceController.start(passage,hints,voiceSessionId(),mode);
-        }catch(Exception invalid){voiceNotice();}
+        }catch(Exception invalid){voiceNotice("PASSAGE_START");}
     }
 
     private void clearStructuredVoiceDisplay(){
@@ -830,7 +830,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             return;
         }
         if(sessionCompleted||correctionState!=null||murajaahPlan==null||!activeAyahThemesReady
-                ||activeSlot==null||!sessionResumed){voiceNotice();return;}
+                ||activeSlot==null||!sessionResumed){voiceNotice("SESSION_NOT_READY");return;}
         final int folio=currentPage;
         final String recoverySession=voiceSessionId();
         final int recovered=new VoiceTakeStore(this).recoveryIndex(recoverySession,folio,

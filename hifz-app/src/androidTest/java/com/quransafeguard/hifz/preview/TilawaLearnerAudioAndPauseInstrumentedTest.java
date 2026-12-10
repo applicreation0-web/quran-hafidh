@@ -408,6 +408,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         setField(runtime,"capturing",true);
                         setField(runtime,"recordEnded",false);
                         setField(runtime,"recordStarted",true);
+                        setField(runtime,"engineStarted",true);
                         setField(runtime,"inFlight",true);
                         java.util.concurrent.atomic.AtomicInteger manual=new java.util.concurrent.atomic.AtomicInteger();
                         java.util.concurrent.atomic.AtomicInteger lifecycle=new java.util.concurrent.atomic.AtomicInteger();

@@ -592,6 +592,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }catch(RuntimeException invalid){readingReport.setVisibility(View.GONE);}
     }
     private void readingVoiceError(){Toast.makeText(this,R.string.voice_error,Toast.LENGTH_SHORT).show();}
+    private void readingVoiceError(String code){
+        if(code==null||code.isEmpty()){readingVoiceError();return;}
+        Toast.makeText(this,getString(R.string.voice_error)+" ["+code+"]",Toast.LENGTH_LONG).show();
+    }
     private void stopReadingVoice(){if(readingVoice!=null&&readingVoice.busy())readingVoice.stop();}
     private void openReadingVoiceReport(){
         if(readingVoiceReview==null)return;
@@ -721,12 +725,12 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 }
                 @Override public void displayChanged(int ignored){updateReadingVoiceDisplay();}
                 @Override public void reportAvailable(List<RecitationJournal.Event> reports){refreshReadingVoiceReport();}
-                @Override public void failure(){refreshReadingVoiceReport();readingVoiceError();}
+                @Override public void failure(){refreshReadingVoiceReport();readingVoiceError(readingVoice.failureCode());}
             });
             readingVoicePage=folio;readingVoiceSession=readingSession(folio);readingVoiceBoxes="";
             Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
             readingVoice.start(passage,visible,readingVoiceSession,"READING");
-        }catch(Exception invalid){readingVoiceError();}
+        }catch(Exception invalid){readingVoiceError("PASSAGE_START");}
     }
     private void updateReadingVoiceDisplay(){
         if(!readingResumed||isFinishing()||isDestroyed()||mushaf==null
