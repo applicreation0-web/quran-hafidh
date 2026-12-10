@@ -254,6 +254,8 @@ final class OfflineTilawa {
                 if(frame.length>0){
                     audio.append(frame);
                     if(!frames.offer(frame))throw new IllegalStateException("Audio queue overrun");
+                    // Wake the transport as soon as audio arrives.
+                    main.post(pump);
                 }
                 if(audio.remainingBytes()==0)break;
             }
@@ -291,7 +293,8 @@ final class OfflineTilawa {
             // All preceding PCM frames have been consumed and the microphone is released.
             Runnable callback=pausedCallback;pausedCallback=null;
             if(callback!=null)callback.run();
-        }else main.postDelayed(pump,15);
+        }
+        // PCM arrival, pause, end and bridge acknowledgements wake the pump.
     }
 
     /** End/drain the actual capture; never restart the microphone automatically. */

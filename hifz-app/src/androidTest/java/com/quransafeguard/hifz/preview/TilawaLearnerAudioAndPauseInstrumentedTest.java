@@ -170,6 +170,21 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         HaafidhActivity.DisplayProfile originalProfile=HaafidhActivity.displayProfile(app);
         File folder=new File(app.getFilesDir(),"audio/husary-muallim");
         assertFalse("Do not overwrite any historical audio",folder.exists());
+        HifzAudioPack embedded=new HifzAudioPack(app);
+        assertTrue("The distributed debug APK must contain Hussary",embedded.embeddedInstalled());
+        assertEquals(152,embedded.installedFileCount());
+        for(int s=1;s<=2;s++)for(int a=1;a<=(s==1?7:145);a++)
+            assertTrue("Missing embedded verse "+s+":"+a,embedded.hasVerse(new VerseRef(s,a)));
+        assertFalse(embedded.hasVerse(new VerseRef(2,146)));
+        MediaPlayer embeddedPlayer=new MediaPlayer();
+        try{
+            embedded.setDataSource(embeddedPlayer,new VerseRef(2,110));
+            embeddedPlayer.prepare();
+            assertTrue(embeddedPlayer.getDuration()>0);
+            embeddedPlayer.start();
+            assertTrue(embeddedPlayer.isPlaying());
+        }finally{embeddedPlayer.release();}
+        assertFalse("Embedded playback must not create a duplicate imported pack",folder.exists());
         java.time.LocalDate monday=java.time.LocalDate.of(2026,12,7);
         try{
             File archive=new File(app.getCacheDir(),"historical-preview-audio.zip");

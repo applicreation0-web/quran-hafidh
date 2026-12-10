@@ -41,6 +41,20 @@ with zipfile.ZipFile(root/"historical-preview-audio.zip","w",compression=zipfile
     z.writestr("sha256.txt",sha_manifest)
     z.writestr("source.json",json.dumps({"fileCount":152,"source":"EveryAyah Husary Muallim","reciter":"Al-Husary Muallim","scope":"voice-lab-pages-1-22"}))
 print("Verified historical 152-ayah preview import fixture")
+# Stage the verified bytes as application assets for the isolated debug APK.
+# Keep the sibling directory outside the instrumentation APK's asset tree.
+import shutil
+embedded=root.with_name(root.name+"-embedded")/"audio"/"husary-muallim"
+embedded.mkdir(parents=True,exist_ok=True)
+for name in prefix:
+    shutil.copyfile(samples/name,embedded/name)
+(embedded/"sha256.txt").write_bytes(sha_manifest)
+(embedded/"source.json").write_text(json.dumps({
+    "fileCount":152,"source":"EveryAyah Husary Muallim",
+    "reciter":"Al-Husary Muallim","scope":"voice-lab-pages-1-22"
+}),encoding="utf-8")
+assert {p.name for p in embedded.iterdir()}==set(prefix)|{"sha256.txt","source.json"}
+print("Verified embedded preview audio:",embedded)
 
 manifest.unlink()
 print("Original sample bytes verified; test-only partial corpus")

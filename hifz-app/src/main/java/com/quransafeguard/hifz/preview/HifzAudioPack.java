@@ -287,9 +287,22 @@ final class HifzAudioPack {
             JSONObject root = new JSONObject(json);
             int count = root.optInt("fileCount", root.optInt("expectedVerseFiles", 0));
             String source = root.optString("source", root.optString("baseUrl", "EveryAyah · Husary Muallim"));
-            if (count != EXPECTED_VERSE_FILES || !isMuallimMetadata(root)) return new EmbeddedInfo(count, source, false);
+            boolean preview = parallelTest() && count == TEST_COUNT
+                && "voice-lab-pages-1-22".equals(root.optString("scope"));
+            if ((!preview && count != EXPECTED_VERSE_FILES) || !isMuallimMetadata(root))
+                return new EmbeddedInfo(count, source, false);
+            if (preview) {
+                // The APK build verifies all bytes against the pinned historical manifest.
+                try (InputStream manifest = context.getAssets().open(EMBEDDED_ROOT + "/" + SHA256_MANIFEST)) {
+                    byte[] hash = MessageDigest.getInstance("SHA-256").digest(
+                        readUtf8(manifest).getBytes(StandardCharsets.UTF_8));
+                    StringBuilder hex = new StringBuilder(64);
+                    for (byte b : hash) hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+                    if (!TEST_MANIFEST_SHA256.equals(hex.toString())) return new EmbeddedInfo(count, source, false);
+                }
+            }
             try (AssetFileDescriptor first = context.getAssets().openFd(EMBEDDED_ROOT + "/001001.mp3");
-                 AssetFileDescriptor last = context.getAssets().openFd(EMBEDDED_ROOT + "/114006.mp3")) {
+                 AssetFileDescriptor last = context.getAssets().openFd(EMBEDDED_ROOT + (preview ? "/002145.mp3" : "/114006.mp3"))) {
                 boolean valid = first.getLength() > 0 && last.getLength() > 0;
                 return new EmbeddedInfo(count, source, valid);
             }

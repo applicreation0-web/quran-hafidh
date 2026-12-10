@@ -482,6 +482,30 @@ android {
         val staged = file(voiceAssets)
         check(staged.resolve("voice/index.html").isFile) { "Missing staged offline Tilawa runtime" }
         sourceSets.getByName("main").assets.srcDir(staged)
+        if (learnerTestAssets != null) {
+            val fixtureRoot = file(learnerTestAssets)
+            val embeddedAssets = fixtureRoot.resolveSibling(fixtureRoot.name + "-embedded")
+            val audioRoot = embeddedAssets.resolve("audio/husary-muallim")
+            val manifest = audioRoot.resolve("sha256.txt")
+            check(manifest.isFile && audioRoot.resolve("source.json").isFile) { "Missing embedded Hussary preview" }
+            fun previewHash(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes)
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            check(previewHash(manifest.readBytes()) == "7375c2905e54df79aa694a00aa412bfe444e0d248d1be5ce3f2a014b0feb53d5") {
+                "Embedded Hussary manifest mismatch"
+            }
+            val entries = manifest.readLines().filter { it.isNotBlank() }.associate {
+                val (digest, name) = it.split("  ", limit = 2)
+                name to digest
+            }
+            check(entries.size == 152)
+            entries.forEach { (name, digest) ->
+                check(name.matches(Regex("[0-9]{6}\\.mp3")))
+                val mp3 = audioRoot.resolve(name)
+                check(mp3.isFile && previewHash(mp3.readBytes()) == digest) { "Embedded audio mismatch: $name" }
+            }
+            // Never stage the preview corpus into a production release.
+            sourceSets.getByName("debug").assets.srcDir(embeddedAssets)
+        }
     }
     if (translationReviewDirectory != null) sourceSets.getByName("debug").assets.srcDir(translationReviewDirectory)
     if (private114) {
