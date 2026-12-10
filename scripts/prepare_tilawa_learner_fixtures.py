@@ -21,5 +21,26 @@ import wave
 with wave.open(str(root/"002110.wav"),"wb") as out:
     out.setparams((1,2,16000,0,"NONE","not compressed"))
     out.writeframes((root/"002110.pcm").read_bytes())
+# Reconstruct the exact historical preview archive from the same original bytes,
+# not a fake installed marker. The pinned prefix digest is the acceptance gate.
+import json, zipfile, concurrent.futures
+from prepare_husary_muallim_audio import HISTORICAL_PREFIX_SHA256, canonical_names
+prefix=canonical_names()[:152]
+def get_prefix(name):
+    dest=samples/name
+    if not dest.is_file(): download(name,dest)
+    raw=dest.read_bytes()
+    if hashlib.md5(raw).hexdigest()!=expected[name]: raise RuntimeError(name)
+    return f"{hashlib.sha256(raw).hexdigest()}  {name}\n"
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
+    sha_manifest="".join(executor.map(get_prefix,prefix)).encode()
+if hashlib.sha256(sha_manifest).hexdigest()!=HISTORICAL_PREFIX_SHA256:
+    raise RuntimeError("Historical prefix SHA-256 mismatch")
+with zipfile.ZipFile(root/"historical-preview-audio.zip","w",compression=zipfile.ZIP_STORED) as z:
+    for name in prefix: z.write(samples/name,name)
+    z.writestr("sha256.txt",sha_manifest)
+    z.writestr("source.json",json.dumps({"fileCount":152,"source":"EveryAyah Husary Muallim","reciter":"Al-Husary Muallim","scope":"voice-lab-pages-1-22"}))
+print("Verified historical 152-ayah preview import fixture")
+
 manifest.unlink()
 print("Original sample bytes verified; test-only partial corpus")
