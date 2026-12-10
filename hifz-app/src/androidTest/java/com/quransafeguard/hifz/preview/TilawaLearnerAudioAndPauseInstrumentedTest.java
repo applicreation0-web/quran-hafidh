@@ -172,21 +172,26 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         assertFalse("Do not overwrite any historical audio",folder.exists());
         java.time.LocalDate monday=java.time.LocalDate.of(2026,12,7);
         try{
-            assertTrue(folder.mkdirs());
-            android.content.res.AssetManager assets=InstrumentationRegistry.getInstrumentation().getContext().getAssets();
-            for(String name:assets.list("original-reader")){
-                try(InputStream in=assets.open("original-reader/"+name);
-                    OutputStream out=new FileOutputStream(new File(folder,name))){
-                    byte[] buffer=new byte[65536];int n;
-                    while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+            File archive=new File(app.getCacheDir(),"historical-preview-audio.zip");
+            try{
+                try(InputStream in=InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("historical-preview-audio.zip");
+                    OutputStream out=new FileOutputStream(archive)){
+                    byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
                 }
-            }
-            // Gate marker is synthetic ONLY in this sandbox; the samples are real.
-            for(String name:new String[]{".verified-6236-v1","source.json","sha256.txt"})
-                Files.write(new File(folder,name).toPath(),new byte[]{1});
+                HifzAudioPack imported=new HifzAudioPack(app);
+                HifzAudioPack.ImportResult result=imported.importZip(android.net.Uri.fromFile(archive));
+                assertTrue(result.message,result.ok);
+                assertEquals(152,result.files);
+                assertEquals(152,imported.installedFileCount());
+                assertTrue(imported.hasVerse(new VerseRef(2,145)));
+                assertFalse(imported.hasVerse(new VerseRef(2,146)));
+                assertFalse(imported.hasVerse(new VerseRef(114,6)));
+                assertFalse(new File(folder,".verified-6236-v1").exists());
+                assertTrue(new File(folder,".verified-152-voice-lab-v1").exists());
+            }finally{archive.delete();}
             Map<String,String> originalBytes=audioFileDigests(folder);
             assertTrue(originalBytes.containsKey("001001.mp3"));
-            assertTrue(originalBytes.containsKey("114006.mp3"));
+            assertTrue(originalBytes.containsKey("002145.mp3"));
             assertTrue(originalBytes.containsKey("002110.mp3"));
             // A portable JSON restore must not touch an existing installed pack.
             HifzBackup.restore(app,original);
@@ -430,10 +435,16 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertEquals(acquired,new HifzPrefs(app).acquiredLineCountV6());
                         assertTrue(controller.resumeLifecycle());
                         assertFalse(controller.paused());
+                        // Simulate the official capture-start callback and check actual
+                        // Android window flags; not a physical BOOX power-button test.
+                        int keep=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+                        assertEquals(0,a.getWindow().getAttributes().flags&keep);
+                        controller.onStarted();
+                        assertEquals(keep,a.getWindow().getAttributes().flags&keep);
                         assertFalse(runtime.paused());
                         assertTrue(controller.interimReports().isEmpty());
                     }catch(Exception invalid){throw new AssertionError(invalid);}
-                    finally{controller.close();}
+                    finally{controller.close();assertEquals(0,a.getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);}
                 });
             }
             VoicePauseCheckpoint checkpoint=store.pauseCheckpoint(id);
