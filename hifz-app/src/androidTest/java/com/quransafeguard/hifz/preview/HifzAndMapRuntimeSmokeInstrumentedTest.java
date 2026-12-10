@@ -268,8 +268,32 @@ public final class HifzAndMapRuntimeSmokeInstrumentedTest {
     static void saveScreenshot(String name) {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         android.os.SystemClock.sleep(900); // allow WebView/GPU frame to reach the display
-        android.graphics.Bitmap image=
-            InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+        android.app.UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        String target=InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName();
+        boolean ready=false;
+        for(int attempt=0;attempt<12;attempt++){
+            android.view.accessibility.AccessibilityNodeInfo root=automation.getRootInActiveWindow();
+            if(root!=null){
+                try{
+                    // Only remove the independently failing emulator launcher, never
+                    // suppress an ANR or crash of the application under test.
+                    if(!root.findAccessibilityNodeInfosByText("Pixel Launcher isn't responding").isEmpty()
+                            && !target.contentEquals(root.getPackageName()==null?"":root.getPackageName())){
+                        try(android.os.ParcelFileDescriptor.AutoCloseInputStream in=
+                                new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                                    automation.executeShellCommand("am force-stop com.google.android.apps.nexuslauncher"))){
+                            byte[] drain=new byte[1024];while(in.read(drain)!=-1){}
+                        }catch(java.io.IOException e){throw new AssertionError("Cannot dismiss emulator launcher failure",e);}
+                        android.util.Log.w("HaafidhPublicQA","Removed unrelated Pixel Launcher ANR before "+name);
+                    }else if(target.contentEquals(root.getPackageName()==null?"":root.getPackageName())){
+                        ready=true;break;
+                    }
+                }finally{root.recycle();}
+            }
+            android.os.SystemClock.sleep(350);
+        }
+        assertTrue("Screenshot blocked by non-Haafidh foreground window: "+name,ready);
+        android.graphics.Bitmap image=automation.takeScreenshot();
         assertNotNull("Cannot capture Android UI screenshot "+name,image);
         Context context=ApplicationProvider.getApplicationContext();
         java.io.File base=context.getExternalFilesDir(null);
