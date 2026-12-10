@@ -26,5 +26,28 @@ run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepea
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid' 1 session-correction
 # Actual APK-bundled model and browser bridge. No injected checker events.
 run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic
+# Targeted coverage of populated, real learner sessions (not only opening a screen).
+run_case 'FragilityReaderVisualInstrumentedTest#threePageBatchAdvancesResumesDefersAndReturnsWithoutActiveCredit' 1 active-manual-multipage
+run_case 'FragilityReaderVisualInstrumentedTest#populatedFragilityHistorySeparatesRecentArchiveAndPendingAcrossLocales' 1 populated-fragility-history
 adb pull "/sdcard/Android/data/$pkg/files" adversarial-evidence/learner/screens || status=1
+
+# Distinct emulated screen geometries; no claim of physical e-ink qualification.
+# Keep each viewport's evidence separate and remove old captures before testing.
+for spec in smartphone:1080x2400:480 boox-sim:1264x1680:240 tablet-sim:1600x2560:320; do
+  IFS=: read -r device size density <<< "$spec"
+  dest="adversarial-evidence/learner/viewports/$device"
+  mkdir -p "$dest"
+  adb shell wm size "$size" || status=1
+  adb shell wm density "$density" || status=1
+  { adb shell wm size; adb shell wm density; } > "$dest/display.txt"
+  for profile in SMARTPHONE BOOX TABLET; do
+    adb shell rm -f "/sdcard/Android/data/$pkg/files/approved-bar-$profile.png" || status=1
+  done
+  run_case 'FragilityReaderVisualInstrumentedTest#approvedActiveReviewBarDuringJokerAcrossProfiles' 1 "active-joker-$device"
+  for profile in SMARTPHONE BOOX TABLET; do
+    adb pull "/sdcard/Android/data/$pkg/files/approved-bar-$profile.png" "$dest/approved-bar-$profile.png" || status=1
+  done
+done
+adb shell wm size 1080x2400 || status=1
+adb shell wm density 480 || status=1
 exit "$status"
