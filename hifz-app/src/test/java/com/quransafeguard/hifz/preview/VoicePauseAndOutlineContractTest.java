@@ -111,7 +111,7 @@ public final class VoicePauseAndOutlineContractTest{
         // Warmup must remain within the same WebView epoch guard, and must
         // never launch capture while idle.
         assertTrue(runtime.contains("if(!closed&&epoch==webEpoch){ready=true;if(active)launch();else if(web!=null)web.evaluateJavascript(\"window.voiceWarmup()\",null);}"));
-        assertTrue(runtime.contains("if(!closed&&epoch==webEpoch){if(active)fail();else cancel();}"));
+        assertTrue(runtime.contains("if(!closed&&epoch==webEpoch){if(active)fail(code);else cancel();}"));
         assertTrue(runtime.contains("if(active&&web!=null)web.evaluateJavascript"));
         assertTrue(runtime.contains("return active&&!closed&&id==generation;"));
         assertTrue(runtime.contains("if(!active||closed||web==null||endSent||!recordStarted)return;"));
@@ -126,7 +126,7 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(runtime.contains("clearBridgeTimeout();active=false"));
         assertTrue(runtime.contains("frames.clear();main.removeCallbacks(pump);clearBridgeTimeout();"));
         assertTrue(runtime.contains("onRenderProcessGone"));
-        assertTrue(runtime.contains("if(epoch==webEpoch&&v==web){if(active)fail();else cancel();}"));
+        assertTrue(runtime.contains("if(epoch==webEpoch&&v==web){if(active)fail(\"WEB_RENDERER\");else cancel();}"));
     }
     @Test public void ordinaryReadingVoiceRemainsOptionalAndIndependentOfProgression()throws Exception{
         String reading=source("StudyReaderActivity.java"),controller=source("ActiveVoiceController.java");

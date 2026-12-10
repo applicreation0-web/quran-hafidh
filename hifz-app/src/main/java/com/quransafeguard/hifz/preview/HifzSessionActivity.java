@@ -516,6 +516,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void voiceNotice(){
         Toast.makeText(this,R.string.voice_error,Toast.LENGTH_SHORT).show();
     }
+    private void voiceNotice(String code){
+        if(code==null||code.isEmpty()){voiceNotice();return;}
+        Toast.makeText(this,getString(R.string.voice_error)+" ["+code+"]",Toast.LENGTH_LONG).show();
+    }
 
     private boolean structuredVoiceMode(){
         return SABQI.equals(mode)||SABQI_TODAY_REVIEW.equals(mode)||ITQAN.equals(mode)
@@ -753,7 +757,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 }
                 @Override public void displayChanged(int ignored){updateStructuredVoiceBoxes();}
                 @Override public void reportAvailable(List<RecitationJournal.Event> reports){reloadVoiceReports();}
-                @Override public void failure(){reloadVoiceReports();voiceNotice();}
+                @Override public void failure(){reloadVoiceReports();voiceNotice(voiceController.failureCode());}
             });
             voiceLastBoxes="";
             structuredVoicePage=page;
@@ -912,7 +916,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 @Override public void failure(){
                     reviewAfterExplicitVoiceStop=false;
                     try{reloadVoiceReports();}catch(RuntimeException ignored){}
-                    voiceNotice();
+                    voiceNotice(voiceController.failureCode());
                     if(voiceHost!=null)voiceHost.post(HifzSessionActivity.this::maybeShowFinalVoiceReview);
                 }
             });
@@ -943,7 +947,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceNextSegment=route.get(passage.firstRouteIndex);
             Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
             voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot));
-        }catch(Exception invalid){voiceNotice();}
+        }catch(Exception invalid){voiceNotice("PASSAGE_START");}
     }
 
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grants){

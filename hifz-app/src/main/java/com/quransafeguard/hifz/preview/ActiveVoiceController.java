@@ -64,6 +64,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         keepScreenAwake(recording);host.recordingChanged(recording);
     }
 
+    private String failureCode="";
+    String failureCode(){return failureCode;}
     void prewarm(){runtime.prewarm();}
     boolean busy(){return runtime.busy();}
     boolean tracking(){return tracking;}
@@ -150,6 +152,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         if(busy())return;
         lifecycleSuspended=false;lifecycleSettled=false;pauseSettled=false;
         this.passage=passage;
+        failureCode="";
         tracker=new VoiceTrackerProjection(passage.scope);
         coverage=new VoiceObservationWindow(passage.scope);
         recoveryAnchor=null;
@@ -211,7 +214,16 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             takeStore.releaseFinalization(takeId); // inventory sees the committed take before refreshing UI
             if(coverage.complete())lastCompletedSegmentIndex=passage.lastRouteIndex;
             host.reportAvailable(reports);
-        }catch(Exception invalid){takeStore.releaseFinalization(takeId);host.failure();}
+        }catch(Exception invalid){failureCode="FINALIZE";takeStore.releaseFinalization(takeId);host.failure();}
     }
-    @Override public void onFailure(){lifecycleSuspended=false;pauseSettled=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);host.failure();}
+    @Override public void onFailure(){
+        failureCode=runtime.lastFailureCode();
+        // Only already delivered native observations are recoverable. This is not
+        // a drained or evaluated take; resume still requires an explicit tap.
+        if(tracking&&tracker!=null&&passage!=null&&recoveryAnchor!=null&&coverage.contains(recoveryAnchor)){
+            try{takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.capture(passage.scope,tracker.visible(),recoveryAnchor));}
+            catch(Exception unavailable){android.util.Log.w("HaafidhVoice","Interrupted checkpoint unavailable");}
+        }
+        lifecycleSuspended=false;pauseSettled=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);host.failure();
+    }
 }
