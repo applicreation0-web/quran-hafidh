@@ -111,7 +111,36 @@ public final class TilawaAcousticReceptionInstrumentedTest {
             .put("visible",visible).put("coverageComplete",coverage.complete())
             .put("observedPages",new JSONArray(coverage.observedPages()))
             .put("definiteReports",definite).put("reviewableReports",reviewed)
-            .put("rawCheckerReports",capture.finalMistakes);
+            .put("rawCheckerReports",capture.finalMistakes)
+            // Test-fixture events only: retain official observations, holds, relocations
+            // and withdrawals to distinguish engine evidence from native projection.
+            .put("eventTrace",new JSONArray(events));
+    }
+    private static String coordinate(int page,int surah,int ayah,int word){
+        return page+":"+surah+":"+ayah+":"+word;
+    }
+    private static Set<String> coordinates(JSONArray values)throws JSONException{
+        Set<String> result=new TreeSet<>();
+        for(int i=0;i<values.length();i++){
+            JSONArray w=values.getJSONArray(i);
+            result.add(coordinate(w.getInt(0),w.getInt(1),w.getInt(2),w.getInt(3)));
+        }
+        return result;
+    }
+    private static Set<String> expectedCoordinates(ActiveVoicePassage passage,int omittedAyah){
+        Set<String> result=new TreeSet<>();
+        for(Word w:passage.scope.words())
+            if(w.ayah!=omittedAyah)result.add(coordinate(w.page,w.surah,w.ayah,w.index));
+        return result;
+    }
+    private static List<String> reportCoordinates(JSONArray reports)throws JSONException{
+        List<String> result=new ArrayList<>();
+        for(int i=0;i<reports.length();i++){
+            JSONObject r=reports.getJSONObject(i);
+            result.add(coordinate(r.getInt("page"),r.getInt("surah"),r.getInt("ayah"),r.getInt("word"))
+                +":"+r.getString("category")+":"+r.getString("verdict"));
+        }
+        Collections.sort(result);return result;
     }
     @Test public void packagedEngineConsumesRealPcmAndRemainsConservative()throws Exception{
         Context app=ApplicationProvider.getApplicationContext();
@@ -165,13 +194,45 @@ public final class TilawaAcousticReceptionInstrumentedTest {
         assertEquals("Silence cannot reveal text",0,silent.getInt("visibleWords"));
         assertFalse("Silence cannot be a completed assessment",silent.getBoolean("coverageComplete"));
         assertEquals("Silence cannot manufacture definite errors",0,silent.getInt("definiteReports"));
+        // The corpus is controlled; these are fixture-specific reception gates,
+        // not a claim of universal recognition accuracy.
+        List<String> failures=new ArrayList<>();
         for(int i=1;i<=3;i++){
             JSONObject control=metrics.getJSONObject(i);
-            assertTrue("Real reference must unlock words: "+control.getString("case"),control.getInt("visibleWords")>0);
-            // Quantitative evidence is retained even if the known-correct control fails.
-            assertEquals("No false definite error on known correct reference",0,control.getInt("definiteReports"));
+            ActiveVoicePassage expected=i==3?multi:single;
+            String name=control.getString("case");
+            if(!coordinates(control.getJSONArray("visible")).equals(expectedCoordinates(expected, -1)))
+                failures.add(name+": known-correct words remain masked or unexpected words revealed");
+            if(!control.getBoolean("coverageComplete"))
+                failures.add(name+": incomplete observation coverage");
+            if(control.getInt("definiteReports")!=0)
+                failures.add(name+": false definite error");
         }
+        JSONObject first=metrics.getJSONObject(1),repeat=metrics.getJSONObject(2);
+        if(!coordinates(first.getJSONArray("visible")).equals(coordinates(repeat.getJSONArray("visible")))
+                ||first.getBoolean("coverageComplete")!=repeat.getBoolean("coverageComplete")
+                ||!reportCoordinates(first.getJSONArray("reviewableReports")).equals(
+                    reportCoordinates(repeat.getJSONArray("reviewableReports"))))
+            failures.add("Identical PCM replay: different visible words, coverage or reviewed reports");
+        JSONObject omitted=metrics.getJSONObject(4);
+        Set<String> actual=coordinates(omitted.getJSONArray("visible"));
+        Set<String> expected=expectedCoordinates(multi,111);
+        Set<String> missing=new TreeSet<>(expected);missing.removeAll(actual);
+        Set<String> extra=new TreeSet<>(actual);extra.removeAll(expected);
+        if(!missing.isEmpty())failures.add("Recalage after omission: correct words masked "+missing);
+        if(!extra.isEmpty())failures.add("Omitted words incorrectly revealed "+extra);
+        boolean skipReported=false;
+        JSONArray reports=omitted.getJSONArray("reviewableReports");
+        for(int i=0;i<reports.length();i++){
+            JSONObject report=reports.getJSONObject(i);
+            int ayah=report.getInt("ayah");
+            if("SKIPPED_PASSAGE".equals(report.getString("category")))skipReported=true;
+            if("SIGNALLED".equals(report.getString("verdict"))&&ayah!=111)
+                failures.add("False definite error outside omitted ayah: "+report);
+        }
+        if(!skipReported)failures.add("Missing reviewable skipped-passage report");
         assertEquals(acquired,new HifzPrefs(app).acquiredLineCountV6());
         assertEquals(journal,new RecitationJournalStore(app).events().size());
+        assertTrue("Acoustic reception gates (see saved event trace): "+failures,failures.isEmpty());
     }
 }
