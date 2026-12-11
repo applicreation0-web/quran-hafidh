@@ -528,7 +528,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     android.widget.Button count=(android.widget.Button)field(a,"readingReport");
                     assertEquals(View.VISIBLE,count.getVisibility());
                     assertEquals("0",count.getText().toString());
-                    assertFalse(count.isEnabled());
+                    assertTrue("Zero count remains accessible during the exercise",count.isEnabled());
                     assertEquals(View.VISIBLE,((View)field(a,"readingStop")).getVisibility());
                 }
             });
@@ -554,7 +554,25 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             scenario.onActivity(a->{
                 ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
                 c.cancel();
+                if(!BuildConfig.PHONETIC_ENABLED){
+                    Button count=(Button)field(a,"readingReport");
+                    assertTrue("Stop must not remove report",count.isShown());
+                    assertEquals("0",count.getText().toString());
+                    a.onSurfaceTap();
+                    assertTrue("Accidental tap must not hide report",count.isShown());
+                    a.onPageSwipe(1);
+                    assertEquals("reading|"+HifzClock.today()+"|"+folio,field(a,"readingVoiceSession"));
+                    assertTrue("Manual navigation must keep report",count.isShown());
+                }
             });
+            if(!BuildConfig.PHONETIC_ENABLED){
+                scenario.recreate();
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Reader after exercise recreation");
+                scenario.onActivity(a->{
+                    assertEquals("reading|"+HifzClock.today()+"|"+folio,field(a,"readingVoiceSession"));
+                    assertTrue("Recreated reader must retain report",((View)field(a,"readingReport")).isShown());
+                });
+            }
         }
     }
 
