@@ -16,6 +16,11 @@ run_case(){
   adb shell am instrument -w -r -e class "$prefix.$class" "$runner" | tr -d '\r' | tee "adversarial-evidence/learner/$name.txt" || status=1
   grep -Eq "^OK \($count tests?\)$" "adversarial-evidence/learner/$name.txt" || status=1
 }
+if [[ "${1:-}" == --multipage-only ]]; then
+  run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' 1 native-voice-multipage
+  adb pull "/sdcard/Android/data/$pkg/files" adversarial-evidence/learner/screens || status=1
+  exit "$status"
+fi
 run_case 'HifzAndMapRuntimeSmokeInstrumentedTest#eachOfficialHifzModeOpensWithoutCrash' 1 modes
 run_case 'FragilityReaderVisualInstrumentedTest#sabqiLanguageRecreationKeepsARevealUntilTheMaskedRepetitionIsCounted' 1 sabqi
 run_case 'FragilityReaderVisualInstrumentedTest#deepItqanRevealSurvivesAllLanguageTransitions' 1 itqan
