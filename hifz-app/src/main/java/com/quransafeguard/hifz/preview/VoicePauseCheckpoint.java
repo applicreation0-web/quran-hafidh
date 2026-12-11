@@ -26,6 +26,34 @@ final class VoicePauseCheckpoint {
         if(ordered.size()!=selected.size())throw new IllegalArgumentException("Out of scope");
         return new VoicePauseCheckpoint(ordered,anchor);
     }
+    /** Restore exact earlier display evidence, not new recognition credit. */
+    VoicePauseCheckpoint beforeResume(List<VerseRef> route,int index){
+        if(last==null||route==null||index<0||index>=route.size()
+                ||!route.get(index).equals(new VerseRef(last.surah,last.ayah)))return null;
+        Set<VerseRef> prefix=new HashSet<>(route.subList(0,index));
+        List<Word> earlier=new ArrayList<>();
+        for(Word w:revealed)if(prefix.contains(new VerseRef(w.surah,w.ayah))
+                &&(w.surah<last.surah||w.surah==last.surah&&w.ayah<last.ayah))earlier.add(w);
+        return new VoicePauseCheckpoint(earlier,last);
+    }
+    static VoicePauseCheckpoint captureResumed(VoiceWordScope scope,Collection<Word> visible,
+            Word anchor,VoicePauseCheckpoint prior){
+        VoicePauseCheckpoint current=capture(scope,visible,anchor);
+        if(prior==null||prior.revealed.isEmpty())return current;
+        Word first=scope.words().get(0);
+        List<Word> merged=new ArrayList<>();
+        for(Word w:prior.revealed)
+            if(w.surah<first.surah||w.surah==first.surah&&w.ayah<first.ayah)merged.add(w);
+        merged.addAll(current.revealed);
+        return new VoicePauseCheckpoint(merged,anchor);
+    }
+    JSONArray boxesOnPage(int page,WordGeometryRepository geometry){
+        JSONArray boxes=new JSONArray();
+        Set<Word> exact=new HashSet<>(revealed);
+        for(WordGeometryRepository.WordBox b:geometry.wordsForPage(page))
+            if(exact.contains(new Word(page,b.surah,b.ayah,b.word)))boxes.put(b.boxJson());
+        return boxes;
+    }
     JSONObject encode()throws JSONException{
         JSONArray a=new JSONArray();
         for(Word w:revealed)a.put(new JSONArray().put(w.page).put(w.surah).put(w.ayah).put(w.index));

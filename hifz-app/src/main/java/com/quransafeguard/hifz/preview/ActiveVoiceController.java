@@ -1,6 +1,10 @@
 package com.quransafeguard.hifz.preview;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.widget.FrameLayout;
 import java.time.Instant;
 import java.util.*;
@@ -16,6 +20,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     interface Host {
         void recordingChanged(boolean recording);
         default void captureStarted() {}
+        default void lifecyclePaused() {}
         void displayChanged(int nextPage);
         void reportAvailable(List<Event> reports);
         void failure();
@@ -38,6 +43,15 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private Runnable deferredLifecycleResume;
     private int lastFollowPage;
     private Word recoveryAnchor;
+    private VoicePauseCheckpoint restoredDisplay;
+    private Word restoredAnchor;
+    private boolean screenReceiverRegistered;
+    private final BroadcastReceiver screenReceiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())&&runtime.captureRequested())
+                suspendForLifecycle(host::lifecyclePaused);
+        }
+    };
 
     ActiveVoiceController(Activity activity,FrameLayout viewHost,Host host){
         this.host=host;
@@ -45,6 +59,12 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         journal=new RecitationJournalStore(activity);
         takeStore=new VoiceTakeStore(activity);
         runtime=new OfflineTilawa(activity,viewHost,this);
+        IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        try{
+            if(android.os.Build.VERSION.SDK_INT>=33)activity.registerReceiver(screenReceiver,filter,Context.RECEIVER_NOT_EXPORTED);
+            else activity.registerReceiver(screenReceiver,filter);
+            screenReceiverRegistered=true;
+        }catch(RuntimeException unavailable){android.util.Log.w("HaafidhVoice","Screen-off receiver unavailable; Activity pause still protects the take");}
     }
 
     /** Keep a foreground recitation from triggering Android's inactivity timeout.
@@ -93,8 +113,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private void saveObservedCheckpoint(){
         if(takeId==null||tracker==null||passage==null||coverage==null)return;
         try{
-            Word anchor=recoveryAnchor!=null&&coverage.contains(recoveryAnchor)?recoveryAnchor:null;
-            takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.capture(passage.scope,tracker.visible(),anchor));
+            Word anchor=recoveryAnchor!=null&&coverage.contains(recoveryAnchor)?recoveryAnchor:restoredAnchor;
+            takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.captureResumed(passage.scope,tracker.visible(),anchor,restoredDisplay));
         }catch(Exception failed){android.util.Log.w("HaafidhVoice","Observed checkpoint unavailable");}
     }
     void resumeAfterReview(){
@@ -167,6 +187,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         start(passage,preVisible,sessionId,"ACTIVE_REVIEW");
     }
     void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId,String mode){
+        start(passage,preVisible,sessionId,mode,null);
+    }
+    void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId,String mode,VoicePauseCheckpoint prior){
         if(busy())return;
         deferredLifecycleResume=null;
         lifecycleSuspended=false;lifecycleSettled=false;pauseSettled=false;
@@ -175,6 +198,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         tracker=new VoiceTrackerProjection(passage.scope);
         coverage=new VoiceObservationWindow(passage.scope);
         recoveryAnchor=null;
+        restoredDisplay=prior;
+        restoredAnchor=prior!=null&&prior.last!=null&&passage.scope.indexOf(prior.last)>=0?prior.last:null;
         lastCompletedSegmentIndex=-1;
         checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
@@ -189,10 +214,19 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);recordingChanged(runtime.captureRequested());}
     void stop(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);}}
-    void close(){deferredLifecycleResume=null;if(runtime.captureRequested())saveObservedCheckpoint();lifecycleSuspended=false;pauseSettled=false;try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}}
+    void close(){
+        deferredLifecycleResume=null;if(runtime.captureRequested())saveObservedCheckpoint();lifecycleSuspended=false;pauseSettled=false;
+        if(screenReceiverRegistered){screenReceiverRegistered=false;try{activity.unregisterReceiver(screenReceiver);}catch(IllegalArgumentException ignored){}}
+        try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}
+    }
     void cancel(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);}
     JSONArray visibleBoxes(int page){
-        return tracking&&tracker!=null?passage.scope.visibleBoxes(page,tracker.visibleForRender()):new JSONArray();
+        JSONArray boxes=new JSONArray();
+        if(!tracking||tracker==null)return boxes;
+        if(restoredDisplay!=null)boxes=restoredDisplay.boxesOnPage(page,WordGeometryRepository.shared(activity));
+        JSONArray current=passage.scope.visibleBoxes(page,tracker.visibleForRender());
+        for(int i=0;i<current.length();i++)boxes.put(current.optJSONArray(i));
+        return boxes;
     }
     @Override public void onStarted(){
         tracking=true;
@@ -211,7 +245,15 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         Word at=tracker.accept(event);
         // Keep the latest valid observed anchor, not the furthest revealed word.
         if(recoveryAnchor!=null&&!coverage.contains(recoveryAnchor))recoveryAnchor=null;
-        if(at!=null&&coverage.contains(at))recoveryAnchor=at;
+        if(restoredAnchor!=null){
+            JSONArray withdrawn=event.optJSONArray("withdrawn");
+            if(withdrawn!=null)for(int i=0;i<withdrawn.length();i++){
+                JSONObject w=withdrawn.optJSONObject(i);
+                if(w!=null&&w.optInt("surah")==restoredAnchor.surah&&w.optInt("ayah")==restoredAnchor.ayah
+                        &&w.optInt("word")==restoredAnchor.index){restoredAnchor=null;break;}
+            }
+        }
+        if(at!=null&&coverage.contains(at)){recoveryAnchor=at;restoredAnchor=null;}
         int reached=coverage.lastReachedPage();
         int next=reached>lastFollowPage?reached:0;
         if(next>0)lastFollowPage=next;
@@ -243,12 +285,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         failureCode=runtime.lastFailureCode();
         // Only already delivered native observations are recoverable. This is not
         // a drained or evaluated take; resume still requires an explicit tap.
-        if(tracking&&tracker!=null&&passage!=null){
-            Word anchor=recoveryAnchor!=null&&coverage.contains(recoveryAnchor)?recoveryAnchor:null;
-            // Overwrite stale pause checkpoints too if the native anchor was withdrawn.
-            try{takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.capture(passage.scope,tracker.visible(),anchor));}
-            catch(Exception unavailable){android.util.Log.w("HaafidhVoice","Interrupted checkpoint unavailable");}
-        }
+        if(tracking&&tracker!=null&&passage!=null)saveObservedCheckpoint();
         deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);host.failure();
     }
 }

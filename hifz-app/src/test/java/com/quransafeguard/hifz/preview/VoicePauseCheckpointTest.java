@@ -38,6 +38,32 @@ public final class VoicePauseCheckpointTest {
         assertEquals(-1,saved.resumeIndex(Arrays.asList(prior,next),17));
         assertEquals(-1,saved.resumeIndex(Arrays.asList(prior,current,next),18));
     }
+    @Test public void recreatedTakeRestoresOnlyExactEarlierWordsAndKeepsNewEvidenceSeparate()throws Exception{
+        Map<Integer,List<WordGeometryRepository.WordBox>> pages=new TreeMap<>();
+        List<String> keys=Arrays.asList("2:110:1","2:110:2","2:111:1","2:111:2","2:112:1");
+        List<WordGeometryRepository.WordBox> boxes=new ArrayList<>();
+        for(String key:keys)boxes.add(new WordGeometryRepository.WordBox(key,0,0,1,1));
+        pages.put(17,boxes);
+        VoiceWordScope first=VoiceWordScope.freeze(pages,keys);
+        Word earlier=first.words().get(0),omitted=first.words().get(1),anchor=first.words().get(2);
+        List<com.quransafeguard.hifz.core.VerseRef> route=Arrays.asList(
+            new com.quransafeguard.hifz.core.VerseRef(2,110),
+            new com.quransafeguard.hifz.core.VerseRef(2,111),
+            new com.quransafeguard.hifz.core.VerseRef(2,112));
+        VoicePauseCheckpoint prior=VoicePauseCheckpoint.capture(first,Arrays.asList(earlier,anchor),anchor);
+        VoicePauseCheckpoint restored=prior.beforeResume(route,1);
+        assertNotNull(restored);
+        assertEquals(Collections.singletonList(earlier),restored.revealed);
+        VoiceWordScope suffix=VoiceWordScope.freeze(pages,keys.subList(2,5));
+        VoicePauseCheckpoint saved=VoicePauseCheckpoint.captureResumed(suffix,Collections.emptyList(),anchor,restored);
+        assertEquals(Collections.singletonList(earlier),saved.revealed);
+        assertFalse(saved.revealed.contains(omitted));
+        assertEquals(anchor,saved.last);
+        Word next=suffix.words().get(1);
+        saved=VoicePauseCheckpoint.captureResumed(suffix,Collections.singletonList(next),next,restored);
+        assertEquals(Arrays.asList(earlier,next),VoicePauseCheckpoint.decode(saved.encode()).revealed);
+        assertNull(prior.beforeResume(route,2));
+    }
     @Test public void emptyStateDoesNotInventProgress()throws Exception{
         VoicePauseCheckpoint restored=VoicePauseCheckpoint.decode(new JSONObject().put("version",1).put("revealed",new JSONArray()));
         assertNull(restored.last);assertTrue(restored.revealed.isEmpty());

@@ -673,19 +673,19 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 i=segment.last+1;
             }
             // Single eligible passage needs no redundant selection. Multiple surahs still require a choice.
-            if(starts.size()==1){startReadingVoice(route,starts.get(0),folio);return;}
+            if(starts.size()==1){startReadingVoice(route,starts.get(0),folio,false);return;}
             new AlertDialog.Builder(this).setTitle(R.string.voice_select_passage)
                 .setItems(labels.toArray(new String[0]),(d,index)->{
                     if(page==folio&&readingResumed&&!annotationEnabled&&!isTafsirOpen()
                             &&recoverySession.equals(readingSession(folio)))
-                        startReadingVoice(route,starts.get(index),folio);
+                        startReadingVoice(route,starts.get(index),folio,recovered>=0&&index==0);
                 }).setNegativeButton(R.string.voice_cancel,null).show();
         }catch(RuntimeException invalid){readingVoiceError();}
     }
     private org.json.JSONArray readingLandmarks(){
         return WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
     }
-    private void startReadingVoice(List<VerseRef> route,int index,int folio){
+    private void startReadingVoice(List<VerseRef> route,int index,int folio,boolean recover){
         try{
             if(readingVoice!=null&&readingVoice.busy())return;
             ActiveVoicePassage passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,index);
@@ -707,6 +707,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             closeReadingAudio();
             if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
             if(readingVoice==null)readingVoice=new ActiveVoiceController(this,mushafContainer,new ActiveVoiceController.Host(){
+                @Override public void lifecyclePaused(){showReadingVoiceSuspended();}
                 @Override public void captureStarted(){
                     readingVoiceStatus.setText(R.string.voice_listening);
                     readingVoiceStatus.setVisibility(View.VISIBLE);
@@ -731,7 +732,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             });
             readingVoicePage=folio;readingVoiceSession=readingSession(folio);readingVoiceBoxes="";
             Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
-            readingVoice.start(passage,visible,readingVoiceSession,"READING");
+            VoicePauseCheckpoint saved=recover?new VoiceTakeStore(this).recoveryCheckpoint(readingVoiceSession,folio,route,WordGeometryRepository.shared(this)):null;
+            if(recover&&(saved==null||saved.resumeIndex(route,folio)!=index)){readingVoiceError("RECOVERY_CHANGED");return;}
+            readingVoice.start(passage,visible,readingVoiceSession,"READING",saved==null?null:saved.beforeResume(route,index));
         }catch(Exception invalid){readingVoiceError("PASSAGE_START");}
     }
     private void updateReadingVoiceDisplay(){

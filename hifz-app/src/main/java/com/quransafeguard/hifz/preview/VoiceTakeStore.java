@@ -150,15 +150,20 @@ final class VoiceTakeStore {
      * Match the exact session and page; confirmation is always required by the caller. */
     int recoveryIndex(String session,int folio,List<com.quransafeguard.hifz.core.VerseRef> route,
             WordGeometryRepository geometry){
-        if(session==null)return -1;
+        VoicePauseCheckpoint saved=recoveryCheckpoint(session,folio,route,geometry);
+        return saved==null?-1:saved.resumeIndex(route,folio);
+    }
+    VoicePauseCheckpoint recoveryCheckpoint(String session,int folio,List<com.quransafeguard.hifz.core.VerseRef> route,
+            WordGeometryRepository geometry){
+        if(session==null)return null;
         synchronized(LOCK){
             List<Take> recent=forSession(session);
-            if(recent.isEmpty())return -1;
+            if(recent.isEmpty())return null;
             Take newest=recent.get(0);
-            if(newest.evaluated||newest.complete)return -1;
+            if(newest.evaluated||newest.complete)return null;
             VoicePauseCheckpoint saved=pauseCheckpoint(newest.id);
-            if(saved==null||!saved.matchesGeometry(geometry))return -1;
-            return saved.resumeIndex(route,folio);
+            if(saved==null||!saved.matchesGeometry(geometry)||saved.resumeIndex(route,folio)<0)return null;
+            return saved;
         }
     }
 

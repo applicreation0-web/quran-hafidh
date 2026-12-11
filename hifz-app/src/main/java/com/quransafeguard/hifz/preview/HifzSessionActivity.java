@@ -724,12 +724,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     if(sessionResumed&&!sessionCompleted&&folio==currentPage
                             &&java.util.Objects.equals(recoverySession,voiceSessionId())
                             &&voiceDisplayedPage==folio&&currentLineIds.containsAll(owned))
-                        startStructuredVoice(route,starts.get(i),folio);
+                        startStructuredVoice(route,starts.get(i),folio,recovered>=0&&i==0);
                 }).setNegativeButton(android.R.string.cancel,null).show();
         }catch(RuntimeException invalid){voiceNotice();}
     }
 
-    private void startStructuredVoice(List<VerseRef> route,int index,int page){
+    private void startStructuredVoice(List<VerseRef> route,int index,int page,boolean recover){
         try{
             if(!settleStructuredVoice()||annotationEnabled||sessionCompleted)return;
             ActiveVoicePassage passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,index);
@@ -737,6 +737,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             closeAudio();
             if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
+                @Override public void lifecyclePaused(){showSuspendedVoice();}
                 @Override public void captureStarted(){
                     voiceStatus.setText(R.string.voice_listening);
                     voiceStatus.setVisibility(View.VISIBLE);
@@ -762,7 +763,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceLastBoxes="";
             structuredVoicePage=page;
             Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
-            voiceController.start(passage,hints,voiceSessionId(),mode);
+            VoicePauseCheckpoint saved=recover?new VoiceTakeStore(this).recoveryCheckpoint(voiceSessionId(),page,route,WordGeometryRepository.shared(this)):null;
+            if(recover&&(saved==null||saved.resumeIndex(route,page)!=index)){voiceNotice("RECOVERY_CHANGED");return;}
+            voiceController.start(passage,hints,voiceSessionId(),mode,saved==null?null:saved.beforeResume(route,index));
         }catch(Exception invalid){voiceNotice("PASSAGE_START");}
     }
 
@@ -853,6 +856,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private void ensureActiveVoiceController(){
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
+                @Override public void lifecyclePaused(){showSuspendedVoice();}
                 @Override public void captureStarted(){
                     voiceStatus.setText(R.string.voice_listening);
                     voiceStatus.setVisibility(View.VISIBLE);
@@ -929,6 +933,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             closeAudio();
             if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
             List<VerseRef> route=murajaahPlan.traversalVerses;
+            final int recoveryFolio=currentPage;
             int continuation=recovered>=0?recovered:voiceNextSegment==null?-1:route.indexOf(voiceNextSegment);
             ActiveVoicePassage passage;
             if(continuation>=0&&!voiceManualBrowse){
@@ -946,7 +951,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             // Permission prompts, silence, partial captures and failed engines cannot consume it.
             voiceNextSegment=route.get(passage.firstRouteIndex);
             Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
-            voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot));
+            VoicePauseCheckpoint saved=recovered>=0?new VoiceTakeStore(this).recoveryCheckpoint(voiceSessionId(),recoveryFolio,route,WordGeometryRepository.shared(this)):null;
+            if(recovered>=0&&(saved==null||saved.resumeIndex(route,recoveryFolio)!=recovered)){voiceNotice("RECOVERY_CHANGED");return;}
+            voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot),"ACTIVE_REVIEW",saved==null?null:saved.beforeResume(route,recovered));
         }catch(Exception invalid){voiceNotice("PASSAGE_START");}
     }
 

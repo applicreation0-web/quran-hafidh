@@ -138,7 +138,7 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(reading.contains("!mapPreview&&voiceInspectionWord==null&&tilawaCorrection==null&&OfflineTilawa.assetsAvailable(this)"));
         assertTrue(reading.contains("||mapPreview||voiceInspectionWord!=null||tilawaCorrection!=null){readingVoiceError();return;}"));
         assertTrue(reading.contains("ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio))"));
-        assertTrue(reading.contains("readingVoice.start(passage,visible,readingVoiceSession,\"READING\")"));
+        assertTrue(reading.contains("readingVoice.start(passage,visible,readingVoiceSession,\"READING\",saved==null?null:saved.beforeResume(route,index))"));
         assertTrue(reading.contains("if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.words())"));
         // Approved lifecycle change: suspend and drain, instead of ending every take.
         assertTrue(reading.contains("readingVoice.suspendForLifecycle(this::showReadingVoiceSuspended)"));
@@ -165,7 +165,7 @@ public final class VoicePauseAndOutlineContractTest{
         assertFalse(modes.contains("MURAJAAH.equals(mode)"));
         assertTrue(session.contains("owned.retainAll(geometry.lineIdsOnPage(folio))"));
         assertTrue(session.contains("route.retainAll(currentSelection)"));
-        assertTrue(session.contains("voiceController.start(passage,hints,voiceSessionId(),mode)"));
+        assertTrue(session.contains("voiceController.start(passage,hints,voiceSessionId(),mode,saved==null?null:saved.beforeResume(route,index))"));
         assertTrue(session.contains("if(!settleStructuredVoice())return false;"));
         assertTrue(session.contains("structuredVoicePage!=currentPage"));
         assertTrue(view.contains("if(page!=requestedPage||!pageShown)return;"));
