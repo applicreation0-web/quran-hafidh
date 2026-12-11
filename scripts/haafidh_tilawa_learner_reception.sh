@@ -26,6 +26,7 @@ run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepea
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid' 1 session-correction
 # Actual APK-bundled model and browser bridge. No injected checker events.
 run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic
+run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' 1 native-voice-multipage
 # Targeted coverage of populated, real learner sessions (not only opening a screen).
 run_case 'FragilityReaderVisualInstrumentedTest#threePageBatchAdvancesResumesDefersAndReturnsWithoutActiveCredit' 1 active-manual-multipage
 run_case 'FragilityReaderVisualInstrumentedTest#populatedFragilityHistorySeparatesRecentArchiveAndPendingAcrossLocales' 1 populated-fragility-history
