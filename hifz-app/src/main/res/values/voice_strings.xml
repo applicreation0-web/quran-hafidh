@@ -45,6 +45,7 @@
     <string name="voice_listening">Microphone en écoute · appuyez pour terminer</string>
     <string name="voice_select_passage">Choisir le passage à réciter</string>
     <string name="voice_cancel">Annuler</string>
+    <string name="voice_live_status">Microphone en écoute</string>
     <string name="voice_state_paused">Microphone en pause</string>
     <string name="voice_state_finishing">Finalisation du bilan…</string>
     <string name="voice_resume_verse">Reprendre au début du verset %1$s</string>

@@ -32,9 +32,11 @@ run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#maskedReadingWithoutPrivate
 adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence' 1 pause
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid' 1 session-correction
+run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' 1 direct-reader-correction
 # Actual APK-bundled model and browser bridge. No injected checker events.
 run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic
 run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' 1 native-voice-multipage
+run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMaskedLectureFollowsPaintedFolios' 1 native-masked-lecture
 # Targeted coverage of populated, real learner sessions (not only opening a screen).
 run_case 'FragilityReaderVisualInstrumentedTest#threePageBatchAdvancesResumesDefersAndReturnsWithoutActiveCredit' 1 active-manual-multipage
 run_case 'FragilityReaderVisualInstrumentedTest#populatedFragilityHistorySeparatesRecentArchiveAndPendingAcrossLocales' 1 populated-fragility-history

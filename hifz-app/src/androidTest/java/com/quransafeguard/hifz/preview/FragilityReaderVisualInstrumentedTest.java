@@ -118,7 +118,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                 HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Paused timed review");
                 activity.onActivity(a->{
                     assertFalse((Boolean)field(a,"voiceAidEnabled"));
-                    assertNull(field(a,"voiceController"));
+                    assertTrue("No automatic microphone",field(a,"voiceController")==null||!((ActiveVoiceController)field(a,"voiceController")).busy());
                     assertTrue(((View)field(a,"voiceAidButton")).performClick());
                     assertTrue((Boolean)field(a,"voiceAidEnabled"));
                 });
@@ -960,7 +960,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                             a.getString(R.string.voice_assistance),a.getString(R.string.voice_microphone),
                             a.getString(R.string.voice_report),a.getString(R.string.reading_recall),a.getString(R.string.itqan_reader_reveal),
                             a.getString(R.string.review_confirm_through_here),a.getString(R.string.review_previous_corpus_passage)}
-                            :new String[]{a.getString(R.string.voice_microphone),a.getString(R.string.reading_recall),a.getString(R.string.review_confirm_through_here)};
+                            :new String[]{a.getString(R.string.voice_microphone),a.getString(R.string.reading_recall),a.getString(R.string.free_mem_audio),a.getString(R.string.review_confirm_through_here)};
                         assertEquals("Contextual idle commands",labels.length,commands.size());
                         if(!old){
                             assertEquals(View.GONE,((View)field(a,"voiceAidButton")).getVisibility());
@@ -988,7 +988,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                                 assertTrue("Commands overlap or reverse",p.right<=r.left);
                             }
                         }
-                        assertFalse(commands.get(old?6:2).isEnabled());
+                        assertFalse(commands.get(old?6:3).isEnabled());
                         ActiveVoiceController idle=(ActiveVoiceController)field(a,"voiceController");
                         assertTrue("Prewarm is allowed; capture is not",idle==null||!idle.busy());
                         assertTrue("Public APK must still have a usable canonical mask", (Boolean)field(a,"activeAyahThemesReady"));

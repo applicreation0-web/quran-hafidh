@@ -351,6 +351,73 @@ public final class TilawaAcousticReceptionInstrumentedTest {
             }
         }finally{HifzClock.resetClockForTests();HifzBackup.restore(app,original);}
     }
+    @Test public void nativeMaskedLectureFollowsPaintedFolios()throws Exception{
+        if(BuildConfig.PHONETIC_ENABLED)return;
+        Context app=ApplicationProvider.getApplicationContext();
+        GeometryRepository geo=GeometryRepository.get(app);
+        WordGeometryRepository geometry=WordGeometryRepository.shared(app);
+        ActiveVoicePassage chosen=null;List<VerseRef> route=null;
+        for(int ayah=80;ayah<90;ayah++){
+            List<VerseRef> pair=Arrays.asList(new VerseRef(2,ayah),new VerseRef(2,ayah+1));
+            ActiveVoicePassage candidate=ActiveVoicePassage.createAt(geo,geometry,pair,0);
+            int first=candidate.scope.words().get(0).page;
+            int last=candidate.scope.words().get(candidate.scope.words().size()-1).page;
+            if(last==first+1){chosen=candidate;route=pair;break;}
+        }
+        assertNotNull(chosen);
+        final ActiveVoicePassage passage=chosen;final List<VerseRef> verses=route;
+        final int first=passage.scope.words().get(0).page,last=first+1;
+        byte[] raw=join(pcm(String.format(Locale.ROOT,"002%03d.pcm",verses.get(0).getAyah())),
+            pcm(String.format(Locale.ROOT,"002%03d.pcm",verses.get(1).getAyah())),new byte[RATE*2*3]);
+        ActiveVoiceController[] controller={null};
+        try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+            new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,first))){
+            HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Lecture starting folio");
+            scenario.onActivity(reader->{
+                assertTrue(((android.view.View)member(reader,"freeActiveMaskButton")).performClick());
+            });
+            HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Lecture masked folio");
+            scenario.onActivity(reader->{
+                assertTrue((Boolean)member(reader,"freeActiveMaskPageReady"));
+                try{
+                    java.lang.reflect.Method ensure=StudyReaderActivity.class.getDeclaredMethod("ensureReadingVoiceController");
+                    ensure.setAccessible(true);ensure.invoke(reader);
+                }catch(Exception e){throw new AssertionError(e);}
+                ActiveVoiceController c=(ActiveVoiceController)member(reader,"readingVoice");controller[0]=c;
+                member(c,"passage",passage);member(c,"tracker",new VoiceTrackerProjection(passage.scope));
+                member(c,"coverage",new VoiceObservationWindow(passage.scope));
+                member(c,"adapter",new TilawaEvidenceAdapter("lecture-fixture","lecture-take","READING",
+                    java.time.Instant.now(),passage.scope.words(),Collections.emptyList()));
+                member(c,"lastFollowPage",first);member(c,"tracking",true);
+                member(reader,"readingVoicePage",first);member(reader,"readingVoiceSession","lecture-fixture");
+                member(reader,"readingVoiceBoxes","");
+            });
+            JSONObject evidence=measureNative(scenario,passage,raw,42,"native-masked-lecture",false,
+                event->controller[0].onEvent(event));
+            boolean[] painted={false};long deadline=SystemClock.elapsedRealtime()+15000L;
+            while(!painted[0]&&SystemClock.elapsedRealtime()<deadline){
+                scenario.onActivity(reader->painted[0]=Integer.valueOf(last).equals(member(reader,"page"))
+                    &&((MushafView)member(reader,"mushaf")).isPaintedFolio(last));
+                if(!painted[0])SystemClock.sleep(50);
+            }
+            assertTrue("Masked Lecture must automatically paint the next folio",painted[0]);
+            scenario.onActivity(reader->{
+                assertSame(controller[0],member(reader,"readingVoice"));
+                assertEquals("lecture-fixture",member(reader,"readingVoiceSession"));
+                assertEquals(last,member(reader,"readingVoicePage"));
+                assertEquals(100,member(member(reader,"mushaf"),"lastMask"));
+                try{
+                    Set<String> actual=new TreeSet<>();
+                    for(Word w:((VoiceTrackerProjection)member(controller[0],"tracker")).visible())
+                        actual.add(coordinate(w.page,w.surah,w.ayah,w.index));
+                    assertEquals(coordinates(evidence.getJSONArray("visible")),actual);
+                    assertEquals(controller[0].visibleBoxes(last).toString(),member(reader,"readingVoiceBoxes"));
+                }catch(JSONException invalid){throw new AssertionError(invalid);}
+            });
+            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("native-masked-lecture-next-folio.png");
+        }
+    }
+
     private static Set<String> observedCoordinates(JSONArray trace,ActiveVoicePassage passage)throws JSONException{
         Set<String> result=new TreeSet<>();
         for(int i=0;i<trace.length();i++){

@@ -64,7 +64,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     // The pen starts closed; its undo/erase tools only appear while it is open.
     private boolean annotationEnabled = false;
     private TextView program, progress, timerText, voiceStatus;
-    private LinearLayout actions, audioHost;
+    private LinearLayout actions, audioHost, commandBar;
     private ActiveVoiceController voiceController;
     private VoiceReviewDialog voiceReviewDialog;
     private VoiceQuickReview voiceQuickReview;
@@ -478,7 +478,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(mushafContainer,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
 
-        LinearLayout controlBar = Ui.row(this);
+        LinearLayout controlBar = Ui.row(this);commandBar=controlBar;
         controlBar.setGravity(Gravity.CENTER);
         controlBar.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),Ui.dp(this,2));
         actions = Ui.row(this);
@@ -931,7 +931,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(voiceController==null)voiceController=new ActiveVoiceController(this,voiceHost,new ActiveVoiceController.Host(){
                 @Override public void lifecyclePaused(){showSuspendedVoice();}
                 @Override public void captureStarted(){
-                    voiceStatus.setText(R.string.voice_microphone);
+                    voiceStatus.setText(R.string.voice_live_status);
                     voiceStatus.setVisibility(View.VISIBLE);
                     if(voiceMicButton!=null)Ui.setIconDescription(voiceMicButton,getString(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action));
                     updateQuickVoiceBar();
@@ -1073,7 +1073,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         // accident: Révision active and post-An-Nās Itqān recall opt back in explicitly.
         if (mushaf != null) { mushaf.clearSemanticCues(); mushaf.clearPageLandmarkBoxes(); }
         actions.removeAllViews();
-        if(generalAudioButton!=null)generalAudioButton.setVisibility(View.VISIBLE);
+        if(generalAudioButton!=null){
+            if(generalAudioButton.getParent()==null&&commandBar!=null)commandBar.addView(generalAudioButton);
+            generalAudioButton.setVisibility(View.VISIBLE);
+        }
         timerText.setTextSize(displayUsesWideLayout(this, 600) && Ui.windowShortSideDp(this) >= 600 ? 13f : 10.5f);
         timerText.setTextColor(Ui.MUTED);
         revealButton = null;
@@ -3025,6 +3028,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 }
             }
             updateRevealButton();
+        }
+        if(active&&activeVoiceActions!=null&&voiceMicButton!=null&&!BuildConfig.PHONETIC_ENABLED&&generalAudioButton!=null){
+            if(generalAudioButton.getParent() instanceof ViewGroup)((ViewGroup)generalAudioButton.getParent()).removeView(generalAudioButton);
+            actions.addView(generalAudioButton);
         }
         LinearLayout validateAction = Ui.roundAction(this, R.drawable.ic_ui_validate, getString(R.string.review_confirm_through_here), v -> finishMurajaah());
         murajaahFinishButton = (Button) validateAction.getChildAt(0);

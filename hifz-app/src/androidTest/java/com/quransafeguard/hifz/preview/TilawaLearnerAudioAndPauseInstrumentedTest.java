@@ -546,6 +546,68 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         }
     }
 
+    @Test public void directMaskedReaderCounterAndCorrectionPreserveOriginalMask()throws Exception{
+        if(BuildConfig.PHONETIC_ENABLED)return;
+        Context app=ApplicationProvider.getApplicationContext();
+        int folio=14;String session="reading|"+HifzClock.today()+"|"+folio;
+        RecitationJournalStore journal=new RecitationJournalStore(app);
+        android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
+        String previous=raw.getString(RecitationJournalStore.KEY,null);
+        try{
+            assertTrue(raw.edit().remove(RecitationJournalStore.KEY).commit());
+            List<WordGeometryRepository.WordBox> boxes=WordGeometryRepository.shared(app).wordsForPage(folio);
+            WordGeometryRepository.WordBox b=boxes.get(5),c=boxes.get(15);
+            java.time.Instant now=java.time.Instant.now().minusSeconds(1);
+            RecitationJournal.Event one=RecitationJournal.Event.voice("direct-review-ui-1",session,"READING",now,
+                new RecitationJournal.Word(folio,b.surah,b.ayah,b.word),RecitationJournal.Category.OMITTED_WORD,false,false).sessionOnlyVoice();
+            RecitationJournal.Event two=RecitationJournal.Event.voice("direct-review-ui-2",session,"READING",now,
+                new RecitationJournal.Word(folio,c.surah,c.ayah,c.word),RecitationJournal.Category.WRONG_WORD,true,false).sessionOnlyVoice();
+            assertTrue(journal.append(Arrays.asList(one,two)));
+            try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,folio))){
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Reader before correction");
+                scenario.onActivity(reader->assertTrue(((View)field(reader,"freeActiveMaskButton")).performClick()));
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Original masked page");
+                scenario.onActivity(reader->{
+                    Button count=(Button)field(reader,"readingReport");
+                    assertEquals("2",count.getText().toString());assertTrue(count.performClick());
+                    VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                    assertNotNull(review);assertTrue(review.open());
+                    assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
+                });
+                boolean[] ready={false};
+                for(int i=0;i<100&&!ready[0];i++){
+                    scenario.onActivity(reader->{VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                        ready[0]=Integer.valueOf(folio).equals(field(review,"painted"))&&((View)field(review,"ack")).isEnabled();});
+                    if(!ready[0])android.os.SystemClock.sleep(150);
+                }
+                assertTrue("Correction must actually paint the page",ready[0]);
+                java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+                java.util.concurrent.atomic.AtomicReference<String> highlights=new java.util.concurrent.atomic.AtomicReference<>();
+                scenario.onActivity(reader->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                    ((MushafView)field(review,"pageView")).evaluateJavascript("document.querySelectorAll('#voice-anomaly-highlights > *').length",v->{highlights.set(v);latch.countDown();});
+                });
+                assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals("2",highlights.get());
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("direct-masked-reader-review.png");
+                scenario.onActivity(reader->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                    Button ack=(Button)field(review,"ack");
+                    assertTrue(ack.performClick());
+                    assertEquals("1",((Button)field(reader,"readingReport")).getText().toString());
+                    assertTrue(ack.performClick());assertFalse(review.open());
+                    assertEquals(View.GONE,((View)field(reader,"readingReport")).getVisibility());
+                    assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
+                });
+                assertTrue(journal.snapshot(java.time.Instant.now()).assistance.isEmpty());
+            }
+        }finally{
+            android.content.SharedPreferences.Editor e=raw.edit();
+            if(previous==null)e.remove(RecitationJournalStore.KEY);else e.putString(RecitationJournalStore.KEY,previous);
+            assertTrue(e.commit());
+        }
+    }
+
     private static void setField(Object target,String name,Object value){
         try{java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);f.set(target,value);}
         catch(ReflectiveOperationException e){throw new AssertionError(e);}

@@ -769,10 +769,22 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             }
             closeReadingAudio();
             if(readingVoiceReview!=null)readingVoiceReview.closeAudio();
+            ensureReadingVoiceController();
+            readingVoicePage=folio;readingVoiceSession=readingSession(folio);readingVoiceBoxes="";
+            Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
+            VoicePauseCheckpoint saved=recover?new VoiceTakeStore(this).recoveryCheckpoint(readingVoiceSession,folio,route,WordGeometryRepository.shared(this)):null;
+            if(recover&&(saved==null||saved.resumeIndex(route,folio)!=index)){readingVoiceError("RECOVERY_CHANGED");return;}
+            readingVoice.start(passage,visible,readingVoiceSession,"READING",saved==null?null:saved.beforeResume(route,index));
+        }catch(Exception invalid){
+            android.util.Log.e("HaafidhVoice","Reading passage initialization failed",invalid);
+            readingVoiceError("PASSAGE_START");
+        }
+    }
+    private void ensureReadingVoiceController(){
             if(readingVoice==null)readingVoice=new ActiveVoiceController(this,mushafContainer,new ActiveVoiceController.Host(){
                 @Override public void lifecyclePaused(){showReadingVoiceSuspended();}
                 @Override public void captureStarted(){
-                    readingVoiceStatus.setText(R.string.voice_microphone);
+                    readingVoiceStatus.setText(R.string.voice_live_status);
                     readingVoiceStatus.setVisibility(View.VISIBLE);
                     if(readingMic!=null)Ui.setIconDescription(readingMic,getString(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action));
                     refreshReadingVoiceReport();showControls();
@@ -802,15 +814,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 }
                 @Override public void failure(){refreshReadingVoiceReport();readingVoiceError(readingVoice.failureCode());}
             });
-            readingVoicePage=folio;readingVoiceSession=readingSession(folio);readingVoiceBoxes="";
-            Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
-            VoicePauseCheckpoint saved=recover?new VoiceTakeStore(this).recoveryCheckpoint(readingVoiceSession,folio,route,WordGeometryRepository.shared(this)):null;
-            if(recover&&(saved==null||saved.resumeIndex(route,folio)!=index)){readingVoiceError("RECOVERY_CHANGED");return;}
-            readingVoice.start(passage,visible,readingVoiceSession,"READING",saved==null?null:saved.beforeResume(route,index));
-        }catch(Exception invalid){
-            android.util.Log.e("HaafidhVoice","Reading passage initialization failed",invalid);
-            readingVoiceError("PASSAGE_START");
-        }
     }
     private void followReadingVoicePage(){
         if(!freeActiveMask||!readingResumed||readingVoice==null||!readingVoice.tracking()
