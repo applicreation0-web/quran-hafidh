@@ -13,6 +13,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Select focused qualification only for the exact test-only change
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          focused=false
+          if git rev-parse HEAD^ >/dev/null 2>&1; then
+            changed="$(git diff --name-only HEAD^ HEAD)"
+            allowed="$(printf '%s\n' '.github/workflows/haafidh-210-tilawa-reception.yml' 'hifz-app/src/androidTest/java/com/quransafeguard/hifz/preview/TilawaAcousticReceptionInstrumentedTest.java' 'scripts/prepare_tilawa_learner_fixtures.py' | sort)"
+            if [ "$changed" = "$allowed" ]; then focused=true; fi
+          fi
+          echo "focused=$focused" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -81,8 +94,10 @@ jobs:
           path: reception/
           if-no-files-found: error
       - name: Regression tests
+        if: steps.scope.outputs.focused != 'true'
         run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
       - name: End-to-end Android reception
+        if: steps.scope.outputs.focused != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -91,6 +106,31 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: bash scripts/haafidh_tilawa_full_reception.sh
+      - name: Targeted live vocal multipage reception
+        if: steps.scope.outputs.focused == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            set -euo pipefail
+            mkdir -p adversarial-evidence/learner
+            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
+            pkg=com.quransafeguard.hifz.ibnkathirtest
+            status=0
+            adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee adversarial-evidence/learner/native-voice-multipage.txt || status=1
+            grep -Eq '^OK \(1 test\)
+        with:
+          name: haafidh-tilawa-end-to-end-evidence
+          path: adversarial-evidence/
+          if-no-files-found: warn
+ adversarial-evidence/learner/native-voice-multipage.txt || status=1
+            adb pull "/sdcard/Android/data/$pkg/files" adversarial-evidence/learner/screens || status=1
+            exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

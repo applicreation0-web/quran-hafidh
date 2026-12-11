@@ -143,9 +143,14 @@ public final class TilawaAcousticReceptionInstrumentedTest {
     }
     /** Real native queue, pump, bridge acknowledgements and events. Only the PCM source
      * is substituted: no simulated recognition and no device-microphone claim. */
-    @SuppressWarnings("unchecked")
     private static JSONObject measureNative(ActivityScenario<StudyReaderActivity> scenario,
             ActiveVoicePassage passage,byte[] raw,int take,String name,boolean pause)throws Exception{
+        return measureNative(scenario,passage,raw,take,name,pause,event->{});
+    }
+    @SuppressWarnings("unchecked")
+    private static <A extends android.app.Activity> JSONObject measureNative(ActivityScenario<A> scenario,
+            ActiveVoicePassage passage,byte[] raw,int take,String name,boolean pause,
+            java.util.function.Consumer<JSONObject> liveObserver)throws Exception{
         Capture capture=new Capture();
         OfflineTilawa[] runtime={null};
         CountDownLatch done=new CountDownLatch(1);
@@ -157,7 +162,7 @@ public final class TilawaAcousticReceptionInstrumentedTest {
                 activity.addContentView(host,new FrameLayout.LayoutParams(1,1));
                 OfflineTilawa v=new OfflineTilawa(activity,host,new OfflineTilawa.Listener(){
                     public void onStarted(){failure.set("Unexpected hardware microphone");done.countDown();}
-                    public void onEvent(JSONObject event){capture.event(take,event.toString());}
+                    public void onEvent(JSONObject event){capture.event(take,event.toString());liveObserver.accept(event);}
                     public void onFinished(JSONArray mistakes){capture.finalMistakes=mistakes;done.countDown();}
                     public void onFailure(){failure.set(runtime[0].lastFailureCode());done.countDown();}
                 });
@@ -236,6 +241,115 @@ public final class TilawaAcousticReceptionInstrumentedTest {
         }finally{
             scenario.onActivity(a->{if(runtime[0]!=null)runtime[0].close();});
         }
+    }
+    private static Object member(Object target,String name){
+        try{java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}
+        catch(Exception e){throw new AssertionError(e);}
+    }
+    private static void member(Object target,String name,Object value){
+        try{java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);f.set(target,value);}
+        catch(Exception e){throw new AssertionError(e);}
+    }
+    /** Live official position events traverse the real Java queue and drive the
+     * actual active-review screen. PCM source and controller start are injected,
+     * so this is not a hardware microphone or physical e-ink test. */
+    @Test public void nativeMultipageFollowsPaintedFolios()throws Exception{
+        Context app=ApplicationProvider.getApplicationContext();
+        GeometryRepository geo=GeometryRepository.get(app);
+        WordGeometryRepository geometry=WordGeometryRepository.shared(app);
+        ActiveVoicePassage chosen=null;List<VerseRef> route=null;
+        // Select a real adjacent-folio boundary from already checksum-verified
+        // reference verses, not a hard-coded guessed page number.
+        for(int ayah=80;ayah<90;ayah++){
+            List<VerseRef> pair=Arrays.asList(new VerseRef(2,ayah),new VerseRef(2,ayah+1));
+            ActiveVoicePassage candidate=ActiveVoicePassage.createAt(geo,geometry,pair,0);
+            int first=candidate.scope.words().get(0).page;
+            int last=candidate.scope.words().get(candidate.scope.words().size()-1).page;
+            if(last==first+1){chosen=candidate;route=pair;break;}
+        }
+        assertNotNull("Expected a real folio boundary in reference corpus",chosen);
+        final ActiveVoicePassage passage=chosen;
+        final List<VerseRef> verses=route;
+        int first=passage.scope.words().get(0).page,last=first+1;
+        byte[] raw=join(pcm(String.format(Locale.ROOT,"002%03d.pcm",verses.get(0).getAyah())),
+                        pcm(String.format(Locale.ROOT,"002%03d.pcm",verses.get(1).getAyah())),
+                        new byte[RATE*2*3]);
+        new HifzPrefs(app);
+        JSONObject original=HifzBackup.export(app);
+        android.content.SharedPreferences prefsRaw=app.getSharedPreferences("quran_hifz_preview_v1",0);
+        java.time.LocalDate date=java.time.LocalDate.of(2026,12,7);
+        ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.MORNING;
+        ActiveVoiceController[] controller={null};
+        List<Integer> pages=new ArrayList<>();
+        try{
+            HifzClock.setClockForTests(java.time.Clock.fixed(date.atTime(6,0).toInstant(java.time.ZoneOffset.UTC),java.time.ZoneOffset.UTC));
+            assertTrue(prefsRaw.edit().clear().commit());
+            assertTrue(app.getSharedPreferences("quran_hifz_dashboard_ledger_v1",0).edit().clear().commit());
+            HifzPrefs prefs=new HifzPrefs(app);
+            assertTrue(prefs.setV6AcquiredRanges(Collections.singletonList(
+                new com.quransafeguard.hifz.core.VerseRange(new VerseRef(2,1),new VerseRef(2,90))),geo));
+            VerseRef start=verses.get(0);prefs.setActiveMurajaahCursor(start);
+            ActiveReviewSlots slots=prefs.activeReviewSlots();
+            assertTrue(slots.checkpoint(date,slot,start,start,first,30000L,true,40));
+            int acquired=prefs.acquiredLineCountV6(),journalCount=new RecitationJournalStore(app).events().size();
+            try(ActivityScenario<HifzSessionActivity> scenario=ActivityScenario.launch(
+                new Intent(app,HifzSessionActivity.class).putExtra(HifzSessionActivity.EXTRA_MODE,slot.mode))){
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Voice multipage initial folio");
+                scenario.onActivity(a->{
+                    assertEquals(first,member(a,"currentPage"));
+                    assertTrue((Boolean)member(a,"activeAyahThemesReady"));
+                    try{
+                        java.lang.reflect.Method ensure=HifzSessionActivity.class.getDeclaredMethod("ensureActiveVoiceController");
+                        ensure.setAccessible(true);ensure.invoke(a);
+                    }catch(Exception e){throw new AssertionError(e);}
+                    ActiveVoiceController c=(ActiveVoiceController)member(a,"voiceController");
+                    controller[0]=c;
+                    member(c,"passage",passage);
+                    member(c,"tracker",new VoiceTrackerProjection(passage.scope));
+                    member(c,"coverage",new VoiceObservationWindow(passage.scope));
+                    member(c,"adapter",new TilawaEvidenceAdapter("multipage-fixture","multipage-take","ACTIVE_REVIEW",
+                        java.time.Instant.now(),passage.scope.words(),Collections.emptyList()));
+                    member(c,"lastFollowPage",first);member(c,"tracking",true);
+                    member(a,"voiceManualBrowse",false);pages.add(first);
+                });
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("native-voice-multipage-before.png");
+                JSONObject evidence=measureNative(scenario,passage,raw,41,"native-live-multipage",false,event->{
+                    controller[0].onEvent(event);
+                    // The real host callback owns navigation, not the test.
+                    int reached=controller[0].lastReachedPage();
+                    if(reached>0&&reached!=pages.get(pages.size()-1))pages.add(reached);
+                });
+                File file=new File(app.getExternalFilesDir(null),"native-voice-multipage.json");
+                try(Writer out=new OutputStreamWriter(new FileOutputStream(file),java.nio.charset.StandardCharsets.UTF_8)){
+                    out.write(evidence.put("observedPageSequence",new JSONArray(pages)).toString(2));
+                }
+                long deadline=SystemClock.elapsedRealtime()+15000L;
+                boolean[] painted={false};
+                while(!painted[0]&&SystemClock.elapsedRealtime()<deadline){
+                    scenario.onActivity(a->painted[0]=Integer.valueOf(last).equals(member(a,"currentPage"))
+                        &&Integer.valueOf(last).equals(member(a,"voiceDisplayedPage")));
+                    if(!painted[0])SystemClock.sleep(50);
+                }
+                assertTrue("Real voice host did not advance to the next painted folio",painted[0]);
+                assertEquals(Arrays.asList(first,last),pages);
+                scenario.onActivity(a->{
+                    assertEquals(100,member(a,"currentMask"));
+                    VoiceTrackerProjection tracker=(VoiceTrackerProjection)member(controller[0],"tracker");
+                    try{
+                        Set<String> actual=new TreeSet<>();
+                        for(Word w:tracker.visible())actual.add(coordinate(w.page,w.surah,w.ayah,w.index));
+                        assertEquals(coordinates(evidence.getJSONArray("visible")),actual);
+                        assertEquals(passage.scope.visibleBoxes(last,tracker.visibleForRender()).toString(),
+                            controller[0].visibleBoxes(last).toString());
+                    }catch(JSONException invalid){throw new AssertionError(invalid);}
+                });
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("native-voice-multipage-after.png");
+                assertEquals(acquired,prefs.acquiredLineCountV6());
+                assertEquals(start,prefs.activeMurajaahCursor());
+                assertEquals(journalCount,new RecitationJournalStore(app).events().size());
+                assertTrue(slots.receipts().isEmpty());
+            }
+        }finally{HifzClock.resetClockForTests();HifzBackup.restore(app,original);}
     }
     private static Set<String> observedCoordinates(JSONArray trace,ActiveVoicePassage passage)throws JSONException{
         Set<String> result=new TreeSet<>();

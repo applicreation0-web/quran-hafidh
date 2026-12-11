@@ -13,7 +13,7 @@ for name in ["001001.mp3","114006.mp3","002110.mp3","002111.mp3","002112.mp3"]+[
     dest=samples/name; download(name,dest)
     assert hashlib.md5(dest.read_bytes()).hexdigest()==expected[name],name
 # Keep original samples separately; raw PCM avoids WAV metadata offsets.
-for ayah in (110,111,112):
+for ayah in (110,111,112,*range(80,91)):
     name=f"002{ayah:03d}"
     subprocess.run(["ffmpeg","-v","error","-i",str(samples/(name+".mp3")),"-ar","16000","-ac","1","-f","s16le",str(root/(name+".pcm"))],check=True)
 # Accelerate the original continuous reference without raising its pitch.
