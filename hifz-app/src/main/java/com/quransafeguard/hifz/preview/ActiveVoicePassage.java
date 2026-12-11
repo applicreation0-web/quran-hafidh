@@ -36,6 +36,19 @@ final class ActiveVoicePassage {
         return Collections.unmodifiableList(result);
     }
 
+    static List<VerseRef> readingRoute(GeometryRepository geometry,int folio){
+        List<VerseRef> starts=new ArrayList<>();
+        for(VerseRef v:geometry.versesOnLines(geometry.lineIdsOnPage(folio)))
+            if(geometry.pageForVerse(v)==folio)starts.add(v);
+        if(starts.isEmpty())return Collections.emptyList();
+        List<VerseRef> route=new ArrayList<>(starts);
+        VerseRef last=starts.get(starts.size()-1);
+        for(VerseRef v:geometry.allVersesInOrder()){
+            if(v.getSurah()==last.getSurah()&&v.getAyah()>last.getAyah())route.add(v);
+        }
+        return Collections.unmodifiableList(route);
+    }
+
     static ActiveVoicePassage create(GeometryRepository geometry,WordGeometryRepository words,
             List<VerseRef> traversal,int currentPage)throws JSONException{
         for(int i=0;i<traversal.size();i++){

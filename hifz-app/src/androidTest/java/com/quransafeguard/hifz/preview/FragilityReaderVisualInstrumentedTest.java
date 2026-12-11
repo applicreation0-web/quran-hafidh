@@ -133,7 +133,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                             .startsWith(a.getString(R.string.recall_review_am)));
                         assertTrue((Boolean)field(a,"voiceAidEnabled"));
                         assertTrue(((View)field(a,"voiceAidButton")).isSelected());
-                        assertNull("Recreation must never activate the microphone",field(a,"voiceController"));
+                        assertTrue("Recreation must never activate the microphone",field(a,"voiceController")==null||!((ActiveVoiceController)field(a,"voiceController")).busy());
                         assertTrue((Boolean)field(a,"activeClockPaused"));
                         assertEquals(elapsed,((SessionClock)field(a,"clock")).elapsedMs());
                         assertEquals(100,((Integer)field(a,"currentMask")).intValue());
@@ -989,7 +989,8 @@ public final class FragilityReaderVisualInstrumentedTest {
                             }
                         }
                         assertFalse(commands.get(old?6:2).isEnabled());
-                        assertNull(field(a,"voiceController"));
+                        ActiveVoiceController idle=(ActiveVoiceController)field(a,"voiceController");
+                        assertTrue("Prewarm is allowed; capture is not",idle==null||!idle.busy());
                         assertTrue("Public APK must still have a usable canonical mask", (Boolean)field(a,"activeAyahThemesReady"));
                         assertEquals(100,field(field(a,"mushaf"),"lastMask"));
                         assertTrue("Mask button actually restores canonical mask",commands.get(old?4:1).performClick());
@@ -1332,7 +1333,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                         activity.onActivity(a->{
                             assertEquals(tag,a.getResources().getConfiguration().getLocales().get(0).getLanguage());
                             assertEquals(profile,HaafidhActivity.appliedDisplayProfile(a));
-                            assertNull("No automatic microphone",field(a,"voiceController"));
+                            assertTrue("No automatic microphone",field(a,"voiceController")==null||!((ActiveVoiceController)field(a,"voiceController")).busy());
                             View aid=(View)field(a,"voiceAidButton");
                             assertTrue(aid.performClick());
                             assertTrue((Boolean)field(a,"voiceAidEnabled"));
@@ -1343,7 +1344,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                         activity.recreate();
                         activity.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
                         HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Cross-feature restored review");
-                        activity.onActivity(a->assertNull("No microphone restart after recreation",field(a,"voiceController")));
+                        activity.onActivity(a->assertTrue("No microphone restart after recreation",field(a,"voiceController")==null||!((ActiveVoiceController)field(a,"voiceController")).busy()));
                     }
                     assertEquals(acquired,prefs.acquiredLineCountV6());
                     assertEquals(first,prefs.activeMurajaahCursor());

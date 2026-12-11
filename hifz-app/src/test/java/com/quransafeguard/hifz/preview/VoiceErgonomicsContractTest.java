@@ -26,7 +26,11 @@ public final class VoiceErgonomicsContractTest {
         assertTrue(r.contains("Ui.readerActionStrip(this, readerActions)"));
         assertTrue(u.contains("DisplayLayout.MIN_TOUCH_DP"));
         assertTrue(s.contains("Ui.setIconDescription(voiceMicButton,getString(recording?R.string.voice_finish:R.string.voice_microphone))"));
-        assertTrue(r.contains("Ui.setIconDescription(readingMic,getString(recording?R.string.voice_finish:R.string.voice_microphone))"));
+        assertTrue(r.contains("Ui.setIconDescription(readingMic,getString(recording?(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action):R.string.voice_microphone))"));
+        assertTrue(java("VoiceQuickReview").contains("boolean visible=busy||count>0"));
+        assertTrue(r.contains("ActiveVoicePassage.readingRoute(geometry,folio)"));
+        assertTrue(r.contains("followReadingVoicePage()"));
+        assertTrue(r.contains("mushaf.setVoiceWordBoxes(page,boxes)"));
         String report=java("VoiceReviewDialog");
         assertTrue(report.contains("TextUtils.join(\", \",t.observedPages)"));
         assertTrue(report.contains("R.string.voice_recording_unevaluated"));

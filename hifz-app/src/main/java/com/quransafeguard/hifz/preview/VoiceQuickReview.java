@@ -44,13 +44,15 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     static void counter(Button b,int count,boolean busy){
         if(b==null)return;
-        b.setVisibility(count>0?View.VISIBLE:View.GONE);
-        b.setText(count>0?Integer.toString(count):"");
+        boolean visible=busy||count>0;
+        b.setVisibility(visible?View.VISIBLE:View.GONE);
+        b.setEnabled(count>0);
+        b.setText(visible?Integer.toString(count):"");
         b.setCompoundDrawablePadding(Ui.dp(b.getContext(),2));
         b.setTextSize(12f);b.setTextColor(Ui.INK);b.setPadding(Ui.dp(b.getContext(),4),0,Ui.dp(b.getContext(),4),0);
         ViewGroup.LayoutParams lp=b.getLayoutParams();
         if(lp!=null){lp.width=Ui.dp(b.getContext(),count>9?76:60);b.setLayoutParams(lp);}
-        Ui.setIconDescription(b,b.getContext().getString(R.string.voice_report)+(count>0?" "+count:""));
+        Ui.setIconDescription(b,b.getContext().getString(R.string.voice_report)+(visible?" "+count:""));
     }
     boolean show(List<Event> reports,int preferredPage,String preferredId){
         if(activity.isFinishing()||activity.isDestroyed())return false;
@@ -97,7 +99,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         closeAudio();
         FrameLayout old=overlay;overlay=null;
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
-        if(pageView!=null){pageView.setListener(null);pageView.destroy();pageView=null;}
+        if(pageView!=null){pageView.setListener(null);pageView.destroySafely();pageView=null;}
         painted=-1;selected=null;rows.clear();changed.run();
     }
     private void select(Event e){

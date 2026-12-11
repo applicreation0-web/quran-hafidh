@@ -516,6 +516,15 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 assertNotNull(field(c,"passage"));
                 assertEquals(folio,field(a,"readingVoicePage"));
                 assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                if(!BuildConfig.PHONETIC_ENABLED){
+                    ActiveVoicePassage route=(ActiveVoicePassage)field(c,"passage");
+                    assertTrue(route.scope.words().get(route.scope.words().size()-1).page>folio);
+                    android.widget.Button count=(android.widget.Button)field(a,"readingReport");
+                    assertEquals(View.VISIBLE,count.getVisibility());
+                    assertEquals("0",count.getText().toString());
+                    assertFalse(count.isEnabled());
+                    assertEquals(View.VISIBLE,((View)field(a,"readingStop")).getVisibility());
+                }
             });
             boolean[] ready={false};
             long deadline=android.os.SystemClock.elapsedRealtime()+105000L;
