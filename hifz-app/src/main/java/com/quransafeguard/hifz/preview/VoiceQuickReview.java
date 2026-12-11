@@ -1,0 +1,184 @@
+package com.quransafeguard.hifz.preview;
+
+import android.app.Activity;
+import android.view.*;
+import android.widget.*;
+import com.quransafeguard.hifz.core.VerseRef;
+import org.json.*;
+import java.time.Instant;
+import java.util.*;
+import static com.quransafeguard.hifz.preview.RecitationJournal.*;
+
+/** An explicit correction layer in the same Activity. The learning reader,
+ * its mask, selection, cursor and recognition state are never mutated.
+ * Only final session-local signals are acknowledged; no new Hifz credit. */
+final class VoiceQuickReview implements MushafView.Listener {
+    private final Activity activity;
+    private final Runnable changed;
+    private final List<Event> rows=new ArrayList<>();
+    private FrameLayout overlay;
+    private MushafView pageView;
+    private LinearLayout audioHost;
+    private TextView title;
+    private Button ack;
+    private HifzAudioDialog audio;
+    private Event selected;
+    private int painted=-1;
+    private String session;
+    VoiceQuickReview(Activity a,Runnable changed){this.activity=a;this.changed=changed;}
+    static List<Event> pending(Activity a,List<Event> candidates){
+        Snapshot snapshot=new RecitationJournalStore(a).snapshot(Instant.now());
+        List<Event> result=new ArrayList<>();
+        Set<String> ids=new HashSet<>();
+        for(Event e:candidates){
+            Verdict v=snapshot.verdicts.get(e.id);
+            if(e.sessionOnly&&e.origin==Origin.VOICE&&(v==Verdict.SIGNALLED||v==Verdict.UNCERTAIN)&&ids.add(e.id))result.add(e);
+        }
+        return result;
+    }
+    static void counter(Button b,int count,boolean busy){
+        if(b==null)return;
+        b.setVisibility(count>0?View.VISIBLE:View.GONE);
+        b.setText(count>0?Integer.toString(count):"");
+        b.setCompoundDrawablePadding(Ui.dp(b.getContext(),2));
+        b.setTextSize(12f);b.setTextColor(Ui.INK);b.setPadding(Ui.dp(b.getContext(),4),0,Ui.dp(b.getContext(),4),0);
+        ViewGroup.LayoutParams lp=b.getLayoutParams();
+        if(lp!=null){lp.width=Ui.dp(b.getContext(),count>9?76:60);b.setLayoutParams(lp);}
+        Ui.setIconDescription(b,b.getContext().getString(R.string.voice_report)+(count>0?" "+count:""));
+    }
+    boolean show(List<Event> reports,int preferredPage,String preferredId){
+        if(activity.isFinishing()||activity.isDestroyed())return false;
+        List<Event> pending=pending(activity,reports);
+        if(pending.isEmpty())return false;
+        close();
+        rows.clear();rows.addAll(pending);
+        rows.sort(Comparator.comparingInt((Event e)->e.word.page==preferredPage?0:1)
+                .thenComparingInt(e->e.word.page).thenComparingInt(e->e.word.surah)
+                .thenComparingInt(e->e.word.ayah).thenComparingInt(e->e.word.index));
+        selected=rows.get(0);
+        if(preferredId!=null)for(Event e:rows)if(e.id.equals(preferredId)){selected=e;break;}
+        session=selected.session;
+        rows.removeIf(e->!session.equals(e.session));
+        FrameLayout root=activity.findViewById(android.R.id.content);
+        if(root==null)return false;
+        overlay=new FrameLayout(activity);
+        overlay.setBackgroundColor(Ui.PAPER);overlay.setClickable(true);overlay.setFocusableInTouchMode(true);
+        LinearLayout column=Ui.column(activity);column.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout header=Ui.row(activity);header.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.ui_close),v->close()));
+        title=Ui.text(activity,"",14f,false);title.setGravity(Gravity.CENTER);
+        header.addView(title,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
+        column.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        pageView=new MushafView(activity);
+        column.addView(pageView,new LinearLayout.LayoutParams(-1,0,1f));
+        audioHost=Ui.column(activity);audioHost.setVisibility(View.GONE);column.addView(audioHost,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
+        bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_play,activity.getString(R.string.voice_husary),v->listen()));
+        ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(R.string.voice_retain),v->acknowledge());
+        bar.addView(ack);
+        bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_previous,activity.getString(R.string.fragility_next),v->next()));
+        column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+        overlay.addView(column,new FrameLayout.LayoutParams(-1,-1));root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
+        overlay.requestFocus();
+        overlay.setOnKeyListener((v,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){close();return true;}return false;});
+        pageView.setListener(this);
+        select(selected);return true;
+    }
+    boolean open(){return overlay!=null;}
+    void closeAudio(){if(audio!=null){audio.close();audio=null;}if(audioHost!=null){audioHost.removeAllViews();audioHost.setVisibility(View.GONE);}}
+    void close(){
+        if(overlay==null)return;
+        closeAudio();
+        FrameLayout old=overlay;overlay=null;
+        if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
+        if(pageView!=null){pageView.setListener(null);pageView.destroy();pageView=null;}
+        painted=-1;selected=null;rows.clear();changed.run();
+    }
+    private void select(Event e){
+        if(!open()||e==null)return;
+        closeAudio();selected=e;
+        int category=e.category==Category.OMITTED_WORD?R.string.voice_omitted:
+                e.category==Category.ADDED_WORD?R.string.voice_added:
+                e.category==Category.SKIPPED_PASSAGE?R.string.voice_skipped:R.string.voice_wrong;
+        Snapshot snap=new RecitationJournalStore(activity).snapshot(Instant.now());
+        title.setText(activity.getString(category)+" · "+e.word.surah+":"+e.word.ayah+
+            " · "+activity.getString(snap.verdicts.get(e.id)==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified)+
+            " · "+rows.size());
+        ack.setEnabled(false);
+        if(painted==e.word.page){paint();return;}
+        painted=-1;
+        pageView.showCorrectionVisiblePage(e.word.page,GeometryRepository.get(activity).lineIdsOnPage(e.word.page));
+    }
+    private void paint(){
+        if(!open()||selected==null||painted!=selected.word.page)return;
+        markers(pageView,painted,rows,selected.id,true,new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts);
+        ack.setEnabled(true);
+    }
+    private void next(){
+        if(rows.size()<2)return;
+        select(rows.get((rows.indexOf(selected)+1)%rows.size()));
+    }
+    private void acknowledge(){
+        if(selected==null||painted!=selected.word.page)return;
+        Event e=selected;RecitationJournalStore journal=new RecitationJournalStore(activity);
+        Instant now=Instant.now();Verdict v=journal.snapshot(now).verdicts.get(e.id);
+        try{
+            if(v!=Verdict.SIGNALLED&&v!=Verdict.UNCERTAIN)return;
+            if(!journal.append(Collections.singletonList(Event.decision(UUID.randomUUID().toString(),e.session,e.mode,now,e.id,Verdict.RETAINED))))
+                throw new IllegalStateException("Cannot persist acknowledgement");
+            int i=rows.indexOf(e);rows.remove(e);changed.run();
+            if(rows.isEmpty()){close();return;}
+            select(rows.get(Math.min(i,rows.size()-1)));
+        }catch(RuntimeException failed){Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();}
+    }
+    private void listen(){
+        if(selected==null||painted!=selected.word.page)return;
+        if(audio!=null){closeAudio();return;}
+        if(!new HifzAudioGate(activity).installed()){Toast.makeText(activity,R.string.session_feedback_install_audio,Toast.LENGTH_LONG).show();return;}
+        audio=new HifzAudioDialog(activity,pageView,Collections.singletonList(new VerseRef(selected.word.surah,selected.word.ayah)));
+        audio.attachInline(audioHost,true);
+    }
+    @Override public void onReady(){}
+    @Override public void onError(String message){if(ack!=null)ack.setEnabled(false);Toast.makeText(activity,message,Toast.LENGTH_LONG).show();}
+    @Override public void onPageShown(int page){painted=page;paint();}
+    @Override public void onVerseTap(VerseRef v){for(Event e:rows)if(e.word.page==painted&&e.word.surah==v.getSurah()&&e.word.ayah==v.getAyah()){select(e);return;}}
+    @Override public void onVoiceMarkerTap(String id){for(Event e:rows)if(e.id.equals(id)&&e.word.page==painted){select(e);return;}}
+    @Override public void onPageSwipe(int delta){if(delta>0)next();else if(rows.size()>1)select(rows.get((rows.indexOf(selected)+rows.size()-1)%rows.size()));}
+    /** Actual QCF word coordinates only. No glyph reveal, no guessed insertion position.
+     * Margin groups use the real SVG screen transform and avoid page/Hizb badges. */
+    static void markers(MushafView view,int page,List<Event> events,String selected,boolean showWords,Map<String,Verdict> verdicts){
+        if(view==null)return;
+        JSONArray rows=new JSONArray();
+        List<WordGeometryRepository.WordBox> boxes=events.isEmpty()?Collections.emptyList():WordGeometryRepository.shared(view.getContext()).wordsForPage(page);
+        for(Event e:events){
+            if(e.word.page!=page)continue;
+            for(WordGeometryRepository.WordBox b:boxes)if(b.surah==e.word.surah&&b.ayah==e.word.ayah&&b.word==e.word.index){
+                try{rows.put(new JSONObject().put("id",e.id).put("b",b.boxJson())
+                    .put("uncertain",verdicts.getOrDefault(e.id,e.verdict)==Verdict.UNCERTAIN)
+                    .put("word",showWords&&(e.category==Category.WRONG_WORD||e.category==Category.OMITTED_WORD))
+                    .put("selected",e.id.equals(selected)));}catch(JSONException bad){/* reject malformed coordinates */}
+                break;
+            }
+        }
+        String js="(function(){if(window.__voiceMarkersDispose)window.__voiceMarkersDispose();"+
+            "var svg=document.querySelector('#mushaf svg'),host=document.getElementById('box'),rows="+rows.toString()+";"+
+            "if(!svg||!host||!svg.viewBox||svg.viewBox.baseVal.width!==345||svg.viewBox.baseVal.height!==550||!rows.length)return;"+
+            "var ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'g');g.id='voice-anomaly-highlights';g.style.pointerEvents='none';svg.appendChild(g);"+
+            "rows.forEach(function(r){if(!r.word)return;var b=r.b,z=document.createElementNS(ns,r.uncertain?'line':'rect');"+
+            "if(r.uncertain){z.setAttribute('x1',b[0]);z.setAttribute('x2',b[2]);z.setAttribute('y1',b[3]);z.setAttribute('y2',b[3]);z.setAttribute('stroke-dasharray','2 2');}"+
+            "else{z.setAttribute('x',b[0]);z.setAttribute('y',b[1]);z.setAttribute('width',b[2]-b[0]);z.setAttribute('height',b[3]-b[1]);z.setAttribute('fill','#777');z.setAttribute('fill-opacity','.24');}"+
+            "z.setAttribute('stroke','#222');z.setAttribute('stroke-width',r.selected?'1.4':'.65');g.appendChild(z);});"+
+            "var layer=document.createElement('div');layer.id='voice-anomaly-margin';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:12';host.appendChild(layer);"+
+            "var frame=0,disposed=false;function layout(){if(disposed)return;layer.replaceChildren();var t=svg.getScreenCTM(),f=host.getBoundingClientRect();if(!t)return;"+
+            "var groups=[];rows.forEach(function(r){var p=new DOMPoint(0,(r.b[1]+r.b[3])/2).matrixTransform(t);var y=p.y-f.top;var a=groups.find(function(g){return Math.abs(g.y-y)<16;});if(!a){a={y:y,rows:[]};groups.push(a);}a.rows.push(r);});"+
+            "var q=svg.getBoundingClientRect(),x=q.left-f.left-27;if(x<0)return;"+
+            "var badges=['pagebadge','rubmark'].map(function(id){return document.getElementById(id);}).filter(Boolean).map(function(e){return e.getBoundingClientRect();});"+
+            "groups.forEach(function(a){var y=a.y-11;if(badges.some(function(b){return x+f.left+24>b.left&&x+f.left<b.right&&y+f.top+24>b.top&&y+f.top<b.bottom;}))return;"+
+            "var b=document.createElement('button');b.type='button';b.textContent=a.rows.length>1?a.rows.length:(a.rows[0].uncertain?'?':'!');"+
+            "b.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;width:24px;height:24px;padding:0;background:#faf8f0;color:#222;border:1px '+(a.rows.every(function(r){return r.uncertain;})?'dashed':'solid')+' #222;border-radius:50%;font-size:13px;pointer-events:auto';"+
+            "b.setAttribute('aria-label','"+ "!" +" '+a.rows.length);b.onclick=function(ev){ev.stopPropagation();HifzNative.voiceMarkerTap(a.rows[0].id,"+page+","+view.voiceMarkerGeneration()+");};layer.appendChild(b);});}"+
+            "function resize(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}window.addEventListener('resize',resize);"+
+            "window.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();g.remove();window.__voiceMarkersDispose=null;};layout();})();";
+        view.evaluateJavascript(js,ignored->view.localCounterChanged());
+    }
+}

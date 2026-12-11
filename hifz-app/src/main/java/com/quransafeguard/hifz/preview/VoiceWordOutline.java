@@ -24,7 +24,7 @@ final class VoiceWordOutline {
             +"var r=document.createElementNS(ns,'rect');"
             +"r.setAttribute('x',b[0]);r.setAttribute('y',b[1]);"
             +"r.setAttribute('width',b[2]-b[0]);r.setAttribute('height',b[3]-b[1]);"
-            +"r.setAttribute('fill','none');r.setAttribute('stroke','#121211');"
+            +"r.setAttribute('fill','"+(uncertain?"none":"#888888")+"');r.setAttribute('fill-opacity','0.20');r.setAttribute('stroke','#121211');"
             +"r.setAttribute('stroke-width','1.35');"
             +(uncertain?"r.setAttribute('stroke-dasharray','2 2');":"")
             +"g.appendChild(r);svg.appendChild(g);})();";

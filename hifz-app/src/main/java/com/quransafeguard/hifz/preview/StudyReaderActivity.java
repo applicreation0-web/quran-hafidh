@@ -65,6 +65,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private boolean voiceInspectionUncertain;
     private ActiveVoiceController readingVoice;
     private VoiceReviewDialog readingVoiceReview;
+    private VoiceQuickReview readingQuickReview;
+    private Button readingStop, readingAudioButton;
+    private boolean readingStopForReview;
     private HifzAudioDialog readingAudio;
     private LinearLayout readingAudioHost;
     private Button readingMic,readingReport;
@@ -314,14 +317,21 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             v -> toggleFreeActiveMask());
         freeActiveMaskButton.setVisibility(View.VISIBLE);
         readerActions.addView(freeActiveMaskButton);
-        if(!mapPreview&&(voiceInspectionWord==null||tilawaCorrection!=null))
-            readerActions.addView(Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->toggleReadingAudio()));
+        if(!mapPreview&&(voiceInspectionWord==null||tilawaCorrection!=null)){
+            readingAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->toggleReadingAudio());
+            readerActions.addView(readingAudioButton);
+        }
         updateFreeActiveMaskButton();
         if(!mapPreview&&voiceInspectionWord==null&&tilawaCorrection==null&&OfflineTilawa.assetsAvailable(this)){
             readingVoiceReview=new VoiceReviewDialog(this);
             readingMic=Ui.iconButton(this,R.drawable.ic_ui_voice_mic,getString(R.string.voice_microphone),v->toggleReadingVoice());
             readingReport=Ui.iconButton(this,R.drawable.ic_ui_voice_report,getString(R.string.voice_report),v->openReadingVoiceReport());
-            readerActions.addView(readingMic);readerActions.addView(readingReport);
+            readerActions.addView(readingMic);
+            readingStop=Ui.iconButton(this,R.drawable.ic_ui_stop,getString(R.string.voice_finish),v->finishReadingQuickVoice(false));
+            readingStop.setVisibility(View.GONE);readerActions.addView(readingStop);
+            readerActions.addView(readingReport);
+            readingReport.setOnLongClickListener(v->{readingVoiceReview.show(readingReports(currentReadingReportSession()),currentReadingReportSession());return true;});
+            readingMic.setOnLongClickListener(v->{if(readingVoice==null||!readingVoice.busy()){readingVoiceReview.show(readingReports(currentReadingReportSession()),currentReadingReportSession());return true;}return false;});
             refreshReadingVoiceReport();
         }
         updateSemanticButton();
@@ -587,8 +597,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(readingReport==null)return;
         try{
             String session=currentReadingReportSession();
-            boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();
-            readingReport.setVisibility(OfflineTilawa.assetsAvailable(this)||available||readingVoice!=null&&readingVoice.busy()?View.VISIBLE:View.GONE);
+            if(!BuildConfig.PHONETIC_ENABLED){
+                List<RecitationJournal.Event> pending=VoiceQuickReview.pending(this,readingReports(session));
+                VoiceQuickReview.counter(readingReport,pending.size(),readingVoice!=null&&readingVoice.busy());
+                refreshReadingQuickMarkers();
+            }else{
+                boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();
+                readingReport.setVisibility(OfflineTilawa.assetsAvailable(this)||available||readingVoice!=null&&readingVoice.busy()?View.VISIBLE:View.GONE);
+            }
         }catch(RuntimeException invalid){readingReport.setVisibility(View.GONE);}
     }
     private void readingVoiceError(){Toast.makeText(this,R.string.voice_error,Toast.LENGTH_SHORT).show();}
@@ -599,11 +615,32 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void stopReadingVoice(){if(readingVoice!=null&&readingVoice.busy())readingVoice.stop();}
     private void openReadingVoiceReport(){
         if(readingVoiceReview==null)return;
-        if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
+        if(readingVoice!=null&&readingVoice.busy()){finishReadingQuickVoice(true);return;}
+        openReadingQuickReview(null);
+    }
+    private void finishReadingQuickVoice(boolean review){
+        if(readingVoice==null||!readingVoice.busy())return;
+        readingStopForReview=review||!BuildConfig.PHONETIC_ENABLED;
+        readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();
+    }
+    private void openReadingQuickReview(String id){
         try{
             String session=currentReadingReportSession();
-            readingVoiceReview.show(readingReports(session),session);
+            if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,this::refreshReadingVoiceReport);
+            if(!readingQuickReview.show(readingReports(session),page,id))readingVoiceReview.show(readingReports(session),session);
         }catch(RuntimeException invalid){readingVoiceError();}
+    }
+    private void refreshReadingQuickMarkers(){
+        if(mushaf==null||mapPreview||tilawaCorrection!=null||voiceInspectionWord!=null||BuildConfig.PHONETIC_ENABLED||!freeActiveMask)return;
+        try{
+            VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),null,false,Collections.emptyMap());
+        }catch(RuntimeException ignored){}
+    }
+    @Override public void onVoiceMarkerTap(String id){
+        if(readingVoiceReview==null||BuildConfig.PHONETIC_ENABLED)return;
+        if(readingVoice!=null&&readingVoice.busy()){finishReadingQuickVoice(true);return;}
+        for(RecitationJournal.Event e:VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())))
+            if(e.id.equals(id)&&e.word.page==page){openReadingQuickReview(id);return;}
     }
     private void closeReadingAudio(){
         if(readingAudio!=null){readingAudio.close();readingAudio=null;}
@@ -650,7 +687,17 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             }
             return;
         }
-        if(readingVoice!=null&&readingVoice.busy()){readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();return;}
+        if(readingVoice!=null&&readingVoice.busy()){
+            if(BuildConfig.PHONETIC_ENABLED){readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();}
+            else if(readingVoice.paused()){
+                readingVoice.resumeAfterReview();Ui.setButtonIcon(readingMic,R.drawable.ic_ui_pause);
+                Ui.setIconDescription(readingMic,getString(R.string.voice_pause_action));readingVoiceStatus.setText(R.string.voice_preparing);
+            }else readingVoice.pauseForReview(()->{
+                if(!readingResumed)return;readingVoiceStatus.setText(R.string.voice_state_paused);
+                Ui.setButtonIcon(readingMic,R.drawable.ic_ui_resume);Ui.setIconDescription(readingMic,getString(R.string.voice_resume));
+            });
+            return;
+        }
         if(!readingResumed||geometry==null||annotationEnabled||isTafsirOpen()
                 ||mapPreview||voiceInspectionWord!=null||tilawaCorrection!=null){readingVoiceError();return;}
         try{
@@ -723,15 +770,21 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     readingVoiceStatus.setVisibility(recording?View.VISIBLE:View.GONE);
                     if(readingMic!=null){
                         readingMic.setSelected(recording);
-                        Ui.setButtonIcon(readingMic,recording?R.drawable.ic_ui_stop:R.drawable.ic_ui_voice_mic);
-                        Ui.setIconDescription(readingMic,getString(recording?R.string.voice_finish:R.string.voice_microphone));
+                        Ui.setButtonIcon(readingMic,recording?(BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_stop:R.drawable.ic_ui_pause):R.drawable.ic_ui_voice_mic);
+                        Ui.setIconDescription(readingMic,getString(recording?(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action):R.string.voice_microphone));
                     }
                     if(readingResumed&&!isFinishing()&&!isDestroyed()){
                         updateReadingVoiceDisplay();refreshReadingVoiceReport();showControls();
                     }
                 }
                 @Override public void displayChanged(int ignored){updateReadingVoiceDisplay();}
-                @Override public void reportAvailable(List<RecitationJournal.Event> reports){refreshReadingVoiceReport();}
+                @Override public void reportAvailable(List<RecitationJournal.Event> reports){
+                    refreshReadingVoiceReport();boolean review=readingStopForReview;readingStopForReview=false;
+                    if(review&&!reports.isEmpty())mushaf.post(()->{
+                        if(readingResumed&&!isFinishing()&&!isDestroyed()&&readingVoicePage==page&&!readingVoice.busy()
+                                &&!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty())openReadingQuickReview(null);
+                    });
+                }
                 @Override public void failure(){refreshReadingVoiceReport();readingVoiceError(readingVoice.failureCode());}
             });
             readingVoicePage=folio;readingVoiceSession=readingSession(folio);readingVoiceBoxes="";
@@ -1580,6 +1633,16 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             ? View.VISIBLE : View.GONE);
         annotationUndoButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
         annotationClearButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
+        if(readingMic!=null&&!BuildConfig.PHONETIC_ENABLED){
+            boolean busy=readingVoice!=null&&readingVoice.busy();
+            int regular=busy||freeActiveMask?View.GONE:View.VISIBLE;
+            tafsirButton.setVisibility(regular);translationButton.setVisibility(regular);
+            semanticButton.setVisibility(regular==View.VISIBLE&&ayahThemesCues!=null?View.VISIBLE:View.GONE);
+            annotationButton.setVisibility(regular);
+            freeActiveMaskButton.setVisibility(busy?View.GONE:View.VISIBLE);
+            if(readingAudioButton!=null)readingAudioButton.setVisibility(busy?View.GONE:View.VISIBLE);
+            if(readingStop!=null)readingStop.setVisibility(busy?View.VISIBLE:View.GONE);
+        }
     }
 
     private void selectTranslationFile(ReadingSource source) {
@@ -1981,6 +2044,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         updateSurahPickerLabel();
         updateRubPickerLabel();
         applySemanticCues();
+        refreshReadingQuickMarkers();
         updateAtlasCueFooter();
         updateAtlasPassageButtons();
         if(mapUnitPreview){
@@ -2031,6 +2095,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         return super.onKeyDown(keyCode, event);
     }
     @Override protected void onPause() {
+        if(readingQuickReview!=null)readingQuickReview.close();
         readingResumed=false;
         if(readingVoice!=null&&readingVoice.busy()&&
                 (isFinishing()||!readingVoice.suspendForLifecycle(this::showReadingVoiceSuspended)))stopReadingVoice();
@@ -2050,6 +2115,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     @Override protected void onDestroy() {
+        if(readingQuickReview!=null)readingQuickReview.close();
         if(tilawaCorrectionDialog!=null)tilawaCorrectionDialog.dismiss();
         closeReadingAudio();
         if(readingVoice!=null)readingVoice.close();

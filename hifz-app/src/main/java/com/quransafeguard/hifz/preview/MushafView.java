@@ -36,6 +36,7 @@ public final class MushafView extends WebView {
         void onError(String message);
         void onPageShown(int page);
         default void onSurfaceTap() {}
+        default void onVoiceMarkerTap(String id) {}
         /** Explicit outside-gutter Atlas marker; other Hifz modes ignore it. */
         default void onAtlasDiscriminantTap(VerseRef verse) {}
         /** Exact read-only correspondence outside the QCF folio. */
@@ -126,6 +127,8 @@ public final class MushafView extends WebView {
             }
         });
     }
+
+    long voiceMarkerGeneration(){return renderGeneration;}
 
     static long timeoutAfterObservedRender(long observedMs) {
         if (observedMs <= 0L) return MIN_PAGE_TIMEOUT_MS;
@@ -727,6 +730,10 @@ public final class MushafView extends WebView {
         }
         @JavascriptInterface public void semanticCueTap(String passageId) {
             post(() -> { if (listener != null && passageId != null) listener.onSemanticCueTap(passageId); });
+        }
+        @JavascriptInterface public void voiceMarkerTap(String id,int page,long generation) {
+            post(()->{if(listener!=null&&pageShown&&page==requestedPage&&generation==renderGeneration
+                    &&id!=null&&id.length()<=256)listener.onVoiceMarkerTap(id);});
         }
         @JavascriptInterface public void surfaceTap() { post(() -> { if (listener != null) listener.onSurfaceTap(); }); }
         @JavascriptInterface public void error(String message) { showFailure(getContext().getString(R.string.mushaf_render_error, message)); }
