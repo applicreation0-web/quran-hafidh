@@ -570,7 +570,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(!MURAJAAH_ACTIVE.equals(mode)||mushaf==null||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
         try{
             List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,voiceReports),voicePreview);
-            VoiceQuickReview.counter(voiceReportButton,pending.size(),voiceExerciseStarted||voiceController!=null&&voiceController.busy());
+            VoiceQuickReview.counter(voiceReportButton,pending,voiceExerciseStarted||voiceController!=null&&voiceController.busy());
             if(voiceDisplayedPage==currentPage)VoiceQuickReview.markers(mushaf,currentPage,pending,null,false,Collections.emptyMap());
         }catch(RuntimeException ignored){}
     }
@@ -578,7 +578,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         try{
             reloadVoiceReports();
             if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();refreshQuickVoiceMarkers();});
-            if(!voiceQuickReview.show(voiceReports,currentPage,id,voicePreview))voiceReviewDialog.show(voiceReports,voiceSessionId());
+            if(!voiceQuickReview.show(voiceReports,currentPage,id,voicePreview)){
+                if(voiceController!=null&&voiceController.paused())new android.app.AlertDialog.Builder(this).setTitle(R.string.voice_report)
+                    .setMessage(R.string.voice_interim_empty).setPositiveButton(android.R.string.ok,null).show();
+                else voiceReviewDialog.show(voiceReports,voiceSessionId());
+            }
         }catch(RuntimeException invalid){voiceNotice();}
     }
     private void pauseActiveForBilan(String id){
@@ -588,6 +592,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceStatus.setText(R.string.voice_state_paused);
             Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_voice_mic);
             Ui.setIconDescription(voiceMicButton,getString(R.string.voice_resume));
+            try{voicePreview=voiceController.interimReports();}catch(Exception invalid){android.util.Log.w("HaafidhVoice","Drained interim report unavailable",invalid);}
             updateQuickVoiceBar();openQuickVoiceReview(id);
         }))voiceNotice();
     }

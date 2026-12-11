@@ -600,7 +600,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Original masked page");
                 scenario.onActivity(reader->{
                     Button count=(Button)field(reader,"readingReport");
-                    assertEquals("2",count.getText().toString());assertTrue(count.performClick());
+                    assertEquals("1! / 1?",count.getText().toString());assertTrue(count.performClick());
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     assertNotNull(review);assertTrue(review.open());
                     assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
@@ -622,9 +622,29 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("direct-masked-reader-review.png");
                 scenario.onActivity(reader->{
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                    Button play=(Button)field(review,"listenButton");
+                    assertTrue(play.performClick());
+                    HifzAudioDialog audio=(HifzAudioDialog)field(review,"audio");
+                    assertNotNull(audio);
+                    assertNull("No second audio toolbar",field(audio,"host"));
+                    assertSame(play,field(audio,"playPause"));
+                });
+                boolean[] audible={false};
+                for(int i=0;i<80&&!audible[0];i++){
+                    scenario.onActivity(reader->{
+                        VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                        HifzAudioDialog audio=(HifzAudioDialog)field(review,"audio");
+                        android.media.MediaPlayer player=(android.media.MediaPlayer)field(audio,"player");
+                        audible[0]=player!=null&&!(Boolean)field(audio,"preparing")&&player.isPlaying();
+                    });
+                    if(!audible[0])android.os.SystemClock.sleep(50);
+                }
+                assertTrue("Single correction button must start Hussary",audible[0]);
+                scenario.onActivity(reader->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     Button ack=(Button)field(review,"ack");
                     assertTrue(ack.performClick());
-                    assertEquals("1",((Button)field(reader,"readingReport")).getText().toString());
+                    assertEquals("1?",((Button)field(reader,"readingReport")).getText().toString());
                     assertTrue(ack.performClick());assertFalse(review.open());
                     assertEquals(View.GONE,((View)field(reader,"readingReport")).getVisibility());
                     assertEquals(100,field(field(reader,"mushaf"),"lastMask"));

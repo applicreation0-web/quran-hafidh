@@ -266,7 +266,7 @@ final class HifzAudioDialog {
         if (playPause == null) return;
         Ui.setButtonIcon(playPause, playing ? R.drawable.ic_ui_pause : R.drawable.ic_ui_play);
         playPause.setContentDescription(playing ? activity.getString(R.string.session_pause_action) : activity.getString(R.string.audio_play));
-        if (host != null) eink.local(host, prefs);
+        if (host != null) eink.local(host, prefs);else eink.local(playPause,prefs);
     }
 
     private void releasePlayerOnly() {

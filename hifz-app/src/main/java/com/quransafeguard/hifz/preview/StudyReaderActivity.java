@@ -606,7 +606,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             String session=currentReadingReportSession();
             if(!BuildConfig.PHONETIC_ENABLED){
                 List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(session)),readingPreview);
-                VoiceQuickReview.counter(readingReport,pending.size(),readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy());
+                VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy());
                 refreshReadingQuickMarkers();
             }else{
                 boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();
@@ -637,6 +637,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             readingVoiceStatus.setText(R.string.voice_state_paused);
             Ui.setButtonIcon(readingMic,R.drawable.ic_ui_voice_mic);
             Ui.setIconDescription(readingMic,getString(R.string.voice_resume));
+            try{readingPreview=readingVoice.interimReports();}catch(Exception invalid){android.util.Log.w("HaafidhVoice","Drained interim report unavailable",invalid);}
             refreshReadingVoiceReport();showControls();openReadingQuickReview(id);
         }))readingVoiceError();
     }
@@ -649,7 +650,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             String session=currentReadingReportSession();
             if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,this::refreshReadingVoiceReport);
-            if(!readingQuickReview.show(readingReports(session),page,id,readingPreview))readingVoiceReview.show(readingReports(session),session);
+            if(!readingQuickReview.show(readingReports(session),page,id,readingPreview)){
+                if(readingVoice!=null&&readingVoice.paused())new AlertDialog.Builder(this).setTitle(R.string.voice_report)
+                    .setMessage(R.string.voice_interim_empty).setPositiveButton(android.R.string.ok,null).show();
+                else readingVoiceReview.show(readingReports(session),session);
+            }
         }catch(RuntimeException invalid){readingVoiceError();}
     }
     private void refreshReadingQuickMarkers(){

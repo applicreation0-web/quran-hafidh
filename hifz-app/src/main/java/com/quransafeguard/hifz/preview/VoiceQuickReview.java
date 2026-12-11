@@ -42,17 +42,25 @@ final class VoiceQuickReview implements MushafView.Listener {
         for(Event e:preview)unique.putIfAbsent(e.id,e);
         return new ArrayList<>(unique.values());
     }
-    static void counter(Button b,int count,boolean busy){
+    static String countLabel(List<Event> reports){
+        int certain=0,uncertain=0;
+        for(Event e:reports){if(e.verdict==Verdict.UNCERTAIN)uncertain++;else certain++;}
+        if(certain==0&&uncertain==0)return "0";
+        return (certain>0?certain+"!":"")+(certain>0&&uncertain>0?" / ":"")+(uncertain>0?uncertain+"?":"");
+    }
+    static void counter(Button b,List<Event> reports,boolean busy){
+        int count=reports.size();
+        String label=countLabel(reports);
         if(b==null)return;
         boolean visible=busy||count>0;
         b.setVisibility(visible?View.VISIBLE:View.GONE);
         b.setEnabled(visible);
-        b.setText(visible?Integer.toString(count):"");
+        b.setText(visible?label:"");b.setSingleLine(true);
         b.setCompoundDrawablePadding(Ui.dp(b.getContext(),2));
         b.setTextSize(12f);b.setTextColor(Ui.INK);b.setPadding(Ui.dp(b.getContext(),4),0,Ui.dp(b.getContext(),4),0);
         ViewGroup.LayoutParams lp=b.getLayoutParams();
-        if(lp!=null){lp.width=Ui.dp(b.getContext(),count>9?76:60);b.setLayoutParams(lp);}
-        Ui.setIconDescription(b,b.getContext().getString(R.string.voice_report)+(visible?" "+count:""));
+        if(lp!=null){lp.width=Ui.dp(b.getContext(),label.length()>9?132:label.length()>3?108:68);b.setLayoutParams(lp);}
+        Ui.setIconDescription(b,b.getContext().getString(R.string.voice_report)+(visible?" "+label:""));
     }
     boolean show(List<Event> reports,int preferredPage,String preferredId){
         return show(reports,preferredPage,preferredId,Collections.emptyList());
@@ -87,7 +95,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         bar.addView(listenButton);
         ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(R.string.voice_retain),v->acknowledge());
         bar.addView(ack);
-        bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_previous,activity.getString(R.string.fragility_next),v->next()));
+        bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.fragility_next),v->next()));
         column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         overlay.addView(column,new FrameLayout.LayoutParams(-1,-1));root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         overlay.requestFocus();
@@ -112,9 +120,10 @@ final class VoiceQuickReview implements MushafView.Listener {
                 e.category==Category.ADDED_WORD?R.string.voice_added:
                 e.category==Category.SKIPPED_PASSAGE?R.string.voice_skipped:R.string.voice_wrong;
         Snapshot snap=new RecitationJournalStore(activity).snapshot(Instant.now());
+        boolean provisional=!snap.verdicts.containsKey(e.id);
         title.setText(activity.getString(category)+" · "+e.word.surah+":"+e.word.ayah+
             " · "+activity.getString(snap.verdicts.getOrDefault(e.id,e.verdict)==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified)+
-            " · "+rows.size());
+            " · "+countLabel(rows)+(provisional?" · "+activity.getString(R.string.voice_state_paused):""));
         ack.setEnabled(false);
         if(painted==e.word.page){paint();return;}
         painted=-1;
@@ -180,14 +189,14 @@ final class VoiceQuickReview implements MushafView.Listener {
             "rows.forEach(function(r){if(!r.word)return;var b=r.b,z=document.createElementNS(ns,r.uncertain?'line':'rect');"+
             "if(r.uncertain){z.setAttribute('x1',b[0]);z.setAttribute('x2',b[2]);z.setAttribute('y1',b[3]);z.setAttribute('y2',b[3]);z.setAttribute('stroke-dasharray','2 2');}"+
             "else{z.setAttribute('x',b[0]);z.setAttribute('y',b[1]);z.setAttribute('width',b[2]-b[0]);z.setAttribute('height',b[3]-b[1]);z.setAttribute('fill','#777');z.setAttribute('fill-opacity','.24');}"+
-            "z.setAttribute('stroke','#222');z.setAttribute('stroke-width',r.selected?'1.4':'.65');g.appendChild(z);});"+
+            "if(r.uncertain){z.setAttribute('stroke','#222');z.setAttribute('stroke-width',r.selected?'1.4':'.65');}else{z.setAttribute('stroke','none');z.setAttribute('fill-opacity',r.selected?'.34':'.20');}g.appendChild(z);});"+
             "var layer=document.createElement('div');layer.id='voice-anomaly-margin';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:12';host.appendChild(layer);"+
             "var frame=0,disposed=false;function layout(){if(disposed)return;layer.replaceChildren();var t=svg.getScreenCTM(),f=host.getBoundingClientRect();if(!t)return;"+
             "var groups=[];rows.forEach(function(r){var p=new DOMPoint(0,(r.b[1]+r.b[3])/2).matrixTransform(t);var y=p.y-f.top;var a=groups.find(function(g){return Math.abs(g.y-y)<16;});if(!a){a={y:y,rows:[]};groups.push(a);}a.rows.push(r);});"+
             "var q=svg.getBoundingClientRect(),x=q.left-f.left-27;if(x<0)return;"+
             "var badges=['pagebadge','rubmark'].map(function(id){return document.getElementById(id);}).filter(Boolean).map(function(e){return e.getBoundingClientRect();});"+
             "groups.forEach(function(a){var y=a.y-11;if(badges.some(function(b){return x+f.left+24>b.left&&x+f.left<b.right&&y+f.top+24>b.top&&y+f.top<b.bottom;}))return;"+
-            "var b=document.createElement('button');b.type='button';b.textContent=a.rows.length>1?a.rows.length:(a.rows[0].uncertain?'?':'!');"+
+            "var b=document.createElement('button');b.type='button';b.textContent=a.rows.length>1?(a.rows.every(function(r){return r.uncertain;})?a.rows.length+'?':a.rows.every(function(r){return !r.uncertain;})?a.rows.length+'!':a.rows.length+'±'):(a.rows[0].uncertain?'?':'!');"+
             "b.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;width:24px;height:24px;padding:0;background:#faf8f0;color:#222;border:1px '+(a.rows.every(function(r){return r.uncertain;})?'dashed':'solid')+' #222;border-radius:50%;font-size:13px;pointer-events:auto';"+
             "b.setAttribute('aria-label','"+ "!" +" '+a.rows.length);b.onclick=function(ev){ev.stopPropagation();HifzNative.voiceMarkerTap(a.rows[0].id,"+page+","+view.voiceMarkerGeneration()+");};layer.appendChild(b);});}"+
             "function resize(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}window.addEventListener('resize',resize);"+
