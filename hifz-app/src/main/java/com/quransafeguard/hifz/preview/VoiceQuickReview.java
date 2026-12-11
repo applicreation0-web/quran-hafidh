@@ -36,6 +36,12 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         return result;
     }
+    static List<Event> combined(List<Event> finalPending,List<Event> preview){
+        Map<String,Event> unique=new LinkedHashMap<>();
+        for(Event e:finalPending)unique.put(e.id,e);
+        for(Event e:preview)unique.putIfAbsent(e.id,e);
+        return new ArrayList<>(unique.values());
+    }
     static void counter(Button b,int count,boolean busy){
         if(b==null)return;
         b.setVisibility(count>0?View.VISIBLE:View.GONE);
@@ -147,7 +153,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     /** Actual QCF word coordinates only. No glyph reveal, no guessed insertion position.
      * Margin groups use the real SVG screen transform and avoid page/Hizb badges. */
     static void markers(MushafView view,int page,List<Event> events,String selected,boolean showWords,Map<String,Verdict> verdicts){
-        if(view==null)return;
+        if(view==null||!view.isPaintedFolio(page))return;
         JSONArray rows=new JSONArray();
         List<WordGeometryRepository.WordBox> boxes=events.isEmpty()?Collections.emptyList():WordGeometryRepository.shared(view.getContext()).wordsForPage(page);
         for(Event e:events){

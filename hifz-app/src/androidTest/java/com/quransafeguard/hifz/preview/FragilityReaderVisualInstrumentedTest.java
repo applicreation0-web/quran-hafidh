@@ -955,11 +955,18 @@ public final class FragilityReaderVisualInstrumentedTest {
                         ViewGroup row=(ViewGroup)field(a,"actions");
                         java.util.ArrayList<android.widget.Button> commands=new java.util.ArrayList<>();
                         collectVisibleButtons(row,commands);
-                        assertEquals("Eight fixed positions",8,commands.size());
-                        String[] labels={a.getString(R.string.review_next_corpus_passage),
+                        boolean old=BuildConfig.PHONETIC_ENABLED;
+                        String[] labels=old?new String[]{a.getString(R.string.review_next_corpus_passage),
                             a.getString(R.string.voice_assistance),a.getString(R.string.voice_microphone),
                             a.getString(R.string.voice_report),a.getString(R.string.reading_recall),a.getString(R.string.itqan_reader_reveal),
-                            a.getString(R.string.review_confirm_through_here),a.getString(R.string.review_previous_corpus_passage)};
+                            a.getString(R.string.review_confirm_through_here),a.getString(R.string.review_previous_corpus_passage)}
+                            :new String[]{a.getString(R.string.voice_microphone),a.getString(R.string.reading_recall),a.getString(R.string.review_confirm_through_here)};
+                        assertEquals("Contextual idle commands",labels.length,commands.size());
+                        if(!old){
+                            assertEquals(View.GONE,((View)field(a,"voiceAidButton")).getVisibility());
+                            assertEquals(View.GONE,((View)field(a,"voiceStopButton")).getVisibility());
+                            assertEquals(View.VISIBLE,((View)field(a,"generalAudioButton")).getVisibility());
+                        }
                         int touch=Ui.dp(a,48),minWidth=Ui.dp(a,44);
                         int top=Integer.MIN_VALUE;
                         for(int i=0;i<commands.size();i++){
@@ -973,7 +980,7 @@ public final class FragilityReaderVisualInstrumentedTest {
                             android.graphics.Rect r=new android.graphics.Rect(0,0,button.getWidth(),button.getHeight());
                             row.offsetDescendantRectToMyCoords(button,r);
                             if(i==0)top=r.top;
-                            assertEquals("All eight commands must occupy one horizontal row",top,r.top);
+                            assertEquals("All contextual commands must occupy one horizontal row",top,r.top);
                             if(i>0){
                                 android.widget.Button previous=commands.get(i-1);
                                 android.graphics.Rect p=new android.graphics.Rect(0,0,previous.getWidth(),previous.getHeight());
@@ -981,14 +988,16 @@ public final class FragilityReaderVisualInstrumentedTest {
                                 assertTrue("Commands overlap or reverse",p.right<=r.left);
                             }
                         }
-                        assertFalse(commands.get(6).isEnabled());
+                        assertFalse(commands.get(old?6:2).isEnabled());
                         assertNull(field(a,"voiceController"));
                         assertTrue("Public APK must still have a usable canonical mask", (Boolean)field(a,"activeAyahThemesReady"));
                         assertEquals(100,field(field(a,"mushaf"),"lastMask"));
-                        assertTrue("Mask button actually restores canonical mask",commands.get(4).performClick());
-                        assertTrue(((View)field(a,"voiceAidButton")).performClick());
+                        assertTrue("Mask button actually restores canonical mask",commands.get(old?4:1).performClick());
+                        if(old)assertTrue(((View)field(a,"voiceAidButton")).performClick());
+                        else assertTrue(((View)field(a,"voiceMicButton")).performLongClick());
                         assertTrue((Boolean)field(a,"voiceAidEnabled"));
-                        assertTrue(((View)field(a,"voiceAidButton")).performClick());
+                        if(old)assertTrue(((View)field(a,"voiceAidButton")).performClick());
+                        else assertTrue(((View)field(a,"voiceMicButton")).performLongClick());
                         assertFalse((Boolean)field(a,"voiceAidEnabled"));
                     });
                     HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Approved bar after aid toggle");

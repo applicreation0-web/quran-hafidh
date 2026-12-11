@@ -68,6 +68,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private VoiceQuickReview readingQuickReview;
     private Button readingStop, readingAudioButton;
     private boolean readingStopForReview;
+    private List<RecitationJournal.Event> readingPreview=Collections.emptyList();
+    private String readingPreferredId;
     private HifzAudioDialog readingAudio;
     private LinearLayout readingAudioHost;
     private Button readingMic,readingReport;
@@ -598,7 +600,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             String session=currentReadingReportSession();
             if(!BuildConfig.PHONETIC_ENABLED){
-                List<RecitationJournal.Event> pending=VoiceQuickReview.pending(this,readingReports(session));
+                List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(session)),readingPreview);
                 VoiceQuickReview.counter(readingReport,pending.size(),readingVoice!=null&&readingVoice.busy());
                 refreshReadingQuickMarkers();
             }else{
@@ -633,12 +635,16 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void refreshReadingQuickMarkers(){
         if(mushaf==null||mapPreview||tilawaCorrection!=null||voiceInspectionWord!=null||BuildConfig.PHONETIC_ENABLED||!freeActiveMask)return;
         try{
-            VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),null,false,Collections.emptyMap());
+            VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview),null,false,Collections.emptyMap());
         }catch(RuntimeException ignored){}
     }
     @Override public void onVoiceMarkerTap(String id){
         if(readingVoiceReview==null||BuildConfig.PHONETIC_ENABLED)return;
-        if(readingVoice!=null&&readingVoice.busy()){finishReadingQuickVoice(true);return;}
+        if(readingVoice!=null&&readingVoice.busy()){
+            for(RecitationJournal.Event e:VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview))
+                if(e.id.equals(id)&&e.word.page==page){readingPreferredId=id;finishReadingQuickVoice(true);return;}
+            return;
+        }
         for(RecitationJournal.Event e:VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())))
             if(e.id.equals(id)&&e.word.page==page){openReadingQuickReview(id);return;}
     }
@@ -777,12 +783,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                         updateReadingVoiceDisplay();refreshReadingVoiceReport();showControls();
                     }
                 }
+                @Override public void previewChanged(List<RecitationJournal.Event> reports){readingPreview=reports;if(readingResumed)refreshReadingVoiceReport();}
                 @Override public void displayChanged(int ignored){updateReadingVoiceDisplay();}
                 @Override public void reportAvailable(List<RecitationJournal.Event> reports){
                     refreshReadingVoiceReport();boolean review=readingStopForReview;readingStopForReview=false;
+                    final String preferred=readingPreferredId;readingPreferredId=null;
                     if(review&&!reports.isEmpty())mushaf.post(()->{
                         if(readingResumed&&!isFinishing()&&!isDestroyed()&&readingVoicePage==page&&!readingVoice.busy()
-                                &&!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty())openReadingQuickReview(null);
+                                &&!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty())openReadingQuickReview(preferred);
                     });
                 }
                 @Override public void failure(){refreshReadingVoiceReport();readingVoiceError(readingVoice.failureCode());}
@@ -2094,6 +2102,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if (keyCode == KeyEvent.KEYCODE_PAGE_DOWN) { go(1); return true; }
         return super.onKeyDown(keyCode, event);
     }
+    @Override public void onBackPressed(){if(readingQuickReview!=null&&readingQuickReview.open()){readingQuickReview.close();return;}super.onBackPressed();}
     @Override protected void onPause() {
         if(readingQuickReview!=null)readingQuickReview.close();
         readingResumed=false;

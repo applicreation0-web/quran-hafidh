@@ -69,6 +69,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private VoiceReviewDialog voiceReviewDialog;
     private VoiceQuickReview voiceQuickReview;
     private Button voiceStopButton;
+    private List<RecitationJournal.Event> voicePreview=Collections.emptyList();
+    private String voiceQuickPreferredId;
     private ActiveAidSession voiceAidSession;
     private FrameLayout voiceHost;
     private Button voiceMicButton, voiceAidButton, voiceReportButton;
@@ -423,9 +425,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             }
             voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_voice_report,getString(R.string.voice_report),v->{
                 if(voiceController!=null&&voiceController.busy()){
-                    finishQuickVoice();return;
+                    if(BuildConfig.PHONETIC_ENABLED)requestVoiceInterim();else finishQuickVoice();
+                    return;
                 }
-                openQuickVoiceReview(null);
+                if(BuildConfig.PHONETIC_ENABLED){reloadVoiceReports();voiceReviewDialog.show(voiceReports,voiceSessionId(),sessionCompleted);}
+                else openQuickVoiceReview(null);
             });
             voiceReportButton.setVisibility(View.GONE);
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
@@ -509,6 +513,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (!MURAJAAH_ACTIVE.equals(mode) || new HifzAudioGate(this).installed()) {
             generalAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio());
             controlBar.addView(generalAudioButton);
+            if(MURAJAAH_ACTIVE.equals(mode))generalAudioButton.setOnLongClickListener(v->{if(voiceController==null||!voiceController.busy()){reloadVoiceReports();voiceReviewDialog.show(voiceReports,voiceSessionId());return true;}return false;});
         }
         // Preserve the established 48dp touch targets. Only narrow windows that
         // cannot accommodate every visible command need horizontal scrolling.
@@ -551,7 +556,6 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         voiceReports=reports;
         if(voiceReportButton!=null){
             if(MURAJAAH_ACTIVE.equals(mode)&&!BuildConfig.PHONETIC_ENABLED){
-                VoiceQuickReview.counter(voiceReportButton,VoiceQuickReview.pending(this,reports).size(),voiceController!=null&&voiceController.busy());
                 refreshQuickVoiceMarkers();
             }else{
                 boolean recorded=new VoiceTakeStore(this).hasAnyRecording();
@@ -563,7 +567,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void refreshQuickVoiceMarkers(){
         if(!MURAJAAH_ACTIVE.equals(mode)||mushaf==null||voiceDisplayedPage!=currentPage||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
         try{
-            List<RecitationJournal.Event> pending=VoiceQuickReview.pending(this,voiceReports);
+            List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,voiceReports),voicePreview);
+            VoiceQuickReview.counter(voiceReportButton,pending.size(),voiceController!=null&&voiceController.busy());
             VoiceQuickReview.markers(mushaf,currentPage,pending,null,false,Collections.emptyMap());
         }catch(RuntimeException ignored){}
     }
@@ -581,12 +586,16 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     @Override public void onVoiceMarkerTap(String id){
         if(!MURAJAAH_ACTIVE.equals(mode)||BuildConfig.PHONETIC_ENABLED)return;
-        if(voiceController!=null&&voiceController.busy()){finishQuickVoice();return;}
+        if(voiceController!=null&&voiceController.busy()){
+            for(RecitationJournal.Event e:VoiceQuickReview.combined(VoiceQuickReview.pending(this,voiceReports),voicePreview))
+                if(e.id.equals(id)&&e.word.page==currentPage){voiceQuickPreferredId=id;finishQuickVoice();return;}
+            return;
+        }
         for(RecitationJournal.Event e:VoiceQuickReview.pending(this,voiceReports))
             if(e.id.equals(id)&&e.word.page==currentPage){openQuickVoiceReview(id);return;}
     }
     private void updateQuickVoiceBar(){
-        if(!MURAJAAH_ACTIVE.equals(mode)||activeVoiceActions==null||actions==null||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
+        if(!MURAJAAH_ACTIVE.equals(mode)||activeVoiceActions==null||voiceMicButton==null||actions==null||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
         boolean busy=voiceController!=null&&voiceController.busy();
         if(voiceAidButton!=null)voiceAidButton.setVisibility(View.GONE);
         if(voiceStopButton!=null)voiceStopButton.setVisibility(busy?View.VISIBLE:View.GONE);
@@ -942,6 +951,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     if(!recording){voiceInterimRequested=false;updateVoiceBoxes();}
                     updateQuickVoiceBar();
                 }
+                @Override public void previewChanged(List<RecitationJournal.Event> reports){
+                    voicePreview=reports;
+                    if(sessionResumed&&!sessionCompleted&&correctionState==null)refreshQuickVoiceMarkers();
+                }
                 @Override public void displayChanged(int nextPage){
                     if(!sessionResumed||sessionCompleted||correctionState!=null)return;
                     updateVoiceBoxes();
@@ -960,10 +973,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
                     if(voiceHost!=null){
                         boolean explicit=reviewAfterExplicitVoiceStop;reviewAfterExplicitVoiceStop=false;
+                        final String preferred=voiceQuickPreferredId;voiceQuickPreferredId=null;
                         if(explicit&&!sessionCompleted)voiceHost.post(()->{
                             if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()
                                     &&voiceController!=null&&!voiceController.busy()){
-                                try{reloadVoiceReports();if(!VoiceQuickReview.pending(HifzSessionActivity.this,voiceReports).isEmpty())openQuickVoiceReview(null);}
+                                try{reloadVoiceReports();if(!VoiceQuickReview.pending(HifzSessionActivity.this,voiceReports).isEmpty())openQuickVoiceReview(preferred);}
                                 catch(RuntimeException invalid){voiceNotice();}
                             }
                         });
@@ -4257,6 +4271,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(sessionResumed&&!isFinishing()&&correspondenceSelector==null&&!sessionCompleted&&!awaitingValidation&&correctionState==null
                 &&(!timedSessionLimitReached||isMurajaahMode()))clock.resume();
     }
+    @Override public void onBackPressed(){if(voiceQuickReview!=null&&voiceQuickReview.open()){voiceQuickReview.close();return;}super.onBackPressed();}
     @Override protected void onPause(){
         if(voiceQuickReview!=null)voiceQuickReview.close();
         sessionResumed=false;

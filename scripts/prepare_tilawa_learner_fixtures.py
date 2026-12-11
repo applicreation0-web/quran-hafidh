@@ -1,16 +1,32 @@
 #!/usr/bin/env python3
 """Original checksum-verified Hussary samples solely for instrumentation; no Zipformer."""
-import pathlib, subprocess, sys, hashlib
+import pathlib, subprocess, sys, hashlib, os, zipfile
 from prepare_husary_muallim_audio import upstream_manifest, BASE
 root=pathlib.Path(sys.argv[1]); root.mkdir(parents=True,exist_ok=True)
 samples=root/"original-reader"; samples.mkdir(exist_ok=True)
+from prepare_husary_muallim_audio import HISTORICAL_PREFIX_SHA256, canonical_names
+previous=os.environ.get("HAAFIDH_PREVIOUS_TEST_APK")
+verified={}
+if previous:
+    with zipfile.ZipFile(previous) as z:
+        prefix_path="assets/audio/husary-muallim/"
+        sha=z.read(prefix_path+"sha256.txt")
+        assert hashlib.sha256(sha).hexdigest()==HISTORICAL_PREFIX_SHA256
+        verified={name:dig for dig,name in (line.split() for line in sha.decode().splitlines())}
+        assert set(verified)==set(canonical_names()[:152])
+        for name,dig in verified.items():
+            data=z.read(prefix_path+name)
+            assert hashlib.sha256(data).hexdigest()==dig,name
+            (samples/name).write_bytes(data)
+    print("Reused all 152 independently pinned Hussary files from prior test artifact")
 def download(name,dest):
     subprocess.run(["curl","-fL","--retry","3","--connect-timeout","20","--max-time","90",BASE+"/"+name,"-o",str(dest)],check=True)
 manifest=root/"upstream.md5"
 download("000_checksum.md5",manifest)
 expected=upstream_manifest(manifest.read_bytes())
 for name in ["001001.mp3","114006.mp3","002110.mp3","002111.mp3","002112.mp3"]+[f"002{a:03d}.mp3" for a in range(80,91)]:
-    dest=samples/name; download(name,dest)
+    dest=samples/name
+    if not dest.is_file(): download(name,dest)
     assert hashlib.md5(dest.read_bytes()).hexdigest()==expected[name],name
 # Keep original samples separately; raw PCM avoids WAV metadata offsets.
 for ayah in (110,111,112,*range(80,91)):

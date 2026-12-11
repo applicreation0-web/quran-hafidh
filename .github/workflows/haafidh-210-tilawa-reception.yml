@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   reception:
     runs-on: ubuntu-latest
@@ -46,6 +47,13 @@ jobs:
           sudo chown "$(id -u):$(id -g)" /dev/kvm
           bash voice-runtime/stage.sh "$RUNNER_TEMP/voice"
           echo "HAAFIDH_VOICE_ASSETS=$RUNNER_TEMP/voice" >> "$GITHUB_ENV"
+      - name: Retrieve previously verified audio source APK
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48820253034
+          name: haafidh-tilawa-reception
+          path: previous-verified-candidate
       - name: Stage checksum-verified reference audio for test APK only
         run: |
           set -euo pipefail
@@ -59,6 +67,7 @@ jobs:
             export PATH="$RUNNER_TEMP/fixture-bin:$PATH"
           fi
           ffmpeg -version
+          export HAAFIDH_PREVIOUS_TEST_APK="$GITHUB_WORKSPACE/previous-verified-candidate/Haafidh-2.1.0-Tilawa-TEST.apk"
           python3 scripts/prepare_tilawa_learner_fixtures.py "$RUNNER_TEMP/tilawa-learner-fixtures"
           echo "HAAFIDH_TILAWA_TEST_ASSETS=$RUNNER_TEMP/tilawa-learner-fixtures" >> "$GITHUB_ENV"
       - name: Compile isolated test APK

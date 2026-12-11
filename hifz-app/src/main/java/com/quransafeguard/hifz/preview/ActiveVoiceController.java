@@ -21,6 +21,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         void recordingChanged(boolean recording);
         default void captureStarted() {}
         default void lifecyclePaused() {}
+        default void previewChanged(List<Event> reports) {}
         void displayChanged(int nextPage);
         void reportAvailable(List<Event> reports);
         void failure();
@@ -39,6 +40,29 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private TilawaEvidenceAdapter adapter;
     private final Map<String,JSONObject> checker=new LinkedHashMap<>();
     private boolean tracking;
+    private final android.os.Handler previewHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean previewPending;
+    private String previewSignature="";
+    private final Runnable previewDelivery=()->deliverPreview();
+    private void deliverPreview(){
+        previewPending=false;
+        if(!tracking||adapter==null||coverage==null)return;
+        try{
+            List<Event> reports=previewReports();
+            StringBuilder signature=new StringBuilder();
+            for(Event e:reports)signature.append(e.id).append(':').append(e.verdict).append(';');
+            String encoded=signature.toString();
+            if(!encoded.equals(previewSignature)){previewSignature=encoded;host.previewChanged(reports);}
+        }catch(Exception ignored){/* provisional UI never breaks capture */}
+    }
+    private void queuePreview(){
+        if(BuildConfig.PHONETIC_ENABLED||previewPending||!tracking)return;
+        previewPending=true;previewHandler.postDelayed(previewDelivery,350L);
+    }
+    private void clearPreview(){
+        previewHandler.removeCallbacks(previewDelivery);previewPending=false;
+        if(!previewSignature.isEmpty()){previewSignature="";host.previewChanged(Collections.emptyList());}
+    }
     private boolean lifecycleSuspended,lifecycleSettled,pauseSettled;
     private Runnable deferredLifecycleResume;
     private int lastFollowPage;
@@ -172,6 +196,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     Set<Integer> observedPages(){return coverage==null?Collections.emptySet():coverage.observedPages();}
     List<Event> interimReports()throws JSONException{
         if(!paused())return Collections.emptyList();
+        return previewReports();
+    }
+    private List<Event> previewReports()throws JSONException{
         JSONArray latest=new JSONArray(),confirmed=new JSONArray();
         for(JSONObject e:checker.values()){
             latest.put(e);
@@ -201,7 +228,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         restoredDisplay=prior;
         restoredAnchor=prior!=null&&prior.last!=null&&passage.scope.indexOf(prior.last)>=0?prior.last:null;
         lastCompletedSegmentIndex=-1;
-        checker.clear();
+        clearPreview();checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
         takeId=UUID.randomUUID().toString();
         adapter=new TilawaEvidenceAdapter(sessionId,takeId,mode,Instant.now(),
@@ -213,13 +240,13 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         recordingChanged(runtime.captureRequested());
     }
     void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);recordingChanged(runtime.captureRequested());}
-    void stop(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);}}
+    void stop(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();recordingChanged(false);}}
     void close(){
         deferredLifecycleResume=null;if(runtime.captureRequested())saveObservedCheckpoint();lifecycleSuspended=false;pauseSettled=false;
         if(screenReceiverRegistered){screenReceiverRegistered=false;try{activity.unregisterReceiver(screenReceiver);}catch(IllegalArgumentException ignored){}}
-        try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;}
+        try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();}
     }
-    void cancel(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);}
+    void cancel(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();recordingChanged(false);}
     JSONArray visibleBoxes(int page){
         JSONArray boxes=new JSONArray();
         if(!tracking||tracker==null)return boxes;
@@ -237,10 +264,11 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         if(!tracking)return;
         if("checker".equals(event.optString("type"))){
             String id=event.optString("id","");
-            if(!id.isEmpty())checker.put(id+":"+event.optInt("occurrence",1),event);
+            if(!id.isEmpty()){checker.put(id+":"+event.optInt("occurrence",1),event);queuePreview();}
         }
         if(!"position".equals(event.optString("type")))return;
         coverage.accept(event);
+        if(!checker.isEmpty())queuePreview();
         long before=tracker.revision();
         Word at=tracker.accept(event);
         // Keep the latest valid observed anchor, not the furthest revealed word.
@@ -262,7 +290,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     @Override public void onFinished(JSONArray mistakes){
         deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;
         PhoneticCapturePriority.PROCESS.captureEnded(this);
-        tracking=false;recordingChanged(false);
+        tracking=false;clearPreview();recordingChanged(false);
         try{
             JSONArray observed=new JSONArray();for(JSONObject e:checker.values())observed.put(e);
             List<Event> reports=new ArrayList<>();
@@ -286,6 +314,6 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         // Only already delivered native observations are recoverable. This is not
         // a drained or evaluated take; resume still requires an explicit tap.
         if(tracking&&tracker!=null&&passage!=null)saveObservedCheckpoint();
-        deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;recordingChanged(false);host.failure();
+        deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();recordingChanged(false);host.failure();
     }
 }

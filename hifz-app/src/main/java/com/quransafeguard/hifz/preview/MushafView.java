@@ -129,6 +129,7 @@ public final class MushafView extends WebView {
     }
 
     long voiceMarkerGeneration(){return renderGeneration;}
+    boolean isPaintedFolio(int page){return pageShown&&requestedPage==page;}
 
     static long timeoutAfterObservedRender(long observedMs) {
         if (observedMs <= 0L) return MIN_PAGE_TIMEOUT_MS;
