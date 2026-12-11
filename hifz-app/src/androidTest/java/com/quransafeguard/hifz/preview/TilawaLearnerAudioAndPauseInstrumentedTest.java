@@ -121,6 +121,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertNotNull(play);assertTrue(play.performClick());
                     });
                     awaitPlaying(scenario);
+                    assertAudioShading(scenario,first);
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-reading-audio-"+profiles[k].name()+".png");
                     scenario.moveToState(Lifecycle.State.CREATED);
                     final int[] pos={-1};
@@ -606,6 +607,20 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             if(previous==null)e.remove(RecitationJournalStore.KEY);else e.putString(RecitationJournalStore.KEY,previous);
             assertTrue(e.commit());
         }
+    }
+
+    /** Actual computed styles on the displayed QCF polygons while playback is running. */
+    private static void assertAudioShading(ActivityScenario<StudyReaderActivity> scenario,VerseRef verse)throws Exception{
+        java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<String> result=new java.util.concurrent.atomic.AtomicReference<>();
+        String expected=JSONObject.quote(verse.toString());
+        scenario.onActivity(a->((MushafView)field(a,"mushaf")).evaluateJavascript(
+            "(function(){var p=Array.from(document.querySelectorAll('.ayahPolygon.audio'));"+
+            "return p.length>0&&p.every(function(v){var s=getComputedStyle(v);"+
+            "return v.dataset.verse==="+expected+"&&s.stroke==='none'&&Number(s.fillOpacity)>=0.10&&Number(s.fillOpacity)<=0.18;});})()",
+            value->{result.set(value);latch.countDown();}));
+        assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));
+        assertEquals("Only the playing verse must be softly shaded without a border","true",result.get());
     }
 
     private static void setField(Object target,String name,Object value){
