@@ -109,6 +109,13 @@ final class HifzAudioDialog {
         eink.local(host, prefs);
     }
 
+    /** Reuse the existing correction button; never create a second toolbar. */
+    void attachCorrectionControl(Button control){
+        if(control==null||queue.isEmpty())return;
+        detachInline();playPause=control;registerLifecycle();toggle();
+    }
+    void toggleCorrectionPlayback(){toggle();}
+
     void detachInline() {
         releasePlayerOnly();
         mushaf.setAudioVerse(null);
