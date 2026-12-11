@@ -16,6 +16,13 @@ run_case(){
   adb shell am instrument -w -r -e class "$prefix.$class" "$runner" | tr -d '\r' | tee "adversarial-evidence/learner/$name.txt" || status=1
   grep -Eq "^OK \($count tests?\)$" "adversarial-evidence/learner/$name.txt" || status=1
 }
+if [[ "${1:-}" == --masked-reader-only ]]; then
+  run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#maskedReadingWithoutPrivateCuesStartsRealVoiceController' 1 masked-reading-mic
+  adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
+  adb pull "/sdcard/Android/data/$pkg/files" adversarial-evidence/learner/screens || status=1
+  test -s adversarial-evidence/learner/screens/masked-reading-page4-voice-started.png || status=1
+  exit "$status"
+fi
 if [[ "${1:-}" == --multipage-only ]]; then
   run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' 1 native-voice-multipage
   adb pull "/sdcard/Android/data/$pkg/files" adversarial-evidence/learner/screens || status=1

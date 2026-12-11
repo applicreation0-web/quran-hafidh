@@ -27,7 +27,18 @@ jobs:
             allowed="$(printf '%s\n' '.github/workflows/haafidh-210-tilawa-reception.yml' 'hifz-app/src/androidTest/java/com/quransafeguard/hifz/preview/TilawaAcousticReceptionInstrumentedTest.java' 'scripts/prepare_tilawa_learner_fixtures.py' 'scripts/haafidh_tilawa_learner_reception.sh' | sort)"
             if [ "$changed" = "$allowed" ]; then focused=true; fi
           fi
+          # Prior full reception 48845117859: JVM and every Android case except
+          # masked-reading-mic passed. Only reuse those results for the exact
+          # test-harness-only delta; any production change forces full reception.
+          reader_only=false
+          reader_baseline=5d4a24f8a556e207bf3215d9df88cdd2d586fe89
+          if git merge-base --is-ancestor "$reader_baseline" HEAD; then
+            changed="$(git diff --name-only "$reader_baseline" HEAD | sort)"
+            allowed="$(printf '%s\n' '.github/workflows/haafidh-210-tilawa-reception.yml' 'hifz-app/src/androidTest/java/com/quransafeguard/hifz/preview/TilawaLearnerAudioAndPauseInstrumentedTest.java' 'scripts/haafidh_tilawa_learner_reception.sh' | sort)"
+            if [ "$changed" = "$allowed" ]; then reader_only=true; fi
+          fi
           echo "focused=$focused" >> "$GITHUB_OUTPUT"
+          echo "reader_only=$reader_only" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -102,7 +113,7 @@ jobs:
         if: steps.scope.outputs.focused != 'true'
         run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
       - name: End-to-end Android reception
-        if: steps.scope.outputs.focused != 'true'
+        if: steps.scope.outputs.focused != 'true' && steps.scope.outputs.reader_only != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -121,6 +132,35 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: bash scripts/haafidh_tilawa_learner_reception.sh --multipage-only
+      - name: Reuse prior full reception evidence
+        if: steps.scope.outputs.reader_only == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48845117859
+          name: haafidh-tilawa-end-to-end-evidence
+          path: adversarial-evidence/prior-full-48845117859
+      - name: Verify prior passed Android cases
+        if: steps.scope.outputs.reader_only == 'true'
+        run: |
+          set -euo pipefail
+          base=adversarial-evidence/prior-full-48845117859/learner
+          for case in modes sabqi itqan consolidation audio reading pause session-correction direct-reader-correction acoustic native-voice-multipage native-masked-lecture active-manual-multipage populated-fragility-history active-joker-smartphone active-joker-boox-sim active-joker-tablet-sim; do
+            grep -Eq '^OK \(1 test\)$' "$base/$case.txt"
+          done
+          grep -Fq 'Unexpected visible commands in Lecture expected:<3> but was:<0>' "$base/masked-reading-mic.txt"
+          printf '%s\n' 5d4a24f8a556e207bf3215d9df88cdd2d586fe89 > reception/PRIOR_FULL_RECEPTION_COMMIT.txt
+          printf '%s\n' 48845117859 > reception/PRIOR_FULL_RECEPTION_RUN.txt
+      - name: Targeted masked Lecture microphone and visible commands
+        if: steps.scope.outputs.reader_only == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: bash scripts/haafidh_tilawa_learner_reception.sh --masked-reader-only
       - uses: actions/upload-artifact@v4
         with:
           name: haafidh-tilawa-reception

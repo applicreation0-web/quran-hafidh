@@ -498,6 +498,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 // on a future build that contains it.
                 setField(a,"ayahThemesCues",null);
                 assertFalse((Boolean)field(a,"freeActiveMask"));
+                if(!(Boolean)field(a,"controlsVisible"))a.onSurfaceTap();
+                assertTrue(((View)field(a,"freeActiveMaskButton")).isShown());
                 assertTrue(((View)field(a,"freeActiveMaskButton")).performClick());
             });
             HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Masked Lecture page 4 without cues");
@@ -508,7 +510,9 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 assertEquals(100,field(field(a,"mushaf"),"lastMask"));
                 assertNull(field(a,"ayahThemesCues"));
                 assertNull(field(a,"readingVoice"));
+                if(!(Boolean)field(a,"controlsVisible"))a.onSurfaceTap();
                 if(!BuildConfig.PHONETIC_ENABLED)assertReadingBar(a,"freeActiveMaskButton","readingMic","readingAudioButton");
+                assertTrue(((View)field(a,"readingMic")).isShown());
                 assertTrue(((View)field(a,"readingMic")).performClick());
                 ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
                 assertNotNull("Actual masked Lecture button must construct the voice controller",c);
