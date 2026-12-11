@@ -40,6 +40,7 @@ adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence' 1 pause
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid' 1 session-correction
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' 1 direct-reader-correction
+adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
 # Actual APK-bundled model and browser bridge. No injected checker events.
 run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic
 run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' 1 native-voice-multipage

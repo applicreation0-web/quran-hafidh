@@ -579,6 +579,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
     @Test public void directMaskedReaderCounterAndCorrectionPreserveOriginalMask()throws Exception{
         if(BuildConfig.PHONETIC_ENABLED)return;
         Context app=ApplicationProvider.getApplicationContext();
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(
+            app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
         int folio=14;String session="reading|"+HifzClock.today()+"|"+folio;
         RecitationJournalStore journal=new RecitationJournalStore(app);
         android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
@@ -640,6 +642,48 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     if(!audible[0])android.os.SystemClock.sleep(50);
                 }
                 assertTrue("Single correction button must start Hussary",audible[0]);
+                String beforeReread=raw.getString(RecitationJournalStore.KEY,null);
+                final String[] attempt={null};
+                scenario.onActivity(reader->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                    Button mic=(Button)field(review,"rereadButton");
+                    assertTrue(mic.isEnabled());assertTrue(mic.performClick());
+                    OfflineTilawa runtime=(OfflineTilawa)field(review,"reread");
+                    assertNotNull(runtime);assertTrue(runtime.captureRequested());
+                    assertTrue((Boolean)field(runtime,"ephemeralCorrection"));
+                    attempt[0]=(String)field(runtime,"takeId");
+                    assertNull("Hussary must stop before microphone opens",field(review,"audio"));
+                    assertFalse(((Button)field(review,"ack")).isEnabled());
+                });
+                boolean[] micReady={false};
+                long deadline=android.os.SystemClock.elapsedRealtime()+105000L;
+                while(!micReady[0]&&android.os.SystemClock.elapsedRealtime()<deadline){
+                    scenario.onActivity(reader->{
+                        VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                        OfflineTilawa runtime=(OfflineTilawa)field(review,"reread");
+                        assertNotNull("Correction microphone must remain active",runtime);
+                        micReady[0]=(Boolean)field(runtime,"engineStarted")&&(Long)field(runtime,"capturedBytes")>0L;
+                    });
+                    if(!micReady[0])android.os.SystemClock.sleep(100);
+                }
+                assertTrue("Official correction engine and real microphone must both start",micReady[0]);
+                scenario.onActivity(reader->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                    assertTrue(((Button)field(review,"rereadButton")).performClick());
+                });
+                boolean[] drained={false};
+                deadline=android.os.SystemClock.elapsedRealtime()+45000L;
+                while(!drained[0]&&android.os.SystemClock.elapsedRealtime()<deadline){
+                    scenario.onActivity(reader->{
+                        VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                        drained[0]=field(review,"reread")==null&&((Button)field(review,"ack")).isEnabled();
+                    });
+                    if(!drained[0])android.os.SystemClock.sleep(100);
+                }
+                assertTrue("Correction capture must drain and restore explicit acknowledgement",drained[0]);
+                assertEquals("Reread must not alter journal",beforeReread,raw.getString(RecitationJournalStore.KEY,null));
+                assertNotNull(attempt[0]);
+                assertFalse("No correction recording on disk",new File(new File(app.getNoBackupFilesDir(),"haafidh-voice-v1"),attempt[0]).exists());
                 scenario.onActivity(reader->{
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     Button ack=(Button)field(review,"ack");

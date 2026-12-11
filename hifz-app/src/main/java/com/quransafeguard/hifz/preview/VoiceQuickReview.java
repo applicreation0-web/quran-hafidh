@@ -236,7 +236,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             },true);
             rereadScreenReceiver=new android.content.BroadcastReceiver(){
                 public void onReceive(android.content.Context context,android.content.Intent intent){
-                    if(android.content.Intent.ACTION_SCREEN_OFF.equals(intent.getAction()))cancelReread();
+                    if(android.content.Intent.ACTION_SCREEN_OFF.equals(intent.getAction())){cancelReread();if(open())paint();}
                 }
             };
             android.content.IntentFilter filter=new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF);
