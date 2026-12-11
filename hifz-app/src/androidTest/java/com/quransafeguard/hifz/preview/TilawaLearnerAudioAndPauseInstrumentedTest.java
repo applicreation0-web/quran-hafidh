@@ -437,10 +437,16 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertTrue(controller.suspendForLifecycle(lifecycle::incrementAndGet));
                         assertTrue(controller.suspendForLifecycle(lifecycle::incrementAndGet));
                         assertFalse(controller.resumeLifecycle());
+                        java.util.concurrent.atomic.AtomicInteger deferredResume=new java.util.concurrent.atomic.AtomicInteger();
+                        assertTrue(controller.requestLifecycleResume(deferredResume::incrementAndGet));
+                        assertEquals(0,deferredResume.get());
+                        // A second screen-off transition must invalidate that queued tap.
+                        assertTrue(controller.suspendForLifecycle(lifecycle::incrementAndGet));
                         assertEquals(0,lifecycle.get());
                         setField(runtime,"inFlight",false);
                         pumpForTest(runtime);
                         assertEquals(0,manual.get());assertEquals(1,lifecycle.get());
+                        assertEquals("Background transition cancels queued resume",0,deferredResume.get());
                         assertTrue(controller.paused());assertTrue(controller.suspendedForLifecycle());
                         assertTrue(((VoiceTrackerProjection)field(controller,"tracker")).visible().isEmpty());
                         List<RecitationJournal.Event> reports=controller.interimReports();

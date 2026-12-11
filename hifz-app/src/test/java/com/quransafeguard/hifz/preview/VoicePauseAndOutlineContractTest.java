@@ -130,6 +130,9 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(runtime.contains("onRenderProcessGone"));
         assertTrue(runtime.contains("if(epoch==webEpoch&&v==web){if(active)fail(\"WEB_RENDERER\");else cancel();}"));
     }
+    private boolean sessionLifecycleUsesDeferredResume()throws Exception{
+        return source("HifzSessionActivity.java").contains("voiceController.requestLifecycleResume(()->{");
+    }
     @Test public void ordinaryReadingVoiceRemainsOptionalAndIndependentOfProgression()throws Exception{
         String reading=source("StudyReaderActivity.java"),controller=source("ActiveVoiceController.java");
         assertTrue(reading.contains("!mapPreview&&voiceInspectionWord==null&&tilawaCorrection==null&&OfflineTilawa.assetsAvailable(this)"));
@@ -140,7 +143,8 @@ public final class VoicePauseAndOutlineContractTest{
         // Approved lifecycle change: suspend and drain, instead of ending every take.
         assertTrue(reading.contains("readingVoice.suspendForLifecycle(this::showReadingVoiceSuspended)"));
         assertTrue(reading.contains("isFinishing()||!readingVoice.suspendForLifecycle"));
-        assertTrue(reading.contains("if(!readingVoice.resumeLifecycle())return;"));
+        assertTrue(reading.contains("readingVoice.requestLifecycleResume(()->{"));
+        assertTrue(sessionLifecycleUsesDeferredResume());
         assertTrue(controller.contains("!lifecycleSettled||!paused()"));
         assertTrue(controller.contains("takeStore.savePauseCheckpoint(takeId"));
         assertFalse(reading.contains("readingResumed=false;stopReadingVoice();"));

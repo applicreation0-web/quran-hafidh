@@ -640,11 +640,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void toggleReadingVoice(){
         if(readingVoice!=null&&readingVoice.suspendedForLifecycle()){
-            if(readingResumed&&readingVoice.paused()){
-                closeReadingAudio();if(!readingVoice.resumeLifecycle())return;
-                readingVoiceStatus.setText(R.string.voice_preparing);
-                Ui.setButtonIcon(readingMic,R.drawable.ic_ui_stop);
-                Ui.setIconDescription(readingMic,getString(R.string.voice_finish));
+            if(readingResumed){
+                closeReadingAudio();readingVoice.requestLifecycleResume(()->{
+                    if(!readingResumed||isFinishing()||isDestroyed())return;
+                    readingVoiceStatus.setText(R.string.voice_preparing);
+                    Ui.setButtonIcon(readingMic,R.drawable.ic_ui_stop);
+                    Ui.setIconDescription(readingMic,getString(R.string.voice_finish));
+                });
             }
             return;
         }

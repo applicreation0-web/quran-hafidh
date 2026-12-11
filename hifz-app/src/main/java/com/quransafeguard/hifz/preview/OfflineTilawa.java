@@ -59,7 +59,9 @@ final class OfflineTilawa {
     private long dispatchedBytes,acknowledgedBytes;
     private int inFlightBytes;
     private int webEpoch;
-    private volatile boolean capturing,recordEnded=true,captureFailed;
+    private volatile boolean capturing,recordEnded=true,captureFailed,abortCapture;
+    private long maxEventDeliveryMs,maxEventHandlingMs,maxQueueWaitMs;
+    private volatile long capturedBytes,maxCaptureWriteMs;
     private volatile String captureFailureCode="PCM";
     private String lastFailureCode="";
     String lastFailureCode(){return lastFailureCode;}
@@ -94,9 +96,12 @@ final class OfflineTilawa {
     boolean captureRequested(){return active;}
     private void diagnostic(String state){
         android.util.Log.i("HaafidhVoice","Voice "+state+" micMs="+micMs+" engineMs="+engineMs+
-            " peakFrames="+peakQueued+" dispatchedBytes="+dispatchedBytes+" ackBytes="+acknowledgedBytes);
+            " peakFrames="+peakQueued+" capturedBytes="+capturedBytes+" dispatchedBytes="+dispatchedBytes+" ackBytes="+acknowledgedBytes+
+            " maxCaptureWriteMs="+maxCaptureWriteMs+" maxEventDeliveryMs="+maxEventDeliveryMs+
+            " maxEventHandlingMs="+maxEventHandlingMs+" maxQueuedAudioMs="+maxQueueWaitMs);
     }
     boolean paused(){return active&&pauseRequested&&capturePaused;}
+    boolean capturePausedOrRequested(){return pauseRequested;}
     boolean pauseForReview(Runnable callback){
         // A lifecycle interruption during model preparation must not cancel the take.
         // When the worker starts it will observe pauseRequested before opening the mic.
@@ -184,6 +189,7 @@ final class OfflineTilawa {
         if(!recordEnded){fail("MIC_DRAIN");return;}
         generation++;active=true;inFlight=false;endSent=false;recordStarted=false;engineStarted=false;captureFailed=false;captureFailureCode="PCM";frames.clear();
         startMs=android.os.SystemClock.elapsedRealtime();engineMs=-1;micMs=-1;peakQueued=0;dispatchedBytes=0;acknowledgedBytes=0;inFlightBytes=0;
+        abortCapture=false;capturedBytes=0;maxCaptureWriteMs=0;maxEventDeliveryMs=0;maxEventHandlingMs=0;maxQueueWaitMs=0;
         pauseRequested=false;capturePaused=false;pausedCallback=null;
         final int id=generation;
         // The user has explicitly requested capture and permission is granted.
@@ -207,8 +213,14 @@ final class OfflineTilawa {
             if(current(id)&&!endSent&&!engineStarted){engineStarted=true;engineMs=android.os.SystemClock.elapsedRealtime()-startMs;diagnostic("engine-ready");main.post(pump);}
         });}
         @JavascriptInterface public void event(int id,String json){
-            if(json==null||json.length()>256000)return;
-            main.post(()->{if(current(id))try{listener.onEvent(new JSONObject(json));}catch(Exception invalid){fail("EVENT");}});
+            final long received=android.os.SystemClock.elapsedRealtime();
+            if(json==null||json.length()>256000){main.post(()->{if(current(id))fail("EVENT_SIZE");});return;}
+            main.post(()->{if(current(id))try{
+                long started=android.os.SystemClock.elapsedRealtime();
+                maxEventDeliveryMs=Math.max(maxEventDeliveryMs,started-received);
+                listener.onEvent(new JSONObject(json));
+                maxEventHandlingMs=Math.max(maxEventHandlingMs,android.os.SystemClock.elapsedRealtime()-started);
+            }catch(Exception invalid){fail("EVENT");}});
         }
         @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)&&inFlight){clearBridgeTimeout();acknowledgedBytes+=inFlightBytes;inFlightBytes=0;inFlight=false;main.post(pump);}});}
         @JavascriptInterface public void finished(int id,String json){
@@ -286,7 +298,10 @@ final class OfflineTilawa {
                 // Android may interrupt a blocking read while the Activity is being paused.
                 // Honour the stop/pause first; never turn that expected interruption into
                 // cancellation of the entire take. Retain genuine errors during live capture.
-                if(!capturing)break;
+                // A successful blocking read can finish concurrently with Stop or Pause.
+                // Keep those last actual samples on Stop; only explicit cancellation discards them.
+                if(abortCapture)break;
+                if(count<=0&&!capturing)break;
                 if(count<=0&&pauseRequested)continue;
                 if(count==AudioRecord.ERROR_DEAD_OBJECT)captureFailureCode="MIC_DEAD";
                 if(count<=0||count%2!=0)throw new IllegalStateException("Audio read failed");
@@ -294,13 +309,18 @@ final class OfflineTilawa {
                 if(frame.length>audio.remainingBytes())
                     frame=java.util.Arrays.copyOf(frame,(int)audio.remainingBytes());
                 if(frame.length>0){
-                    captureFailureCode="PCM_WRITE";
-                    audio.append(frame);
+                    // Transport does not wait for a slow storage sync. Audio is still persisted
+                    // before the capture worker can announce that the take has drained.
                     captureFailureCode="QUEUE_FULL";
-                    if(!frames.offer(frame))throw new IllegalStateException("Audio queue overrun");
+                    boolean accepted=frames.offer(frame);
+                    capturedBytes+=frame.length;
                     peakQueued=Math.max(peakQueued,frames.size());
-                    // Wake the transport as soon as audio arrives.
                     main.post(pump);
+                    captureFailureCode="PCM_WRITE";
+                    long writeStarted=android.os.SystemClock.elapsedRealtime();
+                    audio.append(frame);
+                    maxCaptureWriteMs=Math.max(maxCaptureWriteMs,android.os.SystemClock.elapsedRealtime()-writeStarted);
+                    if(!accepted){captureFailureCode="QUEUE_FULL";throw new IllegalStateException("Audio queue overrun");}
                 }
                 if(audio.remainingBytes()==0)break;
             }
@@ -332,11 +352,14 @@ final class OfflineTilawa {
         if(inFlight)return;
         byte[] frame=frames.poll();
         if(frame!=null){
-            frame=VoicePcmBatch.coalesce(frame,frames);
+            // Keep the official 80 ms input framing identical to the reference path.
+            // No batching-induced changes in the engine observation stream.
+            maxQueueWaitMs=Math.max(maxQueueWaitMs,frames.size()*80L);
             inFlightBytes=frame.length;dispatchedBytes+=frame.length;
             inFlight=true;armBridgeTimeout();
             web.evaluateJavascript("window.voiceFrame("+generation+","+JSONObject.quote(Base64.encodeToString(frame,Base64.NO_WRAP))+","+RATE+")",null);
         }else if(recordEnded&&!capturing){
+            if(dispatchedBytes!=capturedBytes||acknowledgedBytes!=capturedBytes){fail("PCM_INTEGRITY");return;}
             endSent=true;armBridgeTimeout();web.evaluateJavascript("window.voiceEnd("+generation+")",null);
         }else if(capturePaused&&pauseRequested){
             // All preceding PCM frames have been consumed and the microphone is released.
@@ -359,7 +382,7 @@ final class OfflineTilawa {
     }
 
     void cancel(){
-        awaitingPermission=false;active=false;generation++;webEpoch++;
+        awaitingPermission=false;abortCapture=true;active=false;generation++;webEpoch++;
         if(takeId!=null)takeStore.releaseFinalization(takeId);
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
