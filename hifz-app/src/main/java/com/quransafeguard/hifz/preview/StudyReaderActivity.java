@@ -788,7 +788,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     readingVoiceStatus.setVisibility(View.VISIBLE);
                     if(readingMic!=null)Ui.setIconDescription(readingMic,getString(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action));
                     refreshReadingVoiceReport();showControls();
-                    if(readingResumed)Toast.makeText(StudyReaderActivity.this,R.string.voice_listening,Toast.LENGTH_SHORT).show();
+                    // No obsolete "tap to finish" toast over the recitation.
                 }
                 @Override public void recordingChanged(boolean recording){
                     readingVoiceStatus.setText(recording?R.string.voice_preparing:R.string.voice_microphone);
@@ -1661,7 +1661,18 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             semanticButton.setVisibility(View.GONE);
             annotationButton.setVisibility(regular);
             freeActiveMaskButton.setVisibility(busy?View.GONE:View.VISIBLE);
-            if(readingAudioButton!=null)readingAudioButton.setVisibility(busy?View.GONE:View.VISIBLE);
+            if(readingAudioButton!=null){
+                readingAudioButton.setVisibility(busy?View.GONE:View.VISIBLE);
+                // In masked idle mode the agreed order is eye, microphone, player.
+                // In ordinary reading the player precedes the microphone.
+                int audioIndex=readerActions.indexOfChild(readingAudioButton);
+                int micIndex=readerActions.indexOfChild(readingMic);
+                if(audioIndex>=0&&micIndex>=0&&(freeActiveMask?audioIndex<micIndex:audioIndex>micIndex)){
+                    readerActions.removeView(readingAudioButton);
+                    int target=readerActions.indexOfChild(readingMic)+(freeActiveMask?1:0);
+                    readerActions.addView(readingAudioButton,target);
+                }
+            }
             if(readingStop!=null)readingStop.setVisibility(busy?View.VISIBLE:View.GONE);
         }
     }
@@ -2065,8 +2076,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         updateSurahPickerLabel();
         updateRubPickerLabel();
         applySemanticCues();
-        if(readingVoice!=null&&readingVoice.busy()&&readingVoicePage==shown){
-            try{readingVoice.notePaintedPage(mushaf,shown);}catch(RuntimeException invalid){readingVoiceError();}
+        if(readingVoice!=null&&readingVoicePage==shown){
+            if(readingVoice.busy())try{readingVoice.notePaintedPage(mushaf,shown);}catch(RuntimeException invalid){readingVoiceError();}
             updateReadingVoiceDisplay();
         }
         refreshReadingQuickMarkers();

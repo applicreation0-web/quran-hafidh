@@ -610,6 +610,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             }
         }
         if(generalAudioButton!=null)generalAudioButton.setVisibility(busy?View.GONE:View.VISIBLE);
+        updateDiscriminantAction();
     }
 
     /** Offer the consolidated report only after a successful active-review receipt.
@@ -1179,9 +1180,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void updateDiscriminantAction(){
+        boolean listening=MURAJAAH_ACTIVE.equals(mode)&&voiceController!=null&&voiceController.busy()&&!BuildConfig.PHONETIC_ENABLED;
         if(validatedCorrespondenceButton!=null)
             validatedCorrespondenceButton.setVisibility(
-                canCompareCorrespondenceVerse(validatedCorrespondenceVerse)?View.VISIBLE:View.GONE);
+                !listening&&canCompareCorrespondenceVerse(validatedCorrespondenceVerse)?View.VISIBLE:View.GONE);
         if(discriminantButton==null)return;
         if(MURAJAAH_ACTIVE.equals(mode))discriminantVerse=validatedDiscriminantVerse;
         else if(!canCompareRevisionVerse(discriminantVerse)){
@@ -1190,7 +1192,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 for(VerseRef verse:AtlasDiscriminantCases.versesOnPage(currentPage))
                     if(canCompareRevisionVerse(verse)){discriminantVerse=verse;break;}
         }
-        boolean allowed=canCompareRevisionVerse(discriminantVerse);
+        boolean allowed=!listening&&canCompareRevisionVerse(discriminantVerse);
         discriminantButton.setVisibility(allowed?View.VISIBLE:View.GONE);
         if(allowed)Ui.setIconDescription(discriminantButton,getString(R.string.session_feedback_similarity_with_verse, discriminantVerse));
     }

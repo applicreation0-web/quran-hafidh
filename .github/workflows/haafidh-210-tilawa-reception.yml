@@ -98,11 +98,6 @@ jobs:
           PY
           sha256sum reception/*.apk > reception/SHA256.txt
           git rev-parse HEAD > reception/COMMIT.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: haafidh-tilawa-reception
-          path: reception/
-          if-no-files-found: error
       - name: Regression tests
         if: steps.scope.outputs.focused != 'true'
         run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
@@ -126,6 +121,11 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: bash scripts/haafidh_tilawa_learner_reception.sh --multipage-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haafidh-tilawa-reception
+          path: reception/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -139,7 +139,11 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(reading.contains("||mapPreview||voiceInspectionWord!=null||tilawaCorrection!=null){readingVoiceError();return;}"));
         assertTrue(reading.contains("ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio))"));
         assertTrue(reading.contains("readingVoice.start(passage,visible,readingVoiceSession,\"READING\",saved==null?null:saved.beforeResume(route,index))"));
-        assertTrue(reading.contains("if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.words())"));
+        assertTrue(reading.contains("if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.wordsOnPage(folio))"));
+        assertFalse(reading.contains("visible.addAll(passage.scope.words())"));
+        assertTrue(reading.contains("ActiveVoicePassage.readingRoute(geometry,folio)"));
+        assertTrue(reading.contains("if(!readingAutoFollow){stopReadingVoice();readingVoicePage=-1;}"));
+        assertTrue(reading.contains("mushaf.setVoiceWordBoxes(page,boxes)"));
         // Approved lifecycle change: suspend and drain, instead of ending every take.
         assertTrue(reading.contains("readingVoice.suspendForLifecycle(this::showReadingVoiceSuspended)"));
         assertTrue(reading.contains("isFinishing()||!readingVoice.suspendForLifecycle"));

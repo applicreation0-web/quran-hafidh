@@ -508,6 +508,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 assertEquals(100,field(field(a,"mushaf"),"lastMask"));
                 assertNull(field(a,"ayahThemesCues"));
                 assertNull(field(a,"readingVoice"));
+                if(!BuildConfig.PHONETIC_ENABLED)assertReadingBar(a,"freeActiveMaskButton","readingMic","readingAudioButton");
                 assertTrue(((View)field(a,"readingMic")).performClick());
                 ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
                 assertNotNull("Actual masked Lecture button must construct the voice controller",c);
@@ -539,6 +540,12 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 if(!ready[0])android.os.SystemClock.sleep(100);
             }
             assertTrue("Emulator microphone and official worker did not both start",ready[0]);
+            scenario.onActivity(a->{
+                if(!BuildConfig.PHONETIC_ENABLED){
+                    assertReadingBar(a,"readingMic","readingStop","readingReport");
+                    assertEquals("0",((Button)field(a,"readingReport")).getText().toString());
+                }
+            });
             HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("masked-reading-page4-voice-started.png");
             scenario.onActivity(a->{
                 ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
@@ -606,6 +613,24 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             android.content.SharedPreferences.Editor e=raw.edit();
             if(previous==null)e.remove(RecitationJournalStore.KEY);else e.putString(RecitationJournalStore.KEY,previous);
             assertTrue(e.commit());
+        }
+    }
+
+    private static void assertReadingBar(StudyReaderActivity activity,String... expected){
+        List<Button> visible=new ArrayList<>();
+        collectShownButtons((View)field(activity,"readerActions"),visible);
+        assertEquals("Unexpected visible commands in Lecture",expected.length,visible.size());
+        for(int i=0;i<expected.length;i++){
+            assertSame("Command "+i,field(activity,expected[i]),visible.get(i));
+            assertNotNull("Real compound drawable missing",visible.get(i).getCompoundDrawables()[0]);
+        }
+    }
+    private static void collectShownButtons(View view,List<Button> out){
+        if(view.getVisibility()!=View.VISIBLE)return;
+        if(view instanceof Button){out.add((Button)view);return;}
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++)collectShownButtons(group.getChildAt(i),out);
         }
     }
 
