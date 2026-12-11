@@ -481,6 +481,62 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         }finally{store.ended(id);store.releaseFinalization(id);store.delete(id);}
     }
 
+    /** Reproduce the user's page 4: masked ordinary Lecture with no private
+     * Ayah Themes pack. Exercise the real microphone button and production startup,
+     * not a controller assembled by the test. Emulator microphone is not BOOX. */
+    @Test public void maskedReadingWithoutPrivateCuesStartsRealVoiceController()throws Exception{
+        Context app=ApplicationProvider.getApplicationContext();
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(
+            app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
+        int folio=4;
+        try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,folio))){
+            HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Lecture page 4");
+            scenario.onActivity(a->{
+                // Explicitly simulate an optional private pack not installed, even
+                // on a future build that contains it.
+                setField(a,"ayahThemesCues",null);
+                assertFalse((Boolean)field(a,"freeActiveMask"));
+                assertTrue(((View)field(a,"freeActiveMaskButton")).performClick());
+            });
+            HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Masked Lecture page 4 without cues");
+            scenario.onActivity(a->{
+                assertEquals(folio,field(a,"page"));
+                assertTrue((Boolean)field(a,"freeActiveMask"));
+                assertTrue((Boolean)field(a,"freeActiveMaskPageReady"));
+                assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                assertNull(field(a,"ayahThemesCues"));
+                assertNull(field(a,"readingVoice"));
+                assertTrue(((View)field(a,"readingMic")).performClick());
+                ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
+                assertNotNull("Actual masked Lecture button must construct the voice controller",c);
+                assertEquals("",c.failureCode());
+                OfflineTilawa v=(OfflineTilawa)field(c,"runtime");
+                assertTrue("Actual startup must request capture",v.captureRequested());
+                assertNotNull(field(c,"passage"));
+                assertEquals(folio,field(a,"readingVoicePage"));
+                assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+            });
+            boolean[] ready={false};
+            long deadline=android.os.SystemClock.elapsedRealtime()+105000L;
+            while(!ready[0]&&android.os.SystemClock.elapsedRealtime()<deadline){
+                scenario.onActivity(a->{
+                    ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
+                    assertEquals("Unexpected actual capture startup error","",c.failureCode());
+                    OfflineTilawa v=(OfflineTilawa)field(c,"runtime");
+                    ready[0]=c.tracking()&&(Boolean)field(v,"engineStarted")&&(Long)field(v,"capturedBytes")>0L;
+                });
+                if(!ready[0])android.os.SystemClock.sleep(100);
+            }
+            assertTrue("Emulator microphone and official worker did not both start",ready[0]);
+            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("masked-reading-page4-voice-started.png");
+            scenario.onActivity(a->{
+                ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
+                c.cancel();
+            });
+        }
+    }
+
     private static void setField(Object target,String name,Object value){
         try{java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);f.set(target,value);}
         catch(ReflectiveOperationException e){throw new AssertionError(e);}

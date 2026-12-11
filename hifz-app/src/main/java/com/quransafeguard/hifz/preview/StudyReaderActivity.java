@@ -682,6 +682,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 }).setNegativeButton(R.string.voice_cancel,null).show();
         }catch(RuntimeException invalid){readingVoiceError();}
     }
+    private org.json.JSONArray readingMaskCues(int folio){
+        return ayahThemesCues==null?new org.json.JSONArray():ayahThemesCues.forPage(folio);
+    }
     private org.json.JSONArray readingLandmarks(){
         return WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
     }
@@ -693,7 +696,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.words());
             else{
                 java.util.Set<String> holes=new java.util.HashSet<>();
-                org.json.JSONArray base=readingLandmarks(),cues=ayahThemesCues.forPage(folio);
+                // Use the same optional cue policy as the masked folio renderer.
+                org.json.JSONArray base=readingLandmarks(),cues=readingMaskCues(folio);
                 for(int i=0;i<base.length();i++)holes.add(base.getJSONArray(i).toString());
                 for(int i=0;i<cues.length();i++){
                     org.json.JSONArray boxes=cues.getJSONObject(i).getJSONArray("boxes");
@@ -735,7 +739,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             VoicePauseCheckpoint saved=recover?new VoiceTakeStore(this).recoveryCheckpoint(readingVoiceSession,folio,route,WordGeometryRepository.shared(this)):null;
             if(recover&&(saved==null||saved.resumeIndex(route,folio)!=index)){readingVoiceError("RECOVERY_CHANGED");return;}
             readingVoice.start(passage,visible,readingVoiceSession,"READING",saved==null?null:saved.beforeResume(route,index));
-        }catch(Exception invalid){readingVoiceError("PASSAGE_START");}
+        }catch(Exception invalid){
+            android.util.Log.e("HaafidhVoice","Reading passage initialization failed",invalid);
+            readingVoiceError("PASSAGE_START");
+        }
     }
     private void updateReadingVoiceDisplay(){
         if(!readingResumed||isFinishing()||isDestroyed()||mushaf==null
@@ -932,7 +939,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try {
             if(!pageLines.isEmpty()) {
                 landmarks=WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
-                anchors=ayahThemesCues==null?new org.json.JSONArray():ayahThemesCues.forPage(page);
+                anchors=readingMaskCues(page);
                 if(landmarks.length()==6) {
                     freeActiveMaskPageReady=true;
                     for(int i=0;i<anchors.length();i++) {
@@ -967,7 +974,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try {
             {
                 landmarks=WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
-                anchors=ayahThemesCues==null?new org.json.JSONArray():ayahThemesCues.forPage(page);
+                anchors=readingMaskCues(page);
                 // Do not report a ready mask if WebView cannot mask any physical QCF line.
                 if(!GeometryRepository.get(this).lineIdsOnPage(page).isEmpty() && landmarks.length()==6) {
                     freeActiveMaskPageReady=true;
