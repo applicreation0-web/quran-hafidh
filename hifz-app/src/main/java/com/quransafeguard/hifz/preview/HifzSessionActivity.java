@@ -577,7 +577,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void openQuickVoiceReview(String id){
         try{
             reloadVoiceReports();
-            if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();refreshQuickVoiceMarkers();});
+            if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();refreshQuickVoiceMarkers();},()->voiceController!=null&&voiceController.busy());
             if(!voiceQuickReview.show(voiceReports,currentPage,id,voicePreview)){
                 if(voiceController!=null&&voiceController.paused())new android.app.AlertDialog.Builder(this).setTitle(R.string.voice_report)
                     .setMessage(R.string.voice_interim_empty).setPositiveButton(android.R.string.ok,null).show();

@@ -52,6 +52,7 @@ final class OfflineTilawa {
     private JSONObject passage;
     private String takeId,sessionId;
     private final VoiceTakeStore takeStore;
+    private final boolean ephemeralCorrection;
     private boolean ready,awaitingPermission,active,inFlight,endSent,closed,recordStarted,engineStarted;
     private long startMs,engineMs;
     private volatile long micMs;
@@ -76,8 +77,12 @@ final class OfflineTilawa {
     private void clearBridgeTimeout(){main.removeCallbacks(bridgeTimeout);}
 
     OfflineTilawa(Activity activity,FrameLayout host,Listener listener){
+        this(activity,host,listener,false);
+    }
+    /** Read-only correction: use identical official PCM transport without storing a new take. */
+    OfflineTilawa(Activity activity,FrameLayout host,Listener listener,boolean ephemeralCorrection){
         this.activity=activity;this.host=host;this.listener=listener;
-        this.takeStore=new VoiceTakeStore(activity);
+        this.takeStore=new VoiceTakeStore(activity);this.ephemeralCorrection=ephemeralCorrection;
     }
 
     static boolean assetsAvailable(Activity activity){
@@ -259,12 +264,12 @@ final class OfflineTilawa {
             if(min<=0)throw new IllegalStateException("No audio input");
             int bytes=RATE*2*80/1000;
             captureFailureCode="PCM_OPEN";
-            audio=takeStore.begin(take,session);
+            if(!ephemeralCorrection)audio=takeStore.begin(take,session);
             while(capturing){
                 if(pauseRequested){
                     if(record!=null){releaseRecord(record);record=null;}
                     captureFailureCode="PCM_CHECKPOINT";
-                    audio.checkpoint();
+                    if(audio!=null)audio.checkpoint();
                     synchronized(captureGate){
                         capturePaused=true;
                         main.post(()->{if(current(id))main.post(pump);});
@@ -306,8 +311,9 @@ final class OfflineTilawa {
                 if(count==AudioRecord.ERROR_DEAD_OBJECT)captureFailureCode="MIC_DEAD";
                 if(count<=0||count%2!=0)throw new IllegalStateException("Audio read failed");
                 if(count!=frame.length)frame=java.util.Arrays.copyOf(frame,count);
-                if(frame.length>audio.remainingBytes())
-                    frame=java.util.Arrays.copyOf(frame,(int)audio.remainingBytes());
+                long remaining=audio==null?Math.max(0L,VoicePcmSegments.MAX_BYTES-capturedBytes):audio.remainingBytes();
+                if(frame.length>remaining)
+                    frame=java.util.Arrays.copyOf(frame,(int)remaining);
                 if(frame.length>0){
                     // Transport does not wait for a slow storage sync. Audio is still persisted
                     // before the capture worker can announce that the take has drained.
@@ -318,11 +324,12 @@ final class OfflineTilawa {
                     main.post(pump);
                     captureFailureCode="PCM_WRITE";
                     long writeStarted=android.os.SystemClock.elapsedRealtime();
-                    audio.append(frame);
+                    if(audio!=null)audio.append(frame);
                     maxCaptureWriteMs=Math.max(maxCaptureWriteMs,android.os.SystemClock.elapsedRealtime()-writeStarted);
                     if(!accepted){captureFailureCode="QUEUE_FULL";throw new IllegalStateException("Audio queue overrun");}
                 }
-                if(audio.remainingBytes()==0)break;
+                if(audio!=null){if(audio.remainingBytes()==0)break;}
+                else if(capturedBytes>=VoicePcmSegments.MAX_BYTES)break;
             }
         }catch(Exception invalid){captureFailed=true;}
         finally{

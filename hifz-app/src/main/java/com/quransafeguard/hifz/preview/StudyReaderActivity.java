@@ -649,7 +649,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void openReadingQuickReview(String id){
         try{
             String session=currentReadingReportSession();
-            if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,this::refreshReadingVoiceReport);
+            if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,this::refreshReadingVoiceReport,()->readingVoice!=null&&readingVoice.busy());
             if(!readingQuickReview.show(readingReports(session),page,id,readingPreview)){
                 if(readingVoice!=null&&readingVoice.paused())new AlertDialog.Builder(this).setTitle(R.string.voice_report)
                     .setMessage(R.string.voice_interim_empty).setPositiveButton(android.R.string.ok,null).show();

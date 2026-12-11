@@ -15,6 +15,11 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 final class VoiceQuickReview implements MushafView.Listener {
     private final Activity activity;
     private final Runnable changed;
+    private final java.util.function.BooleanSupplier mainCaptureBusy;
+    private OfflineTilawa reread;
+    private Button rereadButton;
+    private boolean rereadFinishing;
+    private android.content.BroadcastReceiver rereadScreenReceiver;
     private final List<Event> rows=new ArrayList<>();
     private FrameLayout overlay;
     private MushafView pageView;
@@ -25,7 +30,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     private Event selected;
     private int painted=-1;
     private String session;
-    VoiceQuickReview(Activity a,Runnable changed){this.activity=a;this.changed=changed;}
+    VoiceQuickReview(Activity a,Runnable changed){this(a,changed,()->false);}
+    VoiceQuickReview(Activity a,Runnable changed,java.util.function.BooleanSupplier mainCaptureBusy){
+        this.activity=a;this.changed=changed;this.mainCaptureBusy=mainCaptureBusy;
+    }
     static List<Event> pending(Activity a,List<Event> candidates){
         Snapshot snapshot=new RecitationJournalStore(a).snapshot(Instant.now());
         List<Event> result=new ArrayList<>();
@@ -93,6 +101,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
         listenButton=Ui.iconButton(activity,R.drawable.ic_ui_play,activity.getString(R.string.voice_husary),v->listen());
         bar.addView(listenButton);
+        rereadButton=Ui.iconButton(activity,R.drawable.ic_ui_voice_mic,activity.getString(R.string.voice_microphone),v->reread());
+        bar.addView(rereadButton);
         ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(R.string.voice_retain),v->acknowledge());
         bar.addView(ack);
         bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.fragility_next),v->next()));
@@ -107,7 +117,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     void closeAudio(){if(audio!=null){audio.close();audio=null;}}
     void close(){
         if(overlay==null)return;
-        closeAudio();
+        cancelReread();closeAudio();
         FrameLayout old=overlay;overlay=null;
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
         if(pageView!=null){pageView.setListener(null);pageView.destroySafely();pageView=null;}
@@ -115,7 +125,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     private void select(Event e){
         if(!open()||e==null)return;
-        closeAudio();selected=e;
+        cancelReread();closeAudio();selected=e;
         int category=e.category==Category.OMITTED_WORD?R.string.voice_omitted:
                 e.category==Category.ADDED_WORD?R.string.voice_added:
                 e.category==Category.SKIPPED_PASSAGE?R.string.voice_skipped:R.string.voice_wrong;
@@ -124,7 +134,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         title.setText(activity.getString(category)+" · "+e.word.surah+":"+e.word.ayah+
             " · "+activity.getString(snap.verdicts.getOrDefault(e.id,e.verdict)==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified)+
             " · "+countLabel(rows)+(provisional?" · "+activity.getString(R.string.voice_state_paused):""));
-        ack.setEnabled(false);
+        ack.setEnabled(false);rereadButton.setEnabled(false);
         if(painted==e.word.page){paint();return;}
         painted=-1;
         pageView.showCorrectionVisiblePage(e.word.page,GeometryRepository.get(activity).lineIdsOnPage(e.word.page));
@@ -134,7 +144,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         markers(pageView,painted,rows,selected.id,true,new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts);
         Verdict verdict=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts.get(selected.id);
         // A live preview is view-only until Tilawa has finalized the take.
-        ack.setEnabled(verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN);
+        boolean finalized=verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN;
+        ack.setEnabled(finalized&&reread==null);
+        rereadButton.setEnabled(reread!=null||finalized&&!mainCaptureBusy.getAsBoolean());
     }
     private void next(){
         if(rows.size()<2)return;
@@ -154,11 +166,102 @@ final class VoiceQuickReview implements MushafView.Listener {
         }catch(RuntimeException failed){Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();}
     }
     private void listen(){
-        if(selected==null||painted!=selected.word.page)return;
+        if(selected==null||painted!=selected.word.page||reread!=null)return;
         if(audio!=null){audio.toggleCorrectionPlayback();return;}
         if(!new HifzAudioGate(activity).installed()){Toast.makeText(activity,R.string.session_feedback_install_audio,Toast.LENGTH_LONG).show();return;}
-        audio=new HifzAudioDialog(activity,pageView,Collections.singletonList(new VerseRef(selected.word.surah,selected.word.ayah)));
+        List<VerseRef> verses=correctionVerses(selected,rows);
+        HifzAudioPack pack=new HifzAudioPack(activity);
+        if(!verses.stream().allMatch(pack::hasVerse))verses=Collections.singletonList(new VerseRef(selected.word.surah,selected.word.ayah));
+        audio=new HifzAudioDialog(activity,pageView,verses);
         audio.attachCorrectionControl(listenButton);
+    }
+    /** Use whole, consecutive ayahs containing nearby reports, never speculative
+     * intra-ayah timestamps. The same canonical segment is used for listening and rereading. */
+    static List<VerseRef> correctionVerses(Event selected,List<Event> rows){
+        TreeSet<Integer> ayahs=new TreeSet<>();
+        int surah=selected.word.surah,at=selected.word.ayah,folio=selected.word.page;
+        ayahs.add(at);
+        for(Event e:rows)if(e.word.page==folio&&e.word.surah==surah
+                &&e.verdict==Verdict.SIGNALLED)ayahs.add(e.word.ayah);
+        int first=at,last=at;
+        while(ayahs.contains(first-1))first--;
+        while(ayahs.contains(last+1))last++;
+        List<VerseRef> result=new ArrayList<>();
+        for(int i=first;i<=last;i++)result.add(new VerseRef(surah,i));
+        return result;
+    }
+    private void reread(){
+        if(reread!=null){
+            if(!rereadFinishing){rereadFinishing=true;rereadButton.setEnabled(false);
+                Ui.setIconDescription(rereadButton,activity.getString(R.string.voice_state_finishing));reread.stop();
+                if(reread!=null&&!reread.busy())finishReread(activity.getString(R.string.voice_no_final_report));}
+            return;
+        }
+        if(!open()||selected==null||painted!=selected.word.page||mainCaptureBusy.getAsBoolean()||!ack.isEnabled())return;
+        if(activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+            activity.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},OfflineTilawa.PERMISSION);return;
+        }
+        closeAudio();
+        try{
+            List<VerseRef> verses=correctionVerses(selected,rows);
+            HifzAudioPack pack=new HifzAudioPack(activity);
+            if(!verses.stream().allMatch(pack::hasVerse))verses=Collections.singletonList(new VerseRef(selected.word.surah,selected.word.ayah));
+            ActiveVoicePassage passage=ActiveVoicePassage.createAt(GeometryRepository.get(activity),
+                WordGeometryRepository.shared(activity),verses,0);
+            VoiceObservationWindow coverage=new VoiceObservationWindow(passage.scope);
+            String attempt=UUID.randomUUID().toString();
+            TilawaEvidenceAdapter adapter=new TilawaEvidenceAdapter(session,attempt,selected.mode,Instant.now(),passage.scope.words(),Collections.emptyList());
+            Map<String,JSONObject> checker=new LinkedHashMap<>();
+            reread=new OfflineTilawa(activity,overlay,new OfflineTilawa.Listener(){
+                public void onStarted(){}
+                public void onEvent(JSONObject event){
+                    coverage.accept(event);
+                    if("checker".equals(event.optString("type"))&&!event.optString("id").isEmpty())
+                        checker.put(event.optString("id")+":"+event.optInt("occurrence",1),event);
+                }
+                public void onFinished(JSONArray mistakes){
+                    try{
+                        List<Event> signals=new ArrayList<>();
+                        for(Event e:adapter.finalReports(mistakes,new JSONArray(checker.values()))){
+                            Event accepted=TilawaEvidenceAdapter.reviewable(e,coverage);
+                            if(accepted!=null)signals.add(accepted);
+                        }
+                        String result=coverage.complete()
+                            ?(signals.isEmpty()?activity.getString(R.string.voice_no_reports):activity.getString(R.string.voice_report)+" · "+countLabel(signals))
+                            :activity.getString(R.string.voice_no_final_report);
+                        finishReread(result);
+                    }catch(Exception invalid){finishReread(activity.getString(R.string.voice_error));}
+                }
+                public void onFailure(){finishReread(activity.getString(R.string.voice_error));}
+            },true);
+            rereadScreenReceiver=new android.content.BroadcastReceiver(){
+                public void onReceive(android.content.Context context,android.content.Intent intent){
+                    if(android.content.Intent.ACTION_SCREEN_OFF.equals(intent.getAction()))cancelReread();
+                }
+            };
+            android.content.IntentFilter filter=new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF);
+            if(android.os.Build.VERSION.SDK_INT>=33)activity.registerReceiver(rereadScreenReceiver,filter,android.content.Context.RECEIVER_NOT_EXPORTED);
+            else activity.registerReceiver(rereadScreenReceiver,filter);
+            ack.setEnabled(false);listenButton.setEnabled(false);
+            Ui.setButtonIcon(rereadButton,R.drawable.ic_ui_stop);
+            Ui.setIconDescription(rereadButton,activity.getString(R.string.voice_finish));
+            reread.start(passage.request,session,attempt);
+        }catch(Exception invalid){finishReread(activity.getString(R.string.voice_error));}
+    }
+    private void finishReread(String message){
+        cancelReread();
+        if(open()){paint();Toast.makeText(activity,message,Toast.LENGTH_LONG).show();}
+    }
+    private void cancelReread(){
+        OfflineTilawa old=reread;reread=null;rereadFinishing=false;
+        if(old!=null)old.close();
+        if(rereadScreenReceiver!=null){
+            try{activity.unregisterReceiver(rereadScreenReceiver);}catch(IllegalArgumentException ignored){}
+            rereadScreenReceiver=null;
+        }
+        if(rereadButton!=null){Ui.setButtonIcon(rereadButton,R.drawable.ic_ui_voice_mic);
+            Ui.setIconDescription(rereadButton,activity.getString(R.string.voice_microphone));}
+        if(listenButton!=null)listenButton.setEnabled(true);
     }
     @Override public void onReady(){}
     @Override public void onError(String message){if(ack!=null)ack.setEnabled(false);Toast.makeText(activity,message,Toast.LENGTH_LONG).show();}
