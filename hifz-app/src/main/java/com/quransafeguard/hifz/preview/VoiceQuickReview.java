@@ -216,7 +216,13 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     private void showEmptyPage(int page){
         reopenRail=false;closeInlineIndex();cancelReread();closeAudio();selected=null;
-        title.setText(activity.getString(R.string.voice_report)+" · "+countLabel(rows));
+        String label=activity.getString(R.string.voice_report)+" · "+countLabel(rows);
+        if(BuildConfig.AL_HEEKMA_ENABLED&&rows.isEmpty()){
+            if(mainCaptureBusy.getAsBoolean())label=activity.getString(R.string.voice_report)+" · "+activity.getString(R.string.voice_interim_empty);
+            else if(!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session))
+                label=activity.getString(R.string.voice_report)+" · "+activity.getString(R.string.voice_no_final_report);
+        }
+        title.setText(label);
         title.setContentDescription(title.getText());
         updateNativeDetail();
         navigate(Math.max(1,Math.min(604,page)));

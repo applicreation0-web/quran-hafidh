@@ -607,7 +607,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             if(!BuildConfig.PHONETIC_ENABLED){
                 List<RecitationJournal.Event> reports=readingReports(session);
                 List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,reports),readingPreview);
-                VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy()||BuildConfig.AL_HEEKMA_ENABLED&&!reports.isEmpty());
+                VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy()
+                    ||BuildConfig.AL_HEEKMA_ENABLED&&(!reports.isEmpty()||new VoiceTakeStore(this).hasEvaluatedNativeReview(session)));
                 refreshReadingQuickMarkers();
             }else{
                 boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();
@@ -644,7 +645,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void finishReadingQuickVoice(boolean review){
         if(readingVoice==null||!readingVoice.busy())return;
-        readingStopForReview=review||!BuildConfig.PHONETIC_ENABLED&&!BuildConfig.AL_HEEKMA_ENABLED;
+        readingStopForReview=review||!BuildConfig.PHONETIC_ENABLED;
         readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();
     }
     private void openReadingQuickReview(String id){
@@ -663,7 +664,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(mushaf==null||mapPreview||tilawaCorrection!=null||voiceInspectionWord!=null||BuildConfig.PHONETIC_ENABLED||(!freeActiveMask&&!BuildConfig.AL_HEEKMA_ENABLED))return;
         try{
             VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview),null,BuildConfig.AL_HEEKMA_ENABLED,Collections.emptyMap());
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException invalid){
+            android.util.Log.w("HaafidhVoice","Reading marker refresh failed");
+        }
     }
     @Override public void onVoiceMarkerTap(String id){
         if(readingVoiceReview==null||BuildConfig.PHONETIC_ENABLED)return;
@@ -831,9 +834,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 @Override public void reportAvailable(List<RecitationJournal.Event> reports){
                     refreshReadingVoiceReport();boolean review=readingStopForReview;readingStopForReview=false;
                     final String preferred=readingPreferredId;readingPreferredId=null;
-                    if(review&&!reports.isEmpty())mushaf.post(()->{
+                    if(review&&(BuildConfig.AL_HEEKMA_ENABLED||!reports.isEmpty()))mushaf.post(()->{
                         if(readingResumed&&!isFinishing()&&!isDestroyed()&&readingVoicePage==page&&!readingVoice.busy()
-                                &&!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty())openReadingQuickReview(preferred);
+                                &&(BuildConfig.AL_HEEKMA_ENABLED||!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty()))openReadingQuickReview(preferred);
                     });
                 }
                 @Override public void failure(){refreshReadingVoiceReport();readingVoiceError(readingVoice.failureCode());}

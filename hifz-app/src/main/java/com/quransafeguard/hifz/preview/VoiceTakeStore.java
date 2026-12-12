@@ -195,6 +195,17 @@ final class VoiceTakeStore {
         }
     }
 
+    /** A zero-count report is meaningful only when a native take was evaluated.
+     * This uses metadata, not the existence of a playable recording. */
+    boolean hasEvaluatedNativeReview(String session){
+        if(session==null)return false;
+        synchronized(LOCK){
+            for(Take t:forSession(session))
+                if(t.evaluated&&hasNativeSession(directory(t.id)))return true;
+            return false;
+        }
+    }
+
     /** Do not resurrect an old interruption after a later recording was made.
      * Match the exact session and page; confirmation is always required by the caller. */
     int recoveryIndex(String session,int folio,List<com.quransafeguard.hifz.core.VerseRef> route,

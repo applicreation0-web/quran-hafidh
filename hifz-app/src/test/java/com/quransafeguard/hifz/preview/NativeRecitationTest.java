@@ -34,12 +34,15 @@ public class NativeRecitationTest {
         take.accept(event("native_diagnostic").put("diagnostic", status(4, "normal", true)));
         take.accept(event("native_diagnostic").put("generation", 5).put("diagnostic", status(2, "normal", true)));
         List<Event> reports = take.finalReports(Collections.emptyList());
-        assertEquals(1, reports.size());
+        assertEquals(2, reports.size());
         Event report = reports.get(0);
+        assertEquals(Category.NATIVE_TAJWEED, reports.get(1).category);
+        assertNotEquals(report.id,reports.get(1).id);
         assertEquals(Category.NATIVE_VOWEL, report.category);
         assertEquals(Verdict.UNCERTAIN, report.verdict);
         assertTrue(report.sessionOnly);
-        assertEquals(2, new JSONArray(report.nativeDiagnostics).length());
+        assertEquals(1, new JSONArray(report.nativeDiagnostics).length());
+        assertEquals(1, new JSONArray(reports.get(1).nativeDiagnostics).length());
         assertEquals(1, take.unlocated().length());
         assertEquals(4, report.nativeGeneration);
     }

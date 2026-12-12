@@ -570,9 +570,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(!MURAJAAH_ACTIVE.equals(mode)||mushaf==null||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
         try{
             List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,voiceReports),voicePreview);
-            VoiceQuickReview.counter(voiceReportButton,pending,voiceExerciseStarted||voiceController!=null&&voiceController.busy()||BuildConfig.AL_HEEKMA_ENABLED&&!voiceReports.isEmpty());
+            VoiceQuickReview.counter(voiceReportButton,pending,voiceExerciseStarted||voiceController!=null&&voiceController.busy()
+                ||BuildConfig.AL_HEEKMA_ENABLED&&(!voiceReports.isEmpty()||new VoiceTakeStore(this).hasEvaluatedNativeReview(voiceSessionId())));
             if(voiceDisplayedPage==currentPage)VoiceQuickReview.markers(mushaf,currentPage,pending,null,BuildConfig.AL_HEEKMA_ENABLED,Collections.emptyMap());
-        }catch(RuntimeException ignored){}
+        }catch(RuntimeException invalid){
+            if(BuildConfig.AL_HEEKMA_ENABLED&&voiceReportButton!=null&&voiceExerciseStarted){
+                voiceReportButton.setVisibility(View.VISIBLE);voiceReportButton.setEnabled(true);
+            }
+            android.util.Log.w("HaafidhVoice","Active review marker refresh failed");
+        }
     }
     private void openQuickVoiceReview(String id){
         try{
@@ -1002,7 +1008,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                         if(explicit&&!sessionCompleted)voiceHost.post(()->{
                             if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()
                                     &&voiceController!=null&&!voiceController.busy()){
-                                try{reloadVoiceReports();if(!VoiceQuickReview.pending(HifzSessionActivity.this,voiceReports).isEmpty())openQuickVoiceReview(preferred);}
+                                try{reloadVoiceReports();if(BuildConfig.AL_HEEKMA_ENABLED||!VoiceQuickReview.pending(HifzSessionActivity.this,voiceReports).isEmpty())openQuickVoiceReview(preferred);}
                                 catch(RuntimeException invalid){voiceNotice();}
                             }
                         });
