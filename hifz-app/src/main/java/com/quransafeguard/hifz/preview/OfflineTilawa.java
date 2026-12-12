@@ -70,10 +70,12 @@ final class OfflineTilawa {
     private volatile boolean pauseRequested,capturePaused;
     private final Object captureGate=new Object();
     private Runnable pausedCallback;
+    private boolean pauseDrained,resumeInFlight,resumeWanted;
+    private long resumeRequestedAt;
     private Thread recorder;
     private final Runnable pump=this::pump;
     // Transport guard only: the worker's own request timeout is 30 seconds.
-    private final Runnable bridgeTimeout=()->{if(active&&!closed&&(inFlight||endSent))fail("BRIDGE_TIMEOUT");};
+    private final Runnable bridgeTimeout=()->{if(active&&!closed&&(inFlight||endSent||resumeInFlight))fail(resumeInFlight?"RESUME_TIMEOUT":"BRIDGE_TIMEOUT");};
     private void armBridgeTimeout(){main.removeCallbacks(bridgeTimeout);main.postDelayed(bridgeTimeout,35000);}
     private void clearBridgeTimeout(){main.removeCallbacks(bridgeTimeout);}
 
@@ -116,15 +118,29 @@ final class OfflineTilawa {
         // A lifecycle interruption during model preparation must not cancel the take.
         // When the worker starts it will observe pauseRequested before opening the mic.
         if(!active||endSent||(recordStarted&&(!capturing||recordEnded)))return false;
+        if(!pauseRequested)pauseDrained=false;
+        resumeWanted=false;
         pauseRequested=true;pausedCallback=callback;
         main.post(pump);
         return true;
     }
-    void resumeAfterReview(){
-        if(!paused()||closed)return;
-        if(inference!=null)inference.resume();
+    void holdPaused(){resumeWanted=false;}
+    boolean resumeAfterReview(){
+        if(!paused()||!pauseDrained||closed||endSent||recordEnded||!capturing)return false;
+        if(inference==null){releaseResume();return true;}
+        resumeWanted=true;
+        if(!resumeInFlight){
+            resumeInFlight=true;
+            resumeRequestedAt=android.os.SystemClock.elapsedRealtime();
+            armBridgeTimeout();
+            inference.resume(generation);
+        }
+        return true;
+    }
+    private void releaseResume(){
+        pauseDrained=false;pausedCallback=null;
         synchronized(captureGate){pauseRequested=false;captureGate.notifyAll();}
-        pausedCallback=null;main.post(pump);
+        main.post(pump);
     }
 
     void start(JSONObject passage,String sessionId,String takeId){
@@ -207,6 +223,7 @@ final class OfflineTilawa {
         startMs=android.os.SystemClock.elapsedRealtime();engineMs=-1;micMs=-1;peakQueued=0;dispatchedBytes=0;acknowledgedBytes=0;inFlightBytes=0;
         abortCapture=false;capturedBytes=0;maxCaptureWriteMs=0;maxEventDeliveryMs=0;maxEventHandlingMs=0;maxQueueWaitMs=0;
         pauseRequested=false;capturePaused=false;pausedCallback=null;
+        pauseDrained=false;resumeInFlight=false;resumeWanted=false;
         final int id=generation;
         // The user has explicitly requested capture and permission is granted.
         // Open the microphone independently; PCM waits in order for the official session.
@@ -242,6 +259,17 @@ final class OfflineTilawa {
                 listener.onEvent(new JSONObject(json));
                 maxEventHandlingMs=Math.max(maxEventHandlingMs,android.os.SystemClock.elapsedRealtime()-started);
             }catch(Exception invalid){fail("EVENT");}});
+        }
+        @Override public void resumed(int id){
+            main.post(()->{
+                if(!current(id)||epoch!=webEpoch||!resumeInFlight)return;
+                clearBridgeTimeout();resumeInFlight=false;
+                boolean release=resumeWanted&&paused()&&capturing&&!endSent;
+                resumeWanted=false;
+                android.util.Log.i("HaafidhVoice","Resume ACK accepted="+release+
+                    " ms="+(android.os.SystemClock.elapsedRealtime()-resumeRequestedAt));
+                if(release)releaseResume();else main.post(pump);
+            });
         }
         @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)&&inFlight){clearBridgeTimeout();acknowledgedBytes+=inFlightBytes;inFlightBytes=0;inFlight=false;main.post(pump);}});}
         @JavascriptInterface public void finished(int id,String json){
@@ -373,7 +401,7 @@ final class OfflineTilawa {
         // A native capture failure must surface even before WebView/model readiness.
         if(captureFailed){fail(captureFailureCode);return;}
         if((web==null&&inference==null)||!engineStarted)return;
-        if(inFlight)return;
+        if(inFlight||resumeInFlight)return;
         byte[] frame=frames.poll();
         if(frame!=null){
             // Keep the official 80 ms input framing identical to the reference path.
@@ -390,6 +418,7 @@ final class OfflineTilawa {
             else web.evaluateJavascript("window.voiceEnd("+generation+")",null);
         }else if(capturePaused&&pauseRequested){
             // All preceding PCM frames have been consumed and the microphone is released.
+            pauseDrained=true;
             Runnable callback=pausedCallback;pausedCallback=null;
             if(callback!=null)callback.run();
         }
@@ -398,7 +427,7 @@ final class OfflineTilawa {
 
     /** End/drain the actual capture; never restart the microphone automatically. */
     void stop(){
-        awaitingPermission=false;
+        awaitingPermission=false;resumeWanted=false;
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
         if(active&&recordEnded&&!endSent){
@@ -417,6 +446,7 @@ final class OfflineTilawa {
         if(inference!=null){inference.close();inference=null;}
         if(web!=null){web.removeJavascriptInterface("HaafidhVoice");host.removeView(web);web.destroy();web=null;}
         ready=false;engineStarted=false;inFlight=false;endSent=false;inFlightBytes=0;
+        pauseDrained=false;resumeInFlight=false;resumeWanted=false;
     }
 
     private void fail(String code){

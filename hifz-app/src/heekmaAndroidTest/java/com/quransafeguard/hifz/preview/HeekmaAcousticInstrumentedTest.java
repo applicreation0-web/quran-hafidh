@@ -7,7 +7,10 @@ import java.io.InputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -41,6 +44,12 @@ public final class HeekmaAcousticInstrumentedTest {
                     join(pcm("002083.pcm"), pcm("002084.pcm"), new byte[96000])));
                 results.put(run(scenario, capture, "controlled-skip-2-111", 110, 112,
                     join(pcm("002110.pcm"), pcm("002112.pcm"), new byte[96000])));
+                byte[] a94=pcm("002094.pcm"),a95=pcm("002095.pcm"),a96=pcm("002096.pcm"),a97=pcm("002097.pcm");
+                results.put(run(scenario,capture,"page-15-three-resumes",94,97,
+                    join(a94,a95,a96,a97,new byte[96000]),
+                    a94.length,a94.length+a95.length,a94.length+a95.length+a96.length));
+                byte[] a83=pcm("002083.pcm"),a84=pcm("002084.pcm");
+                results.put(run(scenario,capture,"natural-verse-repeat",83,84,join(a83,a83,a84,new byte[96000])));
                 scenario.onActivity(activity -> {
                     File out = new File(activity.getExternalFilesDir(null), "heekma-corpus.json");
                     try (FileOutputStream to = new FileOutputStream(out)) {
@@ -66,6 +75,17 @@ public final class HeekmaAcousticInstrumentedTest {
                 assertEquals("skipped_passage",signal.getString("errorClass"));
                 assertEquals(111,signal.getJSONObject("location").getInt("ayah"));
                 assertEquals(1,signal.getJSONObject("location").getInt("word"));
+                JSONObject resumed=results.getJSONObject(3);
+                assertEquals("Every restart returned its Dart ACK",3,resumed.getJSONArray("resumeAcksMs").length());
+                assertTrue("Continuation before Stop after the last ACK",
+                    resumed.getInt("liveVisibleWords")>resumed.getJSONArray("visibleBeforeResume").getInt(2));
+                assertTrue("Page 15 must not lose already observed words",
+                    resumed.getInt("visibleWords")>=resumed.getInt("liveVisibleWords"));
+                JSONObject repeated=results.getJSONObject(4);
+                assertTrue("Continuation before Stop after repeated verse",repeated.getInt("liveVisibleWords")>29);
+                for(int i=0;i<repeated.getJSONArray("checker").length();i++)
+                    assertNotEquals("Natural repetition is not an addition","added_word",
+                        repeated.getJSONArray("checker").getJSONObject(i).getString("errorClass"));
             } finally {
                 scenario.onActivity(activity -> capture.runtime.close());
             }
@@ -73,7 +93,7 @@ public final class HeekmaAcousticInstrumentedTest {
     }
 
     private JSONObject run(ActivityScenario<StudyReaderActivity> scenario, Capture capture,
-            String name, int first, int last, byte[] audio) throws Exception {
+            String name, int first, int last, byte[] audio, int... cuts) throws Exception {
         capture.events = new JSONArray();
         capture.reports = new JSONArray();
         capture.next();
@@ -83,12 +103,30 @@ public final class HeekmaAcousticInstrumentedTest {
         capture.await();
         long initializationMs = android.os.SystemClock.elapsedRealtime() - start;
         start = android.os.SystemClock.elapsedRealtime();
-        for (int i = 0; i < audio.length; i += FRAME_BYTES) {
-            byte[] part = Arrays.copyOfRange(audio, i, Math.min(i + FRAME_BYTES, audio.length));
+        List<Long> frameAckMs=new ArrayList<>();
+        JSONArray resumeAcks=new JSONArray(),beforeResume=new JSONArray();
+        int cut=0;
+        for (int i=0;i<audio.length;){
+            if(cut<cuts.length&&i==cuts[cut]){
+                beforeResume.put(observedWords(capture.events).size());
+                capture.next();
+                long resumeAt=android.os.SystemClock.elapsedRealtime();
+                scenario.onActivity(activity -> capture.runtime.resume(GENERATION));
+                capture.await();
+                resumeAcks.put(android.os.SystemClock.elapsedRealtime()-resumeAt);
+                cut++;
+            }
+            int next=Math.min(i+FRAME_BYTES,audio.length);
+            if(cut<cuts.length)next=Math.min(next,cuts[cut]);
+            byte[] part=Arrays.copyOfRange(audio,i,next);
             capture.next();
-            scenario.onActivity(activity -> capture.runtime.frame(GENERATION, part));
+            long dispatch=android.os.SystemClock.elapsedRealtime();
+            scenario.onActivity(activity -> capture.runtime.frame(GENERATION,part));
             capture.await();
+            frameAckMs.add(android.os.SystemClock.elapsedRealtime()-dispatch);
+            i=next;
         }
+        Collections.sort(frameAckMs);
         int liveEvents=capture.events.length();
         capture.next();
         scenario.onActivity(activity -> capture.runtime.end(GENERATION));
@@ -116,10 +154,28 @@ public final class HeekmaAcousticInstrumentedTest {
         return new JSONObject().put("case", name).put("visibleWords", words.size())
             .put("initializationMs", initializationMs).put("audioMs", audio.length / 32)
             .put("processingMs", android.os.SystemClock.elapsedRealtime() - start)
+            .put("frameAckP50Ms",percentile(frameAckMs,0.50))
+            .put("frameAckP95Ms",percentile(frameAckMs,0.95))
+            .put("frameAckMaxMs",percentile(frameAckMs,1.0))
+            .put("resumeAcksMs",resumeAcks).put("visibleBeforeResume",beforeResume)
             .put("reports", capture.reports.length()).put("visibleInSkippedAyah", skipped)
             .put("liveEvents",liveEvents).put("liveVisibleWords",liveWords).put("liveSkippedWords",liveSkippedWords)
             .put("coordinates", new JSONArray(words)).put("events", capture.events)
             .put("checker", capture.reports);
+    }
+
+    private static Set<String> observedWords(JSONArray events) throws Exception {
+        Set<String> words=new HashSet<>();
+        for(int i=0;i<events.length();i++){
+            JSONArray observed=events.getJSONObject(i).optJSONArray("observed");
+            if(observed!=null)for(int n=0;n<observed.length();n++)
+                words.add(key(observed.getJSONObject(n).getJSONObject("word")));
+        }
+        return words;
+    }
+
+    private static long percentile(List<Long> values,double fraction){
+        return values.get(Math.max(0,(int)Math.ceil(values.size()*fraction)-1));
     }
 
     private static String key(JSONObject word) throws Exception {
@@ -155,6 +211,10 @@ public final class HeekmaAcousticInstrumentedTest {
         @Override public void ready() { latch.countDown(); }
         @Override public void started(int generation) { latch.countDown(); }
         @Override public void frameDone(int generation) { latch.countDown(); }
+        @Override public void resumed(int generation) {
+            if(generation!=GENERATION)failure.set("RESUME_GENERATION");
+            latch.countDown();
+        }
         @Override public void event(int generation, String json) {
             try { events.put(new JSONObject(json)); }
             catch (Exception e) { failed("EVENT"); }

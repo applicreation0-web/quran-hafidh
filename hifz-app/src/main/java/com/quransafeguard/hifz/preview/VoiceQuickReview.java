@@ -34,6 +34,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private int requestedPage=-1;
     private android.app.AlertDialog index;
     private FrameLayout pageHost;
+    private TextView pageError;
     private View inlineIndex;
     private boolean inlineRail, reopenRail;
     private long indexGeneration;
@@ -113,17 +114,19 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         header.addView(title,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
-        pageView=new MushafView(activity);
         if(BuildConfig.AL_HEEKMA_ENABLED){
             pageHost=new FrameLayout(activity);
-            pageHost.addView(pageView,new FrameLayout.LayoutParams(-1,-1));
+            pageError=Ui.text(activity,"",14f,false);
+            pageError.setGravity(Gravity.CENTER);
+            pageError.setVisibility(View.GONE);
+            pageHost.addView(pageError,new FrameLayout.LayoutParams(-1,-1));
             pageHost.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
                 if(or>ol&&ob>ot&&(r-l!=or-ol||b-t!=ob-ot)){
                     reopenRail=false;closeInlineIndex();
                 }
             });
             column.addView(pageHost,new LinearLayout.LayoutParams(-1,0,1f));
-        }else column.addView(pageView,new LinearLayout.LayoutParams(-1,0,1f));
+        }
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
         listenButton=Ui.iconButton(activity,R.drawable.ic_ui_play,activity.getString(BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
         bar.addView(listenButton);
@@ -133,24 +136,45 @@ final class VoiceQuickReview implements MushafView.Listener {
         bar.addView(ack);
         nextButton=Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.fragility_next),v->next());
         bar.addView(nextButton);
+        listenButton.setEnabled(false);rereadButton.setEnabled(false);ack.setEnabled(false);nextButton.setEnabled(false);
         column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         overlay.addView(column,new FrameLayout.LayoutParams(-1,-1));root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         overlay.requestFocus();
         overlay.setOnKeyListener((v,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){if(inlineIndex!=null){reopenRail=false;closeInlineIndex();}else close();return true;}return false;});
-        pageView.setListener(this);
-        if(selected==null)showEmptyPage(preferredPage);else select(selected);
+        try{
+            pageView=new MushafView(activity);
+            pageView.setListener(this);
+            if(pageHost!=null)pageHost.addView(pageView,0,new FrameLayout.LayoutParams(-1,-1));
+            else column.addView(pageView,1,new LinearLayout.LayoutParams(-1,0,1f));
+            if(selected==null)showEmptyPage(preferredPage);else select(selected);
+        }catch(RuntimeException failed){onError(activity.getString(R.string.voice_error));}
         return true;
     }
     boolean open(){return overlay!=null;}
-    void closeAudio(){if(audio!=null){audio.close();audio=null;}}
+    void closeAudio(){
+        HifzAudioDialog previous=audio;audio=null;
+        if(previous!=null)previous.close();
+    }
     void close(){
         if(overlay==null)return;
-        reopenRail=false;cancelReread();closeAudio();closeInlineIndex();pageHost=null;
-        if(index!=null){index.dismiss();index=null;}
         FrameLayout old=overlay;overlay=null;
+        MushafView previousPage=pageView;
+        pageView=null;pageHost=null;pageError=null;
+        reopenRail=false;
+        painted=-1;requestedPage=-1;selected=null;rows.clear();
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
-        if(pageView!=null){pageView.setListener(null);pageView.destroySafely();pageView=null;}
-        painted=-1;requestedPage=-1;selected=null;rows.clear();changed.run();
+        if(previousPage!=null)previousPage.setListener(null);
+        cleanup(this::cancelReread);
+        cleanup(this::closeAudio);
+        cleanup(this::closeInlineIndex);
+        android.app.AlertDialog previousIndex=index;index=null;
+        if(previousIndex!=null)cleanup(previousIndex::dismiss);
+        if(previousPage!=null)cleanup(previousPage::destroySafely);
+        cleanup(changed);
+    }
+    private static void cleanup(Runnable action){
+        try{action.run();}
+        catch(RuntimeException unavailable){android.util.Log.w("HaafidhVoice","Correction cleanup failed",unavailable);}
     }
     private void showEmptyPage(int page){
         reopenRail=false;closeInlineIndex();cancelReread();closeAudio();selected=null;
@@ -187,7 +211,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(nextButton!=null)nextButton.setEnabled(!rows.isEmpty());
         if(painted==page){paint();return;}
         painted=-1;requestedPage=page;
-        pageView.showCorrectionVisiblePage(page,GeometryRepository.get(activity).lineIdsOnPage(page));
+        if(pageView==null){onError(activity.getString(R.string.voice_error));return;}
+        if(pageError!=null)pageError.setVisibility(View.GONE);
+        try{pageView.showCorrectionVisiblePage(page,GeometryRepository.get(activity).lineIdsOnPage(page));}
+        catch(RuntimeException failed){onError(activity.getString(R.string.voice_error));}
     }
 
     private void showIndex(List<Event> entries){
@@ -217,7 +244,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     // Reopening a rail after navigation may only restore it if it still fits.
     private void showInlineIndex(List<Event> entries){showInlineIndex(entries,false);}
     private void showInlineIndex(List<Event> entries,boolean railOnly){
-        if(pageHost==null||inlineIndex!=null)return;
+        if(pageHost==null||pageView==null||inlineIndex!=null)return;
         cancelReread();closeAudio();
         final List<Event> items=new ArrayList<>(entries);
         LinearLayout panel=Ui.column(activity);
@@ -420,7 +447,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                     try{
                         List<Event> signals=new ArrayList<>();
                         for(Event e:adapter.finalReports(mistakes,new JSONArray(checker.values()))){
-                            Event accepted=TilawaEvidenceAdapter.reviewable(e,coverage);
+                            Event accepted=adapter.reviewableForTake(e,coverage);
                             if(accepted!=null)signals.add(accepted);
                         }
                         String result=coverage.complete()
@@ -451,7 +478,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     private void cancelReread(){
         OfflineTilawa old=reread;reread=null;rereadFinishing=false;
-        if(old!=null)old.close();
+        if(old!=null)cleanup(old::close);
         if(rereadScreenReceiver!=null){
             try{activity.unregisterReceiver(rereadScreenReceiver);}catch(IllegalArgumentException ignored){}
             rereadScreenReceiver=null;
@@ -461,8 +488,19 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(listenButton!=null)listenButton.setEnabled(true);
     }
     @Override public void onReady(){}
-    @Override public void onError(String message){if(ack!=null)ack.setEnabled(false);Toast.makeText(activity,message,Toast.LENGTH_LONG).show();}
-    @Override public void onPageShown(int page){if(page!=requestedPage)return;painted=page;paint();}
+    @Override public void onError(String message){
+        if(!open())return;
+        painted=-1;
+        ack.setEnabled(false);listenButton.setEnabled(false);rereadButton.setEnabled(false);
+        if(pageError!=null){pageError.setText(message);pageError.setVisibility(View.VISIBLE);}
+        else Toast.makeText(activity,message,Toast.LENGTH_LONG).show();
+    }
+    @Override public void onPageShown(int page){
+        if(!open()||page!=requestedPage)return;
+        if(pageError!=null)pageError.setVisibility(View.GONE);
+        painted=page;
+        try{paint();}catch(RuntimeException failed){onError(activity.getString(R.string.voice_error));}
+    }
     @Override public void onVerseTap(VerseRef v){for(Event e:rows)if(e.word.page==painted&&e.word.surah==v.getSurah()&&e.word.ayah==v.getAyah()){select(e);return;}}
     @Override public void onVoiceMarkerTap(String id){
         if(BuildConfig.AL_HEEKMA_ENABLED&&"__heekma_index__".equals(id)){

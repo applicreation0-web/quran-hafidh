@@ -24,12 +24,12 @@ def download(name,dest):
 manifest=root/"upstream.md5"
 download("000_checksum.md5",manifest)
 expected=upstream_manifest(manifest.read_bytes())
-for name in ["001001.mp3","114006.mp3","002110.mp3","002111.mp3","002112.mp3"]+[f"002{a:03d}.mp3" for a in range(80,91)]:
+for name in ["001001.mp3","114006.mp3","002110.mp3","002111.mp3","002112.mp3"]+[f"002{a:03d}.mp3" for a in (*range(80,91),*range(94,98))]:
     dest=samples/name
     if not dest.is_file(): download(name,dest)
     assert hashlib.md5(dest.read_bytes()).hexdigest()==expected[name],name
 # Keep original samples separately; raw PCM avoids WAV metadata offsets.
-for ayah in (110,111,112,*range(80,91)):
+for ayah in (110,111,112,*range(80,91),*range(94,98)):
     name=f"002{ayah:03d}"
     subprocess.run(["ffmpeg","-v","error","-i",str(samples/(name+".mp3")),"-ar","16000","-ac","1","-f","s16le",str(root/(name+".pcm"))],check=True)
 # Accelerate the original continuous reference without raising its pitch.

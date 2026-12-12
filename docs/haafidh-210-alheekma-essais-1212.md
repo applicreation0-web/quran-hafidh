@@ -1,0 +1,17 @@
+# Reprise des essais du 12 décembre · Al-Heekma
+
+Base Work `7bb7bd6d14d8ce647f21536e605f870d8ec57862`, campagne 6, run `48977152584`. Référence Tilawa `ff2737250882e1f5ffe9cf350340c6f7de6d68b1`, campagne 42. Les observations matérielles utilisateur restent distinctes des preuves d’émulateur.
+
+| Écart | Changement | Contrôle ciblé et limite |
+| --- | --- | --- |
+| D01 | Le worker conserve le micro fermé jusqu’au drainage et à l’ACK de reprise de la bonne génération. Un arrêt ou passage en arrière-plan empêche un ACK tardif de rouvrir le micro. | Transport Flutter sur PCM Hussary 2:94–97, trois reprises aux frontières des versets. Le test de cycle de vie de Haafidh reste distinct. Test BOOX physique et PCM avant/après à l’intérieur d’un mot encore requis. |
+| D02/D03 | Contrat pour les omissions encadrées, les sauts et les indices prudents de substitution lexicale. L’identité inclut la catégorie et l’occurrence. Android conserve les incertitudes finales et retire les entrées rétractées. | Assertions de déduplication, de rétractation et de provenance. La substitution exige un signal tracker et un remplacement intégral confirmé par l’alignement, puis reste une incertitude. Aucun signalement à partir d’un écran blanc seul. Absence de corpus indépendant pour établir un rappel de substitution. |
+| D04 | La navigation Retour détache la surface en premier. Le rendu échoué montre un message sur la surface et désactive les commandes sans cible. Le masque initial reste dans le lecteur d’origine. | Échec de rendu injecté dans le correcteur de lecture masquée puis Retour système et réouverture rapide. Autres parcours et replay du blanc signalé sur l’appareil utilisateur restent à confirmer. |
+| D05 | Les durées de l’aller-retour d’une trame injectée sont séparées du dévoilement avant Stop, avec médiane, p95 et maximum. La corroboration et la taille des trames restent celles du candidat précédent. | Ces durées englobent le transport et l’inférence sur l’émulateur. Elles ne mesurent pas la latence du mot prononcé jusqu’au rendu QCF ni une comparaison A/B physique avec Tilawa. |
+| D06 | Le pont ne fabrique aucun ajout déduit d’un compteur ou d’un écart au texte. Il ignore les répétitions lorsque le résultat officiel expose le drapeau. Le tracker officiel garde la responsabilité du recalage. | Répétition du verset complet 2:83, suivie de 2:84. Dans le code épinglé, `RecitationError.shiftUthmaniPos` conserve `isWordRepeat`, tandis que `withPosition` le perd au marquage coranique. Le pont ne peut donc déduire un vrai mot ajouté d’une insertion ainsi marquée. Les retours précis de 1/2/3 mots et la comparaison sur récitation humaine restent ouverts. |
+
+## Sévérité
+
+L’amont épinglé `a292b6da4e74e6c1f7d8093b08b3c423a74d7c69` applique les seuils 0,70, 0,75 et 0,85 dans `TasmeeCtrl.wordRetryMinAccuracy` et `isContextWordRetryAcceptable`, au mot cible et avec son contexte. Le mode natif correcteur distingue aussi Strict pour l’ouverture de sa propre intervention. `SherpaZipformerEngine.startLive` ne prend aucune sévérité et le correcteur Haafidh relit un segment avec plusieurs mots, sans ouvrir d’intervention automatique. Les trois choix ne sont pas exposés dans ce candidat. Une intégration future exige un effet officiel vérifiable dans les parcours prévus et des libellés wolof validés.
+
+Le paquet conserve le moteur unique, Hussary et le journal historique. Les critères acoustiques, matériels et les scénarios non exécutés restent soumis à réception.

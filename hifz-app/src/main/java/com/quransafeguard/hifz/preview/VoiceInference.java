@@ -10,6 +10,7 @@ interface VoiceInference {
         void started(int generation);
         void event(int generation, String json);
         void frameDone(int generation);
+        default void resumed(int generation) {}
         void finished(int generation, String json);
         void failed(String code);
     }
@@ -17,7 +18,7 @@ interface VoiceInference {
     void initialize();
     void start(int generation, JSONObject passage);
     void frame(int generation, byte[] pcm);
-    void resume();
+    void resume(int generation);
     void end(int generation);
     void close();
 

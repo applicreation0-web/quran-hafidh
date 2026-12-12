@@ -21,7 +21,7 @@ public final class VoicePauseAndOutlineContractTest{
         // A real checker signal can survive as uncertain on an observed page;
         // do not demand the obsolete exact-word-only filter.
         assertTrue(interim.contains("if(!paused())return Collections.emptyList()"));
-        assertTrue(interim.contains("TilawaEvidenceAdapter.reviewable(e,coverage)"));
+        assertTrue(interim.contains("adapter.reviewableForTake(e,coverage)"));
         assertTrue(interim.contains("if(accepted!=null)reports.add(accepted)"));
         assertFalse(interim.contains("takeStore.finalized"));
         String adapter=source("TilawaEvidenceAdapter.java");
@@ -35,7 +35,7 @@ public final class VoicePauseAndOutlineContractTest{
             controller.indexOf("void resumeAfterReview()"));
         assertTrue(manual.contains("return runtime.pauseForReview(()->{"));
         // A previously drained pause may reuse its already persisted checkpoint.
-        assertTrue(manual.contains("if(paused()){ready.run();return true;}"));
+        assertTrue(manual.contains("if(paused()){runtime.holdPaused();ready.run();return true;}"));
         String fresh=manual.substring(manual.indexOf("return runtime.pauseForReview(()->{"));
         assertTrue(fresh.indexOf("saveDrainedPauseCheckpoint();")>=0);
         assertTrue(fresh.indexOf("saveDrainedPauseCheckpoint();")<fresh.indexOf("pauseSettled=true;"));
@@ -65,10 +65,17 @@ public final class VoicePauseAndOutlineContractTest{
             controller.indexOf("boolean resumeLifecycle("));
         assertTrue(lifecycle.contains("if(paused()){"));
         assertTrue(lifecycle.indexOf("if(runtime.pauseForReview(()->{")<lifecycle.indexOf("pauseSettled=true;"));
-        assertTrue(controller.contains("void resumeAfterReview(){\n        if(!paused())return;"));
-        assertTrue(controller.contains("lifecycleSuspended=false;lifecycleSettled=false;pauseSettled=false;"));
+        assertTrue(controller.contains("if(!paused()||!runtime.resumeAfterReview())return;"));
+        assertTrue(lifecycle.contains("runtime.holdPaused();"));
+        String restart=runtime.substring(runtime.indexOf("boolean resumeAfterReview()"),runtime.indexOf("private void releaseResume()"));
+        assertTrue(restart.contains("!pauseDrained"));
+        assertTrue(restart.contains("inference.resume(generation)"));
+        String ack=runtime.substring(runtime.indexOf("void resumed(int id)"),runtime.indexOf("void frameDone("));
+        assertTrue(ack.contains("!current(id)||epoch!=webEpoch||!resumeInFlight"));
+        assertTrue(ack.contains("if(release)releaseResume()"));
         String pump=runtime.substring(runtime.indexOf("private void pump()"),runtime.indexOf("void stop()"));
-        assertTrue(pump.indexOf("if(inFlight)return;")<pump.indexOf("frames.poll()"));
+        assertTrue(pump.contains("if(inFlight||resumeInFlight)return;"));
+        assertTrue(pump.indexOf("if(inFlight||resumeInFlight)return;")<pump.indexOf("frames.poll()"));
         assertTrue(pump.indexOf("frames.poll()")<pump.indexOf("else if(capturePaused&&pauseRequested)"));
     }
     @Test public void shortInterimReviewOpensActualSignalPageEvenAfterManualBrowse(){

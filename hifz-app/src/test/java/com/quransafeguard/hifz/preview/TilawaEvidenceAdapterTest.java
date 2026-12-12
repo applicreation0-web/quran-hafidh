@@ -37,6 +37,17 @@ public final class TilawaEvidenceAdapterTest {
         assertEquals(1,reports.size());assertEquals(Verdict.UNCERTAIN,reports.get(0).verdict);
         assertTrue(project(reports,t).assistance.isEmpty());
     }
+    @Test public void alHeekmaFinalOnlyUncertaintySurvivesOnceAndCanBeRetracted()throws Exception{
+        org.junit.Assume.assumeTrue(BuildConfig.AL_HEEKMA_ENABLED);
+        JSONObject uncertain=event("skip","uncertain","skipped_passage",6);
+        JSONArray finals=new JSONArray().put(uncertain).put(uncertain);
+        List<Event> reports=adapter().finalReports(finals,new JSONArray());
+        assertEquals(1,reports.size());
+        assertEquals(Verdict.UNCERTAIN,reports.get(0).verdict);
+        assertEquals(HEEKMA_ENGINE,reports.get(0).engine);
+        assertEquals(reports.get(0).id,adapter().finalReports(finals,new JSONArray().put(uncertain)).get(0).id);
+        assertTrue(adapter().finalReports(finals,new JSONArray().put(event("skip","resolved","skipped_passage",6))).isEmpty());
+    }
     @Test public void repeatedSdkIdKeepsDistinctOccurrences()throws Exception{
         JSONObject first=event("1","confirmed","wrong_word",1).put("occurrence",1);
         JSONObject second=event("1","confirmed","omitted_word",6).put("occurrence",2);

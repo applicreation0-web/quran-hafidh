@@ -144,8 +144,8 @@ final class HeekmaInference implements VoiceInference {
         });
     }
 
-    @Override public void resume() {
-        invoke("resume", Collections.emptyMap(), value -> {});
+    @Override public void resume(int generation) {
+        invoke("resume", Collections.emptyMap(), value -> callbacks.resumed(generation));
     }
 
     @Override public void end(int generation) {

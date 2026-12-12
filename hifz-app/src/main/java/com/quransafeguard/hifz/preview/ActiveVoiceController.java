@@ -120,7 +120,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     /** Microphone release alone is not evidence that the official checker drained. */
     boolean paused(){return pauseSettled&&runtime.paused();}
     boolean pauseForReview(Runnable ready){
-        if(paused()){ready.run();return true;}
+        if(paused()){runtime.holdPaused();ready.run();return true;}
         return runtime.pauseForReview(()->{
             if(!runtime.paused())return;
             saveDrainedPauseCheckpoint();
@@ -142,9 +142,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         }catch(Exception failed){android.util.Log.w("HaafidhVoice","Observed checkpoint unavailable");}
     }
     void resumeAfterReview(){
-        if(!paused())return;
-        lifecycleSuspended=false;lifecycleSettled=false;pauseSettled=false;
-        runtime.resumeAfterReview();
+        if(!paused()||!runtime.resumeAfterReview())return;
+        lifecycleSuspended=false;lifecycleSettled=false;
+        // Keep the settled checkpoint until the microphone actually opens.
+        if(!BuildConfig.AL_HEEKMA_ENABLED)pauseSettled=false;
     }
     boolean suspendedForLifecycle(){return lifecycleSuspended&&runtime.busy();}
     /** Keep the official tracker and its PCM take alive, but release the microphone.
@@ -155,6 +156,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         deferredLifecycleResume=null; // Never reopen the microphone after a second background transition.
         if(lifecycleSuspended)return true; // A second background transition cannot discard the paused take.
         lifecycleSuspended=true;lifecycleSettled=false;
+        runtime.holdPaused();
         saveObservedCheckpoint();
         if(paused()){
             saveDrainedPauseCheckpoint();
@@ -206,7 +208,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         }
         List<Event> reports=new ArrayList<>();
         for(Event e:adapter.finalReports(confirmed,latest))
-            { Event accepted=TilawaEvidenceAdapter.reviewable(e,coverage);if(accepted!=null)reports.add(accepted); }
+            { Event accepted=adapter.reviewableForTake(e,coverage);if(accepted!=null)reports.add(accepted); }
         // These temporary objects never reach the journal or take metadata.
         return reports;
     }
@@ -258,6 +260,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     @Override public void onStarted(){
         tracking=true;
         if(lifecycleSuspended||runtime.capturePausedOrRequested())return;
+        pauseSettled=false;
         recordingChanged(true);host.captureStarted();
     }
     @Override public void onEvent(JSONObject event){

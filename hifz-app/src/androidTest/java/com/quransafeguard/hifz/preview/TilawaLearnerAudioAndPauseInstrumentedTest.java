@@ -758,6 +758,15 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
                         assertTrue(report.performClick());
                         assertTrue(review.open());
+                        review.onError(reader.getString(R.string.voice_error));
+                        View error=(View)field(review,"pageError");
+                        assertEquals(View.VISIBLE,error.getVisibility());
+                        assertFalse(((View)field(review,"listenButton")).isEnabled());
+                        reader.onBackPressed();
+                        assertFalse(review.open());
+                        assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
+                        assertTrue(report.performClick());
+                        assertTrue(review.open());
                         review.close();
                     });
                 }

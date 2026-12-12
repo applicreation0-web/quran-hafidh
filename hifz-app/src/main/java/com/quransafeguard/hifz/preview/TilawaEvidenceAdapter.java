@@ -111,10 +111,14 @@ final class TilawaEvidenceAdapter {
         Map<String,JSONObject> selected=new LinkedHashMap<>();
         for(int i=0;i<mistakes.length();i++){
             JSONObject issue=mistakes.getJSONObject(i);
-            if(!"confirmed".equals(issue.optString("state")))continue;
+            String state=issue.optString("state");
+            if(!"confirmed".equals(state)&&!(BuildConfig.AL_HEEKMA_ENABLED&&"uncertain".equals(state)))continue;
             String id=issueIdentity(issue);
             JSONObject last=latest.get(id);
-            if(last!=null&&!"confirmed".equals(last.optString("state")))continue;
+            if(last!=null&&!"confirmed".equals(last.optString("state"))){
+                if(!"uncertain".equals(last.optString("state")))selected.remove(id);
+                continue;
+            }
             selected.put(id,issue);
         }
         for(Map.Entry<String,JSONObject> row:latest.entrySet()){
