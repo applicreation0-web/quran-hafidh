@@ -723,7 +723,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(readingVoice!=null&&readingVoice.busy()){
             if(BuildConfig.PHONETIC_ENABLED){readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();}
             else if(readingVoice.paused()){
-                readingVoice.resumeAfterReview();Ui.setButtonIcon(readingMic,R.drawable.ic_ui_pause);
+                if(!readingVoice.resumeAfterReview())return;
+                Ui.setButtonIcon(readingMic,R.drawable.ic_ui_pause);
                 Ui.setIconDescription(readingMic,getString(R.string.voice_pause_action));readingVoiceStatus.setText(R.string.voice_preparing);
             }else readingVoice.pauseForReview(()->{
                 if(!readingResumed)return;readingVoiceStatus.setText(R.string.voice_state_paused);
