@@ -10,9 +10,11 @@ import java.util.*;
  * Consumers must provide exact canonical word references verified by WordGeometryRepository.
  */
 final class RecitationJournal {
+    static final String TILAWA_ENGINE="Tilawa Core 2.1.0";
+    static final String HEEKMA_ENGINE="Al-Heekma Quran Library 5.2.0 / Zipformer 3.1";
     enum Category { WRONG_WORD, OMITTED_WORD, ADDED_WORD, SKIPPED_PASSAGE }
     enum Origin { VOICE, MANUAL, PHONETIC }
-    enum Verdict { SIGNALLED, UNCERTAIN, RETAINED, REJECTED, AUTOCORRECTED }
+    enum Verdict { SIGNALLED, UNCERTAIN, RETAINED, REJECTED, AUTOCORRECTED, ACKNOWLEDGED }
     enum Type { REPORT, DECISION, ASSISTED_EXPOSURE }
 
     static final class Word {
@@ -40,25 +42,36 @@ final class RecitationJournal {
         final Verdict verdict;
         final boolean assisted;
         final boolean sessionOnly;
+        final String engine;
         private Event(String id,String session,String report,String mode,Instant at,Type type,
                 Word word,Category category,Origin origin,Verdict verdict,boolean assisted) {
             this(id,session,report,mode,at,type,word,category,origin,verdict,assisted,false);
         }
         private Event(String id,String session,String report,String mode,Instant at,Type type,
                 Word word,Category category,Origin origin,Verdict verdict,boolean assisted,boolean sessionOnly) {
+            this(id,session,report,mode,at,type,word,category,origin,verdict,assisted,sessionOnly,
+                origin==Origin.VOICE?TILAWA_ENGINE:null);
+        }
+        private Event(String id,String session,String report,String mode,Instant at,Type type,
+                Word word,Category category,Origin origin,Verdict verdict,boolean assisted,boolean sessionOnly,String engine) {
             this.id=required(id);this.session=required(session);this.report=report;this.mode=required(mode);
             this.at=Objects.requireNonNull(at);this.type=Objects.requireNonNull(type);
             this.word=word;this.category=category;this.origin=origin;this.verdict=verdict;
-            this.assisted=assisted;this.sessionOnly=sessionOnly;
+            this.assisted=assisted;this.sessionOnly=sessionOnly;this.engine=engine;
         }
         static Event voice(String id,String session,String mode,Instant at,Word word,
                 Category category,boolean uncertain,boolean assisted){
             return new Event(id,session,null,mode,at,Type.REPORT,Objects.requireNonNull(word),
                 Objects.requireNonNull(category),Origin.VOICE,uncertain?Verdict.UNCERTAIN:Verdict.SIGNALLED,assisted);
         }
+        Event withVoiceEngine(String name){
+            if(type!=Type.REPORT||origin!=Origin.VOICE||(!HEEKMA_ENGINE.equals(name)&&!TILAWA_ENGINE.equals(name)))
+                throw new IllegalArgumentException("Invalid voice engine");
+            return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,sessionOnly,name);
+        }
         Event sessionOnlyVoice(){
-            if(type!=Type.REPORT||origin!=Origin.VOICE)throw new IllegalStateException("Only Tilawa reports");
-            return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,true);
+            if(type!=Type.REPORT||origin!=Origin.VOICE)throw new IllegalStateException("Only voice reports");
+            return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,true,engine);
         }
         static Event phonetic(String id,String session,Instant at,Word word){
             return new Event(id,session,null,"PHONETIC_REVIEW",at,Type.REPORT,Objects.requireNonNull(word),
@@ -70,7 +83,7 @@ final class RecitationJournal {
         }
         /** Only explicit human decisions use RETAINED or REJECTED. Uncertainty is never implicitly retained. */
         static Event decision(String id,String session,String mode,Instant at,String report,Verdict verdict){
-            if(verdict!=Verdict.RETAINED&&verdict!=Verdict.REJECTED&&verdict!=Verdict.AUTOCORRECTED)
+            if(verdict!=Verdict.RETAINED&&verdict!=Verdict.REJECTED&&verdict!=Verdict.AUTOCORRECTED&&verdict!=Verdict.ACKNOWLEDGED)
                 throw new IllegalArgumentException("Not a final decision");
             return new Event(id,session,required(report),mode,at,Type.DECISION,null,null,null,verdict,false);
         }
@@ -86,7 +99,7 @@ final class RecitationJournal {
         boolean same(Event e){
             return id.equals(e.id)&&session.equals(e.session)&&Objects.equals(report,e.report)&&mode.equals(e.mode)
                 &&at.equals(e.at)&&type==e.type&&Objects.equals(word,e.word)&&category==e.category
-                &&origin==e.origin&&verdict==e.verdict&&assisted==e.assisted&&sessionOnly==e.sessionOnly;
+                &&origin==e.origin&&verdict==e.verdict&&assisted==e.assisted&&sessionOnly==e.sessionOnly&&Objects.equals(engine,e.engine);
         }
     }
 
@@ -142,6 +155,8 @@ final class RecitationJournal {
             }else if(e.type==Type.DECISION){
                 Event report=reports.get(e.report);
                 if(report==null)throw new IllegalArgumentException("Decision without earlier report");
+                if(e.verdict==Verdict.ACKNOWLEDGED&&(!report.sessionOnly||!report.session.equals(e.session)))
+                    throw new IllegalArgumentException("Acknowledgement outside correction session");
                 if(e.verdict==Verdict.RETAINED && verdicts.get(e.report)!=Verdict.RETAINED){
                     retainedAt.put(e.report,e.at);retainedSession.put(e.report,e.session);
                 }

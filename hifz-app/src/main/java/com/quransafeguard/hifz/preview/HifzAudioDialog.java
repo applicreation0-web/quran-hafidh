@@ -153,25 +153,30 @@ final class HifzAudioDialog {
             try{
                 if(player.isPlaying()){player.pause();paused=true;}
                 setPlayIcon(false);
-            }catch(RuntimeException invalid){releasePlayerOnly();}
+            }catch(RuntimeException invalid){releasePlayerOnly();mushaf.setAudioVerse(null);}
         }
     }
     private void toggle() {
         if (preparing||backgrounded) return;
-        if (player != null && player.isPlaying()) {
-            player.pause();
-            paused = true;
-            setPlayIcon(false);
-            return;
+        try {
+            if (player != null && player.isPlaying()) {
+                player.pause();
+                paused = true;
+                setPlayIcon(false);
+                return;
+            }
+            if (player != null && paused) {
+                player.start();
+                paused = false;
+                mushaf.setAudioVerse(queue.get(index));
+                setPlayIcon(true);
+                return;
+            }
+            playCurrent(true);
+        } catch (RuntimeException invalid) {
+            releasePlayerOnly();mushaf.setAudioVerse(null);
+            Toast.makeText(activity, activity.getString(R.string.audio_playback_error), Toast.LENGTH_LONG).show();
         }
-        if (player != null && paused) {
-            player.start();
-            paused = false;
-            mushaf.setAudioVerse(queue.get(index));
-            setPlayIcon(true);
-            return;
-        }
-        playCurrent(true);
     }
 
     private void previous() { if (index > 0) { index--; playCurrent(true); } }
@@ -180,6 +185,8 @@ final class HifzAudioDialog {
     private void playCurrent(boolean allowAutoNext) {
         if(backgrounded)return;
         releasePlayerOnly();
+        // Clear the previous segment while the new local file is preparing.
+        if(correctionControl)mushaf.setAudioVerse(null);
         paused = false;
         VerseRef verse = queue.get(index);
         if (!pack.hasVerse(verse)) {

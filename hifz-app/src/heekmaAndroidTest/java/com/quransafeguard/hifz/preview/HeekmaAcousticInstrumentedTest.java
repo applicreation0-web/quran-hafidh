@@ -60,6 +60,7 @@ public final class HeekmaAcousticInstrumentedTest {
                 assertEquals("All recited words surrounding the skip must be recognised", 34,
                     skipped.getInt("visibleWords"));
                 assertEquals("Skipped ayah must remain masked", 0, skipped.getInt("visibleInSkippedAyah"));
+                assertEquals("Skipped ayah must remain masked during capture",0,skipped.getInt("liveSkippedWords"));
                 assertEquals("The omitted ayah must be one report", 1, skipped.getInt("reports"));
                 JSONObject signal=skipped.getJSONArray("checker").getJSONObject(0);
                 assertEquals("skipped_passage",signal.getString("errorClass"));
@@ -88,12 +89,17 @@ public final class HeekmaAcousticInstrumentedTest {
             scenario.onActivity(activity -> capture.runtime.frame(GENERATION, part));
             capture.await();
         }
+        int liveEvents=capture.events.length();
         capture.next();
         scenario.onActivity(activity -> capture.runtime.end(GENERATION));
         capture.await();
         Set<String> words = new HashSet<>();
-        int skipped = 0;
+        int skipped = 0, liveWords = 0, liveSkippedWords = 0;
         for (int i = 0; i < capture.events.length(); i++) {
+            if(i==liveEvents){
+                liveWords=words.size();
+                for(String word:words)if(word.startsWith("111:"))liveSkippedWords++;
+            }
             JSONObject event = capture.events.getJSONObject(i);
             JSONArray removed = event.optJSONArray("withdrawn");
             if (removed != null) for (int n = 0; n < removed.length(); n++)
@@ -102,11 +108,16 @@ public final class HeekmaAcousticInstrumentedTest {
             if (observed != null) for (int n = 0; n < observed.length(); n++)
                 words.add(key(observed.getJSONObject(n).getJSONObject("word")));
         }
+        if(liveEvents==capture.events.length()){
+            liveWords=words.size();
+            for(String word:words)if(word.startsWith("111:"))liveSkippedWords++;
+        }
         for (String word : words) if (word.startsWith("111:")) skipped++;
         return new JSONObject().put("case", name).put("visibleWords", words.size())
             .put("initializationMs", initializationMs).put("audioMs", audio.length / 32)
             .put("processingMs", android.os.SystemClock.elapsedRealtime() - start)
             .put("reports", capture.reports.length()).put("visibleInSkippedAyah", skipped)
+            .put("liveEvents",liveEvents).put("liveVisibleWords",liveWords).put("liveSkippedWords",liveSkippedWords)
             .put("coordinates", new JSONArray(words)).put("events", capture.events)
             .put("checker", capture.reports);
     }

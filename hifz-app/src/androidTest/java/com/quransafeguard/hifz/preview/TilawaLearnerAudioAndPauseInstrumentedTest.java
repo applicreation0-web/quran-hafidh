@@ -622,6 +622,27 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 });
                 assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals("2",highlights.get());
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("direct-masked-reader-review.png");
+                if(BuildConfig.AL_HEEKMA_ENABLED){
+                    scenario.onActivity(reader->{
+                        VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                        View page=(View)field(review,"pageView");
+                        int width=page.getWidth(),height=page.getHeight();
+                        assertTrue(width>0&&height>0);
+                        assertTrue(((View)field(review,"title")).performClick());
+                        assertNotNull("Index must be inline",field(review,"inlineIndex"));
+                        assertNull("No modal correction index",field(review,"index"));
+                        assertEquals(width,page.getWidth());assertEquals(height,page.getHeight());
+                        if(!Boolean.TRUE.equals(field(review,"inlineRail")))
+                            assertFalse(((View)field(review,"listenButton")).isEnabled());
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("heekma-inline-correction-index.png");
+                    scenario.onActivity(reader->{
+                        VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                        assertTrue(((View)field(review,"title")).performClick());
+                        assertNull(field(review,"inlineIndex"));
+                        assertTrue(((View)field(review,"listenButton")).isEnabled());
+                    });
+                }
                 scenario.onActivity(reader->{
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     Button play=(Button)field(review,"listenButton");
@@ -642,6 +663,20 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     if(!audible[0])android.os.SystemClock.sleep(50);
                 }
                 assertTrue("Single correction button must start Hussary",audible[0]);
+                if(BuildConfig.AL_HEEKMA_ENABLED){
+                    java.util.concurrent.CountDownLatch audioLatch=new java.util.concurrent.CountDownLatch(1);
+                    java.util.concurrent.atomic.AtomicReference<String> audioLayers=new java.util.concurrent.atomic.AtomicReference<>();
+                    scenario.onActivity(reader->{
+                        VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                        ((MushafView)field(review,"pageView")).evaluateJavascript(
+                            "JSON.stringify([!!document.getElementById('heekma-audio-exclusion'),document.querySelectorAll('#heekma-audio-exclusion rect[fill=black]').length,document.querySelectorAll('.ayahPolygon.audio').length>0])",
+                            v->{audioLayers.set(v);audioLatch.countDown();});
+                    });
+                    assertTrue(audioLatch.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                    JSONArray layers=new JSONArray(new JSONTokener(audioLayers.get()).nextValue().toString());
+                    assertTrue(layers.getBoolean(0));assertEquals(1,layers.getInt(1));assertTrue(layers.getBoolean(2));
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("heekma-correction-audio-priority.png");
+                }
                 String beforeReread=raw.getString(RecitationJournalStore.KEY,null);
                 final String[] attempt={null};
                 scenario.onActivity(reader->{
@@ -689,10 +724,43 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     Button ack=(Button)field(review,"ack");
                     assertTrue(ack.performClick());
                     assertEquals("1?",((Button)field(reader,"readingReport")).getText().toString());
-                    assertTrue(ack.performClick());assertFalse(review.open());
-                    assertEquals(View.GONE,((View)field(reader,"readingReport")).getVisibility());
+                    assertTrue(ack.performClick());
+                    if(BuildConfig.AL_HEEKMA_ENABLED){
+                        assertTrue("Zero report stays open until explicit close",review.open());
+                        assertEquals(folio,field(review,"painted"));
+                        assertNull(field(review,"selected"));
+                        assertTrue(((TextView)field(review,"title")).getText().toString().endsWith("0"));
+                        for(String control:new String[]{"listenButton","rereadButton","ack","nextButton"})
+                            assertFalse(((View)field(review,control)).isEnabled());
+                    }else{
+                        assertFalse(review.open());
+                        assertEquals(View.GONE,((View)field(reader,"readingReport")).getVisibility());
+                    }
                     assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
                 });
+                if(BuildConfig.AL_HEEKMA_ENABLED){
+                    RecitationJournal.Snapshot settled=journal.snapshot(java.time.Instant.now());
+                    assertEquals(2,settled.reports.stream().filter(e->e.session.equals(session))
+                        .filter(e->settled.verdicts.get(e.id)==RecitationJournal.Verdict.ACKNOWLEDGED).count());
+                    assertTrue(settled.assistance.isEmpty());
+                    assertTrue(settled.reports.stream().filter(e->e.session.equals(session))
+                        .noneMatch(e->settled.confirmedAt.containsKey(e.id)));
+                    String encoded=RecitationJournalStore.encode(journal.events());
+                    assertEquals(encoded,RecitationJournalStore.encode(RecitationJournalStore.decode(encoded)));
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("heekma-correction-zero.png");
+                    scenario.onActivity(reader->{
+                        VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                        review.close();
+                        assertFalse(review.open());
+                        Button report=(Button)field(reader,"readingReport");
+                        assertEquals(View.VISIBLE,report.getVisibility());
+                        assertEquals("0",report.getText().toString());
+                        assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
+                        assertTrue(report.performClick());
+                        assertTrue(review.open());
+                        review.close();
+                    });
+                }
                 assertTrue(journal.snapshot(java.time.Instant.now()).assistance.isEmpty());
             }
         }finally{

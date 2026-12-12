@@ -57,7 +57,7 @@ final class TilawaEvidenceAdapter {
         if(coverage.contains(report.word))return report;
         if(!coverage.hasEvidence()||!coverage.observedPages().contains(report.word.page))return null;
         return Event.voice(report.id,report.session,report.mode,report.at,report.word,
-            report.category,true,report.assisted);
+            report.category,true,report.assisted).withVoiceEngine(report.engine);
     }
 
     /** Omitted words are unobserved by design. Confirm only when the same take
@@ -141,7 +141,8 @@ final class TilawaEvidenceAdapter {
                     heekmaBounds.put(id,Arrays.asList(before,after));
             }
             result.add(Event.voice(id,session,mode,started,word,category,
-                "uncertain".equals(issue.getString("state")),assisted.contains(word)));
+                "uncertain".equals(issue.getString("state")),assisted.contains(word))
+                .withVoiceEngine(BuildConfig.AL_HEEKMA_ENABLED?HEEKMA_ENGINE:TILAWA_ENGINE));
         }
         return Collections.unmodifiableList(result);
     }

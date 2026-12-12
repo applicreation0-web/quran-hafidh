@@ -133,7 +133,7 @@ final class RecitationJournalStore {
                 if(e.verdict!=null)o.put("verdict",e.verdict.name());
                 if(e.report!=null)o.put("report",e.report);
                 if(e.type==Type.REPORT)o.put("assisted",e.assisted);
-                if(e.origin==Origin.VOICE)o.put("engine","Tilawa Core 2.1.0");
+                if(e.origin==Origin.VOICE)o.put("engine",e.engine);
                 if(e.sessionOnly)o.put("sessionOnly",true);
                 if(e.origin==Origin.PHONETIC)o.put("engine","Zipformer Quran v3.1");
                 arr.put(o);
@@ -181,10 +181,10 @@ final class RecitationJournalStore {
                                 throw new IllegalArgumentException("Invalid phonetic report");
                             e=Event.phonetic(id,session,at,word);
                         }else{
-                            if(!"Tilawa Core 2.1.0".equals(string(o,"engine"))
-                                    || (verdict!=Verdict.SIGNALLED&&verdict!=Verdict.UNCERTAIN))
+                            if(verdict!=Verdict.SIGNALLED&&verdict!=Verdict.UNCERTAIN)
                                 throw new IllegalArgumentException("Machine verdict cannot be retained directly");
-                            e=Event.voice(id,session,mode,at,word,cat,verdict==Verdict.UNCERTAIN,(Boolean)assisted);
+                            e=Event.voice(id,session,mode,at,word,cat,verdict==Verdict.UNCERTAIN,(Boolean)assisted)
+                                .withVoiceEngine(string(o,"engine"));
                         }
                     }
                 }

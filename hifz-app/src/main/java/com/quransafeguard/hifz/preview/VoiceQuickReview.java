@@ -26,12 +26,17 @@ final class VoiceQuickReview implements MushafView.Listener {
     private Button listenButton;
     private TextView title;
     private Button ack;
+    private Button nextButton;
     private HifzAudioDialog audio;
     private Event selected;
     private int painted=-1;
     private String session;
     private int requestedPage=-1;
     private android.app.AlertDialog index;
+    private FrameLayout pageHost;
+    private View inlineIndex;
+    private boolean inlineRail, reopenRail;
+    private long indexGeneration;
     VoiceQuickReview(Activity a,Runnable changed){this(a,changed,()->false);}
     VoiceQuickReview(Activity a,Runnable changed,java.util.function.BooleanSupplier mainCaptureBusy){
         this.activity=a;this.changed=changed;this.mainCaptureBusy=mainCaptureBusy;
@@ -82,15 +87,15 @@ final class VoiceQuickReview implements MushafView.Listener {
     boolean show(List<Event> reports,int preferredPage,String preferredId,List<Event> preview){
         if(activity.isFinishing()||activity.isDestroyed())return false;
         List<Event> pending=combined(pending(activity,reports),preview);
-        if(pending.isEmpty())return false;
+        if(pending.isEmpty()&&!BuildConfig.AL_HEEKMA_ENABLED)return false;
         close();
         rows.clear();rows.addAll(pending);
         rows.sort(CORRECTION_ORDER);
-        selected=rows.get(0);
+        selected=rows.isEmpty()?null:rows.get(0);
         for(Event e:rows)if(e.word.page==preferredPage){selected=e;break;}
         if(preferredId!=null)for(Event e:rows)if(e.id.equals(preferredId)){selected=e;break;}
-        session=selected.session;
-        rows.removeIf(e->!session.equals(e.session));
+        session=selected==null?null:selected.session;
+        if(session!=null)rows.removeIf(e->!session.equals(e.session));
         FrameLayout root=activity.findViewById(android.R.id.content);
         if(root==null)return false;
         overlay=new FrameLayout(activity);
@@ -100,48 +105,73 @@ final class VoiceQuickReview implements MushafView.Listener {
         header.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.ui_close),v->close()));
         title=Ui.text(activity,"",14f,false);title.setGravity(Gravity.CENTER);
         if(BuildConfig.AL_HEEKMA_ENABLED){
-            title.setOnClickListener(v->showIndex(new ArrayList<>(rows)));
+            title.setOnClickListener(v->{if(inlineIndex!=null){reopenRail=false;closeInlineIndex();}else showIndex(new ArrayList<>(rows));});
             title.setContentDescription(activity.getString(R.string.voice_report));
+            title.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_ui_voice_report,0,0,0);
+            title.setCompoundDrawablePadding(Ui.dp(activity,4));
+            title.setMaxLines(2);
         }
         header.addView(title,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
         pageView=new MushafView(activity);
-        column.addView(pageView,new LinearLayout.LayoutParams(-1,0,1f));
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            pageHost=new FrameLayout(activity);
+            pageHost.addView(pageView,new FrameLayout.LayoutParams(-1,-1));
+            pageHost.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                if(or>ol&&ob>ot&&(r-l!=or-ol||b-t!=ob-ot)){
+                    reopenRail=false;closeInlineIndex();
+                }
+            });
+            column.addView(pageHost,new LinearLayout.LayoutParams(-1,0,1f));
+        }else column.addView(pageView,new LinearLayout.LayoutParams(-1,0,1f));
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
-        listenButton=Ui.iconButton(activity,R.drawable.ic_ui_play,activity.getString(R.string.voice_husary),v->listen());
+        listenButton=Ui.iconButton(activity,R.drawable.ic_ui_play,activity.getString(BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
         bar.addView(listenButton);
         rereadButton=Ui.iconButton(activity,R.drawable.ic_ui_voice_mic,activity.getString(R.string.voice_microphone),v->reread());
         bar.addView(rereadButton);
-        ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(R.string.voice_retain),v->acknowledge());
+        ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_acknowledge:R.string.voice_retain),v->acknowledge());
         bar.addView(ack);
-        bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.fragility_next),v->next()));
+        nextButton=Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.fragility_next),v->next());
+        bar.addView(nextButton);
         column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         overlay.addView(column,new FrameLayout.LayoutParams(-1,-1));root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         overlay.requestFocus();
-        overlay.setOnKeyListener((v,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){close();return true;}return false;});
+        overlay.setOnKeyListener((v,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){if(inlineIndex!=null){reopenRail=false;closeInlineIndex();}else close();return true;}return false;});
         pageView.setListener(this);
-        select(selected);return true;
+        if(selected==null)showEmptyPage(preferredPage);else select(selected);
+        return true;
     }
     boolean open(){return overlay!=null;}
     void closeAudio(){if(audio!=null){audio.close();audio=null;}}
     void close(){
         if(overlay==null)return;
-        cancelReread();closeAudio();
+        reopenRail=false;cancelReread();closeAudio();closeInlineIndex();pageHost=null;
         if(index!=null){index.dismiss();index=null;}
         FrameLayout old=overlay;overlay=null;
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
         if(pageView!=null){pageView.setListener(null);pageView.destroySafely();pageView=null;}
         painted=-1;requestedPage=-1;selected=null;rows.clear();changed.run();
     }
+    private void showEmptyPage(int page){
+        reopenRail=false;closeInlineIndex();cancelReread();closeAudio();selected=null;
+        title.setText(activity.getString(R.string.voice_report)+" · "+countLabel(rows));
+        title.setContentDescription(title.getText());
+        navigate(Math.max(1,Math.min(604,page)));
+    }
     private void select(Event e){
         if(!open()||e==null)return;
-        cancelReread();closeAudio();selected=e;
+        boolean keepRail=inlineRail||reopenRail;
+        reopenRail=false;
+        closeInlineIndex();cancelReread();closeAudio();selected=e;
+        reopenRail=keepRail;
         int category=category(e);
         Snapshot snap=new RecitationJournalStore(activity).snapshot(Instant.now());
         boolean provisional=!snap.verdicts.containsKey(e.id);
-        title.setText(activity.getString(category)+" · "+e.word.surah+":"+e.word.ayah+
-            " · "+activity.getString(snap.verdicts.getOrDefault(e.id,e.verdict)==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified)+
-            " · "+countLabel(rows)+(provisional?" · "+activity.getString(R.string.voice_state_paused):""));
+        String state=activity.getString(snap.verdicts.getOrDefault(e.id,e.verdict)==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified);
+        String label=activity.getString(category)+" · "+e.word.surah+":"+e.word.ayah;
+        String detail=state+" · "+countLabel(rows)+(provisional?" · "+activity.getString(R.string.voice_state_paused):"");
+        title.setText(label+(BuildConfig.AL_HEEKMA_ENABLED?"\n":" · ")+detail);
+        if(BuildConfig.AL_HEEKMA_ENABLED)title.setContentDescription(activity.getString(R.string.voice_report)+" · "+label+" · "+detail);
         navigate(e.word.page);
     }
 
@@ -154,6 +184,7 @@ final class VoiceQuickReview implements MushafView.Listener {
 
     private void navigate(int page){
         ack.setEnabled(false);rereadButton.setEnabled(false);listenButton.setEnabled(false);
+        if(nextButton!=null)nextButton.setEnabled(!rows.isEmpty());
         if(painted==page){paint();return;}
         painted=-1;requestedPage=page;
         pageView.showCorrectionVisiblePage(page,GeometryRepository.get(activity).lineIdsOnPage(page));
@@ -161,6 +192,7 @@ final class VoiceQuickReview implements MushafView.Listener {
 
     private void showIndex(List<Event> entries){
         if(!open()||entries.isEmpty()||index!=null)return;
+        if(BuildConfig.AL_HEEKMA_ENABLED){showInlineIndex(entries);return;}
         CharSequence[] labels=new CharSequence[entries.size()];
         int checked=-1;
         for(int i=0;i<entries.size();i++){
@@ -181,10 +213,125 @@ final class VoiceQuickReview implements MushafView.Listener {
         index.setOnDismissListener(dialog->index=null);
         index.show();
     }
+    // Use a non-modal overlay while the original QCF viewport stays measured.
+    // Reopening a rail after navigation may only restore it if it still fits.
+    private void showInlineIndex(List<Event> entries){showInlineIndex(entries,false);}
+    private void showInlineIndex(List<Event> entries,boolean railOnly){
+        if(pageHost==null||inlineIndex!=null)return;
+        cancelReread();closeAudio();
+        final List<Event> items=new ArrayList<>(entries);
+        LinearLayout panel=Ui.column(activity);
+        panel.setBackgroundColor(Ui.PAPER);panel.setClickable(true);
+        LinearLayout heading=Ui.row(activity);
+        heading.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.ui_close),v->{reopenRail=false;closeInlineIndex();}));
+        TextView label=Ui.text(activity,activity.getString(R.string.voice_report)+" · "+countLabel(rows),14f,false);
+        heading.addView(label,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
+        panel.addView(heading);
+        ListView list=new ListView(activity);
+        list.setAdapter(new BaseAdapter(){
+            @Override public int getCount(){return items.size();}
+            @Override public Object getItem(int position){return items.get(position);}
+            @Override public long getItemId(int position){return position;}
+            @Override public View getView(int position,View recycled,ViewGroup parent){
+                Event e=items.get(position);
+                TextView row=recycled instanceof TextView?(TextView)recycled:Ui.text(activity,"",14f,false);
+                String signal=e.verdict==Verdict.UNCERTAIN?"?":"!";
+                String full=signal+" "+activity.getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index)
+                    +" · "+activity.getString(category(e));
+                row.setText(inlineRail?e.word.page+"\n"+(position+1)+signal:full);
+                row.setContentDescription(full);
+                row.setGravity(inlineRail?Gravity.CENTER:Gravity.CENTER_VERTICAL);
+                row.setMinHeight(Ui.dp(activity,48));
+                int pad=Ui.dp(activity,inlineRail?2:12);
+                row.setTextSize(inlineRail?12f:14f);
+                row.setPadding(pad,Ui.dp(activity,8),pad,Ui.dp(activity,8));
+                row.setBackgroundColor(selected==e?0xffdedbd2:Ui.PAPER);
+                return row;
+            }
+        });
+        list.setOnItemClickListener((parent,view,position,id)->{
+            Event entry=items.get(position);
+            if(open()&&rows.contains(entry))select(entry);
+        });
+        panel.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
+        inlineIndex=panel;inlineRail=false;
+        if(railOnly)panel.setVisibility(View.INVISIBLE);
+        pageHost.addView(panel,new FrameLayout.LayoutParams(-1,-1));
+        pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        if(nextButton!=null)nextButton.setEnabled(false);
+        ack.setEnabled(false);listenButton.setEnabled(false);rereadButton.setEnabled(false);
+        int checked=items.indexOf(selected);if(checked>=0)list.setSelection(checked);
+        // Only the full session index may become a persistent rail; a word-specific
+        // choice remains temporary. Never resize the WebView or steal a reserved gutter.
+        if(items.size()==rows.size()&&painted>0)measureRail(panel,heading,list,railOnly);
+        else if(railOnly)closeInlineIndex();
+    }
+    private void measureRail(LinearLayout panel,LinearLayout heading,ListView list,boolean railOnly){
+        final long generation=++indexGeneration;
+        final MushafView measured=pageView;
+        final int folio=painted;
+        final long render=measured.voiceMarkerGeneration();
+        final int nativeWidth=measured.getWidth();
+        if(nativeWidth<=0){if(railOnly)closeInlineIndex();return;}
+        String js="(function(){var h=document.getElementById('box'),m=document.getElementById('mushaf');"
+            +"if(!h||!m)return null;var f=h.getBoundingClientRect(),q=m.getBoundingClientRect();"
+            +"if(f.width<=0||q.width<=0)return null;var l=q.left-36,r=q.right+36;"
+            +"['sidemarks','centermark','rubmark','pagebadge','voice-anomaly-margin'].forEach(function(id){"
+            +"var el=document.getElementById(id);if(!el)return;var nodes=id==='voice-anomaly-margin'?Array.from(el.children):[el];"
+            +"nodes.forEach(function(n){var b=n.getBoundingClientRect();if(!b.width||!b.height)return;"
+            +"if(b.right<=q.left)l=Math.min(l,b.left-4);else if(b.left>=q.right)r=Math.max(r,b.right+4);"
+            +"else if(b.left<q.left)l=Math.min(l,b.left-4);else if(b.right>q.right)r=Math.max(r,b.right+4);});});"
+            +"return [Math.max(0,l-f.left),Math.max(0,f.right-r),f.width];})()";
+        measured.evaluateJavascript(js,value->{
+            if(generation!=indexGeneration||inlineIndex!=panel||pageView!=measured||painted!=folio
+                    ||render!=measured.voiceMarkerGeneration()||nativeWidth!=measured.getWidth()){
+                if(railOnly&&inlineIndex==panel)closeInlineIndex();
+                return;
+            }
+            try{
+                JSONArray bounds=new JSONArray(value);
+                double cssWidth=bounds.getDouble(2);
+                if(!(cssWidth>0))return;
+                double pxPerCss=nativeWidth/cssWidth;
+                double density=activity.getResources().getDisplayMetrics().density;
+                double left=bounds.getDouble(0)*pxPerCss/density;
+                double right=bounds.getDouble(1)*pxPerCss/density;
+                double available=Math.max(left,right);
+                if(!Double.isFinite(available)||available<56||pageHost.getHeight()<Ui.dp(activity,96)
+                        ||activity.getResources().getConfiguration().fontScale>1.3f)return;
+                int width=Ui.dp(activity,Math.min(64,(int)Math.floor(available-8)));
+                inlineRail=true;
+                FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(width,-1,
+                    left>=right?Gravity.LEFT:Gravity.RIGHT);
+                panel.setLayoutParams(params);panel.setVisibility(View.VISIBLE);
+                // Header title is redundant in a symbol rail; retain the existing close icon.
+                if(heading.getChildCount()>1)heading.getChildAt(1).setVisibility(View.GONE);
+                pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+                ((BaseAdapter)list.getAdapter()).notifyDataSetChanged();
+                paint();
+            }catch(Exception invalid){/* keep the safe temporary index */}
+            finally{if(railOnly&&inlineIndex==panel&&!inlineRail)closeInlineIndex();}
+        });
+    }
+    private void closeInlineIndex(){
+        ++indexGeneration;
+        if(inlineIndex==null)return;
+        if(inlineIndex.getParent() instanceof ViewGroup)((ViewGroup)inlineIndex.getParent()).removeView(inlineIndex);
+        inlineIndex=null;inlineRail=false;
+        if(pageView!=null)pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if(open()&&painted>0)paint();
+    }
     private void paint(){
         if(!open()||painted<1)return;
         markers(pageView,painted,rows,selected==null?null:selected.id,true,new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts);
-        if(selected==null||painted!=selected.word.page)return;
+        if(reopenRail&&inlineIndex==null&&!rows.isEmpty()){
+            reopenRail=false;showInlineIndex(new ArrayList<>(rows),true);return;
+        }
+        boolean covered=inlineIndex!=null&&!inlineRail;
+        if(nextButton!=null)nextButton.setEnabled(!covered&&!rows.isEmpty());
+        if(selected==null||painted!=selected.word.page||covered){
+            listenButton.setEnabled(false);ack.setEnabled(false);rereadButton.setEnabled(false);return;
+        }
         listenButton.setEnabled(true);
         Verdict verdict=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts.get(selected.id);
         // A live preview is view-only until Tilawa has finalized the take.
@@ -202,10 +349,16 @@ final class VoiceQuickReview implements MushafView.Listener {
         Instant now=Instant.now();Verdict v=journal.snapshot(now).verdicts.get(e.id);
         try{
             if(v!=Verdict.SIGNALLED&&v!=Verdict.UNCERTAIN)return;
-            if(!journal.append(Collections.singletonList(Event.decision(UUID.randomUUID().toString(),e.session,e.mode,now,e.id,Verdict.RETAINED))))
+            if(!journal.append(Collections.singletonList(Event.decision(UUID.randomUUID().toString(),e.session,e.mode,now,e.id,BuildConfig.AL_HEEKMA_ENABLED?Verdict.ACKNOWLEDGED:Verdict.RETAINED))))
                 throw new IllegalStateException("Cannot persist acknowledgement");
-            int i=rows.indexOf(e);rows.remove(e);changed.run();
-            if(rows.isEmpty()){close();return;}
+            int i=rows.indexOf(e);
+            boolean keepRail=inlineRail;closeInlineIndex();
+            rows.remove(e);changed.run();
+            reopenRail=keepRail&&!rows.isEmpty();
+            if(rows.isEmpty()){
+                if(BuildConfig.AL_HEEKMA_ENABLED)showEmptyPage(e.word.page);else close();
+                return;
+            }
             select(rows.get(Math.min(i,rows.size()-1)));
         }catch(RuntimeException failed){Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();}
     }
@@ -312,11 +465,14 @@ final class VoiceQuickReview implements MushafView.Listener {
     @Override public void onPageShown(int page){if(page!=requestedPage)return;painted=page;paint();}
     @Override public void onVerseTap(VerseRef v){for(Event e:rows)if(e.word.page==painted&&e.word.surah==v.getSurah()&&e.word.ayah==v.getAyah()){select(e);return;}}
     @Override public void onVoiceMarkerTap(String id){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&"__heekma_index__".equals(id)){
+            reopenRail=false;closeInlineIndex();showIndex(new ArrayList<>(rows));return;
+        }
         for(Event e:rows)if(e.id.equals(id)&&e.word.page==painted){
             if(BuildConfig.AL_HEEKMA_ENABLED){
                 List<Event> at=new ArrayList<>();
                 for(Event other:rows)if(other.word.equals(e.word))at.add(other);
-                if(at.size()>1){showIndex(at);return;}
+                if(at.size()>1){reopenRail=false;closeInlineIndex();showIndex(at);return;}
             }
             select(e);return;
         }
@@ -326,9 +482,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             int page=requestedPage+delta;
             if(!open()||page<1||page>604||delta==0)return;
             for(Event e:rows)if(e.word.page==page){select(e);return;}
-            cancelReread();closeAudio();selected=null;
-            title.setText(activity.getString(R.string.voice_report)+" · "+countLabel(rows));
-            navigate(page);
+            showEmptyPage(page);
             return;
         }
         if(delta>0)next();else if(rows.size()>1)select(rows.get((rows.indexOf(selected)+rows.size()-1)%rows.size()));
@@ -345,9 +499,16 @@ final class VoiceQuickReview implements MushafView.Listener {
                 try{rows.put(new JSONObject().put("id",e.id).put("b",b.boxJson())
                     .put("uncertain",verdicts.getOrDefault(e.id,e.verdict)==Verdict.UNCERTAIN)
                     .put("word",showWords&&(e.category==Category.WRONG_WORD||e.category==Category.OMITTED_WORD))
-                    .put("selected",e.id.equals(selected)));}catch(JSONException bad){/* reject malformed coordinates */}
+                    .put("selected",e.id.equals(selected))
+                    .put("phonetic",e.origin==Origin.PHONETIC&&verdicts.getOrDefault(e.id,e.verdict)==Verdict.SIGNALLED)
+                    .put("addition",e.category==Category.ADDED_WORD));}catch(JSONException bad){/* reject malformed coordinates */}
                 break;
             }
+        }
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            view.evaluateJavascript(heekmaMarkerScript(rows,page,view.voiceMarkerGeneration(),showWords,
+                view.getContext().getString(R.string.voice_report)),ignored->view.localCounterChanged());
+            return;
         }
         String js="(function(){if(window.__voiceMarkersDispose)window.__voiceMarkersDispose();"+
             "var svg=document.querySelector('#mushaf svg'),host=document.getElementById('box'),rows="+rows.toString()+";"+
@@ -374,4 +535,9 @@ final class VoiceQuickReview implements MushafView.Listener {
             "window.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();g.remove();hits.remove();window.__voiceMarkersDispose=null;};layout();})();";
         view.evaluateJavascript(js,ignored->view.localCounterChanged());
     }
+    // Independent Al-Heekma drawing path. Do not change historical Tilawa rendering.
+    static String heekmaMarkerScript(JSONArray rows,int page,long generation,boolean showWords,String reportLabel){
+        return "(function(rows,page,generation,showWords,reportLabel){\nif(window.__voiceMarkersDispose)window.__voiceMarkersDispose();\nvar svg=document.querySelector('#mushaf svg'),host=document.getElementById('box');\nif(!svg||!host||!svg.viewBox||svg.viewBox.baseVal.width!==345||svg.viewBox.baseVal.height!==550||!rows.length)return;\nvar ns='http://www.w3.org/2000/svg';\nfunction make(tag,attrs,parent){var el=document.createElementNS(ns,tag);Object.keys(attrs).forEach(function(k){el.setAttribute(k,attrs[k]);});if(parent)parent.appendChild(el);return el;}\nvar marks=make('g',{id:'voice-anomaly-highlights'},svg);marks.style.pointerEvents='none';\nvar hits=make('g',{id:'voice-word-hit-targets'},svg);hits.style.pointerEvents='none';\nvar words=new Map();\nrows.forEach(function(r){var b=r.b;if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1])return;\nvar key=b.join(','),a=words.get(key);if(!a){a={b:b,rows:[]};words.set(key,a);}a.rows.push(r);});\nfunction send(id){HifzNative.voiceMarkerTap(id,page,generation);}\nvar audioExclusion=null;\n// Apply only to audio polygons, only in this correction document. Preserve the\n// black glyphs; remove the audio tint below confirmed anomaly backgrounds.\nif(showWords){\n var certainBoxes=Array.from(words.values()).filter(function(a){return a.rows.some(function(r){return r.word&&!r.uncertain;});});\n if(certainBoxes.length){\n  audioExclusion=make('defs',{},svg);\n  var mask=make('mask',{id:'heekma-audio-exclusion',maskUnits:'userSpaceOnUse',maskContentUnits:'userSpaceOnUse',x:0,y:0,width:345,height:550},audioExclusion);\n  make('rect',{x:0,y:0,width:345,height:550,fill:'white'},mask);\n  certainBoxes.forEach(function(a){var b=a.b;make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'black'},mask);});\n  var css=make('style',{},audioExclusion);\n  css.textContent='#mushaf svg .ayahPolygon.audio { mask: url(#heekma-audio-exclusion); }';\n }\n}\nwords.forEach(function(a){\nvar b=a.b,rs=a.rows.filter(function(r){return r.word;});if(!rs.length)return;\nvar certain=rs.some(function(r){return !r.uncertain;});\nvar phonetic=rs.some(function(r){return r.phonetic&&!r.uncertain;});\nvar target=rs.find(function(r){return r.selected;})||rs[0];\nif(certain){\nvar rect=make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'#b0ada6'},marks);\n// Multiply keeps black QCF glyphs legible. Audio overlap is deliberately not\n// represented as a different defect category. Layer priority needs visual acceptance.\nrect.style.mixBlendMode='multiply';\n}else make('line',{x1:b[0],x2:b[2],y1:b[3],y2:b[3],stroke:'#222','stroke-width':'.65','stroke-dasharray':'2 2'},marks);\n// Do not assume free space below Harakat. Until checked against real glyph\n// geometry, indicate phonetic family in the margin/index instead of drawing a line.\nif(phonetic)marks.setAttribute('data-phonetic-family','margin');\nif(showWords){var hit=make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'transparent'},hits);\nhit.style.pointerEvents='all';hit.onclick=function(ev){ev.stopPropagation();send(target.id);};}\n});\nvar layer=document.createElement('div');layer.id='voice-anomaly-margin';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:12';host.appendChild(layer);\nvar frame=0,disposed=false;\nfunction overlap(a,b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}\nfunction layout(){\n if(disposed)return;layer.replaceChildren();\n var t=svg.getScreenCTM(),f=host.getBoundingClientRect(),q=svg.getBoundingClientRect();if(!t||!f.width)return;\n var groups=[];\n rows.forEach(function(r){var p=new DOMPoint(0,(r.b[1]+r.b[3])/2).matrixTransform(t),y=p.y-f.top;\n var a=groups.find(function(g){return Math.abs(g.y-y)<24;});if(!a){a={y:y,rows:[]};groups.push(a);}a.rows.push(r);});\n groups.sort(function(a,b){return a.y-b.y;});\n var blocked=[q];\n ['pagebadge','rubmark','sidemarks','centermark'].forEach(function(id){var el=document.getElementById(id);if(!el)return;\n var b=el.getBoundingClientRect();if(b.width>0&&b.height>0)blocked.push(b);});\n var size=24,gap=4;\n groups.forEach(function(a){\n var y=Math.max(0,Math.min(f.height-size,a.y-size/2));\n var left=q.left-f.left,right=q.right-f.left;\n var candidates=[left-size-gap,right+gap,0,f.width-size];\n var x=candidates.find(function(x){if(x<0||x+size>f.width)return false;\n var rect={left:f.left+x-gap,right:f.left+x+size+gap,top:f.top+y-gap,bottom:f.top+y+size+gap};\n return !blocked.some(function(b){return overlap(rect,b);});});\n if(x===undefined)return; // all reports remain accessible from the permanent report/index\n var uncertain=a.rows.every(function(r){return r.uncertain;});\n var allAdded=a.rows.every(function(r){return r.addition;});\n var phonetic=a.rows.some(function(r){return r.phonetic;});\n var count=a.rows.length;\n var b=document.createElement('button');b.type='button';\n var symbol=uncertain?'?':allAdded?'+':a.rows.some(function(r){return r.uncertain;})?'±':'!';\n b.textContent=(count>1?count:'')+symbol;\n b.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;padding:0;background:var(--paper);color:#222;border:1px '+(uncertain?'dashed':'solid')+' #222;border-radius:50%;font-size:11px;pointer-events:auto';\n if(phonetic)b.style.textDecoration='underline';\n b.setAttribute('aria-label',reportLabel+' '+b.textContent);\n b.onclick=function(ev){ev.stopPropagation();send(showWords&&count>1?'__heekma_index__':a.rows[0].id);};\n layer.appendChild(b);\n blocked.push({left:f.left+x,right:f.left+x+size,top:f.top+y,bottom:f.top+y+size});\n });\n}\nfunction resize(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}\nwindow.addEventListener('resize',resize);\nwindow.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\nlayout();\n})"+"("+rows+","+page+","+generation+","+showWords+","+JSONObject.quote(reportLabel)+");";
+    }
+
 }
