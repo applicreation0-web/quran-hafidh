@@ -52,4 +52,6 @@
     <string name="voice_new_take">Nouvelle récitation</string>
     <string name="voice_pause_action">Pause</string>
     <string name="voice_replay_take">Réécouter</string>
+    <string name="voice_correction_listen">Écouter le passage avec Al-Husary</string>
+    <string name="voice_correction_acknowledge">Acquitter le signalement</string>
 </resources>
