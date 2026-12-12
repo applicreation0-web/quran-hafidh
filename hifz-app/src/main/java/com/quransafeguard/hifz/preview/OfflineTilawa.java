@@ -306,7 +306,7 @@ final class OfflineTilawa {
                     if(accepted){pauseRequested=false;pausedCallback=null;listener.onStarted();}
                     nativePump();return;
                 }
-                boolean release=resumeWanted&&paused()&&capturing&&!endSent;
+                boolean release=resumeWanted&&OfflineTilawa.this.paused()&&capturing&&!endSent;
                 resumeWanted=false;
                 android.util.Log.i("HaafidhVoice","Resume ACK accepted="+release+
                     " ms="+(android.os.SystemClock.elapsedRealtime()-resumeRequestedAt));
