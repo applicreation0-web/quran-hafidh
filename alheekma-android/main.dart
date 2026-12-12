@@ -1,5 +1,6 @@
 // Adapter only. Recognition, alignment, and error detection are Quran Library.
 import 'dart:convert';
+import 'native_session_port.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -25,9 +26,12 @@ void main() {
 }
 
 class VoiceSession {
-  SherpaZipformerEngine? _engine;
+  final _native = NativeSessionPort();
+  bool _nativeCapture = false;
+  SherpaZipformerEngine? _engine; // deterministic PCM fixture only
   QuranReferenceRange? _range;
   bool _busy = false;
+  Future<Object?>? _command;
   final _completedWords = <WordIndex>{};
   final _nativeEvents = <Json>[];
   final _reported = <WordIndex>{};
@@ -35,23 +39,43 @@ class VoiceSession {
   final _pendingReports = <String, Json>{};
 
   Future<Object?> call(MethodCall call) async {
+    // Serialize shutdown with an outstanding native start/pause/stop.
+    if (call.method == 'close' && _command != null) {
+      try { await _command; } catch (_) {}
+    }
     if (_busy) throw PlatformException(code: 'busy');
     _busy = true;
+    final command = _execute(call);
+    _command = command;
+    try { return await command; } finally { _command = null; _busy = false; }
+  }
+
+  Future<Object?> _execute(MethodCall call) async {
     try {
       final args = Map<Object?, Object?>.from(call.arguments as Map);
       switch (call.method) {
         case 'start':
-          await _start(args);
+          await _start(args, nativeCapture: true);
+          return null;
+        case 'startFixture':
+          await _start(args, nativeCapture: false);
+          return null;
+        case 'pause':
+          if (!_nativeCapture) throw PlatformException(code: 'not_native');
+          await _native.pause();
           return null;
         case 'frame':
+          if (_nativeCapture) throw PlatformException(code: 'native_owns_pcm');
           return jsonEncode(await _frame(args['pcm'] as Uint8List));
         case 'resume':
           if (_range == null) throw PlatformException(code: 'closed_take');
-          _engine!.onLiveResumed();
+          if (_nativeCapture) { await _native.resume(); }
+          else { _engine!.onLiveResumed(); }
           return null;
         case 'end':
           return jsonEncode(await _end());
         case 'close':
+          await _native.close();
           _dispose();
           return null;
         default:
@@ -61,12 +85,10 @@ class VoiceSession {
       rethrow;
     } catch (_) {
       throw PlatformException(code: 'invalid_voice_operation');
-    } finally {
-      _busy = false;
     }
   }
 
-  Future<void> _start(Map<Object?, Object?> args) async {
+  Future<void> _start(Map<Object?, Object?> args, {required bool nativeCapture}) async {
     if (_range != null) throw PlatformException(code: 'open_take');
     final passage =
         jsonDecode(args['passage'] as String) as Map<String, dynamic>;
@@ -76,10 +98,14 @@ class VoiceSession {
     if (surah < 1 || surah > 114 || first < 1 || last < first || last > 286) {
       throw PlatformException(code: 'invalid_reference');
     }
-    final engine = _engine ??= SherpaZipformerEngine(
-      modelPath: args['model'] as String,
-    );
-    await engine.initialize();
+    _nativeCapture = nativeCapture;
+    final model = args['model'] as String;
+    if (nativeCapture) {
+      await _native.initialize(model);
+    } else {
+      _engine ??= SherpaZipformerEngine(modelPath: model);
+      await _engine!.initialize();
+    }
     final verses = [
       for (var ayah = first; ayah <= last; ayah++)
         (suraIdx: surah, ayaIdx: ayah),
@@ -92,13 +118,14 @@ class VoiceSession {
     _completedWords.clear();
     _nativeEvents.clear();
     _reported.clear();
-    engine.startLive(
-      range: range,
-      onRangeWord: (verse, word) => _nativeEvents.add({
+    void current(int verse, int word) {
+      _nativeEvents.add({
         'event': 'current',
         'location': _coordinate((verseIdx: verse, wordIdx: word)),
-      }),
-      onWordDone: (verse, word, kind, mistake) {
+      });
+      if (nativeCapture) _deliverNativeEvents();
+    }
+    void completed(int verse, int word, TasmeeErrorKind kind, TasmeeWordMistake? mistake) {
         final index = (verseIdx: verse, wordIdx: word);
         _nativeEvents.add({
           'event': 'completed',
@@ -119,8 +146,26 @@ class VoiceSession {
             mistake?.errorType == 'replace') {
           _nativeSubstitutions.add(index);
         }
-      },
-    );
+        if (nativeCapture) _deliverNativeEvents();
+    }
+    if (nativeCapture) {
+      await _native.start(range: range, onWordDone: completed,
+        onRangeWord: current, onRangeComplete: () {}, onEndpoint: () {});
+    } else {
+      _engine!.startLive(range: range, onRangeWord: current, onWordDone: completed);
+    }
+  }
+
+  // Only native coordinates and the existing Haafidh display events cross
+  // the channel. The official recorder feeds the official engine directly.
+  void _deliverNativeEvents() {
+    final events = _positions(_completedWords.where(_reported.add));
+    _completedWords.clear();
+    if (_nativeEvents.isNotEmpty) {
+      events.insert(0, {'type': 'native_words', 'words': _nativeEvents.toList()});
+      _nativeEvents.clear();
+    }
+    if (events.isNotEmpty) channel.invokeMethod<void>('events', jsonEncode(events));
   }
 
   Future<List<Json>> _frame(Uint8List bytes) async {
@@ -173,8 +218,9 @@ class VoiceSession {
     final range = _range;
     if (range == null) throw PlatformException(code: 'closed_take');
     try {
-      final frame = await _engine!.endLive();
-      final result = await _evaluate(frame);
+      final result = _nativeCapture
+          ? await _native.stop()
+          : await _evaluate(await _engine!.endLive());
       // Preserve the official final verdicts separately from Hifz display
       // policy. Neither raw native diagnostics nor phonemes become journal data.
       final verseIndices = {
@@ -227,9 +273,17 @@ class VoiceSession {
             word.wordIdx > bound.first &&
             word.wordIdx < bound.last;
       }).toSet();
-      final matched = {..._reported, ...upgraded}..removeAll(fenced);
-      final events = _positions(upgraded);
-      final removed = _reported.where(fenced.contains).toList();
+      // Production uses the official final reconciliation, not the fixture
+      // adapter's historical bounded-upgrade policy. Mask projection is
+      // separate: only actual aligned words with no native lexical verdict.
+      final matched = _nativeCapture
+          ? {for (final entry in native.entries)
+              if (nativeCovered.contains(refs[entry.key]) &&
+                  (entry.value.correct || entry.value.errorKind != TasmeeErrorKind.normal))
+                refs[entry.key]!}
+          : ({..._reported, ...upgraded}..removeAll(fenced));
+      final events = _positions(matched.where((w) => !_reported.contains(w)));
+      final removed = _reported.where((w) => !matched.contains(w)).toList();
       if (removed.isNotEmpty) {
         events.add({
           'type': 'position',
@@ -258,6 +312,7 @@ class VoiceSession {
   }
 
   void _dispose() {
+    _nativeCapture = false;
     _engine?.dispose();
     _engine = null;
     _range = null;
