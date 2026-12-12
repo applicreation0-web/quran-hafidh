@@ -203,6 +203,21 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         revision.addView(Ui.divider(this));
         revision.addView(Ui.settingRow(this,getString(R.string.settings_consolidation_speed),speedStore.consolidationSummary(),null));
 
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            revision.addView(Ui.divider(this));
+            revision.addView(Ui.settingRow(this,getString(R.string.voice_retry_severity),
+                getString(VoiceRetrySettings.read(this).label),view->new AlertDialog.Builder(this)
+                    .setTitle(R.string.voice_retry_severity)
+                    .setSingleChoiceItems(VoiceRetrySettings.labels(this),VoiceRetrySettings.read(this).ordinal(),
+                        (dialog,choice)->{
+                            VoiceRetrySettings level=VoiceRetrySettings.values()[choice];
+                            level.save(this);
+                            Ui.settingValue((LinearLayout)view).setText(level.label);
+                            dialog.dismiss();
+                        })
+                    .setNegativeButton(android.R.string.cancel,null).show()));
+        }
+
         audioSetting=Ui.settingRow(this,"Al-Husary Muʿallim",getString(R.string.settings_choose_audio),v->selectAudioZip());
         audioStatus=Ui.settingValue(audioSetting);audioDisplay.addView(audioSetting);audioDisplay.addView(Ui.divider(this));
         LinearLayout profileRow = Ui.settingRow(this, getString(R.string.display_profile),

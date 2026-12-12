@@ -64,4 +64,10 @@
     <string name="voice_native_expected">Li war %1$s</string>
     <string name="voice_native_detected">Li ñu dégg %1$s</string>
     <string name="voice_native_unlocated">Xibaar yi ñu xamul fu ñu nekk (%1$d)</string>
+    <string name="voice_retry_severity">Ni ñuy seetlu waxaat bi</string>
+    <string name="voice_retry_lenient">Yomb</string>
+    <string name="voice_retry_balanced">Diggu</string>
+    <string name="voice_retry_strict">Tar</string>
+    <string name="voice_retry_accepted">Moteer bi nangu na waxaat bi</string>
+    <string name="voice_retry_remaining">Moteer bi gis na lu jafe ba tey</string>
 </resources>

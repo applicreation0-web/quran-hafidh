@@ -64,4 +64,10 @@
     <string name="voice_native_expected">Attendu %1$s</string>
     <string name="voice_native_detected">Détecté %1$s</string>
     <string name="voice_native_unlocated">Signaux non localisés (%1$d)</string>
+    <string name="voice_retry_severity">Sévérité de la reprise vocale</string>
+    <string name="voice_retry_lenient">Souple</string>
+    <string name="voice_retry_balanced">Équilibrée</string>
+    <string name="voice_retry_strict">Stricte</string>
+    <string name="voice_retry_accepted">Reprise acceptée par le moteur</string>
+    <string name="voice_retry_remaining">Le moteur signale encore une difficulté</string>
 </resources>

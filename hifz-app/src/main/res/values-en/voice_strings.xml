@@ -64,4 +64,10 @@
     <string name="voice_native_expected">Expected %1$s</string>
     <string name="voice_native_detected">Detected %1$s</string>
     <string name="voice_native_unlocated">Unlocated signals (%1$d)</string>
+    <string name="voice_retry_severity">Voice retry strictness</string>
+    <string name="voice_retry_lenient">Lenient</string>
+    <string name="voice_retry_balanced">Balanced</string>
+    <string name="voice_retry_strict">Strict</string>
+    <string name="voice_retry_accepted">Retry accepted by the voice engine</string>
+    <string name="voice_retry_remaining">The voice engine still flags a difficulty</string>
 </resources>

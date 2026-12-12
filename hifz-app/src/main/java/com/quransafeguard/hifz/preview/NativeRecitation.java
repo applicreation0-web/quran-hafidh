@@ -26,6 +26,7 @@ final class NativeRecitation {
     private int generation = -1;
     private boolean finalizing;
     private long revision;
+    private Boolean retryAccepted;
 
     NativeRecitation(VoiceWordScope scope, String session, String take, String mode) {
         this.scope = scope;
@@ -46,12 +47,24 @@ final class NativeRecitation {
             if (finalizing && detail != null) {
                 Word word = resolve(detail);
                 if (word == null) unlocated.put(detail);
-                else diagnostics.computeIfAbsent(word, ignored -> new JSONArray()).put(detail);
+                else {
+                    JSONObject verdict = verdicts.get(word);
+                    if (verdict != null) {
+                        try {
+                            detail.put("covered", verdict.optBoolean("covered"));
+                            detail.put("nativeVerdict", verdict);
+                        } catch (org.json.JSONException invalid) {
+                            throw new IllegalArgumentException("Invalid native verdict", invalid);
+                        }
+                    }
+                    diagnostics.computeIfAbsent(word, ignored -> new JSONArray()).put(detail);
+                }
             }
             return true;
         }
         if ("native_final".equals(type) && event.has("available")) {
             finalizing = true;
+            if(event.has("retryAccepted"))retryAccepted=event.optBoolean("retryAccepted");
             revision++;
             visible.clear();
             live.clear();
@@ -80,6 +93,7 @@ final class NativeRecitation {
     long revision() { return revision; }
     Set<Word> visible() { return view; }
     JSONArray unlocated() { return unlocated; }
+    Boolean retryAccepted() { return retryAccepted; }
 
     List<Event> preview() {
         List<Event> reports = new ArrayList<>();

@@ -35,6 +35,8 @@ class VoiceSession {
   final _completedWords = <WordIndex>{};
   final _nativeEvents = <Json>[];
   int? _generation;
+  List<int> _retryTargets = const [];
+  double _retryMinimum = .70;
   final _reported = <WordIndex>{};
   final _nativeSubstitutions = <WordIndex>{};
   final _provisional = <WordIndex, Json>{};
@@ -102,6 +104,15 @@ class VoiceSession {
     }
     _nativeCapture = nativeCapture;
     _generation = args['generation'] as int?;
+    final targets = passage['retryWords'];
+    _retryTargets = nativeCapture && first == last && targets is List
+        ? targets.whereType<int>().map((word) => word - 1).toList()
+        : const [];
+    _retryMinimum = switch (passage['retrySeverity']) {
+      'balanced' => .75,
+      'strict' => .85,
+      _ => .70,
+    };
     final model = args['model'] as String;
     if (nativeCapture) {
       await _native.initialize(model);
@@ -362,6 +373,15 @@ class VoiceSession {
         'phase': 'final',
         'generation': _generation,
         'available': result.hasMatch,
+        if (_retryTargets.isNotEmpty)
+          'retryAccepted': _retryTargets.every((word) =>
+              nativeCovered.contains((verseIdx: 0, wordIdx: word)) &&
+              isContextWordRetryAcceptable(
+                result,
+                targetWordIdx: word,
+                targetUnitCount: range.wordUnitCount(word),
+                minAccuracy: _retryMinimum,
+              )),
       });
       for (var i = 0; i < verdicts.length; i += 128) {
         events.add({
