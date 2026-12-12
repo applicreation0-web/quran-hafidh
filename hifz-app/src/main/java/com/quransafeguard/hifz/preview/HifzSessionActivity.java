@@ -436,7 +436,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceReportButton.setVisibility(View.GONE);
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
             voiceActions.addView(voiceReportButton);
-            voiceReportButton.setOnLongClickListener(v->{voiceReviewDialog.show(voiceReports,voiceSessionId());return true;});
+            voiceReportButton.setOnLongClickListener(v->{if(BuildConfig.AL_HEEKMA_ENABLED){if(voiceController!=null&&voiceController.busy())pauseActiveForBilan(null);else openQuickVoiceReview(null);}else voiceReviewDialog.show(voiceReports,voiceSessionId());return true;});
             if(voiceMicButton!=null){
                 voiceStopButton=Ui.iconButton(this,R.drawable.ic_ui_stop,getString(R.string.voice_finish),v->finishQuickVoice());
                 voiceStopButton.setVisibility(View.GONE);voiceActions.addView(voiceStopButton,voiceActions.indexOfChild(voiceReportButton));
@@ -515,7 +515,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if (!MURAJAAH_ACTIVE.equals(mode) || new HifzAudioGate(this).installed()) {
             generalAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio());
             controlBar.addView(generalAudioButton);
-            if(MURAJAAH_ACTIVE.equals(mode))generalAudioButton.setOnLongClickListener(v->{if(voiceController==null||!voiceController.busy()){reloadVoiceReports();voiceReviewDialog.show(voiceReports,voiceSessionId());return true;}return false;});
+            if(MURAJAAH_ACTIVE.equals(mode)&&!BuildConfig.AL_HEEKMA_ENABLED)generalAudioButton.setOnLongClickListener(v->{if(voiceController==null||!voiceController.busy()){reloadVoiceReports();voiceReviewDialog.show(voiceReports,voiceSessionId());return true;}return false;});
         }
         // Preserve the established 48dp touch targets. Only narrow windows that
         // cannot accommodate every visible command need horizontal scrolling.
@@ -579,6 +579,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             reloadVoiceReports();
             if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();refreshQuickVoiceMarkers();},()->voiceController!=null&&voiceController.busy());
             if(!voiceQuickReview.show(voiceReports,currentPage,id,voicePreview)){
+                if(BuildConfig.AL_HEEKMA_ENABLED){voiceNotice();return;}
                 if(voiceController!=null&&voiceController.paused())new android.app.AlertDialog.Builder(this).setTitle(R.string.voice_report)
                     .setMessage(R.string.voice_interim_empty).setPositiveButton(android.R.string.ok,null).show();
                 else voiceReviewDialog.show(voiceReports,voiceSessionId());
@@ -4238,7 +4239,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             return;
         }
         clock.syncPersistedElapsed(persistedSessionElapsed());
-        if(voiceReviewDialog!=null&&voiceHost!=null)voiceHost.post(()->{
+        if(!BuildConfig.AL_HEEKMA_ENABLED&&voiceReviewDialog!=null&&voiceHost!=null)voiceHost.post(()->{
             if(sessionResumed&&!isFinishing()&&!isDestroyed()&&(voiceController==null||!voiceController.busy()))
                 voiceReviewDialog.resumeAfterCorrection(voiceSessionId());
         });
