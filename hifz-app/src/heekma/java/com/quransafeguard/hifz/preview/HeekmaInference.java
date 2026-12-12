@@ -93,10 +93,15 @@ final class HeekmaInference implements VoiceInference {
             model = installed;
             engine = new FlutterEngine(activity.getApplicationContext());
             // The official record plugin needs the Activity for permission and lifecycle.
+            androidx.lifecycle.LifecycleOwner owner = new androidx.lifecycle.LifecycleOwner() {
+                private final androidx.lifecycle.LifecycleRegistry lifecycle = new androidx.lifecycle.LifecycleRegistry(this);
+                @Override public androidx.lifecycle.Lifecycle getLifecycle() { return lifecycle; }
+            };
+            ((androidx.lifecycle.LifecycleRegistry)owner.getLifecycle()).setCurrentState(androidx.lifecycle.Lifecycle.State.CREATED);
             engine.getActivityControlSurface().attachToActivity(new io.flutter.embedding.android.ExclusiveAppComponent<Activity>() {
                 @Override public Activity getAppComponent() { return activity; }
                 @Override public void detachFromFlutterEngine() { }
-            }, new androidx.lifecycle.LifecycleRegistry((androidx.lifecycle.LifecycleOwner) activity));
+            }, owner.getLifecycle());
             channel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "haafidh/alheekma/v1");
             channel.setMethodCallHandler((call, result) -> {
                 if ("ready".equals(call.method) && !dartReady && !closed) {
