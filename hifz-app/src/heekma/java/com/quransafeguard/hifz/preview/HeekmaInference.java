@@ -24,6 +24,7 @@ final class HeekmaInference implements VoiceInference {
         "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b";
     private static final long MODEL_SIZE = 72_705_392L;
     private static final Object MODEL_INSTALL = new Object();
+    private static final java.util.concurrent.atomic.AtomicReference<HeekmaInference> MIC_OWNER = new java.util.concurrent.atomic.AtomicReference<>();
 
     private final Activity activity;
     private final Callbacks callbacks;
@@ -32,7 +33,8 @@ final class HeekmaInference implements VoiceInference {
     private MethodChannel channel;
     private boolean closed, dartReady;
     private int liveGeneration;
-    private boolean nativeCapture;
+    private boolean nativeCapture, startAcknowledged;
+    private final java.util.List<String> earlyEvents = new java.util.ArrayList<>();
     private File model;
 
     public HeekmaInference(Activity activity, Callbacks callbacks) {
@@ -109,7 +111,11 @@ final class HeekmaInference implements VoiceInference {
                     result.success(null);
                     callbacks.ready();
                 } else if ("events".equals(call.method) && nativeCapture && !closed) {
-                    try { deliver(liveGeneration, new JSONArray((String) call.arguments)); result.success(null); }
+                    try {
+                        if(startAcknowledged)deliver(liveGeneration, new JSONArray((String) call.arguments));
+                        else earlyEvents.add((String)call.arguments);
+                        result.success(null);
+                    }
                     catch (Exception invalid) { result.error("events", null, null); callbacks.failed("HEEKMA_PROTOCOL"); }
                 } else {
                     result.notImplemented();
@@ -145,12 +151,19 @@ final class HeekmaInference implements VoiceInference {
     }
 
     private void startSession(int generation, JSONObject passage, boolean nativeMic) {
+        if(nativeMic&&!MIC_OWNER.compareAndSet(null,this)){callbacks.failed("MIC_BUSY");return;}
         nativeCapture = nativeMic;
+        startAcknowledged=false;earlyEvents.clear();
         liveGeneration = generation;
         Map<String,Object> args = new HashMap<>();
         args.put("passage", passage.toString());
         args.put("model", model.getAbsolutePath());
-        invoke(nativeMic ? "start" : "startFixture", args, value -> callbacks.started(generation));
+        invoke(nativeMic ? "start" : "startFixture", args, value -> {
+            startAcknowledged=true;callbacks.started(generation);
+            try {for(String events:earlyEvents)deliver(generation,new JSONArray(events));}
+            catch(org.json.JSONException invalid){throw new IllegalArgumentException("Native events",invalid);}
+            finally{earlyEvents.clear();}
+        });
     }
 
     private void deliver(int generation, JSONArray events) {
@@ -184,6 +197,7 @@ final class HeekmaInference implements VoiceInference {
             try {
                 JSONObject result = new JSONObject((String) value);
                 deliver(generation, result.getJSONArray("events"));
+                MIC_OWNER.compareAndSet(this,null);
                 callbacks.finished(generation, result.getJSONArray("reports").toString());
             } catch (org.json.JSONException e) { throw new IllegalArgumentException("Voice result", e); }
         });
@@ -195,15 +209,16 @@ final class HeekmaInference implements VoiceInference {
         MethodChannel transport = channel;
         engine = null;
         channel = null;
-        if (old == null) return;
+        if (old == null) {MIC_OWNER.compareAndSet(this,null);return;}
         if (transport == null || !dartReady) {
             old.getActivityControlSurface().detachFromActivity();
             old.destroy();
+            MIC_OWNER.compareAndSet(this,null);
             return;
         }
         transport.setMethodCallHandler(null);
         boolean[] destroyed = {false};
-        Runnable destroy = () -> { if (!destroyed[0]) { destroyed[0] = true; old.getActivityControlSurface().detachFromActivity(); old.destroy(); } };
+        Runnable destroy = () -> { if (!destroyed[0]) { destroyed[0] = true; old.getActivityControlSurface().detachFromActivity(); old.destroy(); MIC_OWNER.compareAndSet(this,null); } };
         main.postDelayed(destroy, 95000);
         transport.invokeMethod("close", Collections.emptyMap(), new MethodChannel.Result() {
             private void finish() {
