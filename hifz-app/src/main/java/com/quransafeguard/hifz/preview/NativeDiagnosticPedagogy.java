@@ -42,6 +42,27 @@ final class NativeDiagnosticPedagogy {
         if("null".equals(haraka))haraka="";
         return letter+(u.optBoolean("shadda")?"\u0651":"")+haraka;
     }
+    /** A decoded label is safe only if the two distinct base letters are known. */
+    static boolean consonantSubstitution(JSONObject d){
+        if(d==null)return false;
+        JSONObject a=d.optJSONObject("expectedUnit"),b=d.optJSONObject("detectedUnit");
+        if(a==null||b==null||a.optBoolean("harakaOnly")||b.optBoolean("harakaOnly"))return false;
+        String x=a.optString("letter",""),y=b.optString("letter","");
+        return !x.isEmpty()&&!y.isEmpty()&&!"null".equals(x)&&!"null".equals(y)&&!x.equals(y);
+    }
+    /** For a lossily decoded rule (e.g. nasalisation), keep the raw distinction.
+     * Do not display two identical values for different native tokens. */
+    static String displayedUnit(JSONObject d,boolean expected){
+        if(d==null)return "";
+        String k=expected?"expectedUnit":"detectedUnit";
+        String raw=d.optString(expected?"expectedSymbol":"predictedSymbol","");
+        if("null".equals(raw))raw="";
+        String decoded=unit(d,k);
+        String other=unit(d,expected?"detectedUnit":"expectedUnit");
+        String otherRaw=d.optString(expected?"predictedSymbol":"expectedSymbol","");
+        if(decoded.isEmpty()||decoded.equals(other)&&!raw.equals(otherRaw))return raw;
+        return decoded;
+    }
     static boolean wordSupportsExpected(JSONObject d){
         JSONObject r=d==null?null:d.optJSONObject("referenceEvidence");
         return r!=null&&r.optBoolean("expectedUnitInWord")&&!r.optString("word","").isEmpty();

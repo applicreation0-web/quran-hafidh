@@ -14,6 +14,16 @@ public final class NativeDiagnosticPedagogyTest {
         assertEquals("رَّ",NativeDiagnosticPedagogy.unit(d,"expectedUnit"));
         assertEquals("ر",NativeDiagnosticPedagogy.unit(d,"detectedUnit"));
     }
+    @Test public void lossyDecodingKeepsOriginalDistinctionAndNoFalseConsonantLabel()throws Exception{
+        JSONObject d=new JSONObject().put("expectedSymbol","نۜ").put("predictedSymbol","ن")
+            .put("expectedUnit",new JSONObject().put("letter","ن").put("ikhfaa",true))
+            .put("detectedUnit",new JSONObject().put("letter","ن"));
+        assertFalse(NativeDiagnosticPedagogy.consonantSubstitution(d));
+        assertEquals("نۜ",NativeDiagnosticPedagogy.displayedUnit(d,true));
+        assertEquals("ن",NativeDiagnosticPedagogy.displayedUnit(d,false));
+        d.put("detectedUnit",new JSONObject().put("letter","ت"));
+        assertTrue(NativeDiagnosticPedagogy.consonantSubstitution(d));
+    }
     @Test public void unknownSymbolsAndUnverifiedReferenceStayUnqualified()throws Exception{
         JSONObject d=new JSONObject().put("expectedSymbol","unknown")
             .put("referenceEvidence",new JSONObject().put("word","الرحمن").put("expectedUnitInWord",false));

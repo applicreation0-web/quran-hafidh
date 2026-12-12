@@ -298,13 +298,12 @@ final class VoiceQuickReview implements MushafView.Listener {
             if(d.optBoolean("isWordRepeat"))parts.add(activity.getString(R.string.voice_native_repeat));
             else if("tashkeel".equals(kind))parts.add(activity.getString(R.string.voice_ped_vowel));
             else if("normal".equals(kind)&&"replace".equals(operation)
-                &&!NativeDiagnosticPedagogy.unit(d,"expectedUnit").isEmpty()
-                &&!NativeDiagnosticPedagogy.unit(d,"detectedUnit").isEmpty())
+                &&NativeDiagnosticPedagogy.consonantSubstitution(d))
                 parts.add(activity.getString(R.string.voice_ped_letter));
             else parts.add(activity.getString("tajweed".equals(kind)?R.string.voice_native_tajweed:R.string.voice_native_pronunciation));
         }
-        String expected=NativeDiagnosticPedagogy.unit(d,"expectedUnit");
-        String detected=NativeDiagnosticPedagogy.unit(d,"detectedUnit");
+        String expected=NativeDiagnosticPedagogy.displayedUnit(d,true);
+        String detected=NativeDiagnosticPedagogy.displayedUnit(d,false);
         // Preserve native raw symbols in details; never translate unknown tokens by guessing.
         if(!expected.isEmpty())parts.add(activity.getString(R.string.voice_native_expected,expected));
         if(!detected.isEmpty())parts.add(activity.getString(R.string.voice_native_detected,detected));

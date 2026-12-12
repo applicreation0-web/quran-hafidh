@@ -77,7 +77,7 @@
     <string name="voice_ped_ikhfaa">Ikhfāʾ : dissimulation du son</string>
     <string name="voice_ped_vowel">Voyelle courte à vérifier</string>
     <string name="voice_ped_letter">Substitution de consonne à vérifier</string>
-    <string name="voice_ped_lengths">Durées natives : attendu %1$d / détecté %2$d (estimations)</string>
+    <string name="voice_ped_lengths">Valeurs natives : attendu %1$d / détecté %2$d (estimations)</string>
     <string name="voice_ped_reference_match">Référence : %1$s (unité attendue présente)</string>
     <string name="voice_ped_reference_word">Mot de référence : %1$s</string>
 </resources>

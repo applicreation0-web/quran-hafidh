@@ -77,7 +77,7 @@
     <string name="voice_ped_ikhfaa">Ikhfāʾ : nëbb baad bi</string>
     <string name="voice_ped_vowel">Seetal màndarga bu gàtt bi</string>
     <string name="voice_ped_letter">Seetal araf wu ñu wuutale</string>
-    <string name="voice_ped_lengths">Diir yi moteer bi joxe : li war %1$d / li ñu dégg %2$d (xayma)</string>
+    <string name="voice_ped_lengths">Xayma yi moteer bi joxe : li war %1$d / li ñu dégg %2$d (xayma)</string>
     <string name="voice_ped_reference_match">Téere bi : %1$s (baad bi war nekk na ci)</string>
     <string name="voice_ped_reference_word">Baat bi ci téere bi : %1$s</string>
 </resources>

@@ -436,7 +436,11 @@ class VoiceSession {
         'qalqalah': u.qalqalah, 'ikhfaa': u.ikhfaa,
       };
     }
-    Json? evidence;
+    Json? evidence, expectedUnit, detectedUnit;
+    // A missing/invalid optional reference must never discard a native result.
+    try {
+    expectedUnit = unit(error.expectedPh);
+    detectedUnit = unit(error.predictedPh);
     final surah = error.suraIdx, ayah = error.ayaIdx, word = error.wordIdx;
     if (surah != null && ayah != null && word != null) {
       final verse = store.reference?.getReference(suraIdx: surah, ayaIdx: ayah);
@@ -452,9 +456,12 @@ class VoiceSession {
         };
       }
     }
+    } catch (_) {
+      evidence = null;
+    }
     return {
-      'expectedUnit': unit(error.expectedPh),
-      'detectedUnit': unit(error.predictedPh),
+      'expectedUnit': expectedUnit,
+      'detectedUnit': detectedUnit,
       'referenceEvidence': evidence,
       'kind': error.errorType,
       'operation': error.speechErrorType,
