@@ -96,6 +96,8 @@ public final class HeekmaAcousticInstrumentedTest {
                     resumed.getInt("visibleWords")>=resumed.getInt("liveVisibleWords"));
                 JSONObject repeated=results.getJSONObject(4);
                 assertTrue("Continuation before Stop after repeated verse",repeated.getInt("liveVisibleWords")>29);
+                assertTrue("Native-confirmed final word 2:84:15 must survive the Haafidh projection",
+                    repeated.getJSONArray("coordinates").toString().contains("\"84:15\""));
                 for(int i=0;i<repeated.getJSONArray("checker").length();i++)
                     assertNotEquals("Natural repetition is not an addition","added_word",
                         repeated.getJSONArray("checker").getJSONObject(i).getString("errorClass"));
