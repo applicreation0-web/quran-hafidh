@@ -141,11 +141,12 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.captureResumed(passage.scope,tracker.visible(),anchor,restoredDisplay));
         }catch(Exception failed){android.util.Log.w("HaafidhVoice","Observed checkpoint unavailable");}
     }
-    void resumeAfterReview(){
-        if(!paused()||!runtime.resumeAfterReview())return;
+    boolean resumeAfterReview(){
+        if(!paused()||!runtime.resumeAfterReview())return false;
         lifecycleSuspended=false;lifecycleSettled=false;
         // Keep the settled checkpoint until the microphone actually opens.
         if(!BuildConfig.AL_HEEKMA_ENABLED)pauseSettled=false;
+        return true;
     }
     boolean suspendedForLifecycle(){return lifecycleSuspended&&runtime.busy();}
     /** Keep the official tracker and its PCM take alive, but release the microphone.
@@ -179,14 +180,16 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     /** An explicit foreground tap is remembered if the official worker is still draining. */
     boolean requestLifecycleResume(Runnable resumed){
         if(!suspendedForLifecycle())return false;
-        if(resumeLifecycle()){resumed.run();return true;}
+        if(lifecycleSettled&&paused()){
+            if(!resumeLifecycle())return false;
+            resumed.run();return true;
+        }
         deferredLifecycleResume=resumed;return true;
     }
     boolean resumeLifecycle(){
         if(!suspendedForLifecycle()||!lifecycleSettled||!paused())return false;
         deferredLifecycleResume=null;
-        resumeAfterReview();
-        return true;
+        return resumeAfterReview();
     }
     int lastReachedPage(){return coverage==null?0:coverage.lastReachedPage();}
     void notePaintedPage(MushafView view,int page){
