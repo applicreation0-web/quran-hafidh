@@ -631,7 +631,15 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                             railReady[0]=rail.getChildCount()>0;
                             if(railReady[0]){
                                 assertTrue(rail.getRight()<=sheet.getLeft()||rail.getLeft()>=sheet.getRight());
-                                assertTrue(rail.getChildAt(0).hasOnClickListeners());
+                                TextView marker=(TextView)rail.getChildAt(0);
+                                assertTrue(marker.hasOnClickListeners());
+                                assertEquals("!/?",marker.getText().toString());
+                                assertTrue(marker.getContentDescription().toString().endsWith("1! / 1?"));
+                                if(android.os.Build.VERSION.SDK_INT>=35){
+                                    View overlay=(View)field(review,"overlay");
+                                    int top=overlay.getRootWindowInsets().getInsets(android.view.WindowInsets.Type.statusBars()).top;
+                                    assertTrue("Review must reserve the status bar inset",overlay.getPaddingTop()>=top);
+                                }
                             }
                         });
                         if(!railReady[0])android.os.SystemClock.sleep(100);
