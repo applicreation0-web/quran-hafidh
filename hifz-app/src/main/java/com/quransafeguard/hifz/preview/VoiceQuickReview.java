@@ -248,8 +248,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     private void updateNativeDetail(){
         if(nativeDetail==null)return;
         JSONArray local=selectedDiagnostics();
-        String detail=local.length()>0?pedagogicalText(local.optJSONObject(0))
-            +(local.length()>1?" (+"+(local.length()-1)+")":""):"";
+        boolean lexical=selected!=null&&(selected.category==Category.OMITTED_WORD||selected.category==Category.SKIPPED_PASSAGE);
+        String detail=local.length()>0?(lexical
+            ?activity.getString(category(selected))+" · "+activity.getString(R.string.voice_word_reference,selected.word.page,selected.word.surah,selected.word.ayah,selected.word.index)
+            :pedagogicalText(local.optJSONObject(0))+(local.length()>1?" (+"+(local.length()-1)+")":"")):"";
         nativeDetail.setText(detail);
         nativeDetail.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
         if(unlocatedDetail!=null){
@@ -622,7 +624,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                             Event accepted=adapter.reviewableForTake(e,coverage);
                             if(accepted!=null)signals.add(accepted);
                         }
-                        if(nativeReview!=null)signals=nativeReview.finalReports(signals);
+                        if(nativeReview!=null)signals=nativeReview.finalReports(signals,adapter.confirmedOmissionBounds(signals,coverage));
                         int unlocatedCount=nativeReview==null?0:nativeReview.unlocated().length();
                         Boolean retryAccepted=nativeReview==null?null:nativeReview.retryAccepted();
                         String result=activity.getString(R.string.voice_no_final_report);
@@ -703,7 +705,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(delta>0)next();else if(rows.size()>1)select(rows.get((rows.indexOf(selected)+rows.size()-1)%rows.size()));
     }
     private static boolean markWord(Event e){
-        if(e.nativeDiagnostics==null)return e.category==Category.WRONG_WORD||e.category==Category.OMITTED_WORD;
+        if(e.category==Category.OMITTED_WORD||e.category==Category.SKIPPED_PASSAGE)return true;
+        if(e.nativeDiagnostics==null)return e.category==Category.WRONG_WORD;
         try{
             JSONObject first=new JSONArray(e.nativeDiagnostics).optJSONObject(0);
             return first!=null&&(!first.has("covered")||first.optBoolean("covered"));

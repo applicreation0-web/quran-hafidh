@@ -87,6 +87,29 @@ public class NativeRecitationTest {
         assertEquals(Verdict.UNCERTAIN, reports.get(1).verdict);
     }
 
+    @Test public void provenOmissionGroupsOnlyItsUncoveredDeletedSounds() throws Exception {
+        NativeRecitation take=take();
+        take.accept(event("native_final").put("available",true));
+        take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
+            status(1,"correct",true),status(2,"normal",false),status(3,"correct",true)))));
+        take.accept(event("native_diagnostic").put("diagnostic",status(2,"normal",false).put("operation","delete").put("expectedSymbol","ر")));
+        take.accept(event("native_diagnostic").put("diagnostic",status(2,"tashkeel",false).put("operation","delete").put("expectedSymbol","َ")));
+        take.accept(event("native_diagnostic").put("diagnostic",status(2,"normal",false).put("operation","replace")));
+        take.accept(event("native_diagnostic").put("diagnostic",status(3,"normal",true).put("operation","delete")));
+        Word before=new Word(5,2,20,1),omitted=new Word(5,2,20,2),after=new Word(5,2,20,3);
+        Event lexical=Event.voice("omission","session","ACTIVE_REVIEW",java.time.Instant.now(),omitted,
+            Category.OMITTED_WORD,false,false).withVoiceEngine(HEEKMA_ENGINE).sessionOnlyVoice();
+        List<Event> reports=take.finalReports(Collections.singletonList(lexical),
+            Collections.singletonMap(lexical.id,Arrays.asList(before,after)));
+        assertEquals(3,reports.size());
+        assertEquals(lexical.id,reports.get(0).id);
+        assertEquals(Verdict.SIGNALLED,reports.get(0).verdict);
+        assertEquals(2,new JSONArray(reports.get(0).nativeDiagnostics).length());
+        assertEquals(Verdict.UNCERTAIN,reports.get(1).verdict);
+        assertEquals(after,reports.get(2).word);
+        assertEquals(5,take.finalReports(Collections.singletonList(lexical)).size());
+    }
+
     @Test public void journalRoundTripKeepsNativeDetailsAndAcknowledgementLocal() {
         java.time.Instant time = java.time.Instant.parse("2026-12-12T17:00:00Z");
         Word word = new Word(5, 2, 20, 3);

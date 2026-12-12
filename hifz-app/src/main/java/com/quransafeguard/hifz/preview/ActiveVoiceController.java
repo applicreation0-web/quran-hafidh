@@ -320,7 +320,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             for(Event r:adapter.finalReports(mistakes,observed))
                 { Event accepted=adapter.reviewableForTake(r,coverage);if(accepted!=null)reports.add(BuildConfig.PHONETIC_ENABLED?accepted:accepted.sessionOnlyVoice()); }
             if(nativeRecitation!=null){
-                reports=nativeRecitation.finalReports(reports);
+                reports=nativeRecitation.finalReports(reports,adapter.confirmedOmissionBounds(reports,coverage));
                 takeStore.saveUnlocatedDiagnostics(takeId,nativeRecitation.unlocated());
             }
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");

@@ -68,6 +68,20 @@ final class TilawaEvidenceAdapter {
         return reviewable(report,coverage);
     }
 
+    /** Only final, independently observed bounds may collapse constituent
+     * deletions into an already established lexical omission. */
+    Map<String,List<Word>> confirmedOmissionBounds(List<Event> reports,VoiceObservationWindow coverage){
+        Map<String,List<Word>> verified=new HashMap<>();
+        for(Event e:reports){
+            if(e.verdict!=Verdict.SIGNALLED||
+                (e.category!=Category.OMITTED_WORD&&e.category!=Category.SKIPPED_PASSAGE))continue;
+            List<Word> bounds=heekmaBounds.get(e.id);
+            if(bounds!=null&&coverage.contains(bounds.get(0))&&coverage.contains(bounds.get(1)))
+                verified.put(e.id,bounds);
+        }
+        return verified;
+    }
+
     private Word coordinate(JSONObject value)throws JSONException{
         if(value==null)return null;
         return scope.get(key(integer(value,"surah"),integer(value,"ayah"),integer(value,"word")));

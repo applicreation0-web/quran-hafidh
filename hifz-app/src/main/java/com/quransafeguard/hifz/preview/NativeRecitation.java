@@ -114,11 +114,15 @@ final class NativeRecitation {
     }
 
     List<Event> finalReports(List<Event> lexical) {
+        return finalReports(lexical, Collections.emptyMap());
+    }
+
+    List<Event> finalReports(List<Event> lexical, Map<String,List<Word>> verifiedBounds) {
         if (!finalizing) return lexical;
         // Lexical evidence and acoustic evidence have different meanings.
         // Keep both, without letting a lexical verdict promote unrelated phonemes.
         List<Event> reports = new ArrayList<>();
-        for (Event event : lexical) reports.add(event.sessionOnlyVoice());
+        Map<String,JSONArray> constituents = new LinkedHashMap<>();
         for (Map.Entry<Word, JSONArray> entry : diagnostics.entrySet()) {
             Word word = entry.getKey();
             JSONArray details = entry.getValue();
@@ -128,11 +132,46 @@ final class NativeRecitation {
                 if (detail == null) continue;
                 String identity = diagnosticIdentity(detail);
                 if (!seen.add(identity)) continue;
+                Event omission = enclosingOmission(word, detail, lexical, verifiedBounds);
+                if (omission != null) {
+                    constituents.computeIfAbsent(omission.id, ignored -> new JSONArray()).put(detail);
+                    continue;
+                }
                 reports.add(report(word, category(detail.optString("kind")), true,
                     new JSONArray().put(detail), ":diagnostic:" + identity));
             }
         }
-        return reports;
+        // Preserve the original lexical identity and verdict, plus all constituent
+        // native evidence. It is one learning incident, not one per deleted sound.
+        List<Event> result = new ArrayList<>();
+        for (Event e : lexical) {
+            Event scoped=e.sessionOnlyVoice();
+            JSONArray details=constituents.get(e.id);
+            if(details!=null)scoped=scoped.withVoiceEngine(HEEKMA_ENGINE).withNativeDiagnostics(details.toString(),generation);
+            result.add(scoped);
+        }
+        result.addAll(reports);
+        return result;
+    }
+
+    private Event enclosingOmission(Word word, JSONObject detail, List<Event> lexical,
+            Map<String,List<Word>> verifiedBounds) {
+        // An absent or covered native word is not evidence for this grouping.
+        if (!"delete".equals(detail.optString("operation")) ||
+                !detail.has("covered") || detail.optBoolean("covered", true)) return null;
+        int target=scope.indexOf(word);
+        if(target<0)return null;
+        for(Event e:lexical){
+            if(e.verdict!=Verdict.SIGNALLED)continue;
+            if(e.category!=Category.OMITTED_WORD&&e.category!=Category.SKIPPED_PASSAGE)continue;
+            List<Word> bounds=verifiedBounds.get(e.id);
+            if(bounds==null||bounds.size()!=2)continue;
+            int before=scope.indexOf(bounds.get(0)),after=scope.indexOf(bounds.get(1)),anchor=scope.indexOf(e.word);
+            if(before<0||after<0||anchor!=before+1||target<=before||target>=after)continue;
+            if(e.category==Category.OMITTED_WORD&&(target!=anchor||after!=anchor+1))continue;
+            return e;
+        }
+        return null;
     }
 
     /** Exact semantic identity, independent of JSON key order and UI projection.
