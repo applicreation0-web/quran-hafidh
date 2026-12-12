@@ -179,7 +179,7 @@ public final class HeekmaAcousticInstrumentedTest {
                     if("completed".equals(signal.optString("event")))nativeCompleted.add(key(signal.getJSONObject("location")));
                 }
             }
-            if("native_final".equals(event.optString("type")))nativeFinal=event.optBoolean("available");
+            if("native_final".equals(event.optString("type"))&&event.has("available"))nativeFinal=event.optBoolean("available");
             JSONArray removed = event.optJSONArray("withdrawn");
             if (removed != null) for (int n = 0; n < removed.length(); n++)
                 words.remove(key(removed.getJSONObject(n)));

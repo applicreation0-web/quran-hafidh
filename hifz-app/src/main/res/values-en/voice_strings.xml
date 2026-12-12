@@ -54,4 +54,14 @@
     <string name="voice_replay_take">Replay</string>
     <string name="voice_correction_listen">Listen to the passage with Al-Husary</string>
     <string name="voice_correction_acknowledge">Acknowledge the report</string>
+    <string name="voice_native_pronunciation">Pronunciation</string>
+    <string name="voice_native_vowel">Short vowels</string>
+    <string name="voice_native_tajweed">Tajweed</string>
+    <string name="voice_native_insert">Added sound</string>
+    <string name="voice_native_delete">Missing sound</string>
+    <string name="voice_native_replace">Substitution</string>
+    <string name="voice_native_repeat">Word repeated</string>
+    <string name="voice_native_expected">Expected %1$s</string>
+    <string name="voice_native_detected">Detected %1$s</string>
+    <string name="voice_native_unlocated">Unlocated signals (%1$d)</string>
 </resources>

@@ -54,4 +54,14 @@
     <string name="voice_replay_take">Déglu ko</string>
     <string name="voice_correction_listen">Déglu Al-Husary ci pàcc bi</string>
     <string name="voice_correction_acknowledge">Dëggal signal bi</string>
+    <string name="voice_native_pronunciation">Ni ñuy waxe</string>
+    <string name="voice_native_vowel">Màndarga yu gàtt</string>
+    <string name="voice_native_tajweed">Tajwiid</string>
+    <string name="voice_native_insert">Baad bi ñu yokk</string>
+    <string name="voice_native_delete">Baad bi des</string>
+    <string name="voice_native_replace">Wuutale</string>
+    <string name="voice_native_repeat">Baat bu ñu waxaat</string>
+    <string name="voice_native_expected">Li war %1$s</string>
+    <string name="voice_native_detected">Li ñu dégg %1$s</string>
+    <string name="voice_native_unlocated">Xibaar yi ñu xamul fu ñu nekk (%1$d)</string>
 </resources>

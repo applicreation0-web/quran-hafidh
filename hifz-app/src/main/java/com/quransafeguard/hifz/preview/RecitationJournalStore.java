@@ -135,6 +135,10 @@ final class RecitationJournalStore {
                 if(e.type==Type.REPORT)o.put("assisted",e.assisted);
                 if(e.origin==Origin.VOICE)o.put("engine",e.engine);
                 if(e.sessionOnly)o.put("sessionOnly",true);
+                if(e.nativeDiagnostics!=null){
+                    o.put("nativeDiagnostics",new JSONArray(e.nativeDiagnostics));
+                    o.put("nativeGeneration",e.nativeGeneration);
+                }
                 if(e.origin==Origin.PHONETIC)o.put("engine","Zipformer Quran v3.1");
                 arr.put(o);
             }
@@ -193,6 +197,9 @@ final class RecitationJournalStore {
                     if(!(scoped instanceof Boolean)||!(Boolean)scoped||e.origin!=Origin.VOICE||e.type!=Type.REPORT)
                         throw new IllegalArgumentException("Invalid session-only report");
                     e=e.sessionOnlyVoice();
+                }
+                if(o.has("nativeDiagnostics")){
+                    e=e.withNativeDiagnostics(o.getJSONArray("nativeDiagnostics").toString(),o.getInt("nativeGeneration"));
                 }
                 Event prior=seen.putIfAbsent(id,e);
                 if(prior!=null&&!prior.same(e))throw new IllegalArgumentException("Conflicting journal identity");

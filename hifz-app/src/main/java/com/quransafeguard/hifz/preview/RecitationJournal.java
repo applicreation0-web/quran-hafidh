@@ -12,7 +12,7 @@ import java.util.*;
 final class RecitationJournal {
     static final String TILAWA_ENGINE="Tilawa Core 2.1.0";
     static final String HEEKMA_ENGINE="Al-Heekma Quran Library 5.2.0 / Zipformer 3.1";
-    enum Category { WRONG_WORD, OMITTED_WORD, ADDED_WORD, SKIPPED_PASSAGE }
+    enum Category { WRONG_WORD, OMITTED_WORD, ADDED_WORD, SKIPPED_PASSAGE, NATIVE_PRONUNCIATION, NATIVE_VOWEL, NATIVE_TAJWEED }
     enum Origin { VOICE, MANUAL, PHONETIC }
     enum Verdict { SIGNALLED, UNCERTAIN, RETAINED, REJECTED, AUTOCORRECTED, ACKNOWLEDGED }
     enum Type { REPORT, DECISION, ASSISTED_EXPOSURE }
@@ -43,6 +43,8 @@ final class RecitationJournal {
         final boolean assisted;
         final boolean sessionOnly;
         final String engine;
+        final String nativeDiagnostics;
+        final int nativeGeneration;
         private Event(String id,String session,String report,String mode,Instant at,Type type,
                 Word word,Category category,Origin origin,Verdict verdict,boolean assisted) {
             this(id,session,report,mode,at,type,word,category,origin,verdict,assisted,false);
@@ -54,6 +56,13 @@ final class RecitationJournal {
         }
         private Event(String id,String session,String report,String mode,Instant at,Type type,
                 Word word,Category category,Origin origin,Verdict verdict,boolean assisted,boolean sessionOnly,String engine) {
+            this(id,session,report,mode,at,type,word,category,origin,verdict,assisted,sessionOnly,engine,null,-1);
+        }
+        private Event(String id,String session,String report,String mode,Instant at,Type type,
+                Word word,Category category,Origin origin,Verdict verdict,boolean assisted,boolean sessionOnly,
+                String engine,String nativeDiagnostics,int nativeGeneration) {
+            this.nativeDiagnostics=nativeDiagnostics;
+            this.nativeGeneration=nativeGeneration;
             this.id=required(id);this.session=required(session);this.report=report;this.mode=required(mode);
             this.at=Objects.requireNonNull(at);this.type=Objects.requireNonNull(type);
             this.word=word;this.category=category;this.origin=origin;this.verdict=verdict;
@@ -72,6 +81,12 @@ final class RecitationJournal {
         Event sessionOnlyVoice(){
             if(type!=Type.REPORT||origin!=Origin.VOICE)throw new IllegalStateException("Only voice reports");
             return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,true,engine);
+        }
+        Event withNativeDiagnostics(String details,int generation){
+            if(type!=Type.REPORT||origin!=Origin.VOICE||!sessionOnly||!HEEKMA_ENGINE.equals(engine)
+                    ||details==null||generation<0)throw new IllegalArgumentException("Invalid native diagnostic");
+            return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,
+                sessionOnly,engine,details,generation);
         }
         static Event phonetic(String id,String session,Instant at,Word word){
             return new Event(id,session,null,"PHONETIC_REVIEW",at,Type.REPORT,Objects.requireNonNull(word),
@@ -99,7 +114,8 @@ final class RecitationJournal {
         boolean same(Event e){
             return id.equals(e.id)&&session.equals(e.session)&&Objects.equals(report,e.report)&&mode.equals(e.mode)
                 &&at.equals(e.at)&&type==e.type&&Objects.equals(word,e.word)&&category==e.category
-                &&origin==e.origin&&verdict==e.verdict&&assisted==e.assisted&&sessionOnly==e.sessionOnly&&Objects.equals(engine,e.engine);
+                &&origin==e.origin&&verdict==e.verdict&&assisted==e.assisted&&sessionOnly==e.sessionOnly&&Objects.equals(engine,e.engine)
+                &&Objects.equals(nativeDiagnostics,e.nativeDiagnostics)&&nativeGeneration==e.nativeGeneration;
         }
     }
 

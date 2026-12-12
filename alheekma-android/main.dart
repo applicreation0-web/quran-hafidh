@@ -34,6 +34,7 @@ class VoiceSession {
   Future<Object?>? _command;
   final _completedWords = <WordIndex>{};
   final _nativeEvents = <Json>[];
+  int? _generation;
   final _reported = <WordIndex>{};
   final _nativeSubstitutions = <WordIndex>{};
   final _provisional = <WordIndex, Json>{};
@@ -100,6 +101,7 @@ class VoiceSession {
       throw PlatformException(code: 'invalid_reference');
     }
     _nativeCapture = nativeCapture;
+    _generation = args['generation'] as int?;
     final model = args['model'] as String;
     if (nativeCapture) {
       await _native.initialize(model);
@@ -116,6 +118,11 @@ class VoiceSession {
       throw PlatformException(code: 'invalid_reference');
     }
     _range = range;
+    final unitCounts = {
+      for (final span in range.wordSpans)
+        (verseIdx: span.verseIdx, wordIdx: span.wordIdx):
+          span.endUnit - span.startUnit + 1,
+    };
     _completedWords.clear();
     _nativeEvents.clear();
     _reported.clear();
@@ -128,8 +135,14 @@ class VoiceSession {
     }
     void completed(int verse, int word, TasmeeErrorKind kind, TasmeeWordMistake? mistake) {
         final index = (verseIdx: verse, wordIdx: word);
+        final units = unitCounts[index];
+        if (units == null) return;
+        final covered = kind == TasmeeErrorKind.correct ||
+            (mistake != null && (mistake.errorType == 'replace' ||
+                (mistake.errorType == 'delete' && mistake.wrongUnits < units)));
         _nativeEvents.add({
           'event': 'completed',
+          'covered': covered,
           'location': _coordinate(index),
           'kind': kind.name,
           if (mistake != null) ...{
@@ -139,12 +152,13 @@ class VoiceSession {
             'predictedSymbol': mistake.predictedSymbol,
           },
         });
-        // The official callback is completion evidence. The learner's mask
-        // still excludes lexical disputes and deletions.
-        if (kind != TasmeeErrorKind.normal && mistake?.errorType != 'delete') {
+        // A completed callback can describe a fully skipped word. Only
+        // covered words go through the compatibility position channel.
+        if (nativeCapture ? covered :
+            (kind != TasmeeErrorKind.normal && mistake?.errorType != 'delete')) {
           _completedWords.add(index);
-        } else if (kind == TasmeeErrorKind.normal &&
-            mistake?.errorType == 'replace') {
+        }
+        if (kind == TasmeeErrorKind.normal && mistake?.errorType == 'replace') {
           _nativeSubstitutions.add(index);
         }
         if (kind == TasmeeErrorKind.normal &&
@@ -180,7 +194,10 @@ class VoiceSession {
     final hasNewObservation = events.isNotEmpty;
     _completedWords.clear();
     if (_nativeEvents.isNotEmpty) {
-      events.insert(0, {'type': 'native_words', 'words': _nativeEvents.toList()});
+      events.insert(0, {
+        'type': 'native_words', 'phase': 'live', 'generation': _generation,
+        'words': _nativeEvents.toList(),
+      });
       _nativeEvents.clear();
     }
     if (hasNewObservation && _provisional.isNotEmpty) {
@@ -230,6 +247,8 @@ class VoiceSession {
     if (_nativeEvents.isNotEmpty) {
       events.insert(0, {
         'type': 'native_words',
+        'phase': 'live',
+        'generation': _generation,
         'decodeUs': compute.elapsedMicroseconds,
         'words': _nativeEvents.toList(),
       });
@@ -263,8 +282,8 @@ class VoiceSession {
       final result = _nativeCapture
           ? await _native.stop()
           : await _evaluate(await _engine!.endLive());
-      // Preserve the official final verdicts separately from Hifz display
-      // policy. Neither raw native diagnostics nor phonemes become journal data.
+      // Native verdicts and raw evidence travel independently of the
+      // historical memorization reports.
       final verseIndices = {
         for (var i = 0; i < range.verses.length; i++) range.keyOfVerse(i): i,
       };
@@ -315,14 +334,10 @@ class VoiceSession {
             word.wordIdx > bound.first &&
             word.wordIdx < bound.last;
       }).toSet();
-      // Production uses the official final reconciliation, not the fixture
-      // adapter's historical bounded-upgrade policy. Mask projection is
-      // separate: only actual aligned words with no native lexical verdict.
+      // The legacy fixture retains its bounded-upgrade projection.
       final matched = _nativeCapture
           ? {for (final entry in native.entries)
-              if (nativeCovered.contains(refs[entry.key]) &&
-                  (entry.value.correct || entry.value.errorKind != TasmeeErrorKind.normal))
-                refs[entry.key]!}
+              if (nativeCovered.contains(refs[entry.key])) refs[entry.key]!}
           : ({..._reported, ...upgraded}..removeAll(fenced));
       final events = _positions(matched.where((w) => !_reported.contains(w)));
       final removed = _reported.where((w) => !matched.contains(w)).toList();
@@ -333,24 +348,75 @@ class VoiceSession {
           'withdrawn': removed.map(_coordinate).toList(),
         });
       }
+      final verdicts = [
+        for (final entry in native.entries)
+          {
+            'location': _coordinate(refs[entry.key]!),
+            'correct': entry.value.correct,
+            'covered': nativeCovered.contains(refs[entry.key]),
+            'kind': entry.value.errorKind?.name,
+          },
+      ];
       events.add({
         'type': 'native_final',
+        'phase': 'final',
+        'generation': _generation,
         'available': result.hasMatch,
-        'words': [
-          for (final entry in native.entries)
-            {
-              'location': _coordinate(refs[entry.key]!),
-              'correct': entry.value.correct,
-              'kind': entry.value.errorKind?.name,
-            },
-        ],
       });
+      for (var i = 0; i < verdicts.length; i += 128) {
+        events.add({
+          'type': 'native_final',
+          'phase': 'final',
+          'generation': _generation,
+          'words': verdicts.skip(i).take(128).toList(),
+        });
+      }
+      for (final error in result.errors) {
+        events.add({
+          'type': 'native_diagnostic',
+          'phase': 'final',
+          'generation': _generation,
+          'diagnostic': _diagnostic(error),
+        });
+      }
       final reports = _memoryReports(range, result, matched);
       _updateReports(reports, events, matched, finalizing: true);
       return {'events': events, 'reports': reports};
     } finally {
       _dispose();
     }
+  }
+
+  Json _diagnostic(RecitationError error) {
+    Json rule(TajweedRule value) => {
+      'nameAr': value.nameAr,
+      'nameEn': value.nameEn,
+      'goldenLen': value.goldenLen,
+      'correctnessType': value.correctnessType,
+      'tag': value.tag,
+    };
+    return {
+      'kind': error.errorType,
+      'operation': error.speechErrorType,
+      'uthmaniPos': error.uthmaniPos,
+      'phPos': error.phPos,
+      'expectedSymbol': error.expectedPh,
+      'predictedSymbol': error.predictedPh,
+      'expectedLen': error.expectedLen,
+      'predictedLen': error.predictedLen,
+      'wordText': error.wordText,
+      // The upstream withPosition copy can drop the repeat flag.
+      'isWordRepeat': error.isWordRepeat ? true : null,
+      'location': {
+        'surah': error.suraIdx,
+        'ayah': error.ayaIdx,
+        'word': error.wordIdx == null ? null : error.wordIdx! + 1,
+      },
+      'refRules': error.refTajweedRules.map(rule).toList(),
+      'insertedRules': error.insertedTajweedRules.map(rule).toList(),
+      'replacedRules': error.replacedTajweedRules.map(rule).toList(),
+      'missingRules': error.missingTajweedRules.map(rule).toList(),
+    };
   }
 
   void _dispose() {

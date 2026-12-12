@@ -88,6 +88,35 @@ final class VoiceTakeStore {
         }
     }
 
+    void saveUnlocatedDiagnostics(String id,JSONArray diagnostics)throws Exception{
+        if(diagnostics.length()==0)return;
+        synchronized(LOCK){
+            File dir=directory(id);
+            AtomicFile file=new AtomicFile(new File(dir,"native-unlocated.json"));
+            FileOutputStream out=file.startWrite();
+            try{out.write(diagnostics.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
+            catch(Exception failed){file.failWrite(out);throw failed;}
+        }
+    }
+
+    JSONArray unlocatedDiagnostics(String session){
+        JSONArray result=new JSONArray();
+        if(session==null)return result;
+        synchronized(LOCK){
+            for(Take take:forSession(session)){
+                File source=new File(directory(take.id),"native-unlocated.json");
+                if(!source.isFile())continue;
+                try{
+                    JSONArray diagnostics=new JSONArray(new String(new AtomicFile(source).readFully(),StandardCharsets.UTF_8));
+                    for(int i=0;i<diagnostics.length();i++)result.put(diagnostics.getJSONObject(i));
+                }catch(Exception invalid){
+                    android.util.Log.w("HaafidhVoice","Unlocated diagnostics unavailable",invalid);
+                }
+            }
+        }
+        return result;
+    }
+
     /** Only called after the microphone has stopped and preceding frames have drained.
      * A checkpoint is separate from final verdicts, and is never a portable Hifz credit.
      */

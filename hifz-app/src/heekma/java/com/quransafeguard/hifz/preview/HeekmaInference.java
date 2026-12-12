@@ -165,6 +165,7 @@ final class HeekmaInference implements VoiceInference {
         startAcknowledged=false;earlyEvents.clear();
         liveGeneration = generation;
         Map<String,Object> args = new HashMap<>();
+        args.put("generation", generation);
         args.put("passage", passage.toString());
         args.put("model", model.getAbsolutePath());
         invoke(nativeMic ? "start" : "startFixture", args, value -> {
@@ -180,6 +181,7 @@ final class HeekmaInference implements VoiceInference {
         for (int i = 0; i < events.length(); i++) {
             JSONObject event = events.optJSONObject(i);
             if (event == null) throw new IllegalArgumentException("Voice event");
+            if (event.has("generation") && event.optInt("generation", -1) != generation) continue;
             callbacks.event(generation, event.toString());
         }
     }

@@ -651,7 +651,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             String session=currentReadingReportSession();
             if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,this::refreshReadingVoiceReport,()->readingVoice!=null&&readingVoice.busy());
-            if(!readingQuickReview.show(readingReports(session),page,id,readingPreview)){
+            if(!readingQuickReview.show(readingReports(session),page,id,readingPreview,session)){
                 if(BuildConfig.AL_HEEKMA_ENABLED){readingVoiceError();return;}
                 if(readingVoice!=null&&readingVoice.paused())new AlertDialog.Builder(this).setTitle(R.string.voice_report)
                     .setMessage(R.string.voice_interim_empty).setPositiveButton(android.R.string.ok,null).show();

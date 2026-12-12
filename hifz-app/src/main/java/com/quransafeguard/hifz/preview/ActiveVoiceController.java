@@ -34,6 +34,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private String takeId;
     private final Host host;
     private ActiveVoicePassage passage;
+    private NativeRecitation nativeRecitation;
     private VoiceTrackerProjection tracker;
     private VoiceObservationWindow coverage;
     private int lastCompletedSegmentIndex=-1;
@@ -65,7 +66,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     private void clearPreview(){
         previewHandler.removeCallbacks(previewDelivery);previewPending=false;visiblePreview=Collections.emptyList();
-        if(!previewSignature.isEmpty()){previewSignature="";host.previewChanged(Collections.emptyList());}
+        if(nativeRecitation!=null||!previewSignature.isEmpty()){previewSignature="";host.previewChanged(Collections.emptyList());}
     }
     private boolean lifecycleSuspended,lifecycleSettled,pauseSettled;
     private Runnable deferredLifecycleResume;
@@ -142,7 +143,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         if(takeId==null||tracker==null||passage==null||coverage==null)return;
         try{
             Word anchor=recoveryAnchor!=null&&coverage.contains(recoveryAnchor)?recoveryAnchor:restoredAnchor;
-            takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.captureResumed(passage.scope,tracker.visible(),anchor,restoredDisplay));
+            Set<Word> visible=nativeRecitation==null?tracker.visible():nativeRecitation.visible();
+            takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.captureResumed(passage.scope,visible,anchor,restoredDisplay));
         }catch(Exception failed){android.util.Log.w("HaafidhVoice","Observed checkpoint unavailable");}
     }
     void resumeAfterReview(){
@@ -205,6 +207,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         return previewReports();
     }
     private List<Event> previewReports()throws JSONException{
+        if(nativeRecitation!=null)return nativeRecitation.preview();
         JSONArray latest=new JSONArray(),confirmed=new JSONArray();
         for(JSONObject e:checker.values()){
             latest.put(e);
@@ -237,6 +240,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         clearPreview();checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
         takeId=UUID.randomUUID().toString();
+        nativeRecitation=BuildConfig.AL_HEEKMA_ENABLED
+            ?new NativeRecitation(passage.scope,sessionId,takeId,mode):null;
         adapter=new TilawaEvidenceAdapter(sessionId,takeId,mode,Instant.now(),
             passage.scope.words(),preVisible);
         PhoneticCapturePriority.PROCESS.captureStarting(this);
@@ -257,9 +262,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         JSONArray boxes=new JSONArray();
         if(!tracking||tracker==null)return boxes;
         if(restoredDisplay!=null)boxes=restoredDisplay.boxesOnPage(page,WordGeometryRepository.shared(activity));
-        Set<Word> visible=new LinkedHashSet<>(tracker.visibleForRender());
-        if(BuildConfig.AL_HEEKMA_ENABLED)for(Event report:visiblePreview)
-            if(report.category==Category.WRONG_WORD||report.category==Category.OMITTED_WORD)visible.add(report.word);
+        Set<Word> visible=nativeRecitation==null?tracker.visibleForRender():nativeRecitation.visible();
         JSONArray current=passage.scope.visibleBoxes(page,visible);
         for(int i=0;i<current.length();i++)boxes.put(current.optJSONArray(i));
         return boxes;
@@ -272,13 +275,22 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     @Override public void onEvent(JSONObject event){
         if(!tracking)return;
+        long nativeBefore=nativeRecitation==null?0:nativeRecitation.revision();
+        if(nativeRecitation!=null&&nativeRecitation.accept(event)){
+            if(nativeBefore!=nativeRecitation.revision()){
+                visiblePreview=nativeRecitation.preview();
+                host.previewChanged(visiblePreview);
+                host.displayChanged(0);
+            }
+            return;
+        }
         if("checker".equals(event.optString("type"))){
             String id=event.optString("id","");
-            if(!id.isEmpty()){checker.put(id+":"+event.optInt("occurrence",1),event);queuePreview();}
+            if(!id.isEmpty()){checker.put(id+":"+event.optInt("occurrence",1),event);if(nativeRecitation==null)queuePreview();}
         }
         if(!"position".equals(event.optString("type")))return;
         coverage.accept(event);
-        if(!checker.isEmpty())queuePreview();
+        if(nativeRecitation==null&&!checker.isEmpty())queuePreview();
         long before=tracker.revision();
         Word at=tracker.accept(event);
         // Keep the latest valid observed anchor, not the furthest revealed word.
@@ -306,6 +318,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             List<Event> reports=new ArrayList<>();
             for(Event r:adapter.finalReports(mistakes,observed))
                 { Event accepted=adapter.reviewableForTake(r,coverage);if(accepted!=null)reports.add(BuildConfig.PHONETIC_ENABLED?accepted:accepted.sessionOnlyVoice()); }
+            if(nativeRecitation!=null){
+                reports=nativeRecitation.finalReports(reports);
+                takeStore.saveUnlocatedDiagnostics(takeId,nativeRecitation.unlocated());
+            }
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");
             // A silence/partial take cannot become a zero-error completed evaluation.
             takeStore.finalized(takeId,reports,coverage.hasEvidence(),coverage.complete(),coverage.observedPages());
