@@ -31,6 +31,8 @@ final class HeekmaInference implements VoiceInference {
     private FlutterEngine engine;
     private MethodChannel channel;
     private boolean closed, dartReady;
+    private int liveGeneration;
+    private boolean nativeCapture;
     private File model;
 
     public HeekmaInference(Activity activity, Callbacks callbacks) {
@@ -90,12 +92,20 @@ final class HeekmaInference implements VoiceInference {
         try {
             model = installed;
             engine = new FlutterEngine(activity.getApplicationContext());
+            // The official record plugin needs the Activity for permission and lifecycle.
+            engine.getActivityControlSurface().attachToActivity(new io.flutter.embedding.android.ExclusiveAppComponent<Activity>() {
+                @Override public Activity getAppComponent() { return activity; }
+                @Override public void detachFromFlutterEngine() { }
+            }, new androidx.lifecycle.LifecycleRegistry((androidx.lifecycle.LifecycleOwner) activity));
             channel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "haafidh/alheekma/v1");
             channel.setMethodCallHandler((call, result) -> {
                 if ("ready".equals(call.method) && !dartReady && !closed) {
                     dartReady = true;
                     result.success(null);
                     callbacks.ready();
+                } else if ("events".equals(call.method) && nativeCapture && !closed) {
+                    try { deliver(liveGeneration, new JSONArray((String) call.arguments)); result.success(null); }
+                    catch (Exception invalid) { result.error("events", null, null); callbacks.failed("HEEKMA_PROTOCOL"); }
                 } else {
                     result.notImplemented();
                 }
@@ -121,10 +131,21 @@ final class HeekmaInference implements VoiceInference {
     }
 
     @Override public void start(int generation, JSONObject passage) {
+        startSession(generation, passage, true);
+    }
+
+    // Only instrumentation uses this deterministic fixture entrance.
+    void startFixture(int generation, JSONObject passage) {
+        startSession(generation, passage, false);
+    }
+
+    private void startSession(int generation, JSONObject passage, boolean nativeMic) {
+        nativeCapture = nativeMic;
+        liveGeneration = generation;
         Map<String,Object> args = new HashMap<>();
         args.put("passage", passage.toString());
         args.put("model", model.getAbsolutePath());
-        invoke("start", args, value -> callbacks.started(generation));
+        invoke(nativeMic ? "start" : "startFixture", args, value -> callbacks.started(generation));
     }
 
     private void deliver(int generation, JSONArray events) {
@@ -136,7 +157,12 @@ final class HeekmaInference implements VoiceInference {
         }
     }
 
+    @Override public void pause(int generation) {
+        invoke("pause", Collections.emptyMap(), value -> callbacks.paused(generation));
+    }
+
     @Override public void frame(int generation, byte[] pcm) {
+        if (nativeCapture) throw new IllegalStateException("Official session owns the microphone");
         invoke("frame", Collections.singletonMap("pcm", pcm), value -> {
             try { deliver(generation, new JSONArray((String) value)); }
             catch (org.json.JSONException e) { throw new IllegalArgumentException("Voice frame", e); }
@@ -166,13 +192,14 @@ final class HeekmaInference implements VoiceInference {
         channel = null;
         if (old == null) return;
         if (transport == null || !dartReady) {
+            old.getActivityControlSurface().detachFromActivity();
             old.destroy();
             return;
         }
         transport.setMethodCallHandler(null);
         boolean[] destroyed = {false};
-        Runnable destroy = () -> { if (!destroyed[0]) { destroyed[0] = true; old.destroy(); } };
-        main.postDelayed(destroy, 3000);
+        Runnable destroy = () -> { if (!destroyed[0]) { destroyed[0] = true; old.getActivityControlSurface().detachFromActivity(); old.destroy(); } };
+        main.postDelayed(destroy, 95000);
         transport.invokeMethod("close", Collections.emptyMap(), new MethodChannel.Result() {
             private void finish() {
                 main.removeCallbacks(destroy);
