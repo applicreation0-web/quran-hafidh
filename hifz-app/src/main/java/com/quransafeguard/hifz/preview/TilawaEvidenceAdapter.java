@@ -65,7 +65,23 @@ final class TilawaEvidenceAdapter {
     Event reviewableForTake(Event report,VoiceObservationWindow coverage){
         List<Word> bounds=heekmaBounds.get(report.id);
         if(bounds!=null&&coverage.contains(bounds.get(0))&&coverage.contains(bounds.get(1)))return report;
-        return reviewable(report,coverage);
+        Event fallback=reviewable(report,coverage);
+        // An exact anchor can be visible despite a disputed lexical result.
+        // For Al-Heekma omissions the anchor alone cannot prove the missing
+        // span. Require the two independently observed, ordered bounds.
+        if(BuildConfig.AL_HEEKMA_ENABLED&&fallback!=null&&
+                (report.category==Category.OMITTED_WORD||report.category==Category.SKIPPED_PASSAGE)
+                &&fallback.verdict==Verdict.SIGNALLED)
+            return Event.voice(report.id,report.session,report.mode,report.at,report.word,
+                report.category,true,report.assisted).withVoiceEngine(report.engine);
+        return fallback;
+    }
+
+    private static int canonicalCompare(Word left,Word right){
+        int s=Integer.compare(left.surah,right.surah);
+        if(s!=0)return s;
+        int a=Integer.compare(left.ayah,right.ayah);
+        return a!=0?a:Integer.compare(left.index,right.index);
     }
 
     private Word coordinate(JSONObject value)throws JSONException{
@@ -138,10 +154,12 @@ final class TilawaEvidenceAdapter {
             // Stable across retransmission and independent of final report ordering.
             String engine=BuildConfig.AL_HEEKMA_ENABLED?"heekma":"tilawa";
             String id=UUID.nameUUIDFromBytes((take+"|"+engine+"|"+row.getKey()).getBytes(StandardCharsets.UTF_8)).toString();
-            if(BuildConfig.AL_HEEKMA_ENABLED&&(category==Category.OMITTED_WORD||category==Category.SKIPPED_PASSAGE)){
+            if(BuildConfig.AL_HEEKMA_ENABLED&&(category==Category.OMITTED_WORD||
+                    category==Category.SKIPPED_PASSAGE||category==Category.WRONG_WORD)){
                 Word before=coordinate(issue.optJSONObject("before"));
                 Word after=coordinate(issue.optJSONObject("after"));
-                if(before!=null&&after!=null&&!before.equals(word)&&!after.equals(word)&&!before.equals(after))
+                if(before!=null&&after!=null&&canonicalCompare(before,word)<0
+                        &&canonicalCompare(word,after)<0)
                     heekmaBounds.put(id,Arrays.asList(before,after));
             }
             result.add(Event.voice(id,session,mode,started,word,category,
