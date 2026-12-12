@@ -424,6 +424,10 @@ class VoiceSession {
           'errorClass': 'wrong_word',
           'location': location,
           'wordIndex': word,
+          // Preserve the same two actual observations used to admit this
+          // uncertain lexical report, including at a folio boundary.
+          'before': _coordinate(index(spans[i - 1])),
+          'after': _coordinate(index(spans[i + 1])),
         });
       }
     }
