@@ -138,8 +138,12 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Runnable autoHide = this::hideControls;
 
+    private Bundle nativeReviewRestore;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if(BuildConfig.AL_HEEKMA_ENABLED&&state!=null&&state.containsKey("nativeReviewSession"))
+            nativeReviewRestore=state;
         if(state!=null)readingVoiceSession=state.getString("readingVoiceExercise");
         handleSystemBack(this::onInAppBack);
         mapPreview = getIntent().getBooleanExtra(EXTRA_MAP_PREVIEW, false);
@@ -652,6 +656,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             String session=currentReadingReportSession();
             if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,this::refreshReadingVoiceReport,()->readingVoice!=null&&readingVoice.busy());
+            if(nativeReviewRestore!=null){
+                if(java.util.Objects.equals(currentReadingReportSession(),nativeReviewRestore.getString("nativeReviewSession")))
+                    readingQuickReview.restorePosition(nativeReviewRestore);
+                nativeReviewRestore=null;
+            }
             if(!readingQuickReview.show(readingReports(session),page,id,readingPreview,session)){
                 if(BuildConfig.AL_HEEKMA_ENABLED){readingVoiceError();return;}
                 if(readingVoice!=null&&readingVoice.paused())new AlertDialog.Builder(this).setTitle(R.string.voice_report)
@@ -2029,6 +2038,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
+        if(readingQuickReview!=null)readingQuickReview.saveState(out);
         // All Lecture entry points consume their Intent jump only once.
         out.putInt("map114ReaderPage",page);
         out.putString("readingVoiceExercise",readingVoiceSession);
@@ -2084,6 +2094,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override public void onPageShown(int shown) {
         if(shown!=page)closeSemanticTitle();
         page = shown;
+        if(nativeReviewRestore!=null)mushaf.post(()->{
+            if(!readingResumed||nativeReviewRestore==null||isFinishing()||isDestroyed())return;
+            if(readingVoiceReview==null||mapPreview||tilawaCorrection!=null)return;
+            if(java.util.Objects.equals(currentReadingReportSession(),nativeReviewRestore.getString("nativeReviewSession")))
+                openReadingQuickReview(null);
+            else nativeReviewRestore=null;
+        });
         correctionRendered=tilawaCorrection!=null&&shown==tilawaCorrection.word.page;
         // The glyph SVG is never changed: add only safe outside-gutter markers.
         try {
@@ -2162,7 +2179,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     @Override public void onBackPressed(){if(readingQuickReview!=null&&readingQuickReview.open()){readingQuickReview.close();return;}super.onBackPressed();}
     @Override protected void onPause() {
-        if(readingQuickReview!=null)readingQuickReview.close();
+        if(readingQuickReview!=null)readingQuickReview.suspend();
         readingResumed=false;
         if(readingVoice!=null&&readingVoice.busy()&&
                 (isFinishing()||!readingVoice.suspendForLifecycle(this::showReadingVoiceSuspended)))stopReadingVoice();

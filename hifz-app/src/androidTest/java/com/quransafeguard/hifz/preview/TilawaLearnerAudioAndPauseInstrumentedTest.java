@@ -746,6 +746,27 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertEquals(RecitationJournal.Verdict.UNCERTAIN,journal.snapshot(java.time.Instant.now()).verdicts.get(two.id));
                         assertEquals(two.id,((RecitationJournal.Event)field(review,"selected")).id);
                     }
+                });
+                if(BuildConfig.AL_HEEKMA_ENABLED){
+                    scenario.recreate();
+                    boolean[] restored={false};
+                    for(int i=0;i<100&&!restored[0];i++){
+                        scenario.onActivity(reader->{
+                            VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                            restored[0]=review!=null&&review.open()&&((View)field(review,"ack")).isEnabled();
+                            if(restored[0]){
+                                assertEquals(two.id,((RecitationJournal.Event)field(review,"selected")).id);
+                                assertNull(field(review,"reread"));
+                                assertNull(field(review,"audio"));
+                            }
+                        });
+                        if(!restored[0])android.os.SystemClock.sleep(100);
+                    }
+                    assertTrue("The unacknowledged diagnostic must survive recreation",restored[0]);
+                }
+                scenario.onActivity(reader->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                    Button ack=(Button)field(review,"ack");
                     assertTrue(ack.performClick());
                     if(BuildConfig.AL_HEEKMA_ENABLED){
                         assertTrue("Zero report stays open until explicit close",review.open());

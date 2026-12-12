@@ -171,8 +171,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private boolean universalSession;
     private boolean itqanMaintenanceSession;
 
+    private Bundle nativeReviewRestore;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if(BuildConfig.AL_HEEKMA_ENABLED&&state!=null&&state.containsKey("nativeReviewSession"))
+            nativeReviewRestore=state;
         voiceExerciseStarted=state!=null&&state.getBoolean("voiceExerciseStarted");
         mode = getIntent().getStringExtra(EXTRA_MODE);
         standaloneFragility=getIntent().hasExtra(EXTRA_FRAGILITY_PAGE);
@@ -584,6 +588,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         try{
             reloadVoiceReports();
             if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();refreshQuickVoiceMarkers();},()->voiceController!=null&&voiceController.busy());
+            if(nativeReviewRestore!=null){
+                if(java.util.Objects.equals(voiceSessionId(),nativeReviewRestore.getString("nativeReviewSession")))
+                    voiceQuickReview.restorePosition(nativeReviewRestore);
+                nativeReviewRestore=null;
+            }
             if(!voiceQuickReview.show(voiceReports,currentPage,id,voicePreview,voiceSessionId())){
                 if(BuildConfig.AL_HEEKMA_ENABLED){voiceNotice();return;}
                 if(voiceController!=null&&voiceController.paused())new android.app.AlertDialog.Builder(this).setTitle(R.string.voice_report)
@@ -1253,6 +1262,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     @Override protected void onSaveInstanceState(Bundle state){
+        if(voiceQuickReview!=null)voiceQuickReview.saveState(state);
         state.putBoolean("voiceExerciseStarted",voiceExerciseStarted);
         if(discriminantVerse!=null)state.putString("atlasSelected",discriminantVerse.toString());
         if(validatedDiscriminantVerse!=null)state.putString("atlasValidated",validatedDiscriminantVerse.toString());
@@ -4131,6 +4141,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     @Override public void onError(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
     @Override public void onPageShown(int page){
         currentPage=page;
+        if(nativeReviewRestore!=null)mushaf.post(()->{
+            if(!sessionResumed||nativeReviewRestore==null||isFinishing()||isDestroyed())return;
+            if(!MURAJAAH_ACTIVE.equals(mode)||sessionCompleted||correctionState!=null)return;
+            if(java.util.Objects.equals(voiceSessionId(),nativeReviewRestore.getString("nativeReviewSession")))
+                openQuickVoiceReview(null);
+            else nativeReviewRestore=null;
+        });
         voiceDisplayedPage=page;
         if(voiceAidSession!=null&&activeSlot!=null&&sessionDate!=null&&!voicePaintedAid.isEmpty()
                 &&!sessionCompleted&&correctionState==null){
@@ -4353,7 +4370,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     @Override public void onBackPressed(){if(voiceQuickReview!=null&&voiceQuickReview.open()){voiceQuickReview.close();return;}super.onBackPressed();}
     @Override protected void onPause(){
-        if(voiceQuickReview!=null)voiceQuickReview.close();
+        if(voiceQuickReview!=null)voiceQuickReview.suspend();
         sessionResumed=false;
         voiceInterimRequested=false;
         if(voiceController!=null&&voiceController.busy()){

@@ -40,6 +40,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private String session;
     private int requestedPage=-1;
     private android.app.AlertDialog index;
+    private android.app.AlertDialog unlocatedDialog;
     private FrameLayout pageHost;
     private FrameLayout faultRail;
     private long railRevision;
@@ -125,7 +126,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         selected=rows.isEmpty()?null:rows.get(0);
         if(!BuildConfig.AL_HEEKMA_ENABLED)for(Event e:rows)if(e.word.page==preferredPage){selected=e;break;}
         if(BuildConfig.AL_HEEKMA_ENABLED&&preferredId==null&&Objects.equals(sessionId,rememberedSession)){
-            for(Event e:rows)if(e.id.equals(rememberedId)){selected=e;break;}
+            if(rememberedId==null&&rememberedPage>0)selected=null;
+            else for(Event e:rows)if(e.id.equals(rememberedId)){selected=e;break;}
         }
         if(preferredId!=null)for(Event e:rows)if(e.id.equals(preferredId)){selected=e;break;}
         session=selected==null?sessionId:selected.session;
@@ -208,6 +210,34 @@ final class VoiceQuickReview implements MushafView.Listener {
         return true;
     }
     boolean open(){return overlay!=null;}
+    void suspend(){
+        if(!open())return;
+        if(!BuildConfig.AL_HEEKMA_ENABLED){close();return;}
+        dismissUnlocated();
+        cancelReread();
+        closeAudio();
+        paint();
+    }
+
+    void saveState(android.os.Bundle state){
+        if(!BuildConfig.AL_HEEKMA_ENABLED||!open()||session==null||requestedPage<1)return;
+        state.putString("nativeReviewSession",session);
+        state.putInt("nativeReviewPage",requestedPage);
+        state.putString("nativeReviewId",selected==null?null:selected.id);
+    }
+
+    void restorePosition(android.os.Bundle state){
+        rememberedSession=state.getString("nativeReviewSession");
+        rememberedPage=state.getInt("nativeReviewPage",-1);
+        rememberedId=state.getString("nativeReviewId");
+    }
+
+    private void dismissUnlocated(){
+        android.app.AlertDialog dialog=unlocatedDialog;
+        unlocatedDialog=null;
+        if(dialog!=null)dialog.dismiss();
+    }
+
     void closeAudio(){
         HifzAudioDialog previous=audio;audio=null;
         if(previous!=null)previous.close();
@@ -234,6 +264,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         cleanup(this::cancelReread);
         cleanup(this::closeAudio);
         cleanup(this::closeInlineIndex);
+        cleanup(this::dismissUnlocated);
         android.app.AlertDialog previousIndex=index;index=null;
         if(previousIndex!=null)cleanup(previousIndex::dismiss);
         if(previousPage!=null)cleanup(previousPage::destroySafely);
@@ -363,6 +394,8 @@ final class VoiceQuickReview implements MushafView.Listener {
                 dialog.dismiss();
                 showUnlocatedDetails((position+1)%unlocated.size());
             }));
+        unlocatedDialog=dialog;
+        dialog.setOnDismissListener(ignored->{if(unlocatedDialog==dialog)unlocatedDialog=null;});
         dialog.show();
     }
 
