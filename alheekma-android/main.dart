@@ -159,7 +159,14 @@ class VoiceSession {
     final range = _range!;
     final disputed = <WordIndex>{};
     for (final error in result.normalErrors) {
-      if (error.isWordRepeat || error.uthmaniPos.isEmpty) continue;
+      // An insertion's reference position is only an anchor. It does not
+      // establish that the anchored reference word was mispronounced.
+      // Upstream withPosition also drops isWordRepeat in range mode.
+      // Keep the native error for diagnosis; only lexical deletions or
+      // replacements dispute the aligned word itself.
+      if (error.isWordRepeat ||
+          error.speechErrorType == 'insert' ||
+          error.uthmaniPos.isEmpty) continue;
       final span = range.spanOfUnit(error.uthmaniPos.first);
       if (span != null)
         disputed.add((verseIdx: span.verseIdx, wordIdx: span.wordIdx));
