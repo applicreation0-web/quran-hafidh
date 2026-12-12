@@ -13,7 +13,16 @@ Al-Heekma fournit la capture via record, le moteur, la session RecitationSession
 - 84faeb6: script de staging copie ce port et ajoute les versions de dépendances relevées dans le lockfile de l'application publique a89ce8df194235475ac864d6927239b4db301ab8 (record 7.2.0, record_android 2.3.0, sherpa 2.0.4, etc.). Les sources officielles restent épinglées à a292b6da4e74e6c1f7d8093b08b3c423a74d7c69. La version exacte installée sur le téléphone n'est pas confirmée.
 - Le port n'est pas encore raccordé au runtime Android. Il ne faut pas présenter l'APK existant comme B pure.
 
-## Raccordement restant (ordre imposé)
+## Raccordement B pure — état après intervention chat
+- 8c4af6a : production `start` appelle NativeSessionPort; `pause`, `resume`, `end` appellent la session officielle; `startFixture` seul conserve le banc PCM historique. Les verdicts natifs finaux sont la source de la projection finale de production. La classification mémoire existante reste une adaptation de présentation à vérifier ultérieurement.
+- 1a53f0e / b5a2df4 / 6b83231 : canal Android, callbacks natifs, attachement Activity et plugin record. b988e08 : exclusion d'un deuxième propriétaire du microphone et livraison des événements précédant l'ACK start.
+- 923a28f : le runtime B ne passe plus par startRecording, AudioRecord Java ni frames.poll; pause/reprise/stop sont des commandes officielles. La branche A n'est pas modifiée.
+- 2f70d73 : métadonnées de session et checkpoints sans PCM historique. **Le replay de sa propre voix n'est pas fourni par l'API live officielle actuelle**; aucun fichier audio factice ni second enregistreur. Contrôler les écrans d'historique ultérieurement. Hussary reste inchangé.
+- 7536cfc / 8589c50 / 0555a62 / d0d73f7 : tests historiques par injection séparée, nouveau test de session microphone réelle sur émulateur et contrat source actualisé.
+- Limites : les callbacks publics de RecitationSession et la réconciliation officielle sont utilisés; TasmeeCtrl complet (notamment la logique spécifique du correcteur interactif) n'est pas embarqué. Ne pas affirmer une parité intégrale avant essai comparatif. La version exacte de l'application sur le téléphone n'est pas connue. Aucun contrôle physique ni qualification d'ergonomie encore réalisés.
+- Reprendre sur cette branche, et non B+. Une seule réception consolidée pour vérifier compilation, dépendances, APK, JVM, injection PCM historique et chemin microphone natif. Les échecs doivent être attribués au bon chemin, sans ajustement du moteur.
+
+## Raccordement restant (ordre imposé, mandat initial — voir état ci-dessus)
 1. Connecter la session officielle via le canal Flutter existant. Vérifier la disponibilité du plugin record et son attachement Activity/lifecycle; autorisation micro conservée côté Haafidh. Aucun nouveau moteur.
 2. Supprimer la capture Java de production et la file PCM pour B uniquement; garder A et le banc PCM de test indépendants. Un seul propriétaire de la capture. Les boutons et la mise en veille appellent pauseLive/resumeLive/stopLive, avec état confirmé, pas de reprise automatique.
 3. Transmettre onWordDone et onRangeWord natifs sans filtrage de reconnaissance. Utiliser reconcileFinalWordVerdicts officiel comme source de vérité. Reprendre les mécanismes du contrôleur TasmeeCtrl effectivement nécessaires au suivi, sans embarquer son écran ni substituer des heuristiques. La conversion des coordonnées et le choix des masques relèvent uniquement de l'interface Haafidh. Ne pas assimiler un statut d'erreur natif à une faute certaine de mémorisation.
