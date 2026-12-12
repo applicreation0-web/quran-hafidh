@@ -1,7 +1,5 @@
 name: Haafidh Al-Heekma native parity reception
 on:
-  push:
-    branches: [work/haafidh-210-heekma-native-parity]
   workflow_dispatch:
 permissions:
   contents: read
