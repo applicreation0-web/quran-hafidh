@@ -52,18 +52,26 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  archive: 4.3.0
+  # Versions from the upstream Al-Heekma application lockfile, not tuning.
+  archive: 4.7.1
+  dio: 5.11.1
+  get: 4.7.3
+  path: 1.9.1
   path_provider: 2.1.6
-  sherpa_onnx: 2.0.3
-  sherpa_onnx_android_arm64: 2.0.3
-  sherpa_onnx_android_armeabi: 2.0.3
-  sherpa_onnx_android_x86_64: 2.0.3
+  record: 7.2.0
+  record_android: 2.3.0
+  record_platform_interface: 2.2.0
+  sherpa_onnx: 2.0.4
+  sherpa_onnx_android_arm64: 2.0.4
+  sherpa_onnx_android_armeabi: 2.0.4
+  sherpa_onnx_android_x86_64: 2.0.4
 flutter:
   assets:
     - assets/quran_lab/
 YAML
 flutter create --template=module --org com.quransafeguard --project-name haafidh_alheekma "$out/module"
 cp "$root/alheekma-android/main.dart" "$out/module/lib/main.dart"
+cp "$root/alheekma-android/native_session_port.dart" "$out/module/lib/native_session_port.dart"
 cat > "$out/module/pubspec.yaml" <<'YAML'
 name: haafidh_alheekma
 version: 0.1.0
@@ -82,7 +90,7 @@ flutter:
 YAML
 cd "$out/module"
 flutter pub get
-flutter analyze lib/main.dart
+flutter analyze lib
 flutter build aar --no-debug --no-profile --target-platform android-arm,android-arm64,android-x64
 test -n "$(find build/host/outputs/repo -name '*.aar' -print -quit)"
 find build/host/outputs/repo -type f -name '*.aar' -exec sha256sum {} + > "$out/aar-sha256.txt"
