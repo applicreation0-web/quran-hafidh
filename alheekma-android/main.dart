@@ -1,6 +1,7 @@
 // Adapter only. Recognition, alignment, and error detection are Quran Library.
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -65,16 +66,22 @@ class VoiceSession {
 
   Future<void> _start(Map<Object?, Object?> args) async {
     if (_range != null) throw PlatformException(code: 'open_take');
-    final passage = jsonDecode(args['passage'] as String) as Map<String, dynamic>;
+    final passage =
+        jsonDecode(args['passage'] as String) as Map<String, dynamic>;
     final surah = passage['surah'] as int;
     final first = passage['fromAyah'] as int;
     final last = passage['toAyah'] as int;
     if (surah < 1 || surah > 114 || first < 1 || last < first || last > 286) {
       throw PlatformException(code: 'invalid_reference');
     }
-    final engine = _engine ??= SherpaZipformerEngine(modelPath: args['model'] as String);
+    final engine = _engine ??= SherpaZipformerEngine(
+      modelPath: args['model'] as String,
+    );
     await engine.initialize();
-    final verses = [for (var ayah = first; ayah <= last; ayah++) (suraIdx: surah, ayaIdx: ayah)];
+    final verses = [
+      for (var ayah = first; ayah <= last; ayah++)
+        (suraIdx: surah, ayaIdx: ayah),
+    ];
     final range = TasmeeReferenceStore.instance.buildRange(verses);
     if (range == null || range.verses.length != verses.length) {
       throw PlatformException(code: 'invalid_reference');
@@ -96,7 +103,10 @@ class VoiceSession {
   }
 
   Future<List<Json>> _frame(Uint8List bytes) async {
-    if (_range == null || bytes.isEmpty || bytes.length > 2560 || bytes.length.isOdd) {
+    if (_range == null ||
+        bytes.isEmpty ||
+        bytes.length > 2560 ||
+        bytes.length.isOdd) {
       throw PlatformException(code: 'invalid_pcm');
     }
     final pcm = ByteData.sublistView(bytes);
@@ -106,8 +116,11 @@ class VoiceSession {
     }
     _engine!.feedPcm(samples);
     final frame = _partial;
-    if (frame == null || _liveCandidates.isEmpty || frame.units.isEmpty ||
-        listEquals(frame.units, _evaluatedUnits)) return const [];
+    if (frame == null ||
+        _liveCandidates.isEmpty ||
+        frame.units.isEmpty ||
+        listEquals(frame.units, _evaluatedUnits))
+      return const [];
     _evaluatedUnits = frame.units;
     final result = await _evaluate(frame);
     // Keep uncorroborated cursor events pending while more audio arrives.
@@ -117,8 +130,8 @@ class VoiceSession {
     return _positions(accepted.where(_reported.add));
   }
 
-  Future<RecitationResult> _evaluate(LiveRecognitionFrame frame) =>
-      _engine!.evaluateLive(config: const MuaalemConfig(), range: _range, frame: frame);
+  Future<RecitationResult> _evaluate(LiveRecognitionFrame frame) => _engine!
+      .evaluateLive(config: const MuaalemConfig(), range: _range, frame: frame);
 
   Set<WordIndex> _matched(RecitationResult result) {
     if (!result.hasMatch) return {};
@@ -127,9 +140,12 @@ class VoiceSession {
     for (final error in result.normalErrors) {
       if (error.uthmaniPos.isEmpty) continue;
       final span = range.spanOfUnit(error.uthmaniPos.first);
-      if (span != null) disputed.add((verseIdx: span.verseIdx, wordIdx: span.wordIdx));
+      if (span != null)
+        disputed.add((verseIdx: span.verseIdx, wordIdx: span.wordIdx));
     }
-    return result.matchedWordSpans.where((word) => !disputed.contains(word)).toSet();
+    return result.matchedWordSpans
+        .where((word) => !disputed.contains(word))
+        .toSet();
   }
 
   Future<Json> _end() async {
@@ -138,13 +154,39 @@ class VoiceSession {
     try {
       final frame = await _engine!.endLive();
       final result = await _evaluate(frame);
-      final matched = _matched(result);
-      final withdrawn = _reported.difference(matched);
-      final events = _positions(matched.where((word) => !_reported.contains(word)));
-      if (withdrawn.isNotEmpty) {
-        events.add({'type': 'position', 'withdrawn': withdrawn.map(_coordinate).toList()});
+      final bounds = <int, ({int first, int last})>{};
+      for (final word in _reported) {
+        final old = bounds[word.verseIdx];
+        if (old == null) {
+          bounds[word.verseIdx] = (first: word.wordIdx, last: word.wordIdx);
+        } else {
+          bounds[word.verseIdx] = (
+            first: word.wordIdx < old.first ? word.wordIdx : old.first,
+            last: word.wordIdx > old.last ? word.wordIdx : old.last,
+          );
+        }
       }
-      return {'events': events, 'reports': _omissions(range, result, matched)};
+      // Final alignment may help with a word missed between two observed
+      // words in its own ayah. It cannot move a valid live observation into
+      // a completely different ayah or erase it for a phonetic disagreement.
+      final additional = _matched(result).where((word) {
+        final bound = bounds[word.verseIdx];
+        return !_reported.contains(word) &&
+            bound != null &&
+            word.wordIdx > bound.first &&
+            word.wordIdx < bound.last;
+      }).toSet();
+      final matched = {..._reported, ...additional};
+      final events = _positions(additional);
+      final reports = _omissions(range, result, matched);
+      final occupied = {for (final report in reports) report['id']};
+      for (final skipped in _verseGaps(range, matched)) {
+        if (occupied.add(skipped['id'])) {
+          events.add(skipped);
+          reports.add(skipped);
+        }
+      }
+      return {'events': events, 'reports': reports};
     } finally {
       _dispose();
     }
@@ -160,15 +202,20 @@ class VoiceSession {
     _liveCandidates.clear();
   }
 
-  List<Json> _omissions(QuranReferenceRange range, RecitationResult result, Set<WordIndex> matched) {
-    if (!result.hasMatch) return const [];
+  List<Json> _omissions(
+    QuranReferenceRange range,
+    RecitationResult result,
+    Set<WordIndex> matched,
+  ) {
+    if (!result.hasMatch) return [];
     final deleted = <int>{
-      for (final error in result.normalErrors)
+      for (final error in result.errors)
         if (error.speechErrorType == 'delete' && error.uthmaniPos.isNotEmpty)
           error.uthmaniPos.first,
     };
     final spans = range.wordSpans;
-    WordIndex index(QuranRangeWordSpan span) => (verseIdx: span.verseIdx, wordIdx: span.wordIdx);
+    WordIndex index(QuranRangeWordSpan span) =>
+        (verseIdx: span.verseIdx, wordIdx: span.wordIdx);
     bool isOmitted(QuranRangeWordSpan span) {
       if (matched.contains(index(span))) return false;
       for (var i = span.startUnit; i <= span.endUnit; i++) {
@@ -176,6 +223,7 @@ class VoiceSession {
       }
       return true;
     }
+
     final reports = <Json>[];
     var cursor = 0;
     while (cursor < spans.length) {
@@ -188,8 +236,10 @@ class VoiceSession {
         cursor++;
       }
       // Audio must identify both sides. Silence and an unfinished range are not omissions.
-      if (start == 0 || cursor == spans.length ||
-          !matched.contains(index(spans[start - 1])) || !matched.contains(index(spans[cursor]))) {
+      if (start == 0 ||
+          cursor == spans.length ||
+          !matched.contains(index(spans[start - 1])) ||
+          !matched.contains(index(spans[cursor]))) {
         continue;
       }
       final location = _coordinate(index(spans[start]));
@@ -207,27 +257,68 @@ class VoiceSession {
     return reports;
   }
 
+  List<Json> _verseGaps(QuranReferenceRange range, Set<WordIndex> observed) {
+    final spans = range.wordSpans;
+    WordIndex index(QuranRangeWordSpan span) =>
+        (verseIdx: span.verseIdx, wordIdx: span.wordIdx);
+    final observedVerses = observed.map((word) => word.verseIdx).toSet();
+    final gaps = <Json>[];
+    var cursor = 1;
+    while (cursor < spans.length) {
+      if (spans[cursor - 1].verseIdx == spans[cursor].verseIdx ||
+          observedVerses.contains(spans[cursor].verseIdx) ||
+          !observed.contains(index(spans[cursor - 1]))) {
+        cursor++;
+        continue;
+      }
+      final start = cursor;
+      while (cursor < spans.length &&
+          !observedVerses.contains(spans[cursor].verseIdx)) {
+        cursor++;
+      }
+      if (cursor == spans.length || !observed.contains(index(spans[cursor])))
+        continue;
+      final location = _coordinate(index(spans[start]));
+      gaps.add({
+        'type': 'checker',
+        'id': '${location['surah']}:${location['ayah']}:${location['word']}',
+        'occurrence': 1,
+        'state': 'uncertain',
+        'errorClass': 'skipped_passage',
+        'location': location,
+      });
+    }
+    return gaps;
+  }
+
   List<Json> _positions(Iterable<WordIndex> words) {
-    final ordered = words.toList()..sort((a, b) {
-      final verse = a.verseIdx.compareTo(b.verseIdx);
-      return verse == 0 ? a.wordIdx.compareTo(b.wordIdx) : verse;
-    });
+    final ordered = words.toList()
+      ..sort((a, b) {
+        final verse = a.verseIdx.compareTo(b.verseIdx);
+        return verse == 0 ? a.wordIdx.compareTo(b.wordIdx) : verse;
+      });
     return [
       for (final coordinate in ordered.map(_coordinate))
         {
           'type': 'position',
           'state': 'locked',
           'completedWord': true,
-          'observed': [{
-            'word': coordinate,
-            'span': {'start': coordinate, 'end': coordinate},
-          }],
-        }
+          'observed': [
+            {
+              'word': coordinate,
+              'span': {'start': coordinate, 'end': coordinate},
+            },
+          ],
+        },
     ];
   }
 
   Json _coordinate(WordIndex word) {
     final verse = _range!.keyOfVerse(word.verseIdx);
-    return {'surah': verse.suraIdx, 'ayah': verse.ayaIdx, 'word': word.wordIdx + 1};
+    return {
+      'surah': verse.suraIdx,
+      'ayah': verse.ayaIdx,
+      'word': word.wordIdx + 1,
+    };
   }
 }

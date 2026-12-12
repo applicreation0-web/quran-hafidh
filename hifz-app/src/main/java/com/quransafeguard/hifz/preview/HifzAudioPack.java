@@ -320,7 +320,11 @@ final class HifzAudioPack {
     }
 
     /** The marker is written only after all 6,236 files and SHA-256 values have been verified. */
-    private boolean parallelTest(){return "com.quransafeguard.hifz.ibnkathirtest".equals(context.getPackageName());}
+    private boolean parallelTest(){
+        String name=context.getPackageName();
+        return "com.quransafeguard.hifz.ibnkathirtest".equals(name)
+            || BuildConfig.AL_HEEKMA_ENABLED&&"com.quransafeguard.hifz.alheekmatest".equals(name);
+    }
     private boolean isVerifiedLocalDirectory(File folder){
         if(isVerifiedFullDirectory(folder))return true;
         return parallelTest()&&folder!=null&&new File(folder,TEST_MARKER).isFile()

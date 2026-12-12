@@ -353,12 +353,13 @@ final class VoiceQuickReview implements MushafView.Listener {
             "var svg=document.querySelector('#mushaf svg'),host=document.getElementById('box'),rows="+rows.toString()+";"+
             "if(!svg||!host||!svg.viewBox||svg.viewBox.baseVal.width!==345||svg.viewBox.baseVal.height!==550||!rows.length)return;"+
             "var ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'g');g.id='voice-anomaly-highlights';g.style.pointerEvents='none';svg.appendChild(g);"+
+            "var hits=document.createElementNS(ns,'g');hits.id='voice-word-hit-targets';hits.style.pointerEvents='none';svg.appendChild(hits);"+
             "rows.forEach(function(r){if(!r.word)return;var b=r.b,z=document.createElementNS(ns,r.uncertain?'line':'rect');"+
             "if(r.uncertain){z.setAttribute('x1',b[0]);z.setAttribute('x2',b[2]);z.setAttribute('y1',b[3]);z.setAttribute('y2',b[3]);z.setAttribute('stroke-dasharray','2 2');}"+
             "else{z.setAttribute('x',b[0]);z.setAttribute('y',b[1]);z.setAttribute('width',b[2]-b[0]);z.setAttribute('height',b[3]-b[1]);z.setAttribute('fill','#777');z.setAttribute('fill-opacity','.24');}"+
             "if(r.uncertain){z.setAttribute('stroke','#222');z.setAttribute('stroke-width',r.selected?'1.4':'.65');}else{z.setAttribute('stroke','none');z.setAttribute('fill-opacity',r.selected?'.34':'.20');}g.appendChild(z);"+
             (BuildConfig.AL_HEEKMA_ENABLED&&showWords?
-                "var hit=document.createElementNS(ns,'rect');hit.setAttribute('x',b[0]);hit.setAttribute('y',b[1]);hit.setAttribute('width',b[2]-b[0]);hit.setAttribute('height',b[3]-b[1]);hit.setAttribute('fill','transparent');hit.style.pointerEvents='all';hit.onclick=function(e){e.stopPropagation();HifzNative.voiceMarkerTap(r.id,"+page+","+view.voiceMarkerGeneration()+");};g.appendChild(hit);":"")+
+                "var hit=document.createElementNS(ns,'rect');hit.setAttribute('x',b[0]);hit.setAttribute('y',b[1]);hit.setAttribute('width',b[2]-b[0]);hit.setAttribute('height',b[3]-b[1]);hit.setAttribute('fill','transparent');hit.style.pointerEvents='all';hit.onclick=function(e){e.stopPropagation();HifzNative.voiceMarkerTap(r.id,"+page+","+view.voiceMarkerGeneration()+");};hits.appendChild(hit);":"")+
             "});"+
             "var layer=document.createElement('div');layer.id='voice-anomaly-margin';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:12';host.appendChild(layer);"+
             "var frame=0,disposed=false;function layout(){if(disposed)return;layer.replaceChildren();var t=svg.getScreenCTM(),f=host.getBoundingClientRect();if(!t)return;"+
@@ -370,7 +371,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             "b.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;width:24px;height:24px;padding:0;background:#faf8f0;color:#222;border:1px '+(a.rows.every(function(r){return r.uncertain;})?'dashed':'solid')+' #222;border-radius:50%;font-size:13px;pointer-events:auto';"+
             "b.setAttribute('aria-label','"+ "!" +" '+a.rows.length);b.onclick=function(ev){ev.stopPropagation();HifzNative.voiceMarkerTap(a.rows[0].id,"+page+","+view.voiceMarkerGeneration()+");};layer.appendChild(b);});}"+
             "function resize(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}window.addEventListener('resize',resize);"+
-            "window.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();g.remove();window.__voiceMarkersDispose=null;};layout();})();";
+            "window.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();g.remove();hits.remove();window.__voiceMarkersDispose=null;};layout();})();";
         view.evaluateJavascript(js,ignored->view.localCounterChanged());
     }
 }

@@ -61,6 +61,10 @@ public final class HeekmaAcousticInstrumentedTest {
                     skipped.getInt("visibleWords"));
                 assertEquals("Skipped ayah must remain masked", 0, skipped.getInt("visibleInSkippedAyah"));
                 assertEquals("The omitted ayah must be one report", 1, skipped.getInt("reports"));
+                JSONObject signal=skipped.getJSONArray("checker").getJSONObject(0);
+                assertEquals("skipped_passage",signal.getString("errorClass"));
+                assertEquals(111,signal.getJSONObject("location").getInt("ayah"));
+                assertEquals(1,signal.getJSONObject("location").getInt("word"));
             } finally {
                 scenario.onActivity(activity -> capture.runtime.close());
             }
