@@ -35,6 +35,8 @@ final class VoiceQuickReview implements MushafView.Listener {
     private android.app.AlertDialog index;
     private FrameLayout pageHost;
     private View inlineIndex;
+    private boolean inlineRail, reopenRail;
+    private long indexGeneration;
     VoiceQuickReview(Activity a,Runnable changed){this(a,changed,()->false);}
     VoiceQuickReview(Activity a,Runnable changed,java.util.function.BooleanSupplier mainCaptureBusy){
         this.activity=a;this.changed=changed;this.mainCaptureBusy=mainCaptureBusy;
@@ -103,7 +105,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         header.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.ui_close),v->close()));
         title=Ui.text(activity,"",14f,false);title.setGravity(Gravity.CENTER);
         if(BuildConfig.AL_HEEKMA_ENABLED){
-            title.setOnClickListener(v->{if(inlineIndex!=null)closeInlineIndex();else showIndex(new ArrayList<>(rows));});
+            title.setOnClickListener(v->{if(inlineIndex!=null){reopenRail=false;closeInlineIndex();}else showIndex(new ArrayList<>(rows));});
             title.setContentDescription(activity.getString(R.string.voice_report));
         }
         header.addView(title,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
@@ -112,6 +114,11 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(BuildConfig.AL_HEEKMA_ENABLED){
             pageHost=new FrameLayout(activity);
             pageHost.addView(pageView,new FrameLayout.LayoutParams(-1,-1));
+            pageHost.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                if(or>ol&&ob>ot&&(r-l!=or-ol||b-t!=ob-ot)){
+                    reopenRail=false;closeInlineIndex();
+                }
+            });
             column.addView(pageHost,new LinearLayout.LayoutParams(-1,0,1f));
         }else column.addView(pageView,new LinearLayout.LayoutParams(-1,0,1f));
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
@@ -126,7 +133,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         overlay.addView(column,new FrameLayout.LayoutParams(-1,-1));root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         overlay.requestFocus();
-        overlay.setOnKeyListener((v,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){if(inlineIndex!=null)closeInlineIndex();else close();return true;}return false;});
+        overlay.setOnKeyListener((v,key,event)->{if(key==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){if(inlineIndex!=null){reopenRail=false;closeInlineIndex();}else close();return true;}return false;});
         pageView.setListener(this);
         if(selected==null)showEmptyPage(preferredPage);else select(selected);
         return true;
@@ -135,7 +142,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     void closeAudio(){if(audio!=null){audio.close();audio=null;}}
     void close(){
         if(overlay==null)return;
-        cancelReread();closeAudio();closeInlineIndex();pageHost=null;
+        reopenRail=false;cancelReread();closeAudio();closeInlineIndex();pageHost=null;
         if(index!=null){index.dismiss();index=null;}
         FrameLayout old=overlay;overlay=null;
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
@@ -143,12 +150,13 @@ final class VoiceQuickReview implements MushafView.Listener {
         painted=-1;requestedPage=-1;selected=null;rows.clear();changed.run();
     }
     private void showEmptyPage(int page){
-        closeInlineIndex();cancelReread();closeAudio();selected=null;
+        reopenRail=false;closeInlineIndex();cancelReread();closeAudio();selected=null;
         title.setText(activity.getString(R.string.voice_report)+" · "+countLabel(rows));
         navigate(Math.max(1,Math.min(604,page)));
     }
     private void select(Event e){
         if(!open()||e==null)return;
+        if(inlineRail)reopenRail=true;
         closeInlineIndex();cancelReread();closeAudio();selected=e;
         int category=category(e);
         Snapshot snap=new RecitationJournalStore(activity).snapshot(Instant.now());
@@ -206,7 +214,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         LinearLayout panel=Ui.column(activity);
         panel.setBackgroundColor(Ui.PAPER);panel.setClickable(true);
         LinearLayout heading=Ui.row(activity);
-        heading.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.ui_close),v->closeInlineIndex()));
+        heading.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.ui_close),v->{reopenRail=false;closeInlineIndex();}));
         TextView label=Ui.text(activity,activity.getString(R.string.voice_report)+" · "+countLabel(rows),14f,false);
         heading.addView(label,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
         panel.addView(heading);
@@ -218,40 +226,92 @@ final class VoiceQuickReview implements MushafView.Listener {
             @Override public View getView(int position,View recycled,ViewGroup parent){
                 Event e=items.get(position);
                 TextView row=recycled instanceof TextView?(TextView)recycled:Ui.text(activity,"",14f,false);
-                row.setText((e.verdict==Verdict.UNCERTAIN?"? ":"! ")+
-                    activity.getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index)
-                    +" · "+activity.getString(category(e)));
+                String signal=e.verdict==Verdict.UNCERTAIN?"?":"!";
+                String full=signal+" "+activity.getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index)
+                    +" · "+activity.getString(category(e));
+                row.setText(inlineRail?e.word.page+"\n"+(position+1)+signal:full);
+                row.setContentDescription(full);
+                row.setGravity(inlineRail?Gravity.CENTER:Gravity.CENTER_VERTICAL);
                 row.setMinHeight(Ui.dp(activity,48));
                 row.setPadding(Ui.dp(activity,12),Ui.dp(activity,8),Ui.dp(activity,12),Ui.dp(activity,8));
-                row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setBackgroundColor(selected==e?0xffdedbd2:Ui.PAPER);
                 return row;
             }
         });
         list.setOnItemClickListener((parent,view,position,id)->{
-            Event entry=items.get(position);closeInlineIndex();
+            Event entry=items.get(position);
             if(open()&&rows.contains(entry))select(entry);
         });
         panel.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
-        inlineIndex=panel;
+        inlineIndex=panel;inlineRail=false;
         pageHost.addView(panel,new FrameLayout.LayoutParams(-1,-1));
         pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         if(nextButton!=null)nextButton.setEnabled(false);
         ack.setEnabled(false);listenButton.setEnabled(false);rereadButton.setEnabled(false);
         int checked=items.indexOf(selected);if(checked>=0)list.setSelection(checked);
+        // Only the full session index may become a persistent rail; a word-specific
+        // choice remains temporary. Never resize the WebView or steal a reserved gutter.
+        if(items.size()==rows.size()&&painted>0)measureRail(panel,heading,list);
+    }
+    private void measureRail(LinearLayout panel,LinearLayout heading,ListView list){
+        final long generation=++indexGeneration;
+        final MushafView measured=pageView;
+        final int folio=painted;
+        final long render=measured.voiceMarkerGeneration();
+        final int nativeWidth=measured.getWidth();
+        if(nativeWidth<=0)return;
+        String js="(function(){var h=document.getElementById('box'),m=document.getElementById('mushaf');"
+            +"if(!h||!m)return null;var f=h.getBoundingClientRect(),q=m.getBoundingClientRect();"
+            +"if(f.width<=0||q.width<=0)return null;var l=q.left-36,r=q.right+36;"
+            +"['sidemarks','centermark','rubmark','pagebadge','voice-anomaly-margin'].forEach(function(id){"
+            +"var el=document.getElementById(id);if(!el)return;var nodes=id==='voice-anomaly-margin'?Array.from(el.children):[el];"
+            +"nodes.forEach(function(n){var b=n.getBoundingClientRect();if(!b.width||!b.height)return;"
+            +"if(b.right<=q.left)l=Math.min(l,b.left-4);else if(b.left>=q.right)r=Math.max(r,b.right+4);"
+            +"else if(b.left<q.left)l=Math.min(l,b.left-4);else if(b.right>q.right)r=Math.max(r,b.right+4);});});"
+            +"return [Math.max(0,l-f.left),Math.max(0,f.right-r),f.width];})()";
+        measured.evaluateJavascript(js,value->{
+            if(generation!=indexGeneration||inlineIndex!=panel||pageView!=measured||painted!=folio
+                    ||render!=measured.voiceMarkerGeneration()||nativeWidth!=measured.getWidth())return;
+            try{
+                JSONArray bounds=new JSONArray(value);
+                double cssWidth=bounds.getDouble(2);
+                if(!(cssWidth>0))return;
+                double pxPerCss=nativeWidth/cssWidth;
+                double density=activity.getResources().getDisplayMetrics().density;
+                double left=bounds.getDouble(0)*pxPerCss/density;
+                double right=bounds.getDouble(1)*pxPerCss/density;
+                double available=Math.max(left,right);
+                if(!Double.isFinite(available)||available<56||pageHost.getHeight()<Ui.dp(activity,96))return;
+                int width=Ui.dp(activity,Math.min(64,(int)Math.floor(available-8)));
+                inlineRail=true;
+                FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(width,-1,
+                    left>=right?Gravity.LEFT:Gravity.RIGHT);
+                panel.setLayoutParams(params);
+                // Header title is redundant in a symbol rail; retain the existing close icon.
+                if(heading.getChildCount()>1)heading.getChildAt(1).setVisibility(View.GONE);
+                pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+                ((BaseAdapter)list.getAdapter()).notifyDataSetChanged();
+                paint();
+            }catch(Exception invalid){/* keep the safe temporary index */}
+        });
     }
     private void closeInlineIndex(){
+        ++indexGeneration;
         if(inlineIndex==null)return;
         if(inlineIndex.getParent() instanceof ViewGroup)((ViewGroup)inlineIndex.getParent()).removeView(inlineIndex);
-        inlineIndex=null;
+        inlineIndex=null;inlineRail=false;
         if(pageView!=null)pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         if(open()&&painted>0)paint();
     }
     private void paint(){
         if(!open()||painted<1)return;
         markers(pageView,painted,rows,selected==null?null:selected.id,true,new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts);
-        if(nextButton!=null)nextButton.setEnabled(inlineIndex==null&&!rows.isEmpty());
-        if(selected==null||painted!=selected.word.page||inlineIndex!=null){
+        if(reopenRail&&inlineIndex==null&&!rows.isEmpty()){
+            reopenRail=false;showInlineIndex(new ArrayList<>(rows));return;
+        }
+        boolean covered=inlineIndex!=null&&!inlineRail;
+        if(nextButton!=null)nextButton.setEnabled(!covered&&!rows.isEmpty());
+        if(selected==null||painted!=selected.word.page||covered){
             listenButton.setEnabled(false);ack.setEnabled(false);rereadButton.setEnabled(false);return;
         }
         listenButton.setEnabled(true);
@@ -273,7 +333,10 @@ final class VoiceQuickReview implements MushafView.Listener {
             if(v!=Verdict.SIGNALLED&&v!=Verdict.UNCERTAIN)return;
             if(!journal.append(Collections.singletonList(Event.decision(UUID.randomUUID().toString(),e.session,e.mode,now,e.id,Verdict.RETAINED))))
                 throw new IllegalStateException("Cannot persist acknowledgement");
-            int i=rows.indexOf(e);rows.remove(e);changed.run();
+            int i=rows.indexOf(e);
+            boolean keepRail=inlineRail;closeInlineIndex();
+            rows.remove(e);changed.run();
+            reopenRail=keepRail&&!rows.isEmpty();
             if(rows.isEmpty()){
                 if(BuildConfig.AL_HEEKMA_ENABLED)showEmptyPage(e.word.page);else close();
                 return;
@@ -384,6 +447,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     @Override public void onPageShown(int page){if(page!=requestedPage)return;painted=page;paint();}
     @Override public void onVerseTap(VerseRef v){for(Event e:rows)if(e.word.page==painted&&e.word.surah==v.getSurah()&&e.word.ayah==v.getAyah()){select(e);return;}}
     @Override public void onVoiceMarkerTap(String id){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&"__heekma_index__".equals(id)){showIndex(new ArrayList<>(rows));return;}
         for(Event e:rows)if(e.id.equals(id)&&e.word.page==painted){
             if(BuildConfig.AL_HEEKMA_ENABLED){
                 List<Event> at=new ArrayList<>();
