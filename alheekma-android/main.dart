@@ -251,6 +251,25 @@ class VoiceSession {
       events.add({
         'type': 'native_final',
         'available': result.hasMatch,
+        // Diagnostics only: preserve the exact native evidence before Hifz
+        // classification. ActiveVoiceController does not journal this event.
+        'errors': [
+          for (final error in result.errors)
+            {
+              'errorType': error.errorType,
+              'speechErrorType': error.speechErrorType,
+              'surah': error.suraIdx,
+              'ayah': error.ayaIdx,
+              'wordIdx0': error.wordIdx,
+              'uthmaniPos': error.uthmaniPos,
+              'phPos': error.phPos,
+              'expectedPh': error.expectedPh,
+              'predictedPh': error.predictedPh,
+              'expectedLen': error.expectedLen,
+              'predictedLen': error.predictedLen,
+              'nativeRepeatFlag': error.isWordRepeat,
+            },
+        ],
         'words': [
           for (final entry in native.entries)
             {
