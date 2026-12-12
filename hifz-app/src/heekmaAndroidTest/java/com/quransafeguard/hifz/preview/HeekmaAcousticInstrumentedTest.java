@@ -50,6 +50,10 @@ public final class HeekmaAcousticInstrumentedTest {
                     a94.length,a94.length+a95.length,a94.length+a95.length+a96.length));
                 byte[] a83=pcm("002083.pcm"),a84=pcm("002084.pcm");
                 results.put(run(scenario,capture,"natural-verse-repeat",83,84,join(a83,a83,a84,new byte[96000])));
+                // Same verified Hussary fixtures: intentionally omit two complete
+                // consecutive verses in the user's page-15 passage.
+                results.put(run(scenario,capture,"page-15-two-verse-skip",94,97,
+                    join(a94,a97,new byte[96000])));
                 scenario.onActivity(activity -> {
                     File out = new File(activity.getExternalFilesDir(null), "heekma-corpus.json");
                     try (FileOutputStream to = new FileOutputStream(out)) {
@@ -90,6 +94,20 @@ public final class HeekmaAcousticInstrumentedTest {
                 for(int i=0;i<repeated.getJSONArray("checker").length();i++)
                     assertNotEquals("Natural repetition is not an addition","added_word",
                         repeated.getJSONArray("checker").getJSONObject(i).getString("errorClass"));
+                JSONObject group=results.getJSONObject(5);
+                assertNoVerse(group.getJSONArray("liveCoordinates"),95,96);
+                assertNoVerse(group.getJSONArray("coordinates"),95,96);
+                assertTrue("The two recited sides must be observed",
+                    containsVerse(group.getJSONArray("coordinates"),94)
+                    &&containsVerse(group.getJSONArray("coordinates"),97));
+                boolean reportedGroup=false;
+                for(int i=0;i<group.getJSONArray("checker").length();i++){
+                    JSONObject signalGroup=group.getJSONArray("checker").getJSONObject(i);
+                    if("skipped_passage".equals(signalGroup.optString("errorClass"))
+                        &&signalGroup.getJSONObject("location").getInt("ayah")==95)
+                        reportedGroup=true;
+                }
+                assertTrue("Contiguous two-verse omission must remain reviewable",reportedGroup);
             } finally {
                 scenario.onActivity(activity -> capture.runtime.close());
             }
@@ -175,13 +193,32 @@ public final class HeekmaAcousticInstrumentedTest {
             .put("liveEvents",liveEvents).put("liveVisibleWords",liveWords).put("liveSkippedWords",liveSkippedWords)
             .put("nativeCompletedWords",nativeCompleted.size()).put("nativeFinalAvailable",nativeFinal)
             .put("nativeCompletedCoordinates",new JSONArray(nativeCompleted))
+            .put("liveCoordinates",new JSONArray(observedWords(capture.events,liveEvents)))
             .put("coordinates", new JSONArray(words)).put("events", capture.events)
             .put("checker", capture.reports);
     }
 
+    private static boolean containsVerse(JSONArray coordinates,int ayah) throws Exception {
+        for(int i=0;i<coordinates.length();i++)
+            if(coordinates.getString(i).startsWith(ayah+":"))return true;
+        return false;
+    }
+
+    private static void assertNoVerse(JSONArray coordinates,int... ayahs) throws Exception {
+        for(int ayah:ayahs)assertFalse("Omitted ayah "+ayah+" must stay masked",
+            containsVerse(coordinates,ayah));
+    }
+
     private static Set<String> observedWords(JSONArray events) throws Exception {
+        return observedWords(events,events.length());
+    }
+
+    private static Set<String> observedWords(JSONArray events,int limit) throws Exception {
         Set<String> words=new HashSet<>();
-        for(int i=0;i<events.length();i++){
+        for(int i=0;i<limit;i++){
+            JSONArray removed=events.getJSONObject(i).optJSONArray("withdrawn");
+            if(removed!=null)for(int n=0;n<removed.length();n++)
+                words.remove(key(removed.getJSONObject(n)));
             JSONArray observed=events.getJSONObject(i).optJSONArray("observed");
             if(observed!=null)for(int n=0;n<observed.length();n++)
                 words.add(key(observed.getJSONObject(n).getJSONObject("word")));
