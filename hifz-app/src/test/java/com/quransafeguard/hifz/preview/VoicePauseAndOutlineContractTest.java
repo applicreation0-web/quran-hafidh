@@ -11,7 +11,13 @@ public final class VoicePauseAndOutlineContractTest{
     }
     @Test public void intermediateReportOnlyAfterRealCapturePauseAndDrain()throws Exception{
         String runtime=source("OfflineTilawa.java"),session=source("HifzSessionActivity.java"),controller=source("ActiveVoiceController.java");
-        assertTrue(runtime.contains("if(record!=null){releaseRecord(record);record=null;}"));
+        // The native-parity recorder owns Android audio effects. They must
+        // be released with the recorder, before the paused state is published.
+        String pause=runtime.substring(runtime.indexOf("if(pauseRequested){"),
+            runtime.indexOf("while(capturing&&pauseRequested)captureGate.wait();"));
+        assertTrue(pause.contains("if(record!=null){releaseEffects(effects);releaseRecord(record);record=null;}"));
+        assertTrue(pause.indexOf("releaseEffects(effects);")<pause.indexOf("releaseRecord(record);"));
+        assertTrue(pause.indexOf("releaseRecord(record);")<pause.indexOf("capturePaused=true;"));
         assertTrue(runtime.contains("while(capturing&&pauseRequested)captureGate.wait();"));
         assertTrue(runtime.contains("else if(capturePaused&&pauseRequested)"));
         assertTrue(session.contains("voiceController.pauseForReview(ready)"));
@@ -32,7 +38,7 @@ public final class VoicePauseAndOutlineContractTest{
     @Test public void manualAndLifecyclePauseBothPersistOnlyDrainedCheckpoint()throws Exception{
         String controller=source("ActiveVoiceController.java");
         String manual=controller.substring(controller.indexOf("boolean pauseForReview("),
-            controller.indexOf("void resumeAfterReview()"));
+            controller.indexOf("boolean resumeAfterReview()"));
         assertTrue(manual.contains("return runtime.pauseForReview(()->{"));
         // A previously drained pause may reuse its already persisted checkpoint.
         assertTrue(manual.contains("if(paused()){runtime.holdPaused();ready.run();return true;}"));
@@ -65,7 +71,10 @@ public final class VoicePauseAndOutlineContractTest{
             controller.indexOf("boolean resumeLifecycle("));
         assertTrue(lifecycle.contains("if(paused()){"));
         assertTrue(lifecycle.indexOf("if(runtime.pauseForReview(()->{")<lifecycle.indexOf("pauseSettled=true;"));
-        assertTrue(controller.contains("if(!paused()||!runtime.resumeAfterReview())return;"));
+        assertTrue(controller.contains("if(!paused()||!runtime.resumeAfterReview())return false;"));
+        assertTrue(controller.contains("return resumeAfterReview();"));
+        assertTrue(source("HifzSessionActivity.java").contains("if(!voiceController.resumeAfterReview())return;"));
+        assertTrue(source("StudyReaderActivity.java").contains("if(!readingVoice.resumeAfterReview())return;"));
         assertTrue(lifecycle.contains("runtime.holdPaused();"));
         String restart=runtime.substring(runtime.indexOf("boolean resumeAfterReview()"),runtime.indexOf("private void releaseResume()"));
         assertTrue(restart.contains("!pauseDrained"));
