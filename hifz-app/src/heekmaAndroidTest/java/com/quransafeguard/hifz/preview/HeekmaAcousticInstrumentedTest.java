@@ -29,6 +29,33 @@ public final class HeekmaAcousticInstrumentedTest {
         runCorpus();
     }
 
+    // Unlike the fixture test, this exercises the production record plugin
+    // and native RecitationSession with the emulator's microphone.
+    @Test public void officialMicrophoneSessionStartsPausesResumesAndStops() throws Exception {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .getUiAutomation().grantRuntimePermission(
+                InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName(),
+                android.Manifest.permission.RECORD_AUDIO);
+        try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(StudyReaderActivity.class)) {
+            Capture capture = new Capture();
+            scenario.onActivity(activity -> {
+                capture.runtime=new HeekmaInference(activity,capture);
+                capture.runtime.initialize();
+            });
+            try {
+                capture.await();
+                JSONObject passage=new JSONObject().put("surah",2).put("fromAyah",83).put("toAyah",84);
+                capture.next();scenario.onActivity(activity -> capture.runtime.start(GENERATION,passage));capture.await();
+                Thread.sleep(700);
+                capture.next();scenario.onActivity(activity -> capture.runtime.pause(GENERATION));capture.await();
+                capture.next();scenario.onActivity(activity -> capture.runtime.resume(GENERATION));capture.await();
+                Thread.sleep(700);
+                capture.next();scenario.onActivity(activity -> capture.runtime.end(GENERATION));capture.await();
+                assertTrue("Silence must not produce a memory report",capture.reports.length()==0);
+            } finally { scenario.onActivity(activity -> capture.runtime.close()); }
+        }
+    }
+
     private void runCorpus() throws Exception {
         try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(StudyReaderActivity.class)) {
             Capture capture = new Capture();
@@ -226,6 +253,10 @@ public final class HeekmaAcousticInstrumentedTest {
         @Override public void ready() { latch.countDown(); }
         @Override public void started(int generation) { latch.countDown(); }
         @Override public void frameDone(int generation) { latch.countDown(); }
+        @Override public void paused(int generation) {
+            if(generation!=GENERATION)failure.set("PAUSE_GENERATION");
+            latch.countDown();
+        }
         @Override public void resumed(int generation) {
             if(generation!=GENERATION)failure.set("RESUME_GENERATION");
             latch.countDown();
