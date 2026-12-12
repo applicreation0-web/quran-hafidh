@@ -116,7 +116,9 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(runtime.contains("if(active&&web!=null)web.evaluateJavascript"));
         assertTrue(runtime.contains("return active&&!closed&&id==generation;"));
         assertTrue(runtime.contains("if(!active||closed||endSent||!recordStarted)return;"));
-        assertTrue(runtime.contains("if(web==null||!engineStarted)return;"));
+        assertTrue(runtime.contains("if((web==null&&inference==null)||!engineStarted)return;"));
+        assertTrue(runtime.contains("VoiceInference.open(activity,new Bridge(++webEpoch))"));
+        assertTrue(runtime.contains("if(inference!=null){inference.close();inference=null;}"));
         assertTrue(runtime.contains("generation++;webEpoch++;"));
     }
     @Test public void stalledBridgeCannotLeaveCaptureOrEndPendingIndefinitely()throws Exception{

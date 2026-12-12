@@ -67,6 +67,7 @@ jobs:
             echo "HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmatest"
           } >> "$GITHUB_ENV"
       - name: Assemble and verify the isolated candidate
+        id: assemble
         run: |
           set -euo pipefail
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
@@ -74,7 +75,9 @@ jobs:
           mkdir -p reception
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt" dump permissions "$apk" > reception/permissions.txt
-          ! grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' reception/permissions.txt
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' reception/permissions.txt; then
+            exit 1
+          fi
           grep -Fq android.permission.RECORD_AUDIO reception/permissions.txt
           "$tools/aapt" dump badging "$apk" > reception/badging.txt
           grep -Fq "package: name='$HAAFIDH_RECEPTION_PACKAGE'" reception/badging.txt
@@ -94,6 +97,7 @@ jobs:
       - name: Run JVM regression tests
         run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
       - name: Run Android reception
+        if: always() && steps.assemble.outcome == 'success'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
