@@ -144,6 +144,10 @@ final class NativeRecitation {
         detail.keys().forEachRemaining(keys::add);
         keys.remove("covered");
         keys.remove("nativeVerdict");
+        // Presentation enrichment cannot change the identity of the original signal.
+        keys.remove("expectedUnit");
+        keys.remove("detectedUnit");
+        keys.remove("referenceEvidence");
         for (String key : keys) {
             canonical.append(JSONObject.quote(key)).append(':');
             appendCanonical(canonical, detail.opt(key));
