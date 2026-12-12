@@ -200,11 +200,15 @@ class VoiceSession {
       final nativeCovered = <WordIndex>{...result.matchedWordSpans};
       final observed = _reported.where(credible.contains).toSet();
       final lexicalReports = _memoryReports(range, result, observed);
+      // A report's location is its first omitted word, not the entire span.
+      // Only independently evidenced deletions may fence every affected word.
+      // A provisional verse gap must not erase observations on its own.
       final fenced = <WordIndex>{
         for (final issue in lexicalReports)
-          if (issue['errorClass'] == 'omitted_word' ||
-              issue['errorClass'] == 'skipped_passage')
-            issue['wordIndex'] as WordIndex,
+          if (issue['state'] == 'confirmed' &&
+              (issue['errorClass'] == 'omitted_word' ||
+                  issue['errorClass'] == 'skipped_passage'))
+            ...(issue['omittedWordIndexes'] as List<WordIndex>),
       };
       final observedBounds = <int, ({int first, int last})>{};
       for (final word in observed) {
@@ -333,7 +337,8 @@ class VoiceSession {
 
   Json _wireReport(Json issue, [String? state]) => {
     for (final entry in issue.entries)
-      if (entry.key != 'wordIndex') entry.key: entry.value,
+      if (entry.key != 'wordIndex' && entry.key != 'omittedWordIndexes')
+        entry.key: entry.value,
     if (state != null) 'state': state,
   };
 
@@ -422,6 +427,9 @@ class VoiceSession {
         'errorClass': category,
         'location': location,
         'wordIndex': word,
+        'omittedWordIndexes': [
+          for (var i = start; i < cursor; i++) index(spans[i]),
+        ],
         'before': _coordinate(index(spans[start - 1])),
         'after': _coordinate(index(spans[cursor])),
       });
