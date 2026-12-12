@@ -34,6 +34,8 @@ class VoiceSession {
   final _nativeSubstitutions = <WordIndex>{};
   final _nativeDeletedWords = <WordIndex>{};
   final _nativeInsertionAnchors = <WordIndex>{};
+  final _nativeWholeWordDisputes = <WordIndex>{};
+  final _framePhoneticReplacements = <WordIndex, int>{};
   final _pendingReports = <String, Json>{};
 
   Future<Object?> call(MethodCall call) async {
@@ -121,6 +123,14 @@ class VoiceSession {
         if (mistake?.errorType == 'insert') {
           _nativeInsertionAnchors.add(index);
         }
+        if (kind != TasmeeErrorKind.correct &&
+            kind != TasmeeErrorKind.normal && mistake?.errorType == 'replace') {
+          _framePhoneticReplacements[index] = mistake!.wrongUnits;
+        }
+        if (kind == TasmeeErrorKind.correct) {
+          _nativeWholeWordDisputes.remove(index);
+          _framePhoneticReplacements.remove(index);
+        }
         // The official callback is completion evidence. The learner's mask
         // still excludes lexical disputes and deletions.
         if (kind != TasmeeErrorKind.normal && mistake?.errorType != 'delete') {
@@ -149,6 +159,31 @@ class VoiceSession {
     final compute = Stopwatch()..start();
     _engine!.feedPcm(samples);
     compute.stop();
+    // Native completion can be emitted for an entire skipped verse. A
+    // phonetic replacement at its first word is not sufficient lexical
+    // evidence when every other word in that verse was explicitly deleted
+    // in the native tracker and the whole candidate is disputed. Hold only
+    // that ambiguous candidate, not ordinary isolated phonetic errors.
+    if (_framePhoneticReplacements.isNotEmpty) {
+      final spans = _range!.wordSpans;
+      for (final entry in _framePhoneticReplacements.entries) {
+        final word = entry.key;
+        if (!_completedWords.contains(word) || _reported.contains(word)) continue;
+        final verse = spans.where((span) => span.verseIdx == word.verseIdx);
+        final target = verse.where((span) => span.wordIdx == word.wordIdx);
+        if (target.isEmpty) continue;
+        final span = target.first;
+        if (entry.value < span.endUnit - span.startUnit + 1) continue;
+        final others = verse.where((span) => span.wordIdx != word.wordIdx);
+        if (others.isNotEmpty && others.every((span) =>
+            _nativeDeletedWords.contains((verseIdx: span.verseIdx,
+                wordIdx: span.wordIdx)))) {
+          _completedWords.remove(word);
+          _nativeWholeWordDisputes.add(word);
+        }
+      }
+      _framePhoneticReplacements.clear();
+    }
     final events = _positions(_completedWords.where(_reported.add));
     _completedWords.clear();
     // Restore the live counter for bounded verse omissions using only native
@@ -335,6 +370,8 @@ class VoiceSession {
     _nativeSubstitutions.clear();
     _nativeDeletedWords.clear();
     _nativeInsertionAnchors.clear();
+    _nativeWholeWordDisputes.clear();
+    _framePhoneticReplacements.clear();
     _pendingReports.clear();
   }
 
@@ -527,7 +564,8 @@ class VoiceSession {
         continue;
       if (requireNativeDeletion &&
           spans.sublist(start, cursor).any(
-              (span) => !_nativeDeletedWords.contains(index(span)))) {
+              (span) => !_nativeDeletedWords.contains(index(span)) &&
+                  !_nativeWholeWordDisputes.contains(index(span)))) {
         continue;
       }
       final word = index(spans[start]);
