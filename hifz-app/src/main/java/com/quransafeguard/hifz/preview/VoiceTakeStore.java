@@ -59,6 +59,20 @@ final class VoiceTakeStore {
         }
     }
 
+    /** Native live recognition does not expose a recording file. Preserve
+     * session metadata without opening a second recorder or inventing audio. */
+    void beginNative(String id,String session)throws Exception{
+        synchronized(LOCK){
+            File dir=directory(id);
+            if(!root.isDirectory()&&!root.mkdirs())throw new IOException("Voice root");
+            if(!dir.mkdir())throw new IOException("Take already exists");
+            write(dir,new Take(id,session,System.currentTimeMillis(),false,false,Collections.emptySet(),Collections.emptySet()));
+            if(!new File(dir,"native-session").createNewFile())throw new IOException("Native marker");
+            LIVE.add(id);
+        }
+    }
+    private static boolean hasNativeSession(File dir){return new File(dir,"native-session").isFile();}
+
     void ended(String id){
         synchronized(LOCK){LIVE.remove(id);}
     }
@@ -80,7 +94,7 @@ final class VoiceTakeStore {
     void savePauseCheckpoint(String id,VoicePauseCheckpoint checkpoint)throws Exception{
         synchronized(LOCK){
             File dir=directory(id);Take t=read(dir);
-            if(t.evaluated||!hasPcm(dir)||checkpoint==null)return; // Empty is valid: invalidate any withdrawn earlier words.
+            if(t.evaluated||(!hasPcm(dir)&&!hasNativeSession(dir))||checkpoint==null)return; // Empty is valid: invalidate any withdrawn earlier words.
             AtomicFile file=new AtomicFile(new File(dir,"pause-checkpoint.json"));
             FileOutputStream out=file.startWrite();
             try{out.write(checkpoint.encode().toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
@@ -92,7 +106,7 @@ final class VoiceTakeStore {
             if(protectedTake(id))return null;
             try{
                 File dir=directory(id);Take t=read(dir);
-                if(t.evaluated||!hasPcm(dir))return null;
+                if(t.evaluated||(!hasPcm(dir)&&!hasNativeSession(dir)))return null;
                 File source=new File(dir,"pause-checkpoint.json");
                 if(!source.isFile()||source.length()>2*1024*1024)return null;
                 return VoicePauseCheckpoint.decode(new JSONObject(
@@ -138,7 +152,7 @@ final class VoiceTakeStore {
             if(dirs!=null)for(File dir:dirs){
                 try{
                     Take t=read(dir);
-                    if((session==null||t.session.equals(session))&&!protectedTake(t.id)&&hasPcm(dir))out.add(t);
+                    if((session==null||t.session.equals(session))&&!protectedTake(t.id)&&(hasPcm(dir)||hasNativeSession(dir)))out.add(t);
                 }catch(Exception malformed){ /* keep original bytes; never delete silently */ }
             }
             out.sort(Comparator.comparingLong((Take t)->t.started).reversed());
