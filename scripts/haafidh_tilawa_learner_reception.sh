@@ -44,6 +44,7 @@ adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
 # Actual APK-bundled model and browser bridge. No injected checker events.
 if [[ "$pkg" = com.quransafeguard.hifz.alheekmaparity ]]; then
   run_case 'HeekmaAcousticInstrumentedTest#verifiedHussaryAndSilenceUseOfficialAndroidEngine' 1 heekma-acoustic
+  run_case 'HeekmaAcousticInstrumentedTest#officialMicrophoneSessionStartsPausesResumesAndStops' 1 heekma-native-session
 else
   run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic
   run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' 1 native-voice-multipage
