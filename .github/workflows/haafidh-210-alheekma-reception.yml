@@ -96,6 +96,13 @@ jobs:
           if-no-files-found: error
       - name: Run JVM regression tests
         run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
+      - name: Preserve JVM results before Android reception
+        if: always() && steps.assemble.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: alheekma-parity-jvm-evidence
+          path: hifz-app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
       - name: Run Android reception
         if: always() && steps.assemble.outcome == 'success'
         uses: reactivecircus/android-emulator-runner@v2
