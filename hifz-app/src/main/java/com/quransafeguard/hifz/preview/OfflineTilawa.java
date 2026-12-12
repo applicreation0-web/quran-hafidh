@@ -71,6 +71,7 @@ final class OfflineTilawa {
     private final Object captureGate=new Object();
     private Runnable pausedCallback;
     private boolean pauseDrained,resumeInFlight,resumeWanted;
+    private boolean nativePauseInFlight,nativeLaunched,nativeStopWanted;
     private long resumeRequestedAt;
     private Thread recorder;
     private final Runnable pump=this::pump;
@@ -115,6 +116,14 @@ final class OfflineTilawa {
     boolean paused(){return active&&pauseRequested&&capturePaused;}
     boolean capturePausedOrRequested(){return pauseRequested;}
     boolean pauseForReview(Runnable callback){
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            if(!active||endSent)return false;
+            resumeWanted=false;pauseRequested=true;pausedCallback=callback;
+            if(capturePaused&&!resumeInFlight){settleNativePause();return true;}
+            // Do not open a microphone after the Activity has already left.
+            if(!nativeLaunched){capturePaused=true;settleNativePause();return true;}
+            nativePump();return true;
+        }
         // A lifecycle interruption during model preparation must not cancel the take.
         // When the worker starts it will observe pauseRequested before opening the mic.
         if(!active||endSent||(recordStarted&&(!capturing||recordEnded)))return false;
@@ -126,6 +135,12 @@ final class OfflineTilawa {
     }
     void holdPaused(){resumeWanted=false;}
     boolean resumeAfterReview(){
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            if(!paused()||!pauseDrained||closed||endSent||resumeInFlight)return false;
+            resumeWanted=true;
+            if(!nativeLaunched){pauseRequested=false;capturePaused=false;pauseDrained=false;resumeWanted=false;if(ready)launch();return true;}
+            resumeInFlight=true;inference.resume(generation);return true;
+        }
         if(!paused()||!pauseDrained||closed||endSent||recordEnded||!capturing)return false;
         if(inference==null){releaseResume();return true;}
         resumeWanted=true;
@@ -225,6 +240,16 @@ final class OfflineTilawa {
         pauseRequested=false;capturePaused=false;pausedCallback=null;
         pauseDrained=false;resumeInFlight=false;resumeWanted=false;
         final int id=generation;
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            nativeLaunched=false;nativePauseInFlight=false;nativeStopWanted=false;
+            try{
+                if(!ephemeralCorrection){takeStore.reserveFinalization(takeId);takeStore.beginNative(takeId,sessionId);}
+                if(inference==null)createInference();
+                if(ready)launch();
+            }catch(Exception failure){fail("NATIVE_START");return;}
+            main.postDelayed(()->{if(current(id)&&!engineStarted&&!pauseRequested&&!endSent)fail("START_TIMEOUT");},95000);
+            return;
+        }
         // The user has explicitly requested capture and permission is granted.
         // Open the microphone independently; PCM waits in order for the official session.
         startRecording(id);
@@ -238,7 +263,10 @@ final class OfflineTilawa {
         main.postDelayed(()->{if(current(id)&&!engineStarted&&!endSent)fail("START_TIMEOUT");},95000);
     }
     private void launch(){
-        if(active&&inference!=null)inference.start(generation,passage);
+        if(active&&inference!=null){
+            if(BuildConfig.AL_HEEKMA_ENABLED){if(nativeLaunched||pauseRequested||nativeStopWanted)return;nativeLaunched=true;}
+            inference.start(generation,passage);
+        }
         else if(active&&web!=null)web.evaluateJavascript("window.voiceStart("+generation+","+passage.toString()+")",null);
     }
 
@@ -248,7 +276,10 @@ final class OfflineTilawa {
         Bridge(int epoch){this.epoch=epoch;}
         @JavascriptInterface public void ready(){main.post(()->{if(!closed&&epoch==webEpoch){ready=true;if(active)launch();else if(web!=null)web.evaluateJavascript("window.voiceWarmup()",null);}});}
         @JavascriptInterface public void started(int id){main.post(()->{
-            if(current(id)&&!endSent&&!engineStarted){engineStarted=true;engineMs=android.os.SystemClock.elapsedRealtime()-startMs;diagnostic("engine-ready");main.post(pump);}
+            if(current(id)&&!endSent&&!engineStarted){engineStarted=true;engineMs=android.os.SystemClock.elapsedRealtime()-startMs;diagnostic("engine-ready");
+                if(BuildConfig.AL_HEEKMA_ENABLED){capturing=true;recordStarted=true;recordEnded=false;listener.onStarted();nativePump();}
+                else main.post(pump);
+            }
         });}
         @JavascriptInterface public void event(int id,String json){
             final long received=android.os.SystemClock.elapsedRealtime();
@@ -260,10 +291,21 @@ final class OfflineTilawa {
                 maxEventHandlingMs=Math.max(maxEventHandlingMs,android.os.SystemClock.elapsedRealtime()-started);
             }catch(Exception invalid){fail("EVENT");}});
         }
+        @Override public void paused(int id){
+            main.post(()->{if(current(id)&&epoch==webEpoch&&nativePauseInFlight){
+                nativePauseInFlight=false;capturePaused=true;capturing=false;settleNativePause();nativePump();
+            }});
+        }
         @Override public void resumed(int id){
             main.post(()->{
                 if(!current(id)||epoch!=webEpoch||!resumeInFlight)return;
                 clearBridgeTimeout();resumeInFlight=false;
+                if(BuildConfig.AL_HEEKMA_ENABLED){
+                    boolean accepted=resumeWanted&&!nativeStopWanted;
+                    resumeWanted=false;capturePaused=false;pauseDrained=false;capturing=true;
+                    if(accepted){pauseRequested=false;pausedCallback=null;listener.onStarted();}
+                    nativePump();return;
+                }
                 boolean release=resumeWanted&&paused()&&capturing&&!endSent;
                 resumeWanted=false;
                 android.util.Log.i("HaafidhVoice","Resume ACK accepted="+release+
@@ -276,6 +318,7 @@ final class OfflineTilawa {
             main.post(()->{if(current(id)&&endSent){
                 clearBridgeTimeout();active=false;inFlight=false;main.removeCallbacks(pump);diagnostic("finished");
                 String completedTake=takeId;
+                if(BuildConfig.AL_HEEKMA_ENABLED){capturing=false;recordEnded=true;takeStore.ended(completedTake);}
                 try{listener.onFinished(new JSONArray(json));}catch(Exception invalid){fail("FINAL_RESULT");}
                 finally{takeStore.releaseFinalization(completedTake);}
             }});
@@ -288,6 +331,7 @@ final class OfflineTilawa {
     }
 
     private void startRecording(int id){
+        if(BuildConfig.AL_HEEKMA_ENABLED)throw new IllegalStateException("Official session owns capture");
         if(!current(id)||!recordEnded||recordStarted)return;
         if(!MIC_WORKER.compareAndSet(false,true)){fail("MIC_BUSY");return;}
         recordStarted=true;capturing=true;recordEnded=false;
@@ -431,8 +475,19 @@ final class OfflineTilawa {
         try{record.release();}catch(RuntimeException ignored){}
     }
 
+    private void settleNativePause(){
+        pauseDrained=true;Runnable callback=pausedCallback;pausedCallback=null;
+        if(callback!=null)callback.run();
+    }
+    private void nativePump(){
+        if(!active||closed||endSent||!engineStarted||nativePauseInFlight||resumeInFlight)return;
+        if(nativeStopWanted){endSent=true;inference.end(generation);return;}
+        if(pauseRequested&&!capturePaused){nativePauseInFlight=true;inference.pause(generation);}
+    }
+
     private void pump(){
         main.removeCallbacks(pump);
+        if(BuildConfig.AL_HEEKMA_ENABLED){nativePump();return;}
         // Before the worker acknowledges start, recordEnded describes the previous take.
         // Never send voiceEnd for a new take that has not started its PCM worker.
         if(!active||closed||endSent||!recordStarted)return;
@@ -465,6 +520,12 @@ final class OfflineTilawa {
     /** End/drain the actual capture; never restart the microphone automatically. */
     void stop(){
         awaitingPermission=false;resumeWanted=false;
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            if(!active)return;
+            nativeStopWanted=true;pausedCallback=null;
+            if(!nativeLaunched){cancel();return;}
+            nativePump();return;
+        }
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
         if(active&&recordEnded&&!endSent){
@@ -476,7 +537,8 @@ final class OfflineTilawa {
 
     void cancel(){
         awaitingPermission=false;abortCapture=true;active=false;generation++;webEpoch++;
-        if(takeId!=null)takeStore.releaseFinalization(takeId);
+        if(takeId!=null){takeStore.releaseFinalization(takeId);if(BuildConfig.AL_HEEKMA_ENABLED)takeStore.ended(takeId);}
+        if(BuildConfig.AL_HEEKMA_ENABLED){recordEnded=true;nativeLaunched=false;nativePauseInFlight=false;nativeStopWanted=false;capturePaused=false;}
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
         frames.clear();main.removeCallbacks(pump);clearBridgeTimeout();
