@@ -1,7 +1,7 @@
 name: Haafidh Al-Heekma independent native parity reception
 on:
   push:
-    branches: [audit/haafidh-210-native-parity-reception]
+    branches: [audit/haafidh-210-parity-next-batch]
   workflow_dispatch:
 permissions:
   contents: read
