@@ -1,0 +1,53 @@
+package com.quransafeguard.hifz.preview;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.Locale;
+
+/** Presentation only. Never changes the native verdict or asserts acoustic certainty. */
+final class NativeDiagnosticPedagogy {
+    private NativeDiagnosticPedagogy(){}
+    static Set<String> rules(JSONObject d){
+        Set<String> result=new LinkedHashSet<>();
+        if(d==null)return result;
+        for(String key:new String[]{"refRules","insertedRules","replacedRules","missingRules"}){
+            JSONArray array=d.optJSONArray(key);
+            if(array==null)continue;
+            for(int i=0;i<array.length();i++){
+                JSONObject r=array.optJSONObject(i);
+                if(r==null)continue;
+                String name=r.optString("nameEn","").trim();
+                if(name.isEmpty())name=r.optString("nameAr","");
+                switch(name.toLowerCase(Locale.ROOT)){
+                    case "shaddah": case "shadda": case "الشدة":result.add("Shadda");break;
+                    case "madd":case "المد":result.add("Madd");break;
+                    case "ghunnah":case "الغنّة":case "الغنة":result.add("Ghunnah");break;
+                    case "qalqalah":case "القلقلة":result.add("Qalqalah");break;
+                    case "ikhfaa":case "الإخفاء":result.add("Ikhfāʾ");break;
+                    default:if(!name.isEmpty())result.add(name);
+                }
+            }
+        }
+        return result;
+    }
+    static String unit(JSONObject d,String key){
+        JSONObject u=d==null?null:d.optJSONObject(key);
+        if(u==null)return "";
+        String letter=u.optString("letter","");
+        if(letter.isEmpty()||"null".equals(letter))return "";
+        if(u.optBoolean("harakaOnly"))return "\u25cc"+letter;
+        String haraka=u.optString("haraka","");
+        if("null".equals(haraka))haraka="";
+        return letter+(u.optBoolean("shadda")?"\u0651":"")+haraka;
+    }
+    static boolean wordSupportsExpected(JSONObject d){
+        JSONObject r=d==null?null:d.optJSONObject("referenceEvidence");
+        return r!=null&&r.optBoolean("expectedUnitInWord")&&!r.optString("word","").isEmpty();
+    }
+    static String referenceWord(JSONObject d){
+        JSONObject r=d==null?null:d.optJSONObject("referenceEvidence");
+        return r==null?"":r.optString("word","");
+    }
+}

@@ -127,7 +127,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
         if(BuildConfig.AL_HEEKMA_ENABLED){
             nativeDetail=Ui.text(activity,"",14f,false);
-            nativeDetail.setMaxLines(2);
+            nativeDetail.setMaxLines(3);
             nativeDetail.setVisibility(View.GONE);
             nativeDetail.setOnClickListener(v->showNativeDetails());
             column.addView(nativeDetail,new LinearLayout.LayoutParams(-1,-2));
@@ -231,7 +231,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private void updateNativeDetail(){
         if(nativeDetail==null)return;
         JSONArray local=selectedDiagnostics();
-        String detail=local.length()>0?diagnosticText(local.optJSONObject(0))
+        String detail=local.length()>0?pedagogicalText(local.optJSONObject(0))
             +(local.length()>1?" (+"+(local.length()-1)+")":""):"";
         if(unlocated.length()>0)detail+=(detail.isEmpty()?"":" · ")
             +activity.getString(R.string.voice_native_unlocated,unlocated.length());
@@ -242,12 +242,51 @@ final class VoiceQuickReview implements MushafView.Listener {
     private void showNativeDetails(){
         JSONArray local=selectedDiagnostics();
         List<String> lines=new ArrayList<>();
-        for(int i=0;i<local.length();i++)lines.add(diagnosticText(local.optJSONObject(i)));
+        for(int i=0;i<local.length();i++){JSONObject d=local.optJSONObject(i);lines.add(pedagogicalText(d)+"\n"+diagnosticText(d));}
         if(unlocated.length()>0)lines.add(activity.getString(R.string.voice_native_unlocated,unlocated.length()));
         for(int i=0;i<unlocated.length();i++)lines.add(diagnosticText(unlocated.optJSONObject(i)));
         if(!lines.isEmpty())new android.app.AlertDialog.Builder(activity)
             .setTitle(R.string.voice_report).setMessage(android.text.TextUtils.join("\n\n",lines))
             .setPositiveButton(android.R.string.ok,null).show();
+    }
+
+    private String pedagogicalText(JSONObject d){
+        if(d==null)return "";
+        List<String> parts=new ArrayList<>();
+        Set<String> rules=NativeDiagnosticPedagogy.rules(d);
+        if(!rules.isEmpty()){
+            for(String rule:rules){
+                int label=0;
+                switch(rule){
+                    case "Shadda":label=R.string.voice_ped_shadda;break;
+                    case "Madd":label=R.string.voice_ped_madd;break;
+                    case "Ghunnah":label=R.string.voice_ped_ghunnah;break;
+                    case "Qalqalah":label=R.string.voice_ped_qalqalah;break;
+                    case "Ikhfāʾ":label=R.string.voice_ped_ikhfaa;break;
+                }
+                parts.add(label==0?rule:activity.getString(label));
+            }
+        }else{
+            String kind=d.optString("kind"),operation=d.optString("operation");
+            if(d.optBoolean("isWordRepeat"))parts.add(activity.getString(R.string.voice_native_repeat));
+            else if("tashkeel".equals(kind))parts.add(activity.getString(R.string.voice_ped_vowel));
+            else if("normal".equals(kind)&&"replace".equals(operation)
+                &&!NativeDiagnosticPedagogy.unit(d,"expectedUnit").isEmpty()
+                &&!NativeDiagnosticPedagogy.unit(d,"detectedUnit").isEmpty())
+                parts.add(activity.getString(R.string.voice_ped_letter));
+            else parts.add(activity.getString("tajweed".equals(kind)?R.string.voice_native_tajweed:R.string.voice_native_pronunciation));
+        }
+        String expected=NativeDiagnosticPedagogy.unit(d,"expectedUnit");
+        String detected=NativeDiagnosticPedagogy.unit(d,"detectedUnit");
+        // Preserve native raw symbols in details; never translate unknown tokens by guessing.
+        if(!expected.isEmpty())parts.add(activity.getString(R.string.voice_native_expected,expected));
+        if(!detected.isEmpty())parts.add(activity.getString(R.string.voice_native_detected,detected));
+        if(d.optInt("expectedLen",-1)>0&&d.optInt("predictedLen",-1)>=0)
+            parts.add(activity.getString(R.string.voice_ped_lengths,d.optInt("expectedLen"),d.optInt("predictedLen")));
+        String word=NativeDiagnosticPedagogy.referenceWord(d);
+        if(!word.isEmpty())parts.add(activity.getString(NativeDiagnosticPedagogy.wordSupportsExpected(d)
+            ?R.string.voice_ped_reference_match:R.string.voice_ped_reference_word,word));
+        return android.text.TextUtils.join(" · ",parts);
     }
 
     private String diagnosticText(JSONObject detail){

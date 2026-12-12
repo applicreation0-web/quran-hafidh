@@ -11,6 +11,7 @@ import 'package:quran_library/src/tasmee/engine/final_reconciliation.dart';
 import 'package:quran_library/src/tasmee/engine/models/muaalem_config.dart';
 import 'package:quran_library/src/tasmee/engine/models/recitation_result.dart';
 import 'package:quran_library/src/tasmee/engine/quran_reference.dart';
+import 'package:quran_library/src/tasmee/engine/quran_units.dart';
 import 'package:quran_library/src/tasmee/engine/sherpa_zipformer_engine.dart';
 import 'package:quran_library/src/tasmee/engine/tasmee_error_kind.dart';
 
@@ -421,7 +422,40 @@ class VoiceSession {
       'correctnessType': value.correctnessType,
       'tag': value.tag,
     };
+    // Presentation-only enrichment, after native evaluation. Use the official
+    // lexicon, not a second phonetic parser or an acoustic verdict.
+    final store = TasmeeReferenceStore.instance;
+    Json? unit(String? symbol) {
+      if (symbol == null || symbol.isEmpty) return null;
+      final QuranUnit? u = store.lexicon?.bySymbol[symbol];
+      if (u == null || u.isSilence) return null;
+      return {
+        'letter': u.letter, 'haraka': u.haraka,
+        'harakaOnly': u.isHarakaOnly, 'shadda': u.isShadda,
+        'madd': u.isMadd, 'ghunnah': u.ghunna,
+        'qalqalah': u.qalqalah, 'ikhfaa': u.ikhfaa,
+      };
+    }
+    Json? evidence;
+    final surah = error.suraIdx, ayah = error.ayaIdx, word = error.wordIdx;
+    if (surah != null && ayah != null && word != null) {
+      final verse = store.reference?.getReference(suraIdx: surah, ayaIdx: ayah);
+      if (verse != null && word >= 0 && word < verse.uthmaniWords.length) {
+        final tokens = [
+          for (var i = 0; i < verse.units.length; i++)
+            if (verse.unitWordIdx[i] == word) verse.units[i].symbol,
+        ];
+        evidence = {
+          'word': verse.uthmaniWords[word],
+          'expectedUnitInWord': tokens.contains(error.expectedPh),
+          'reference': 'Quran-Lab',
+        };
+      }
+    }
     return {
+      'expectedUnit': unit(error.expectedPh),
+      'detectedUnit': unit(error.predictedPh),
+      'referenceEvidence': evidence,
       'kind': error.errorType,
       'operation': error.speechErrorType,
       'uthmaniPos': error.uthmaniPos,

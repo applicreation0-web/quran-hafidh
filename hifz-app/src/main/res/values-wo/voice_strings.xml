@@ -70,4 +70,14 @@
     <string name="voice_retry_strict">Tar</string>
     <string name="voice_retry_accepted">Moteer bi nangu na waxaat bi</string>
     <string name="voice_retry_remaining">Moteer bi gis na lu jafe ba tey</string>
+    <string name="voice_ped_shadda">Shadda : ñaari yoon ci benn araf</string>
+    <string name="voice_ped_madd">Madd : guddal baad bi</string>
+    <string name="voice_ped_ghunnah">Ghunnah : baad bu jaar ci bakkan</string>
+    <string name="voice_ped_qalqalah">Qalqalah : yëngu baad bi</string>
+    <string name="voice_ped_ikhfaa">Ikhfāʾ : nëbb baad bi</string>
+    <string name="voice_ped_vowel">Seetal màndarga bu gàtt bi</string>
+    <string name="voice_ped_letter">Seetal araf wu ñu wuutale</string>
+    <string name="voice_ped_lengths">Diir yi moteer bi joxe : li war %1$d / li ñu dégg %2$d (xayma)</string>
+    <string name="voice_ped_reference_match">Téere bi : %1$s (baad bi war nekk na ci)</string>
+    <string name="voice_ped_reference_word">Baat bi ci téere bi : %1$s</string>
 </resources>

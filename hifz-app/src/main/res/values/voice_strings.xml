@@ -70,4 +70,14 @@
     <string name="voice_retry_strict">Stricte</string>
     <string name="voice_retry_accepted">Reprise acceptée par le moteur</string>
     <string name="voice_retry_remaining">Le moteur signale encore une difficulté</string>
+    <string name="voice_ped_shadda">Shadda : redoublement de la consonne</string>
+    <string name="voice_ped_madd">Madd : prolongation du son</string>
+    <string name="voice_ped_ghunnah">Ghunnah : nasalisation</string>
+    <string name="voice_ped_qalqalah">Qalqalah : rebond de la consonne</string>
+    <string name="voice_ped_ikhfaa">Ikhfāʾ : dissimulation du son</string>
+    <string name="voice_ped_vowel">Voyelle courte à vérifier</string>
+    <string name="voice_ped_letter">Substitution de consonne à vérifier</string>
+    <string name="voice_ped_lengths">Durées natives : attendu %1$d / détecté %2$d (estimations)</string>
+    <string name="voice_ped_reference_match">Référence : %1$s (unité attendue présente)</string>
+    <string name="voice_ped_reference_word">Mot de référence : %1$s</string>
 </resources>
