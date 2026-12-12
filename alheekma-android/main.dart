@@ -32,6 +32,7 @@ class VoiceSession {
   final _nativeEvents = <Json>[];
   final _reported = <WordIndex>{};
   final _nativeSubstitutions = <WordIndex>{};
+  final _nativeDeletedWords = <WordIndex>{};
   final _pendingReports = <String, Json>{};
 
   Future<Object?> call(MethodCall call) async {
@@ -111,9 +112,15 @@ class VoiceSession {
             'predictedSymbol': mistake.predictedSymbol,
           },
         });
+        // Preserve the native deletion verdict even when its category is
+        // tajweed. It is not evidence of a completed reference word.
+        if (mistake?.errorType == 'delete') {
+          _nativeDeletedWords.add(index);
+        }
         // The official callback is completion evidence. The learner's mask
         // still excludes lexical disputes and deletions.
         if (kind != TasmeeErrorKind.normal && mistake?.errorType != 'delete') {
+          _nativeDeletedWords.remove(index);
           _completedWords.add(index);
         } else if (kind == TasmeeErrorKind.normal &&
             mistake?.errorType == 'replace') {
@@ -140,6 +147,14 @@ class VoiceSession {
     compute.stop();
     final events = _positions(_completedWords.where(_reported.add));
     _completedWords.clear();
+    // Restore the live counter for bounded verse omissions using only native
+    // deletion callbacks and actual observed words. No evaluateLive call,
+    // no inferred fault from an unrecognised gap, and no confirmed verdict.
+    if (events.isNotEmpty && _nativeDeletedWords.isNotEmpty) {
+      final provisional = _verseGaps(_range!, _reported,
+          requireNativeDeletion: true);
+      _updateReports(provisional, events, _reported);
+    }
     if (_nativeEvents.isNotEmpty) {
       events.insert(0, {
         'type': 'native_words',
@@ -295,6 +310,7 @@ class VoiceSession {
     _nativeEvents.clear();
     _reported.clear();
     _nativeSubstitutions.clear();
+    _nativeDeletedWords.clear();
     _pendingReports.clear();
   }
 
@@ -463,7 +479,8 @@ class VoiceSession {
     return reports;
   }
 
-  List<Json> _verseGaps(QuranReferenceRange range, Set<WordIndex> observed) {
+  List<Json> _verseGaps(QuranReferenceRange range, Set<WordIndex> observed,
+      {bool requireNativeDeletion = false}) {
     final spans = range.wordSpans;
     WordIndex index(QuranRangeWordSpan span) =>
         (verseIdx: span.verseIdx, wordIdx: span.wordIdx);
@@ -484,6 +501,11 @@ class VoiceSession {
       }
       if (cursor == spans.length || !observed.contains(index(spans[cursor])))
         continue;
+      if (requireNativeDeletion &&
+          spans.sublist(start, cursor).any(
+              (span) => !_nativeDeletedWords.contains(index(span)))) {
+        continue;
+      }
       final word = index(spans[start]);
       final location = _coordinate(word);
       gaps.add({
