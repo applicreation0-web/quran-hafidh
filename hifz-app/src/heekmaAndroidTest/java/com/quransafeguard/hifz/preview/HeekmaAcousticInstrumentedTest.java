@@ -79,6 +79,11 @@ public final class HeekmaAcousticInstrumentedTest {
                 assertEquals("Skipped ayah must remain masked", 0, skipped.getInt("visibleInSkippedAyah"));
                 assertEquals("Skipped ayah must remain masked during capture",0,skipped.getInt("liveSkippedWords"));
                 assertEquals("The omitted ayah must be one report", 1, skipped.getInt("reports"));
+                assertEquals("A bounded native omission must be visible in the counter before Stop",
+                    1, skipped.getInt("liveUncertainSkipReports"));
+                assertEquals("Correct multipage reading must not acquire a provisional omission",
+                    0, multipage.getInt("liveUncertainSkipReports"));
+                assertEquals(0, results.getJSONObject(0).getInt("liveUncertainSkipReports"));
                 JSONObject signal=skipped.getJSONArray("checker").getJSONObject(0);
                 assertEquals("skipped_passage",signal.getString("errorClass"));
                 assertEquals(111,signal.getJSONObject("location").getInt("ayah"));
@@ -155,13 +160,17 @@ public final class HeekmaAcousticInstrumentedTest {
         capture.await();
         Set<String> words = new HashSet<>(), nativeCompleted=new HashSet<>();
         boolean nativeFinal=false;
-        int skipped = 0, liveWords = 0, liveSkippedWords = 0;
+        int skipped = 0, liveWords = 0, liveSkippedWords = 0, liveUncertainSkipReports=0;
         for (int i = 0; i < capture.events.length(); i++) {
             if(i==liveEvents){
                 liveWords=words.size();
                 for(String word:words)if(word.startsWith("111:"))liveSkippedWords++;
             }
             JSONObject event = capture.events.getJSONObject(i);
+            if(i<liveEvents && "checker".equals(event.optString("type"))
+                && "uncertain".equals(event.optString("state"))
+                && "skipped_passage".equals(event.optString("errorClass")))
+                liveUncertainSkipReports++;
             if("native_words".equals(event.optString("type"))){
                 JSONArray signals=event.getJSONArray("words");
                 for(int n=0;n<signals.length();n++){
@@ -194,6 +203,7 @@ public final class HeekmaAcousticInstrumentedTest {
             .put("nativeCompletedWords",nativeCompleted.size()).put("nativeFinalAvailable",nativeFinal)
             .put("nativeCompletedCoordinates",new JSONArray(nativeCompleted))
             .put("liveCoordinates",new JSONArray(observedWords(capture.events,liveEvents)))
+            .put("liveUncertainSkipReports",liveUncertainSkipReports)
             .put("coordinates", new JSONArray(words)).put("events", capture.events)
             .put("checker", capture.reports);
     }
