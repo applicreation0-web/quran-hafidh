@@ -11,7 +11,9 @@ public final class VoicePauseAndOutlineContractTest{
     }
     @Test public void intermediateReportOnlyAfterRealCapturePauseAndDrain()throws Exception{
         String runtime=source("OfflineTilawa.java"),session=source("HifzSessionActivity.java"),controller=source("ActiveVoiceController.java");
-        assertTrue(runtime.contains("if(record!=null){releaseRecord(record);record=null;}"));
+        assertTrue(runtime.contains("if(record!=null){releaseEffects(effects);releaseRecord(record);record=null;}"));
+        assertTrue(runtime.contains("if(BuildConfig.AL_HEEKMA_ENABLED)throw new IllegalStateException(\"Official session owns capture\")"));
+        assertTrue(runtime.contains("nativePauseInFlight=true;inference.pause(generation)"));
         assertTrue(runtime.contains("while(capturing&&pauseRequested)captureGate.wait();"));
         assertTrue(runtime.contains("else if(capturePaused&&pauseRequested)"));
         assertTrue(session.contains("voiceController.pauseForReview(ready)"));
