@@ -21,10 +21,16 @@ final class VoiceTakeStore {
     // Reserve on the UI thread before the recording worker starts; release only
     // after Checker finalization or explicit cancellation, not when PCM ends.
     void reserveFinalization(String id){synchronized(LOCK){FINALIZING.add(id);}}
-    void releaseFinalization(String id){synchronized(LOCK){FINALIZING.remove(id);}}
+    void releaseFinalization(String id){synchronized(LOCK){FINALIZING.remove(id);retryNativeAudioCleanup(id);}}
     private static final long MIN_FREE_BYTES=16L*1024*1024;
     private final File root;
-    VoiceTakeStore(Context context){root=new File(context.getNoBackupFilesDir(),"haafidh-voice-v1");}
+    VoiceTakeStore(Context context){
+        root=new File(context.getNoBackupFilesDir(),"haafidh-voice-v1");
+        if(BuildConfig.AL_HEEKMA_ENABLED)synchronized(LOCK){
+            File[] dirs=root.listFiles(File::isDirectory);
+            if(dirs!=null)for(File dir:dirs)retryNativeAudioCleanup(dir.getName());
+        }
+    }
 
     static final class Take {
         final String id,session;
@@ -74,7 +80,7 @@ final class VoiceTakeStore {
     private static boolean hasNativeSession(File dir){return new File(dir,"native-session").isFile();}
 
     void ended(String id){
-        synchronized(LOCK){LIVE.remove(id);}
+        synchronized(LOCK){LIVE.remove(id);retryNativeAudioCleanup(id);}
     }
 
     /** Only finalized checker results are marked evaluated. Failed/partial takes remain playable. */
@@ -259,8 +265,60 @@ final class VoiceTakeStore {
     File[] playable(String id)throws IOException{
         synchronized(LOCK){
             if(protectedTake(id))throw new IOException("Capture or finalization in progress");
-            return VoicePcmSegments.recover(directory(id));
+            File dir=directory(id);
+            if(new File(dir,"audio-closed").isFile())throw new IOException("Recording closed");
+            return VoicePcmSegments.recover(dir);
         }
+    }
+
+    /** At an explicit, successfully committed review closure, purge only native
+     * audio bytes for that session. Keep evidence, acknowledgements and metadata.
+     * The marker is written even for protected takes, so release or restart retries.
+     * A mere pause, back from the report or activity recreation is not closure. */
+    boolean closeNativeSessionAudio(String session){
+        if(session==null)return false;
+        synchronized(LOCK){
+            File[] dirs=root.listFiles(File::isDirectory);
+            if(dirs==null)return !root.exists();
+            boolean ok=true;
+            for(File dir:dirs){
+                if(!hasNativeSession(dir))continue;
+                try{
+                    Take t=read(dir);
+                    if(!session.equals(t.session))continue;
+                    File marker=new File(dir,"audio-closed");
+                    if(!marker.isFile()&&!marker.createNewFile()){ok=false;continue;}
+                    if(!retryNativeAudioCleanup(t.id))ok=false;
+                }catch(Exception invalid){ok=false;}
+            }
+            return ok;
+        }
+    }
+
+    private boolean retryNativeAudioCleanup(String id){
+        if(!BuildConfig.AL_HEEKMA_ENABLED||id==null)return true;
+        try{
+            File dir=directory(id);
+            if(!hasNativeSession(dir)||!new File(dir,"audio-closed").isFile())return true;
+            if(protectedTake(id))return true;
+            boolean ok=purgeClosedNativeAudio(dir);
+            if(!ok)android.util.Log.w("HaafidhVoice","Deferred native audio cleanup failed");
+            return ok;
+        }catch(Exception invalid){
+            android.util.Log.w("HaafidhVoice","Native audio cleanup unavailable");
+            return false;
+        }
+    }
+
+    /** Only the explicitly inventoried PCM/WAV formats. Do not remove journals,
+     * metadata, diagnostics or files belonging to the historical recorder. */
+    static boolean purgeClosedNativeAudio(File dir){
+        if(!new File(dir,"native-session").isFile()||!new File(dir,"audio-closed").isFile())return false;
+        File[] audio=dir.listFiles(f->f.isFile()&&f.getName().matches("[0-9]{4}\\.(part|wav)"));
+        if(audio==null)return false;
+        boolean ok=true;
+        for(File file:audio)if(!file.delete()&&file.exists())ok=false;
+        return ok;
     }
 
     boolean delete(String id){

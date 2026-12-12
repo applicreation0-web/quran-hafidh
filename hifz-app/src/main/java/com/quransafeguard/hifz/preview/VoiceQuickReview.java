@@ -552,6 +552,11 @@ final class VoiceQuickReview implements MushafView.Listener {
         List<VerseRef> verses=correctionVerses(selected,rows);
         HifzAudioPack pack=new HifzAudioPack(activity);
         if(!verses.stream().allMatch(pack::hasVerse))verses=Collections.singletonList(new VerseRef(selected.word.surah,selected.word.ayah));
+        // The pinned Muallim pack has only per-ayah boundaries. No speculative seek.
+        if(!verses.stream().allMatch(pack::hasVerse)){
+            Toast.makeText(activity,activity.getString(R.string.audio_missing_verse,verses.get(0)),Toast.LENGTH_LONG).show();
+            return;
+        }
         audio=new HifzAudioDialog(activity,pageView,verses);
         audio.attachCorrectionControl(listenButton);
     }

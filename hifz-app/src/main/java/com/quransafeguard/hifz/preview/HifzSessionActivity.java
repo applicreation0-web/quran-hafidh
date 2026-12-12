@@ -4059,6 +4059,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void closeClockForCompletedSession(){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&MURAJAAH_ACTIVE.equals(mode)&&!standaloneFragility){
+            if(voiceQuickReview!=null)voiceQuickReview.closeAudio();
+            if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
+            if(!new VoiceTakeStore(this).closeNativeSessionAudio(voiceSessionId()))voiceNotice();
+        }
         if(voiceController!=null&&voiceController.busy())voiceController.stop();
         if(voiceAidSession!=null)try{voiceAidSession.reconcile();}catch(RuntimeException invalid){voiceNotice();}
         sessionCompleted=true;awaitingValidation=false;clock.pause();clock.reset();
