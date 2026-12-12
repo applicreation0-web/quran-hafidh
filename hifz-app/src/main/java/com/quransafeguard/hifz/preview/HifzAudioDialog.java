@@ -273,8 +273,10 @@ final class HifzAudioDialog {
 
     private void setPlayIcon(boolean playing) {
         if (playPause == null) return;
-        Ui.setButtonIcon(playPause, playing ? R.drawable.ic_ui_pause : R.drawable.ic_ui_play);
-        playPause.setContentDescription(playing ? activity.getString(R.string.session_pause_action) : activity.getString(R.string.audio_play));
+        Ui.setButtonIcon(playPause, playing ? R.drawable.ic_ui_pause :
+            correctionControl&&BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_audio:R.drawable.ic_ui_play);
+        playPause.setContentDescription(playing ? activity.getString(R.string.session_pause_action) :
+            activity.getString(correctionControl&&BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_listen:R.string.audio_play));
         if (host != null) eink.local(host, prefs);else eink.local(playPause,prefs);
     }
 

@@ -1,0 +1,39 @@
+package com.quransafeguard.hifz.preview;
+
+import java.nio.file.*;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+/** Source guards only: instrumented render and physical reception are still required. */
+public final class HeekmaFinalReviewContractTest {
+    private String read(String relative)throws Exception{
+        Path p=Paths.get("src/main/"+relative);
+        if(!Files.exists(p))p=Paths.get("hifz-app").resolve(p);
+        return Files.readString(p);
+    }
+    private String java(String name)throws Exception{
+        return read("java/com/quransafeguard/hifz/preview/"+name+".java");
+    }
+    @Test public void nativeOverlayUsesOpeningFolioOriginForAllCoordinates()throws Exception{
+        String reader=read("assets/hifzreader/reader.js");
+        assertTrue(reader.contains("return [box[0]+vb.x,box[1]+vb.y,box[2]+vb.x,box[3]+vb.y]"));
+        String q=java("VoiceQuickReview");
+        String nativeJs=q.substring(q.indexOf("static String heekmaMarkerScript("));
+        assertTrue(nativeJs.contains("b:wordBoxInSvgSpace(r.b,svg)"));
+        assertTrue(nativeJs.indexOf("b:wordBoxInSvgSpace(r.b,svg)")<nativeJs.indexOf("var words=new Map()"));
+        assertTrue(nativeJs.contains("x:vb.x,y:vb.y,width:vb.width,height:vb.height"));
+        assertTrue(nativeJs.contains("fill-opacity':selected?'.28':'.17'"));
+    }
+    @Test public void explicitStopOffersFinalReviewAndPreviewCannotBeAcknowledged()throws Exception{
+        String session=java("HifzSessionActivity");
+        String stop=session.substring(session.indexOf("private void finishQuickVoice()"),session.indexOf("@Override public void onVoiceMarkerTap"));
+        assertTrue(stop.contains("reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;"));
+        String q=java("VoiceQuickReview");
+        assertTrue(q.contains("R.string.voice_interim_page,e.word.page"));
+        assertTrue(q.contains("ack.setEnabled(finalized&&reread==null)"));
+    }
+    @Test public void husaryHeadphonesRemainConsistentInNativeCorrection()throws Exception{
+        assertTrue(java("VoiceQuickReview").contains("BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_audio:R.drawable.ic_ui_play"));
+        assertTrue(java("HifzAudioDialog").contains("correctionControl&&BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_audio:R.drawable.ic_ui_play"));
+    }
+}

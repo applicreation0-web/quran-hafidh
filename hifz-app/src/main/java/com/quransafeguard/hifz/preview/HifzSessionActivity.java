@@ -599,7 +599,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     private void finishQuickVoice(){
         if(voiceController==null||!voiceController.busy())return;
-        reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED&&!BuildConfig.AL_HEEKMA_ENABLED;
+        // Explicit stop opens finalized pending reports, not a paused preview.
+        reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;
         voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();
     }
     @Override public void onVoiceMarkerTap(String id){
