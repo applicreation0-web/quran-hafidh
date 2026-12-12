@@ -65,11 +65,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     static String countLabel(List<Event> reports){
         int certain=0,uncertain=0;
         for(Event e:reports){if(e.verdict==Verdict.UNCERTAIN)uncertain++;else certain++;}
-        if(BuildConfig.AL_HEEKMA_ENABLED){
-            Map<Word,Boolean> byWord=new LinkedHashMap<>();
-            for(Event e:reports)byWord.merge(e.word,e.verdict==Verdict.UNCERTAIN,(a,b)->a&&b);
-            uncertain=Collections.frequency(byWord.values(),true);certain=byWord.size()-uncertain;
-        }
+        // Count individually actionable reports, not distinct words. Geometry still groups by word.
         if(certain==0&&uncertain==0)return "0";
         return (certain>0?certain+"!":"")+(certain>0&&uncertain>0?" / ":"")+(uncertain>0?uncertain+"?":"");
     }
@@ -624,11 +620,8 @@ final class VoiceQuickReview implements MushafView.Listener {
             reopenRail=false;closeInlineIndex();showIndex(new ArrayList<>(rows));return;
         }
         for(Event e:rows)if(e.id.equals(id)&&e.word.page==painted){
-            if(BuildConfig.AL_HEEKMA_ENABLED){
-                List<Event> at=new ArrayList<>();
-                for(Event other:rows)if(other.word.equals(e.word))at.add(other);
-                if(at.size()>1){reopenRail=false;closeInlineIndex();showIndex(at);return;}
-            }
+            // The selected diagnostic is explicit, even when several share one word.
+            // Next and acknowledgement advance to the remaining diagnostic without opening the index.
             select(e);return;
         }
     }

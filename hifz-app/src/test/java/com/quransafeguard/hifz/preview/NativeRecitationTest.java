@@ -44,6 +44,49 @@ public class NativeRecitationTest {
         assertEquals(4, report.nativeGeneration);
     }
 
+    @Test public void individualNativeAcknowledgementSurvivesJournalRestoration() throws Exception {
+        NativeRecitation take = take();
+        take.accept(event("native_final").put("available", true));
+        take.accept(event("native_final").put("words", new JSONArray().put(status(1, "tajweed", true))));
+        JSONObject first = status(1, "tajweed", true).put("operation", "replace").put("phPos", new JSONArray(Arrays.asList(3,4)));
+        JSONObject second = status(1, "tajweed", true).put("operation", "replace").put("phPos", new JSONArray(Arrays.asList(5,6)));
+        take.accept(event("native_diagnostic").put("diagnostic", first));
+        take.accept(event("native_diagnostic").put("diagnostic", new JSONObject(first.toString())));
+        take.accept(event("native_diagnostic").put("diagnostic", second));
+        List<Event> reports = take.finalReports(Collections.emptyList());
+        assertEquals(2, reports.size());
+        assertNotEquals(reports.get(0).id, reports.get(1).id);
+        assertEquals(reports.get(0).id, take.finalReports(Collections.emptyList()).get(0).id);
+        java.time.Instant now = java.time.Instant.now().plusSeconds(1);
+        List<Event> history = new java.util.ArrayList<>(reports);
+        history.add(Event.decision("ack-first", "session", "ACTIVE_REVIEW", now, reports.get(0).id, Verdict.ACKNOWLEDGED));
+        Snapshot restored = RecitationJournal.project(RecitationJournalStore.decode(RecitationJournalStore.encode(history)), now.plusSeconds(1));
+        assertEquals(Verdict.ACKNOWLEDGED, restored.verdicts.get(reports.get(0).id));
+        assertEquals(Verdict.UNCERTAIN, restored.verdicts.get(reports.get(1).id));
+        assertTrue(restored.assistance.isEmpty());
+    }
+
+    @Test public void identityIgnoresJsonKeyOrderAndDerivedCoverage() throws Exception {
+        JSONObject a = new JSONObject().put("kind", "tajweed").put("expectedSymbol", "rr").put("covered", true);
+        JSONObject b = new JSONObject().put("expectedSymbol", "rr").put("kind", "tajweed").put("covered", false);
+        assertEquals(NativeRecitation.diagnosticIdentity(a), NativeRecitation.diagnosticIdentity(b));
+        assertNotEquals(NativeRecitation.diagnosticIdentity(a), NativeRecitation.diagnosticIdentity(b.put("expectedSymbol", "r")));
+    }
+
+    @Test public void lexicalEvidenceDoesNotPromoteUnrelatedNativeDiagnostic() throws Exception {
+        NativeRecitation take = take();
+        take.accept(event("native_final").put("available", true));
+        take.accept(event("native_diagnostic").put("diagnostic", status(1, "tajweed", true)));
+        Event lexical = Event.voice("lexical", "session", "ACTIVE_REVIEW", java.time.Instant.now(),
+            new Word(5, 2, 20, 1), Category.OMITTED_WORD, false, false).sessionOnlyVoice();
+        List<Event> reports = take.finalReports(Collections.singletonList(lexical));
+        assertEquals(2, reports.size());
+        assertEquals(Category.OMITTED_WORD, reports.get(0).category);
+        assertEquals(Verdict.SIGNALLED, reports.get(0).verdict);
+        assertEquals(Category.NATIVE_TAJWEED, reports.get(1).category);
+        assertEquals(Verdict.UNCERTAIN, reports.get(1).verdict);
+    }
+
     @Test public void journalRoundTripKeepsNativeDetailsAndAcknowledgementLocal() {
         java.time.Instant time = java.time.Instant.parse("2026-12-12T17:00:00Z");
         Word word = new Word(5, 2, 20, 3);

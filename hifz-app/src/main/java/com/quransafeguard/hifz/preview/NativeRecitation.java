@@ -1,6 +1,9 @@
 package com.quransafeguard.hifz.preview;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.util.TreeSet;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -112,30 +115,74 @@ final class NativeRecitation {
 
     List<Event> finalReports(List<Event> lexical) {
         if (!finalizing) return lexical;
-        Map<Word, Event> lexicalAt = new LinkedHashMap<>();
+        // Lexical evidence and acoustic evidence have different meanings.
+        // Keep both, without letting a lexical verdict promote unrelated phonemes.
         List<Event> reports = new ArrayList<>();
-        for (Event event : lexical) {
-            if (diagnostics.containsKey(event.word)) lexicalAt.putIfAbsent(event.word, event);
-            else reports.add(event);
-        }
+        for (Event event : lexical) reports.add(event.sessionOnlyVoice());
         for (Map.Entry<Word, JSONArray> entry : diagnostics.entrySet()) {
             Word word = entry.getKey();
-            JSONObject status = verdicts.get(word);
-            Event existing = lexicalAt.get(word);
-            Category category = existing == null
-                ? category(status == null ? entry.getValue().optJSONObject(0).optString("kind")
-                    : status.optString("kind"))
-                : existing.category;
-            // Acoustic diagnostics remain session-local machine signals. A
-            // native delete by itself cannot establish a memorization incident.
-            boolean uncertain = existing == null || existing.verdict == Verdict.UNCERTAIN;
-            reports.add(report(word, category, uncertain, entry.getValue()));
+            JSONArray details = entry.getValue();
+            Set<String> seen = new LinkedHashSet<>();
+            for (int i = 0; i < details.length(); i++) {
+                JSONObject detail = details.optJSONObject(i);
+                if (detail == null) continue;
+                String identity = diagnosticIdentity(detail);
+                if (!seen.add(identity)) continue;
+                reports.add(report(word, category(detail.optString("kind")), true,
+                    new JSONArray().put(detail), ":diagnostic:" + identity));
+            }
         }
         return reports;
     }
 
+    /** Exact semantic identity, independent of JSON key order and UI projection.
+     * Different native phoneme offsets/operations/rules remain distinct.
+     * No fabricated occurrence when identical raw diagnostics are retransmitted. */
+    static String diagnosticIdentity(JSONObject detail) {
+        StringBuilder canonical = new StringBuilder();
+        Set<String> keys = new TreeSet<>();
+        detail.keys().forEachRemaining(keys::add);
+        keys.remove("covered");
+        keys.remove("nativeVerdict");
+        for (String key : keys) {
+            canonical.append(JSONObject.quote(key)).append(':');
+            appendCanonical(canonical, detail.opt(key));
+            canonical.append(';');
+        }
+        return UUID.nameUUIDFromBytes(canonical.toString().getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private static void appendCanonical(StringBuilder out, Object value) {
+        if (value == null || value == JSONObject.NULL) { out.append("null"); return; }
+        if (value instanceof JSONObject) {
+            JSONObject object = (JSONObject) value;
+            Set<String> keys = new TreeSet<>();
+            object.keys().forEachRemaining(keys::add);
+            out.append('{');
+            for (String key : keys) {
+                out.append(JSONObject.quote(key)).append(':');
+                appendCanonical(out, object.opt(key));
+                out.append(',');
+            }
+            out.append('}');
+        } else if (value instanceof JSONArray) {
+            JSONArray array = (JSONArray) value;
+            out.append('[');
+            for (int i = 0; i < array.length(); i++) {
+                appendCanonical(out, array.opt(i));
+                out.append(',');
+            }
+            out.append(']');
+        } else if (value instanceof String) out.append(JSONObject.quote((String) value));
+        else out.append(value.toString());
+    }
+
     private Event report(Word word, Category category, boolean uncertain, JSONArray details) {
-        return Event.voice("hikma:" + take + ":" + word.surah + ":" + word.ayah + ":" + word.index,
+        return report(word, category, uncertain, details, "");
+    }
+
+    private Event report(Word word, Category category, boolean uncertain, JSONArray details, String suffix) {
+        return Event.voice("hikma:" + take + ":" + word.surah + ":" + word.ayah + ":" + word.index + suffix,
                 session, mode, started, word, category, uncertain, false)
             .withVoiceEngine(HEEKMA_ENGINE).sessionOnlyVoice()
             .withNativeDiagnostics(details.toString(), generation);
