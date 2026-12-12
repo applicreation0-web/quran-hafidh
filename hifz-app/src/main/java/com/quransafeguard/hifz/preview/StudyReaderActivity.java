@@ -334,8 +334,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             readingStop=Ui.iconButton(this,R.drawable.ic_ui_stop,getString(R.string.voice_finish),v->finishReadingQuickVoice(false));
             readingStop.setVisibility(View.GONE);readerActions.addView(readingStop);
             readerActions.addView(readingReport);
-            readingReport.setOnLongClickListener(v->{readingVoiceReview.show(readingReports(currentReadingReportSession()),currentReadingReportSession());return true;});
-            readingMic.setOnLongClickListener(v->{if(readingVoice==null||!readingVoice.busy()){readingVoiceReview.show(readingReports(currentReadingReportSession()),currentReadingReportSession());return true;}return false;});
+            readingReport.setOnLongClickListener(v->{if(BuildConfig.AL_HEEKMA_ENABLED)openReadingVoiceReport();else readingVoiceReview.show(readingReports(currentReadingReportSession()),currentReadingReportSession());return true;});
+            if(!BuildConfig.AL_HEEKMA_ENABLED)readingMic.setOnLongClickListener(v->{if(readingVoice==null||!readingVoice.busy()){readingVoiceReview.show(readingReports(currentReadingReportSession()),currentReadingReportSession());return true;}return false;});
             refreshReadingVoiceReport();
         }
         updateSemanticButton();
@@ -651,6 +651,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             String session=currentReadingReportSession();
             if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,this::refreshReadingVoiceReport,()->readingVoice!=null&&readingVoice.busy());
             if(!readingQuickReview.show(readingReports(session),page,id,readingPreview)){
+                if(BuildConfig.AL_HEEKMA_ENABLED){readingVoiceError();return;}
                 if(readingVoice!=null&&readingVoice.paused())new AlertDialog.Builder(this).setTitle(R.string.voice_report)
                     .setMessage(R.string.voice_interim_empty).setPositiveButton(android.R.string.ok,null).show();
                 else readingVoiceReview.show(readingReports(session),session);
@@ -658,7 +659,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }catch(RuntimeException invalid){readingVoiceError();}
     }
     private void refreshReadingQuickMarkers(){
-        if(mushaf==null||mapPreview||tilawaCorrection!=null||voiceInspectionWord!=null||BuildConfig.PHONETIC_ENABLED||!freeActiveMask)return;
+        if(mushaf==null||mapPreview||tilawaCorrection!=null||voiceInspectionWord!=null||BuildConfig.PHONETIC_ENABLED||(!freeActiveMask&&!BuildConfig.AL_HEEKMA_ENABLED))return;
         try{
             VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview),null,false,Collections.emptyMap());
         }catch(RuntimeException ignored){}
@@ -2170,7 +2171,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override protected void onResume() {
         super.onResume();
         readingResumed=true;refreshReadingVoiceReport();updateReadingVoiceDisplay();showReadingVoiceSuspended();
-        if(readingVoiceReview!=null)readingVoiceReview.resumeAfterCorrection(currentReadingReportSession());
+        if(!BuildConfig.AL_HEEKMA_ENABLED&&readingVoiceReview!=null)readingVoiceReview.resumeAfterCorrection(currentReadingReportSession());
         correspondenceLaunching=false;
         updateDiscriminantButton();
         if(readingVoiceSession!=null&&readerActions!=null)showControls();else if(controlsVisible)scheduleAutoHide();
