@@ -1,7 +1,7 @@
-name: Haafidh Al-Heekma native parity reception
+name: Haafidh Al-Heekma independent native parity reception
 on:
   push:
-    branches: [work/haafidh-210-heekma-native-parity]
+    branches: [audit/haafidh-210-native-parity-reception]
   workflow_dispatch:
 permissions:
   contents: read
@@ -91,7 +91,7 @@ jobs:
       - name: Upload assembled candidate for testing
         uses: actions/upload-artifact@v4
         with:
-          name: alheekma-parity-candidate
+          name: alheekma-independent-parity-candidate
           path: reception/
           if-no-files-found: error
       - name: Run JVM regression tests
@@ -116,6 +116,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: alheekma-parity-android-evidence
+          name: alheekma-independent-parity-android-evidence
           path: adversarial-evidence/
           if-no-files-found: warn
