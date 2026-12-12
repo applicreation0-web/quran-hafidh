@@ -1,0 +1,164 @@
+package com.quransafeguard.hifz.preview;
+
+import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
+import io.flutter.embedding.engine.FlutterEngine;
+import io.flutter.embedding.engine.dart.DartExecutor;
+import io.flutter.plugin.common.MethodChannel;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Headless Android adapter for the pinned official Dart recognition engine. */
+final class HeekmaInference implements VoiceInference {
+    static final String MODEL_ASSET = "alheekma/model.onnx";
+    private static final String MODEL_HASH =
+        "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b";
+    private static final long MODEL_SIZE = 72_705_392L;
+    private static final Object MODEL_INSTALL = new Object();
+
+    private final Activity activity;
+    private final Callbacks callbacks;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private FlutterEngine engine;
+    private MethodChannel channel;
+    private boolean closed, dartReady;
+    private File model;
+
+    public HeekmaInference(Activity activity, Callbacks callbacks) {
+        this.activity = activity;
+        this.callbacks = callbacks;
+    }
+
+    @Override public void initialize() {
+        new Thread(() -> {
+            try {
+                File installed = installModel();
+                main.post(() -> openEngine(installed));
+            } catch (Exception e) {
+                main.post(() -> { if (!closed) callbacks.failed("HEEKMA_MODEL"); });
+            }
+        }, "haafidh-voice-model").start();
+    }
+
+    private File installModel() throws Exception {
+        synchronized (MODEL_INSTALL) {
+            File dir = new File(activity.getNoBackupFilesDir(), "alheekma");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("Model directory");
+            File target = new File(dir, MODEL_HASH + ".onnx");
+            if (target.isFile() && target.length() == MODEL_SIZE && modelMatches(target)) return target;
+            File temp = new File(dir, "model.tmp");
+            try {
+                try (InputStream input = activity.getAssets().open(MODEL_ASSET);
+                     FileOutputStream output = new FileOutputStream(temp)) {
+                    byte[] buffer = new byte[128 * 1024];
+                    int length;
+                    while ((length = input.read(buffer)) != -1) output.write(buffer, 0, length);
+                    output.getFD().sync();
+                }
+                if (temp.length() != MODEL_SIZE || !modelMatches(temp) || !temp.renameTo(target))
+                    throw new IllegalStateException("Bad model digest");
+            } finally {
+                if (temp.exists()) temp.delete();
+            }
+            return target;
+        }
+    }
+
+    private static boolean modelMatches(File file) throws Exception {
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new DigestInputStream(new java.io.FileInputStream(file), sha)) {
+            byte[] buffer = new byte[128 * 1024];
+            while (input.read(buffer) != -1) {}
+        }
+        byte[] expected = new byte[32];
+        for (int i = 0; i < expected.length; i++)
+            expected[i] = (byte) Integer.parseInt(MODEL_HASH.substring(i * 2, i * 2 + 2), 16);
+        return MessageDigest.isEqual(expected, sha.digest());
+    }
+
+    private void openEngine(File installed) {
+        if (closed) return;
+        try {
+            model = installed;
+            engine = new FlutterEngine(activity.getApplicationContext());
+            channel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "haafidh/alheekma/v1");
+            channel.setMethodCallHandler((call, result) -> {
+                if ("ready".equals(call.method) && !dartReady && !closed) {
+                    dartReady = true;
+                    result.success(null);
+                    callbacks.ready();
+                } else {
+                    result.notImplemented();
+                }
+            });
+            engine.getDartExecutor().executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault());
+        } catch (RuntimeException | LinkageError failure) {
+            callbacks.failed("HEEKMA_ENGINE");
+        }
+    }
+
+    private void invoke(String method, Map<String,Object> args, java.util.function.Consumer<Object> success) {
+        channel.invokeMethod(method, args, new MethodChannel.Result() {
+            @Override public void success(Object value) {
+                if (closed) return;
+                try { success.accept(value); }
+                catch (RuntimeException e) { callbacks.failed("HEEKMA_PROTOCOL"); }
+            }
+            @Override public void error(String code, String message, Object details) {
+                if (!closed) callbacks.failed("HEEKMA_" + method.toUpperCase(java.util.Locale.ROOT));
+            }
+            @Override public void notImplemented() { error("", "", null); }
+        });
+    }
+
+    @Override public void start(int generation, JSONObject passage) {
+        Map<String,Object> args = new HashMap<>();
+        args.put("passage", passage.toString());
+        args.put("model", model.getAbsolutePath());
+        invoke("start", args, value -> callbacks.started(generation));
+    }
+
+    private void deliver(int generation, JSONArray events) {
+        if (events == null || events.length() > 20000) throw new IllegalArgumentException("Voice event batch");
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject event = events.optJSONObject(i);
+            if (event == null) throw new IllegalArgumentException("Voice event");
+            callbacks.event(generation, event.toString());
+        }
+    }
+
+    @Override public void frame(int generation, byte[] pcm) {
+        invoke("frame", Collections.singletonMap("pcm", pcm), value -> {
+            try { deliver(generation, new JSONArray((String) value)); }
+            catch (org.json.JSONException e) { throw new IllegalArgumentException("Voice frame", e); }
+            callbacks.frameDone(generation);
+        });
+    }
+
+    @Override public void end(int generation) {
+        invoke("end", Collections.emptyMap(), value -> {
+            try {
+                JSONObject result = new JSONObject((String) value);
+                deliver(generation, result.getJSONArray("events"));
+                callbacks.finished(generation, result.getJSONArray("reports").toString());
+            } catch (org.json.JSONException e) { throw new IllegalArgumentException("Voice result", e); }
+        });
+    }
+
+    @Override public void close() {
+        closed = true;
+        if (channel != null) channel.setMethodCallHandler(null);
+        if (engine != null) engine.destroy();
+        engine = null;
+        channel = null;
+    }
+}

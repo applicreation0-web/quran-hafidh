@@ -48,6 +48,7 @@ final class OfflineTilawa {
     static final int PCM_QUEUE_FRAMES=1500;
     private final ArrayBlockingQueue<byte[]> frames=new ArrayBlockingQueue<>(PCM_QUEUE_FRAMES);
     private WebView web;
+    private VoiceInference inference;
     private int generation;
     private JSONObject passage;
     private String takeId,sessionId;
@@ -86,7 +87,7 @@ final class OfflineTilawa {
     }
 
     static boolean assetsAvailable(Activity activity){
-        try(java.io.InputStream ignored=activity.getAssets().open("voice/index.html")){
+        try(java.io.InputStream ignored=activity.getAssets().open(BuildConfig.AL_HEEKMA_ENABLED ? "alheekma/model.onnx" : "voice/index.html")){
             return true;
         }catch(java.io.IOException absent){return false;}
     }
@@ -94,6 +95,10 @@ final class OfflineTilawa {
     /** Prepare only the local worker/model; never request permission or capture PCM. */
     void prewarm(){
         if(closed||busy()||!assetsAvailable(activity))return;
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            if(inference==null)createInference();
+            return;
+        }
         if(web==null)createWeb();
         else if(ready)web.evaluateJavascript("window.voiceWarmup()",null);
     }
@@ -177,6 +182,11 @@ final class OfflineTilawa {
         web.loadUrl("https://"+HOST+PREFIX+"index.html");
     }
 
+    private void createInference(){
+        inference=VoiceInference.open(activity,new Bridge(++webEpoch));
+        inference.initialize();
+    }
+
     private static WebResourceResponse denied(){
         return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",
             Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
@@ -201,16 +211,21 @@ final class OfflineTilawa {
         // Open the microphone independently; PCM waits in order for the official session.
         startRecording(id);
         if(!current(id))return;
-        try{if(web==null)createWeb();if(ready)launch();}
+        try{
+            if(BuildConfig.AL_HEEKMA_ENABLED){if(inference==null)createInference();}
+            else if(web==null)createWeb();
+            if(ready)launch();
+        }
         catch(RuntimeException failure){fail("WEB_INIT");return;}
         main.postDelayed(()->{if(current(id)&&!engineStarted&&!endSent)fail("START_TIMEOUT");},95000);
     }
     private void launch(){
-        if(active&&web!=null)web.evaluateJavascript("window.voiceStart("+generation+","+passage.toString()+")",null);
+        if(active&&inference!=null)inference.start(generation,passage);
+        else if(active&&web!=null)web.evaluateJavascript("window.voiceStart("+generation+","+passage.toString()+")",null);
     }
 
     private boolean current(int id){return active&&!closed&&id==generation;}
-    private final class Bridge {
+    private final class Bridge implements VoiceInference.Callbacks {
         private final int epoch;
         Bridge(int epoch){this.epoch=epoch;}
         @JavascriptInterface public void ready(){main.post(()->{if(!closed&&epoch==webEpoch){ready=true;if(active)launch();else if(web!=null)web.evaluateJavascript("window.voiceWarmup()",null);}});}
@@ -237,7 +252,8 @@ final class OfflineTilawa {
             }});
         }
         @JavascriptInterface public void failed(String message){
-            final String code=message!=null&&message.contains("timeout")?"WORKER_TIMEOUT":"WORKER";
+            final String code=BuildConfig.AL_HEEKMA_ENABLED?message:
+                message!=null&&message.contains("timeout")?"WORKER_TIMEOUT":"WORKER";
             main.post(()->{if(!closed&&epoch==webEpoch){if(active)fail(code);else{android.util.Log.w("HaafidhVoice","Prewarm failure: "+code);cancel();}}});
         }
     }
@@ -355,7 +371,7 @@ final class OfflineTilawa {
         if(!active||closed||endSent||!recordStarted)return;
         // A native capture failure must surface even before WebView/model readiness.
         if(captureFailed){fail(captureFailureCode);return;}
-        if(web==null||!engineStarted)return;
+        if((web==null&&inference==null)||!engineStarted)return;
         if(inFlight)return;
         byte[] frame=frames.poll();
         if(frame!=null){
@@ -364,10 +380,13 @@ final class OfflineTilawa {
             maxQueueWaitMs=Math.max(maxQueueWaitMs,frames.size()*80L);
             inFlightBytes=frame.length;dispatchedBytes+=frame.length;
             inFlight=true;armBridgeTimeout();
-            web.evaluateJavascript("window.voiceFrame("+generation+","+JSONObject.quote(Base64.encodeToString(frame,Base64.NO_WRAP))+","+RATE+")",null);
+            if(inference!=null)inference.frame(generation,frame);
+            else web.evaluateJavascript("window.voiceFrame("+generation+","+JSONObject.quote(Base64.encodeToString(frame,Base64.NO_WRAP))+","+RATE+")",null);
         }else if(recordEnded&&!capturing){
             if(dispatchedBytes!=capturedBytes||acknowledgedBytes!=capturedBytes){fail("PCM_INTEGRITY");return;}
-            endSent=true;armBridgeTimeout();web.evaluateJavascript("window.voiceEnd("+generation+")",null);
+            endSent=true;armBridgeTimeout();
+            if(inference!=null)inference.end(generation);
+            else web.evaluateJavascript("window.voiceEnd("+generation+")",null);
         }else if(capturePaused&&pauseRequested){
             // All preceding PCM frames have been consumed and the microphone is released.
             Runnable callback=pausedCallback;pausedCallback=null;
@@ -394,6 +413,7 @@ final class OfflineTilawa {
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
         frames.clear();main.removeCallbacks(pump);clearBridgeTimeout();
+        if(inference!=null){inference.close();inference=null;}
         if(web!=null){web.removeJavascriptInterface("HaafidhVoice");host.removeView(web);web.destroy();web=null;}
         ready=false;engineStarted=false;inFlight=false;endSent=false;inFlightBytes=0;
     }

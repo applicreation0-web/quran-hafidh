@@ -598,7 +598,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     private void finishQuickVoice(){
         if(voiceController==null||!voiceController.busy())return;
-        reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;
+        reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED&&!BuildConfig.AL_HEEKMA_ENABLED;
         voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();
     }
     @Override public void onVoiceMarkerTap(String id){
@@ -750,7 +750,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                                 Ui.setIconDescription(voiceMicButton,getString(R.string.voice_finish));
                             }
                         }
-                    },()->{reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();});
+                    },()->{reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED&&!BuildConfig.AL_HEEKMA_ENABLED;voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();});
             }catch(Exception invalid){voiceNotice();}
         };
         if(voiceController.paused()){ready.run();return;}

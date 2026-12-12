@@ -432,6 +432,11 @@ val verifyHifzConvergenceRules by tasks.registering {
 
 val phoneticRepo = providers.environmentVariable("HAAFIDH_PHONETIC_REPO").orNull
 val phoneticEnabled = !phoneticRepo.isNullOrBlank()
+val heekmaEnabled = !providers.environmentVariable("HAAFIDH_HEEKMA_REPO").orNull.isNullOrBlank()
+val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
+check(!heekmaEnabled || (!phoneticEnabled && voiceAssets == null)) {
+    "An Al-Heekma test must contain one voice engine."
+}
 
 android {
     namespace = "com.quransafeguard.hifz.preview"
@@ -449,6 +454,9 @@ android {
         versionName = "2.1.0"
         manifestPlaceholders["haafidhAppName"] = "Quran Haafidh"
         manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
+        buildConfigField("boolean", "AL_HEEKMA_ENABLED", heekmaEnabled.toString())
+        manifestPlaceholders["haafidhTestLabel"] = if (heekmaEnabled)
+            "Quran Haafidh · Al-Heekma TEST" else "Quran Haafidh - Ibn Kathir TEST"
         buildConfigField("boolean", "PHONETIC_ENABLED", phoneticEnabled.toString())
         if (boox1175Preview) versionName = "1.17.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -473,15 +481,24 @@ android {
         sourceSets.getByName("androidTest").java.srcDir("src/phoneticTest/java")
         sourceSets.getByName("androidTest").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_PHONETIC_TEST_ASSETS")))
     }
+    if (heekmaEnabled) {
+        val assets = file(requireNotNull(System.getenv("HAAFIDH_HEEKMA_ASSETS")))
+        check(assets.resolve("alheekma/model.onnx").isFile)
+        sourceSets.getByName("main").assets.srcDir(assets)
+        sourceSets.getByName("main").java.srcDir("src/heekma/java")
+        sourceSets.getByName("androidTest").java.srcDir("src/heekmaAndroidTest/java")
+        sourceSets.getByName("main").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_HEEKMA_TRANSPORT")))
+    }
     // An isolated, verified runtime is staged by voice-runtime/prepare-assets.py and Vite.
     // Ordinary code-only tests still run without model bytes; never download on device.
     val learnerTestAssets = providers.environmentVariable("HAAFIDH_TILAWA_TEST_ASSETS").orNull
     if (learnerTestAssets != null) sourceSets.getByName("androidTest").assets.srcDir(file(learnerTestAssets))
-    val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
     if (voiceAssets != null) {
         val staged = file(voiceAssets)
         check(staged.resolve("voice/index.html").isFile) { "Missing staged offline Tilawa runtime" }
         sourceSets.getByName("main").assets.srcDir(staged)
+    }
+    if (voiceAssets != null || heekmaEnabled) {
         if (learnerTestAssets != null) {
             val fixtureRoot = file(learnerTestAssets)
             val embeddedAssets = fixtureRoot.resolveSibling(fixtureRoot.name + "-embedded")
@@ -545,12 +562,13 @@ android {
             isDebuggable = false
             // Isolated personal test install; never overwrites the official 1.17.1 package.
             applicationIdSuffix = if (private114) ".ayahthemes114private" else if (cp08BaqaraPilot) ".mawdudibaqara" else ".ibnkathirtest"
+            if (heekmaEnabled) applicationIdSuffix = ".alheekmatest"
             if (boox1175Preview) applicationIdSuffix = ".boox1175debug"
             if (translationReview) {
                 applicationIdSuffix = ".translationreview"
                 manifestPlaceholders["haafidhAppName"] = "Quran Haafidh · Revue FR-WO"
             }
-            versionNameSuffix = if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
+            versionNameSuffix = if (heekmaEnabled) "-AlHeekma-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
         }
         getByName("release") {
             translationReviewHashes.keys.forEach { buildConfigField("String", it, "\"\"") }
@@ -657,6 +675,7 @@ tasks.named("preBuild").configure {
 
 dependencies {
     implementation(project(":hifz-core"))
+    if (heekmaEnabled) implementation("com.quransafeguard.haafidh_alheekma:flutter_release:1.0")
     if (phoneticEnabled) implementation("com.quransafeguard.haafidh_zipformer:flutter_release:1.0")
     implementation("org.brotli:dec:0.1.2")
     implementation("androidx.activity:activity:1.10.1")

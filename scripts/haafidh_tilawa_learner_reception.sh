@@ -5,7 +5,7 @@ apk="$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
 testapk="$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
 adb install -r "$apk"
 adb install -r "$testapk"
-pkg=com.quransafeguard.hifz.ibnkathirtest
+pkg="${HAAFIDH_RECEPTION_PACKAGE:-com.quransafeguard.hifz.ibnkathirtest}"
 runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
 prefix=com.quransafeguard.hifz.preview
 adb shell wm size 1080x2400
@@ -42,9 +42,13 @@ run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsT
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' 1 direct-reader-correction
 adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
 # Actual APK-bundled model and browser bridge. No injected checker events.
-run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic
-run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' 1 native-voice-multipage
-run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMaskedLectureFollowsPaintedFolios' 1 native-masked-lecture
+if [[ "$pkg" = com.quransafeguard.hifz.alheekmatest ]]; then
+  run_case 'HeekmaAcousticInstrumentedTest#verifiedHussaryAndSilenceUseOfficialAndroidEngine' 1 heekma-acoustic
+else
+  run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic
+  run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMultipageFollowsPaintedFolios' 1 native-voice-multipage
+  run_case 'TilawaAcousticReceptionInstrumentedTest#nativeMaskedLectureFollowsPaintedFolios' 1 native-masked-lecture
+fi
 # Targeted coverage of populated, real learner sessions (not only opening a screen).
 run_case 'FragilityReaderVisualInstrumentedTest#threePageBatchAdvancesResumesDefersAndReturnsWithoutActiveCredit' 1 active-manual-multipage
 run_case 'FragilityReaderVisualInstrumentedTest#populatedFragilityHistorySeparatesRecentArchiveAndPendingAcrossLocales' 1 populated-fragility-history

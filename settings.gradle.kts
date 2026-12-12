@@ -11,6 +11,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        val heekmaRepo = System.getenv("HAAFIDH_HEEKMA_REPO")
+        if (!heekmaRepo.isNullOrBlank()) {
+            maven { url = uri(heekmaRepo) }
+            maven { url = uri("https://storage.googleapis.com/download.flutter.io") }
+        }
         val phoneticRepo = System.getenv("HAAFIDH_PHONETIC_REPO")
         if (!phoneticRepo.isNullOrBlank()) {
             maven { url = uri(phoneticRepo) }

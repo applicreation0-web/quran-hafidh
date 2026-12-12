@@ -1,0 +1,32 @@
+package com.quransafeguard.hifz.preview;
+
+import android.app.Activity;
+import org.json.JSONObject;
+
+/** Recognition transport only. Capture and take ownership remain with the native recorder. */
+interface VoiceInference {
+    interface Callbacks {
+        void ready();
+        void started(int generation);
+        void event(int generation, String json);
+        void frameDone(int generation);
+        void finished(int generation, String json);
+        void failed(String code);
+    }
+
+    void initialize();
+    void start(int generation, JSONObject passage);
+    void frame(int generation, byte[] pcm);
+    void end(int generation);
+    void close();
+
+    static VoiceInference open(Activity activity, Callbacks callbacks) {
+        try {
+            return (VoiceInference) Class.forName("com.quransafeguard.hifz.preview.HeekmaInference")
+                .getDeclaredConstructor(Activity.class, Callbacks.class)
+                .newInstance(activity, callbacks);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Al-Heekma runtime unavailable", e);
+        }
+    }
+}

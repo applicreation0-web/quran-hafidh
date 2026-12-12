@@ -643,7 +643,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void finishReadingQuickVoice(boolean review){
         if(readingVoice==null||!readingVoice.busy())return;
-        readingStopForReview=review||!BuildConfig.PHONETIC_ENABLED;
+        readingStopForReview=review||!BuildConfig.PHONETIC_ENABLED&&!BuildConfig.AL_HEEKMA_ENABLED;
         readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();
     }
     private void openReadingQuickReview(String id){

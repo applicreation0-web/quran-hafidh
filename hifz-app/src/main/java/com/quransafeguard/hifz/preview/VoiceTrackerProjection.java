@@ -57,7 +57,7 @@ final class VoiceTrackerProjection {
         if(previous!=null&&scope.indexOf(key)>scope.indexOf(previous)&&start>=0
                 &&start<=scope.indexOf(previous)&&!relocated&&!withdrawn.contains(previous))
             if(visible.add(previous))revision++;
-        if(terminal.contains(key)&&visible.add(key))revision++;
+        if((event.optBoolean("completedWord")||terminal.contains(key))&&visible.add(key))revision++;
         previous=key;current=key;return key;
     }
 
