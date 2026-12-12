@@ -25,7 +25,7 @@ final class NativeRecitation {
     private final Set<Word> view = Collections.unmodifiableSet(visible);
     private int generation = -1;
     private boolean finalizing;
-    private long revision;
+    private long previewRevision, visibleRevision;
     private Boolean retryAccepted;
 
     NativeRecitation(VoiceWordScope scope, String session, String take, String mode) {
@@ -65,7 +65,8 @@ final class NativeRecitation {
         if ("native_final".equals(type) && event.has("available")) {
             finalizing = true;
             if(event.has("retryAccepted"))retryAccepted=event.optBoolean("retryAccepted");
-            revision++;
+            if (!visible.isEmpty()) visibleRevision++;
+            if (live.values().stream().anyMatch(NativeRecitation::isSignal)) previewRevision++;
             visible.clear();
             live.clear();
         }
@@ -76,10 +77,13 @@ final class NativeRecitation {
             if (status == null || !finalizing && !"completed".equals(status.optString("event"))) continue;
             Word word = resolve(status);
             if (word == null) continue;
-            (finalizing ? verdicts : live).put(word, status);
-            revision++;
-            if (status.optBoolean("covered")) visible.add(word);
-            else visible.remove(word);
+            if (finalizing) verdicts.put(word, status);
+            else {
+                JSONObject prior = live.put(word, status);
+                if (isSignal(status) || prior != null && isSignal(prior)) previewRevision++;
+            }
+            boolean changed = status.optBoolean("covered") ? visible.add(word) : visible.remove(word);
+            if (changed) visibleRevision++;
         }
         return true;
     }
@@ -90,7 +94,8 @@ final class NativeRecitation {
         return scope.resolve(coord.optInt("surah", -1), coord.optInt("ayah", -1), coord.optInt("word", -1));
     }
 
-    long revision() { return revision; }
+    long previewRevision() { return previewRevision; }
+    long visibleRevision() { return visibleRevision; }
     Set<Word> visible() { return view; }
     JSONArray unlocated() { return unlocated; }
     Boolean retryAccepted() { return retryAccepted; }
@@ -99,9 +104,8 @@ final class NativeRecitation {
         List<Event> reports = new ArrayList<>();
         for (Map.Entry<Word, JSONObject> entry : live.entrySet()) {
             JSONObject status = entry.getValue();
-            String kind = status.optString("kind");
-            if ("correct".equals(kind) || kind.isEmpty()) continue;
-            reports.add(report(entry.getKey(), category(kind), true, new JSONArray().put(status)));
+            if (isSignal(status))
+                reports.add(report(entry.getKey(), category(status.optString("kind")), true, new JSONArray().put(status)));
         }
         return reports;
     }
@@ -135,6 +139,11 @@ final class NativeRecitation {
                 session, mode, started, word, category, uncertain, false)
             .withVoiceEngine(HEEKMA_ENGINE).sessionOnlyVoice()
             .withNativeDiagnostics(details.toString(), generation);
+    }
+
+    private static boolean isSignal(JSONObject status) {
+        String kind = status.optString("kind");
+        return !kind.isEmpty() && !"correct".equals(kind);
     }
 
     private static Category category(String kind) {

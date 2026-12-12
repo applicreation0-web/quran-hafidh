@@ -399,8 +399,14 @@ class VoiceSession {
           'diagnostic': _diagnostic(error),
         });
       }
-      final reports = _memoryReports(range, result, matched);
-      _updateReports(reports, events, matched, finalizing: true);
+      final lexicalObserved = _nativeCapture
+          ? {for (final entry in native.entries)
+              if (nativeCovered.contains(refs[entry.key]) &&
+                  entry.value.errorKind != TasmeeErrorKind.normal)
+                refs[entry.key]!}
+          : matched;
+      final reports = _memoryReports(range, result, lexicalObserved);
+      _updateReports(reports, events, lexicalObserved, finalizing: true);
       return {'events': events, 'reports': reports};
     } finally {
       _dispose();

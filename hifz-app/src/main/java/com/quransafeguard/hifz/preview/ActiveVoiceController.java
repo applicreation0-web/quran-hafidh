@@ -275,13 +275,14 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     @Override public void onEvent(JSONObject event){
         if(!tracking)return;
-        long nativeBefore=nativeRecitation==null?0:nativeRecitation.revision();
+        long nativePreviewBefore=nativeRecitation==null?0:nativeRecitation.previewRevision();
+        long nativeVisibleBefore=nativeRecitation==null?0:nativeRecitation.visibleRevision();
         if(nativeRecitation!=null&&nativeRecitation.accept(event)){
-            if(nativeBefore!=nativeRecitation.revision()){
+            if(nativePreviewBefore!=nativeRecitation.previewRevision()){
                 visiblePreview=nativeRecitation.preview();
                 host.previewChanged(visiblePreview);
-                host.displayChanged(0);
             }
+            if(nativeVisibleBefore!=nativeRecitation.visibleRevision())host.displayChanged(0);
             return;
         }
         if("checker".equals(event.optString("type"))){
@@ -307,7 +308,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         int reached=coverage.lastReachedPage();
         int next=reached>lastFollowPage?reached:0;
         if(next>0)lastFollowPage=next;
-        if(next>0||before!=tracker.revision())host.displayChanged(next);
+        if(next>0||nativeRecitation==null&&before!=tracker.revision())host.displayChanged(next);
     }
     @Override public void onFinished(JSONArray mistakes){
         deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;
