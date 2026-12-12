@@ -136,7 +136,7 @@ final class RecitationJournalStore {
                 if(e.origin==Origin.VOICE)o.put("engine",e.engine);
                 if(e.sessionOnly)o.put("sessionOnly",true);
                 if(e.nativeDiagnostics!=null){
-                    o.put("nativeDiagnostics",new JSONArray(e.nativeDiagnostics));
+                    o.put("nativeDiagnostics",e.nativeDiagnostics);
                     o.put("nativeGeneration",e.nativeGeneration);
                 }
                 if(e.origin==Origin.PHONETIC)o.put("engine","Zipformer Quran v3.1");
@@ -199,7 +199,11 @@ final class RecitationJournalStore {
                     e=e.sessionOnlyVoice();
                 }
                 if(o.has("nativeDiagnostics")){
-                    e=e.withNativeDiagnostics(o.getJSONArray("nativeDiagnostics").toString(),o.getInt("nativeGeneration"));
+                    Object rawDiagnostics=o.get("nativeDiagnostics");
+                    String details=rawDiagnostics instanceof JSONArray
+                        ?rawDiagnostics.toString():string(o,"nativeDiagnostics");
+                    if(new JSONArray(details).length()==0)throw new IllegalArgumentException("Empty native diagnostic");
+                    e=e.withNativeDiagnostics(details,o.getInt("nativeGeneration"));
                 }
                 Event prior=seen.putIfAbsent(id,e);
                 if(prior!=null&&!prior.same(e))throw new IllegalArgumentException("Conflicting journal identity");

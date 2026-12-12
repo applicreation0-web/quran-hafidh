@@ -44,6 +44,25 @@ public class NativeRecitationTest {
         assertEquals(4, report.nativeGeneration);
     }
 
+    @Test public void journalRoundTripKeepsNativeDetailsAndAcknowledgementLocal() {
+        java.time.Instant time = java.time.Instant.parse("2026-12-12T17:00:00Z");
+        Word word = new Word(5, 2, 20, 3);
+        Event older = Event.voice("historical", "older", "ACTIVE_REVIEW", time, word,
+            Category.OMITTED_WORD, true, false);
+        Event nativeReport = Event.voice("native", "current", "ACTIVE_REVIEW", time, word,
+            Category.NATIVE_VOWEL, true, false).withVoiceEngine(HEEKMA_ENGINE).sessionOnlyVoice()
+            .withNativeDiagnostics("[{\"operation\":\"delete\",\"kind\":\"tashkeel\"}]", 4);
+        Event acknowledgement = Event.decision("ack", "current", "ACTIVE_REVIEW", time.plusSeconds(1),
+            nativeReport.id, Verdict.ACKNOWLEDGED);
+        String json = RecitationJournalStore.encode(Arrays.asList(older, nativeReport, acknowledgement));
+        List<Event> restored = RecitationJournalStore.decode(json);
+        assertTrue(older.same(restored.get(0)));
+        assertTrue(nativeReport.same(restored.get(1)));
+        Snapshot projection = RecitationJournal.project(restored, time.plusSeconds(2));
+        assertEquals(Verdict.ACKNOWLEDGED, projection.verdicts.get(nativeReport.id));
+        assertTrue(projection.assistance.isEmpty());
+    }
+
     private static JSONObject status(int index, String kind, boolean covered) throws Exception {
         return new JSONObject().put("kind", kind).put("covered", covered).put("location",
             new JSONObject().put("surah", 2).put("ayah", 20).put("word", index));
