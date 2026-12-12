@@ -58,8 +58,12 @@ public final class HeekmaAcousticInstrumentedTest {
                 });
                 assertEquals(0, results.getJSONObject(0).getInt("visibleWords"));
                 assertEquals(0, results.getJSONObject(0).getInt("reports"));
+                assertEquals(0, results.getJSONObject(0).getInt("nativeCompletedWords"));
                 JSONObject multipage = results.getJSONObject(1);
                 JSONObject skipped = results.getJSONObject(2);
+                assertTrue("Official completions must be exported independently from Haafidh masking",
+                    multipage.getInt("nativeCompletedWords")>=multipage.getInt("liveVisibleWords"));
+                assertTrue("Official final reconciliation must be exported",multipage.getBoolean("nativeFinalAvailable"));
                 assertEquals("All correct words across the two folios must be recognised", 44,
                     multipage.getInt("visibleWords"));
                 assertEquals("No false report for the correct multipage reference", 0,
@@ -131,7 +135,8 @@ public final class HeekmaAcousticInstrumentedTest {
         capture.next();
         scenario.onActivity(activity -> capture.runtime.end(GENERATION));
         capture.await();
-        Set<String> words = new HashSet<>();
+        Set<String> words = new HashSet<>(), nativeCompleted=new HashSet<>();
+        boolean nativeFinal=false;
         int skipped = 0, liveWords = 0, liveSkippedWords = 0;
         for (int i = 0; i < capture.events.length(); i++) {
             if(i==liveEvents){
@@ -139,6 +144,14 @@ public final class HeekmaAcousticInstrumentedTest {
                 for(String word:words)if(word.startsWith("111:"))liveSkippedWords++;
             }
             JSONObject event = capture.events.getJSONObject(i);
+            if("native_words".equals(event.optString("type"))){
+                JSONArray signals=event.getJSONArray("words");
+                for(int n=0;n<signals.length();n++){
+                    JSONObject signal=signals.getJSONObject(n);
+                    if("completed".equals(signal.optString("event")))nativeCompleted.add(key(signal.getJSONObject("location")));
+                }
+            }
+            if("native_final".equals(event.optString("type")))nativeFinal=event.optBoolean("available");
             JSONArray removed = event.optJSONArray("withdrawn");
             if (removed != null) for (int n = 0; n < removed.length(); n++)
                 words.remove(key(removed.getJSONObject(n)));
@@ -160,6 +173,8 @@ public final class HeekmaAcousticInstrumentedTest {
             .put("resumeAcksMs",resumeAcks).put("visibleBeforeResume",beforeResume)
             .put("reports", capture.reports.length()).put("visibleInSkippedAyah", skipped)
             .put("liveEvents",liveEvents).put("liveVisibleWords",liveWords).put("liveSkippedWords",liveSkippedWords)
+            .put("nativeCompletedWords",nativeCompleted.size()).put("nativeFinalAvailable",nativeFinal)
+            .put("nativeCompletedCoordinates",new JSONArray(nativeCompleted))
             .put("coordinates", new JSONArray(words)).put("events", capture.events)
             .put("checker", capture.reports);
     }

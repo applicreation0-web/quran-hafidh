@@ -1,7 +1,7 @@
-name: Haafidh Al-Heekma single engine reception
+name: Haafidh Al-Heekma native parity reception
 on:
   push:
-    branches: [work/haafidh-210-heekma-plugin-reception]
+    branches: [work/haafidh-210-heekma-native-parity]
   workflow_dispatch:
 permissions:
   contents: read
@@ -64,7 +64,7 @@ jobs:
             echo "HAAFIDH_HEEKMA_ASSETS=$assets"
             echo "HAAFIDH_HEEKMA_TRANSPORT=$RUNNER_TEMP/alheekma/android-assets"
             echo "HAAFIDH_TILAWA_TEST_ASSETS=$RUNNER_TEMP/learner-fixtures"
-            echo "HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmatest"
+            echo "HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity"
           } >> "$GITHUB_ENV"
       - name: Assemble and verify the isolated candidate
         id: assemble
@@ -83,7 +83,7 @@ jobs:
           grep -Fq "package: name='$HAAFIDH_RECEPTION_PACKAGE'" reception/badging.txt
           "$tools/apksigner" verify --print-certs "$apk" > reception/test-signature.txt
           python3 scripts/verify_alheekma_package.py "$apk"
-          cp "$apk" reception/Haafidh-2.1.0-AlHeekma-TEST.apk
+          cp "$apk" reception/Haafidh-2.1.0-AlHeekma-Parite-TEST.apk
           sha256sum reception/*.apk > reception/SHA256.txt
           git rev-parse HEAD > reception/COMMIT.txt
           cp "$RUNNER_TEMP/alheekma"/{aar-sha256.txt,flutter-version.txt} reception/
@@ -91,7 +91,7 @@ jobs:
       - name: Upload assembled candidate for testing
         uses: actions/upload-artifact@v4
         with:
-          name: alheekma-candidate-unqualified
+          name: alheekma-parity-candidate
           path: reception/
           if-no-files-found: error
       - name: Run JVM regression tests
@@ -116,6 +116,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: alheekma-android-evidence
+          name: alheekma-parity-android-evidence
           path: adversarial-evidence/
           if-no-files-found: warn

@@ -323,7 +323,7 @@ final class HifzAudioPack {
     private boolean parallelTest(){
         String name=context.getPackageName();
         return "com.quransafeguard.hifz.ibnkathirtest".equals(name)
-            || BuildConfig.AL_HEEKMA_ENABLED&&"com.quransafeguard.hifz.alheekmatest".equals(name);
+            || BuildConfig.AL_HEEKMA_ENABLED&&"com.quransafeguard.hifz.alheekmaparity".equals(name);
     }
     private boolean isVerifiedLocalDirectory(File folder){
         if(isVerifiedFullDirectory(folder))return true;

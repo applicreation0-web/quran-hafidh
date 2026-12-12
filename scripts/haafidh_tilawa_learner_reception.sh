@@ -42,7 +42,7 @@ run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsT
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' 1 direct-reader-correction
 adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
 # Actual APK-bundled model and browser bridge. No injected checker events.
-if [[ "$pkg" = com.quransafeguard.hifz.alheekmatest ]]; then
+if [[ "$pkg" = com.quransafeguard.hifz.alheekmaparity ]]; then
   run_case 'HeekmaAcousticInstrumentedTest#verifiedHussaryAndSilenceUseOfficialAndroidEngine' 1 heekma-acoustic
 else
   run_case 'TilawaAcousticReceptionInstrumentedTest#packagedEngineConsumesRealPcmAndRemainsConservative' 1 acoustic

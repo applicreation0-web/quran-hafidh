@@ -2,11 +2,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:quran_library/src/tasmee/core/services/tasmee_reference_store.dart';
 import 'package:quran_library/src/tasmee/engine/live_recitation_engine.dart';
+import 'package:quran_library/src/tasmee/engine/final_reconciliation.dart';
 import 'package:quran_library/src/tasmee/engine/models/muaalem_config.dart';
 import 'package:quran_library/src/tasmee/engine/models/recitation_result.dart';
 import 'package:quran_library/src/tasmee/engine/quran_reference.dart';
@@ -27,12 +27,10 @@ void main() {
 class VoiceSession {
   SherpaZipformerEngine? _engine;
   QuranReferenceRange? _range;
-  LiveRecognitionFrame? _partial;
   bool _busy = false;
-  List<String>? _evaluatedUnits;
-  final _liveCandidates = <WordIndex>{};
+  final _completedWords = <WordIndex>{};
+  final _nativeEvents = <Json>[];
   final _reported = <WordIndex>{};
-  bool _memoryEvidenceChanged = false;
   final _nativeSubstitutions = <WordIndex>{};
   final _pendingReports = <String, Json>{};
 
@@ -91,20 +89,35 @@ class VoiceSession {
       throw PlatformException(code: 'invalid_reference');
     }
     _range = range;
-    _partial = null;
-    _evaluatedUnits = null;
-    _liveCandidates.clear();
+    _completedWords.clear();
+    _nativeEvents.clear();
     _reported.clear();
     engine.startLive(
       range: range,
-      onPartial: (frame) => _partial = frame,
+      onRangeWord: (verse, word) => _nativeEvents.add({
+        'event': 'current',
+        'location': _coordinate((verseIdx: verse, wordIdx: word)),
+      }),
       onWordDone: (verse, word, kind, mistake) {
         final index = (verseIdx: verse, wordIdx: word);
+        _nativeEvents.add({
+          'event': 'completed',
+          'location': _coordinate(index),
+          'kind': kind.name,
+          if (mistake != null) ...{
+            'operation': mistake.errorType,
+            'wrongUnits': mistake.wrongUnits,
+            'expectedSymbol': mistake.expectedSymbol,
+            'predictedSymbol': mistake.predictedSymbol,
+          },
+        });
+        // The official callback is completion evidence. The learner's mask
+        // still excludes lexical disputes and deletions.
         if (kind != TasmeeErrorKind.normal && mistake?.errorType != 'delete') {
-          _liveCandidates.add(index);
+          _completedWords.add(index);
         } else if (kind == TasmeeErrorKind.normal &&
             mistake?.errorType == 'replace') {
-          _memoryEvidenceChanged = _nativeSubstitutions.add(index) || _memoryEvidenceChanged;
+          _nativeSubstitutions.add(index);
         }
       },
     );
@@ -113,7 +126,7 @@ class VoiceSession {
   Future<List<Json>> _frame(Uint8List bytes) async {
     if (_range == null ||
         bytes.isEmpty ||
-        bytes.length > 2560 ||
+        bytes.length > 262144 ||
         bytes.length.isOdd) {
       throw PlatformException(code: 'invalid_pcm');
     }
@@ -122,33 +135,19 @@ class VoiceSession {
     for (var i = 0; i < samples.length; i++) {
       samples[i] = pcm.getInt16(i * 2, Endian.little) / 32768;
     }
+    final compute = Stopwatch()..start();
     _engine!.feedPcm(samples);
-    final frame = _partial;
-    if (frame == null ||
-        (_liveCandidates.isEmpty && !_memoryEvidenceChanged) ||
-        frame.units.isEmpty ||
-        (!_memoryEvidenceChanged && listEquals(frame.units, _evaluatedUnits)))
-      return const [];
-    _memoryEvidenceChanged = false;
-    _evaluatedUnits = frame.units;
-    final result = await _evaluate(frame);
-    // Keep uncorroborated cursor events pending while more audio arrives.
-    final credible = _matched(result);
-    final accepted = _liveCandidates.where(credible.contains).toList();
-    _liveCandidates.removeAll(accepted);
-    final events = _positions(accepted.where(_reported.add));
-    // Reconcile only words for which a native lexical signal was already
-    // surfaced. An alignment covering a word cannot advance the cursor alone.
-    final corrected = <WordIndex>{};
-    for (final issue in _pendingReports.values) {
-      final word = issue['wordIndex'] as WordIndex;
-      if (credible.contains(word) && _nativeSubstitutions.contains(word)) {
-        corrected.add(word);
-      }
+    compute.stop();
+    final events = _positions(_completedWords.where(_reported.add));
+    _completedWords.clear();
+    if (_nativeEvents.isNotEmpty) {
+      events.insert(0, {
+        'type': 'native_words',
+        'decodeUs': compute.elapsedMicroseconds,
+        'words': _nativeEvents.toList(),
+      });
+      _nativeEvents.clear();
     }
-    events.addAll(_positions(corrected.where(_reported.add)));
-    final reports = _memoryReports(_range!, result, _reported);
-    _updateReports(reports, events, _reported);
     return events;
   }
 
@@ -176,30 +175,80 @@ class VoiceSession {
     try {
       final frame = await _engine!.endLive();
       final result = await _evaluate(frame);
-      final bounds = <int, ({int first, int last})>{};
-      for (final word in _reported) {
-        final old = bounds[word.verseIdx];
-        if (old == null) {
-          bounds[word.verseIdx] = (first: word.wordIdx, last: word.wordIdx);
-        } else {
-          bounds[word.verseIdx] = (
-            first: word.wordIdx < old.first ? word.wordIdx : old.first,
-            last: word.wordIdx > old.last ? word.wordIdx : old.last,
-          );
-        }
+      // Preserve the official final verdicts separately from Hifz display
+      // policy. Neither raw native diagnostics nor phonemes become journal data.
+      final verseIndices = {
+        for (var i = 0; i < range.verses.length; i++) range.keyOfVerse(i): i,
+      };
+      final refs = <String, WordIndex>{};
+      String keyOf(int verse, int word) {
+        final key = '$verse:$word';
+        refs[key] = (verseIdx: verse, wordIdx: word);
+        return key;
       }
-      // Final alignment may help with a word missed between two observed
-      // words in its own ayah. It cannot move a valid live observation into
-      // a completely different ayah or erase it for a phonetic disagreement.
-      final additional = _matched(result).where((word) {
-        final bound = bounds[word.verseIdx];
+
+      final native = result.hasMatch
+          ? reconcileFinalWordVerdicts(
+              coveredSpans: result.matchedWordSpans,
+              errors: result.errors,
+              verseIndexOf: (surah, ayah) =>
+                  verseIndices[(suraIdx: surah, ayaIdx: ayah)] ?? -1,
+              keyOf: keyOf,
+            )
+          : <String, FinalWordVerdict>{};
+      final credible = _matched(result);
+      final nativeCovered = <WordIndex>{...result.matchedWordSpans};
+      final observed = _reported.where(credible.contains).toSet();
+      final lexicalReports = _memoryReports(range, result, observed);
+      final fenced = <WordIndex>{
+        for (final issue in lexicalReports)
+          if (issue['errorClass'] == 'omitted_word' ||
+              issue['errorClass'] == 'skipped_passage')
+            issue['wordIndex'] as WordIndex,
+      };
+      final observedBounds = <int, ({int first, int last})>{};
+      for (final word in observed) {
+        final old = observedBounds[word.verseIdx];
+        observedBounds[word.verseIdx] = (
+          first: old == null || word.wordIdx < old.first
+              ? word.wordIdx
+              : old.first,
+          last: old == null || word.wordIdx > old.last
+              ? word.wordIdx
+              : old.last,
+        );
+      }
+      final upgraded = credible.where((word) {
+        final bound = observedBounds[word.verseIdx];
         return !_reported.contains(word) &&
+            nativeCovered.contains(word) &&
+            !fenced.contains(word) &&
             bound != null &&
             word.wordIdx > bound.first &&
             word.wordIdx < bound.last;
       }).toSet();
-      final matched = {..._reported, ...additional};
-      final events = _positions(additional);
+      final matched = {..._reported, ...upgraded}..removeAll(fenced);
+      final events = _positions(upgraded);
+      final removed = _reported.where(fenced.contains).toList();
+      if (removed.isNotEmpty) {
+        events.add({
+          'type': 'position',
+          'state': 'locked',
+          'withdrawn': removed.map(_coordinate).toList(),
+        });
+      }
+      events.add({
+        'type': 'native_final',
+        'available': result.hasMatch,
+        'words': [
+          for (final entry in native.entries)
+            {
+              'location': _coordinate(refs[entry.key]!),
+              'correct': entry.value.correct,
+              'kind': entry.value.errorKind?.name,
+            },
+        ],
+      });
       final reports = _memoryReports(range, result, matched);
       _updateReports(reports, events, matched, finalizing: true);
       return {'events': events, 'reports': reports};
@@ -212,11 +261,9 @@ class VoiceSession {
     _engine?.dispose();
     _engine = null;
     _range = null;
-    _partial = null;
-    _evaluatedUnits = null;
+    _completedWords.clear();
+    _nativeEvents.clear();
     _reported.clear();
-    _liveCandidates.clear();
-    _memoryEvidenceChanged = false;
     _nativeSubstitutions.clear();
     _pendingReports.clear();
   }
@@ -246,9 +293,11 @@ class VoiceSession {
       for (var i = 1; i + 1 < spans.length; i++) {
         final span = spans[i];
         final word = index(span);
-        if (!_nativeSubstitutions.contains(word) || observed.contains(word) ||
+        if (!_nativeSubstitutions.contains(word) ||
+            observed.contains(word) ||
             !observed.contains(index(spans[i - 1])) ||
-            !observed.contains(index(spans[i + 1]))) continue;
+            !observed.contains(index(spans[i + 1])))
+          continue;
         // A one-unit word cannot distinguish lexical from phonetic replacement.
         if (span.startUnit == span.endUnit) continue;
         var completelyReplaced = true;
@@ -273,7 +322,9 @@ class VoiceSession {
     }
     // Tagged upstream insertions lose their isWordRepeat flag at withPosition.
     // Without positive evidence of an added *word*, do not report an insertion.
-    final locations = {for (final report in reports) jsonEncode(report['location'])};
+    final locations = {
+      for (final report in reports) jsonEncode(report['location']),
+    };
     for (final skipped in _verseGaps(range, observed)) {
       if (locations.add(jsonEncode(skipped['location']))) reports.add(skipped);
     }
@@ -286,15 +337,23 @@ class VoiceSession {
     if (state != null) 'state': state,
   };
 
-  void _updateReports(List<Json> reports, List<Json> events,
-      Set<WordIndex> observed, {bool finalizing = false}) {
+  void _updateReports(
+    List<Json> reports,
+    List<Json> events,
+    Set<WordIndex> observed, {
+    bool finalizing = false,
+  }) {
     final current = {for (final issue in reports) issue['id'] as String: issue};
     for (final entry in _pendingReports.entries.toList()) {
       if (current.containsKey(entry.key)) continue;
       final word = entry.value['wordIndex'] as WordIndex;
       if (observed.contains(word) || finalizing) {
-        events.add(_wireReport(entry.value,
-            observed.contains(word) ? 'resolved' : 'withdrawn'));
+        events.add(
+          _wireReport(
+            entry.value,
+            observed.contains(word) ? 'resolved' : 'withdrawn',
+          ),
+        );
         _pendingReports.remove(entry.key);
       }
     }
@@ -401,6 +460,8 @@ class VoiceSession {
         'errorClass': 'skipped_passage',
         'location': location,
         'wordIndex': word,
+        'before': _coordinate(index(spans[start - 1])),
+        'after': _coordinate(index(spans[cursor])),
       });
     }
     return gaps;

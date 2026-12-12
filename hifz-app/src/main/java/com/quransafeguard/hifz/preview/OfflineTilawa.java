@@ -303,16 +303,17 @@ final class OfflineTilawa {
     @SuppressLint("MissingPermission") private void record(int id,String session,String take){
         AudioRecord record=null;
         VoicePcmSegments audio=null;
+        java.util.List<android.media.audiofx.AudioEffect> effects=new java.util.ArrayList<>(3);
         try{
             captureFailureCode="MIC_INIT";
             int min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(min<=0)throw new IllegalStateException("No audio input");
-            int bytes=RATE*2*80/1000;
+            int bytes=BuildConfig.AL_HEEKMA_ENABLED ? min*2 : RATE*2*80/1000;
             captureFailureCode="PCM_OPEN";
             if(!ephemeralCorrection)audio=takeStore.begin(take,session);
             while(capturing){
                 if(pauseRequested){
-                    if(record!=null){releaseRecord(record);record=null;}
+                    if(record!=null){releaseEffects(effects);releaseRecord(record);record=null;}
                     captureFailureCode="PCM_CHECKPOINT";
                     if(audio!=null)audio.checkpoint();
                     synchronized(captureGate){
@@ -325,9 +326,15 @@ final class OfflineTilawa {
                 }
                 if(record==null){
                     captureFailureCode="MIC_INIT";
-                    record=new AudioRecord(MediaRecorder.AudioSource.MIC,RATE,AudioFormat.CHANNEL_IN_MONO,
-                        AudioFormat.ENCODING_PCM_16BIT,Math.max(min,bytes*4));
+                    int source=BuildConfig.AL_HEEKMA_ENABLED ? MediaRecorder.AudioSource.DEFAULT : MediaRecorder.AudioSource.MIC;
+                    int buffer=BuildConfig.AL_HEEKMA_ENABLED ? min*4 : Math.max(min,bytes*4);
+                    record=new AudioRecord(source,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,buffer);
                     if(record.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("Audio unavailable");
+                    if(BuildConfig.AL_HEEKMA_ENABLED){
+                        configureOfficialCaptureEffects(record.getAudioSessionId(),effects);
+                        android.util.Log.i("HaafidhVoice","Native capture pcmBytes="+bytes+" bufferBytes="+buffer+
+                            " effectsEnabled="+effects.size());
+                    }
                     record.startRecording();
                     if(record.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)
                         throw new IllegalStateException("Microphone not recording");
@@ -379,6 +386,7 @@ final class OfflineTilawa {
         }catch(Exception invalid){captureFailed=true;}
         finally{
             capturing=false;capturePaused=false;
+            releaseEffects(effects);
             if(record!=null)releaseRecord(record);
             if(audio!=null)try{audio.close();}catch(java.io.IOException failed){if(!captureFailed)captureFailureCode="PCM_CLOSE";captureFailed=true;}
             takeStore.ended(take);
@@ -386,6 +394,36 @@ final class OfflineTilawa {
             MIC_WORKER.set(false);
             main.post(()->{if(current(id))main.post(pump);});
         }
+    }
+
+    private static void configureOfficialCaptureEffects(int session,
+            java.util.List<android.media.audiofx.AudioEffect> effects){
+        // Matches record_android 2.3.0 when RecitationSession enables the
+        // three platform effects. One AudioRecord still owns all PCM.
+        addEffect(effects,android.media.audiofx.AutomaticGainControl.isAvailable(),
+            android.media.audiofx.AutomaticGainControl::create,session);
+        addEffect(effects,android.media.audiofx.AcousticEchoCanceler.isAvailable(),
+            android.media.audiofx.AcousticEchoCanceler::create,session);
+        addEffect(effects,android.media.audiofx.NoiseSuppressor.isAvailable(),
+            android.media.audiofx.NoiseSuppressor::create,session);
+    }
+    private static void addEffect(java.util.List<android.media.audiofx.AudioEffect> effects,boolean available,
+            java.util.function.IntFunction<android.media.audiofx.AudioEffect> create,int session){
+        if(!available)return;
+        android.media.audiofx.AudioEffect effect=null;
+        try{
+            effect=create.apply(session);
+            if(effect!=null&&effect.setEnabled(true)==android.media.audiofx.AudioEffect.SUCCESS){
+                effects.add(effect);
+                effect=null;
+            }
+        }catch(RuntimeException unavailable){android.util.Log.i("HaafidhVoice","Optional input effect unavailable");}
+        finally{if(effect!=null)try{effect.release();}catch(RuntimeException ignored){}}
+    }
+    private static void releaseEffects(java.util.List<android.media.audiofx.AudioEffect> effects){
+        for(android.media.audiofx.AudioEffect effect:effects)
+            try{effect.release();}catch(RuntimeException ignored){}
+        effects.clear();
     }
 
     private static void releaseRecord(AudioRecord record){
@@ -404,9 +442,8 @@ final class OfflineTilawa {
         if(inFlight||resumeInFlight)return;
         byte[] frame=frames.poll();
         if(frame!=null){
-            // Keep the official 80 ms input framing identical to the reference path.
-            // No batching-induced changes in the engine observation stream.
-            maxQueueWaitMs=Math.max(maxQueueWaitMs,frames.size()*80L);
+            // Estimate buffered audio duration using this capture's frame size.
+            maxQueueWaitMs=Math.max(maxQueueWaitMs,frames.size()*(long)frame.length/(RATE*2/1000));
             inFlightBytes=frame.length;dispatchedBytes+=frame.length;
             inFlight=true;armBridgeTimeout();
             if(inference!=null)inference.frame(generation,frame);

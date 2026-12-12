@@ -456,7 +456,7 @@ android {
         manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
         buildConfigField("boolean", "AL_HEEKMA_ENABLED", heekmaEnabled.toString())
         manifestPlaceholders["haafidhTestLabel"] = if (heekmaEnabled)
-            "Quran Haafidh · Al-Heekma TEST" else "Quran Haafidh - Ibn Kathir TEST"
+            "Quran Haafidh · Al-Heekma Parité TEST" else "Quran Haafidh - Ibn Kathir TEST"
         buildConfigField("boolean", "PHONETIC_ENABLED", phoneticEnabled.toString())
         if (boox1175Preview) versionName = "1.17.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -562,13 +562,13 @@ android {
             isDebuggable = false
             // Isolated personal test install; never overwrites the official 1.17.1 package.
             applicationIdSuffix = if (private114) ".ayahthemes114private" else if (cp08BaqaraPilot) ".mawdudibaqara" else ".ibnkathirtest"
-            if (heekmaEnabled) applicationIdSuffix = ".alheekmatest"
+            if (heekmaEnabled) applicationIdSuffix = ".alheekmaparity"
             if (boox1175Preview) applicationIdSuffix = ".boox1175debug"
             if (translationReview) {
                 applicationIdSuffix = ".translationreview"
                 manifestPlaceholders["haafidhAppName"] = "Quran Haafidh · Revue FR-WO"
             }
-            versionNameSuffix = if (heekmaEnabled) "-AlHeekma-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
+            versionNameSuffix = if (heekmaEnabled) "-AlHeekma-PARITY-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
         }
         getByName("release") {
             translationReviewHashes.keys.forEach { buildConfigField("String", it, "\"\"") }
