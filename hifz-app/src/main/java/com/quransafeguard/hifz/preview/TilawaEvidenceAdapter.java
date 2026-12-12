@@ -19,6 +19,7 @@ final class TilawaEvidenceAdapter {
     private final Set<Word> assisted;
     private final String session,mode,take;
     private final Instant started;
+    private final Map<String,List<Word>> heekmaBounds=new HashMap<>();
 
     TilawaEvidenceAdapter(String session,String mode,Instant started,Collection<Word> words,
                           Collection<Word> preVisible){
@@ -57,6 +58,19 @@ final class TilawaEvidenceAdapter {
         if(!coverage.hasEvidence()||!coverage.observedPages().contains(report.word.page))return null;
         return Event.voice(report.id,report.session,report.mode,report.at,report.word,
             report.category,true,report.assisted);
+    }
+
+    /** Omitted words are unobserved by design. Confirm only when the same take
+     * actually covered the independently aligned bounds supplied by the plugin. */
+    Event reviewableForTake(Event report,VoiceObservationWindow coverage){
+        List<Word> bounds=heekmaBounds.get(report.id);
+        if(bounds!=null&&coverage.contains(bounds.get(0))&&coverage.contains(bounds.get(1)))return report;
+        return reviewable(report,coverage);
+    }
+
+    private Word coordinate(JSONObject value)throws JSONException{
+        if(value==null)return null;
+        return scope.get(key(integer(value,"surah"),integer(value,"ayah"),integer(value,"word")));
     }
 
     private static String key(int s,int a,int w){return s+":"+a+":"+w;}
@@ -107,6 +121,7 @@ final class TilawaEvidenceAdapter {
             if("uncertain".equals(row.getValue().optString("state")))
                 selected.put(row.getKey(),row.getValue());
         }
+        heekmaBounds.clear();
         List<Event> result=new ArrayList<>();
         for(Map.Entry<String,JSONObject> row:selected.entrySet()){
             JSONObject issue=row.getValue();
@@ -114,10 +129,17 @@ final class TilawaEvidenceAdapter {
             if(category==null)continue;
             JSONObject location=issue.optJSONObject("location");
             if(location==null)continue;
-            Word word=scope.get(key(integer(location,"surah"),integer(location,"ayah"),integer(location,"word")));
+            Word word=coordinate(location);
             if(word==null)continue;
             // Stable across retransmission and independent of final report ordering.
-            String id=UUID.nameUUIDFromBytes((take+"|tilawa|"+row.getKey()).getBytes(StandardCharsets.UTF_8)).toString();
+            String engine=BuildConfig.AL_HEEKMA_ENABLED?"heekma":"tilawa";
+            String id=UUID.nameUUIDFromBytes((take+"|"+engine+"|"+row.getKey()).getBytes(StandardCharsets.UTF_8)).toString();
+            if(BuildConfig.AL_HEEKMA_ENABLED&&(category==Category.OMITTED_WORD||category==Category.SKIPPED_PASSAGE)){
+                Word before=coordinate(issue.optJSONObject("before"));
+                Word after=coordinate(issue.optJSONObject("after"));
+                if(before!=null&&after!=null&&!before.equals(word)&&!after.equals(word)&&!before.equals(after))
+                    heekmaBounds.put(id,Arrays.asList(before,after));
+            }
             result.add(Event.voice(id,session,mode,started,word,category,
                 "uncertain".equals(issue.getString("state")),assisted.contains(word)));
         }

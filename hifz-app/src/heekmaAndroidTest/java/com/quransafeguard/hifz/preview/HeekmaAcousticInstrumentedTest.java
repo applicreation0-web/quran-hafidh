@@ -49,10 +49,18 @@ public final class HeekmaAcousticInstrumentedTest {
                 });
                 assertEquals(0, results.getJSONObject(0).getInt("visibleWords"));
                 assertEquals(0, results.getJSONObject(0).getInt("reports"));
-                assertTrue("No non-silent words reached the Android bridge",
-                    results.getJSONObject(1).getInt("visibleWords") > 0);
-                assertEquals("Skipped ayah must remain masked", 0,
-                    results.getJSONObject(2).getInt("visibleInSkippedAyah"));
+                JSONObject multipage = results.getJSONObject(1);
+                JSONObject skipped = results.getJSONObject(2);
+                assertEquals("All correct words across the two folios must be recognised", 44,
+                    multipage.getInt("visibleWords"));
+                assertEquals("No false report for the correct multipage reference", 0,
+                    multipage.getInt("reports"));
+                assertTrue("Previously missing 2:83 word 3 must be present",
+                    multipage.getJSONArray("coordinates").toString().contains("\"83:3\""));
+                assertEquals("All recited words surrounding the skip must be recognised", 34,
+                    skipped.getInt("visibleWords"));
+                assertEquals("Skipped ayah must remain masked", 0, skipped.getInt("visibleInSkippedAyah"));
+                assertEquals("The omitted ayah must be one report", 1, skipped.getInt("reports"));
             } finally {
                 scenario.onActivity(activity -> capture.runtime.close());
             }

@@ -43,8 +43,14 @@ class VoiceSession {
           return null;
         case 'frame':
           return jsonEncode(await _frame(args['pcm'] as Uint8List));
+        case 'resume':
+          _engine?.onLiveResumed();
+          return null;
         case 'end':
           return jsonEncode(await _end());
+        case 'close':
+          _dispose();
+          return null;
         default:
           throw MissingPluginException();
       }
@@ -140,12 +146,18 @@ class VoiceSession {
       }
       return {'events': events, 'reports': _omissions(range, result, matched)};
     } finally {
-      _range = null;
-      _partial = null;
-      _evaluatedUnits = null;
-      _reported.clear();
-      _liveCandidates.clear();
+      _dispose();
     }
+  }
+
+  void _dispose() {
+    _engine?.dispose();
+    _engine = null;
+    _range = null;
+    _partial = null;
+    _evaluatedUnits = null;
+    _reported.clear();
+    _liveCandidates.clear();
   }
 
   List<Json> _omissions(QuranReferenceRange range, RecitationResult result, Set<WordIndex> matched) {
@@ -188,6 +200,8 @@ class VoiceSession {
         'state': 'confirmed',
         'errorClass': cursor - start == 1 ? 'omitted_word' : 'skipped_passage',
         'location': location,
+        'before': _coordinate(index(spans[start - 1])),
+        'after': _coordinate(index(spans[cursor])),
       });
     }
     return reports;

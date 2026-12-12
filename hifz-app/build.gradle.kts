@@ -585,6 +585,12 @@ android {
     }
 }
 
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        if (heekmaEnabled) variant.enable = false
+    }
+}
+
 // A private official upgrade must contain the exact rights-scoped offline corpus.
 // Refuse packaging when using the public CI checkout or the wrong signing setup.
 val verifyPrivateReleaseInputs by tasks.registering {

@@ -101,7 +101,14 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: bash scripts/haafidh_tilawa_full_reception.sh
+          script: |
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            adb shell svc data disable
+            mkdir -p adversarial-evidence
+            adb shell settings get global airplane_mode_on | tr -d '\r' | tee adversarial-evidence/airplane-mode.txt
+            grep -Fx 1 adversarial-evidence/airplane-mode.txt
+            bash scripts/haafidh_tilawa_full_reception.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

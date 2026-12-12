@@ -295,7 +295,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             JSONArray observed=new JSONArray();for(JSONObject e:checker.values())observed.put(e);
             List<Event> reports=new ArrayList<>();
             for(Event r:adapter.finalReports(mistakes,observed))
-                { Event accepted=TilawaEvidenceAdapter.reviewable(r,coverage);if(accepted!=null)reports.add(BuildConfig.PHONETIC_ENABLED?accepted:accepted.sessionOnlyVoice()); }
+                { Event accepted=adapter.reviewableForTake(r,coverage);if(accepted!=null)reports.add(BuildConfig.PHONETIC_ENABLED?accepted:accepted.sessionOnlyVoice()); }
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");
             // A silence/partial take cannot become a zero-error completed evaluation.
             takeStore.finalized(takeId,reports,coverage.hasEvidence(),coverage.complete(),coverage.observedPages());

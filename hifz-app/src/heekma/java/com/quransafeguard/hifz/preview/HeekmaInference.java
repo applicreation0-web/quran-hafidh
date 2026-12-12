@@ -144,6 +144,10 @@ final class HeekmaInference implements VoiceInference {
         });
     }
 
+    @Override public void resume() {
+        invoke("resume", Collections.emptyMap(), value -> {});
+    }
+
     @Override public void end(int generation) {
         invoke("end", Collections.emptyMap(), value -> {
             try {
@@ -156,9 +160,27 @@ final class HeekmaInference implements VoiceInference {
 
     @Override public void close() {
         closed = true;
-        if (channel != null) channel.setMethodCallHandler(null);
-        if (engine != null) engine.destroy();
+        FlutterEngine old = engine;
+        MethodChannel transport = channel;
         engine = null;
         channel = null;
+        if (old == null) return;
+        if (transport == null || !dartReady) {
+            old.destroy();
+            return;
+        }
+        transport.setMethodCallHandler(null);
+        boolean[] destroyed = {false};
+        Runnable destroy = () -> { if (!destroyed[0]) { destroyed[0] = true; old.destroy(); } };
+        main.postDelayed(destroy, 3000);
+        transport.invokeMethod("close", Collections.emptyMap(), new MethodChannel.Result() {
+            private void finish() {
+                main.removeCallbacks(destroy);
+                main.post(destroy);
+            }
+            @Override public void success(Object value) { finish(); }
+            @Override public void error(String code, String message, Object details) { finish(); }
+            @Override public void notImplemented() { finish(); }
+        });
     }
 }

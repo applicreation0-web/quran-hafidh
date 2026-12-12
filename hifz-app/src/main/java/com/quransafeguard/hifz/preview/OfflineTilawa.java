@@ -122,6 +122,7 @@ final class OfflineTilawa {
     }
     void resumeAfterReview(){
         if(!paused()||closed)return;
+        if(inference!=null)inference.resume();
         synchronized(captureGate){pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;main.post(pump);
     }

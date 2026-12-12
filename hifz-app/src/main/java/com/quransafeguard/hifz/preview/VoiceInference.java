@@ -17,6 +17,7 @@ interface VoiceInference {
     void initialize();
     void start(int generation, JSONObject passage);
     void frame(int generation, byte[] pcm);
+    void resume();
     void end(int generation);
     void close();
 
