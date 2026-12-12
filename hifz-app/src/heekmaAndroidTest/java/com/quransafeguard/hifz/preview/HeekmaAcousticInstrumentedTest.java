@@ -115,6 +115,8 @@ public final class HeekmaAcousticInstrumentedTest {
                         reportedGroup=true;
                 }
                 assertTrue("Contiguous two-verse omission must remain reviewable",reportedGroup);
+                assertEquals("The two omitted verses must produce one provisional live signal",
+                    1,group.getInt("liveUncertainSkipReports"));
             } finally {
                 scenario.onActivity(activity -> capture.runtime.close());
             }
