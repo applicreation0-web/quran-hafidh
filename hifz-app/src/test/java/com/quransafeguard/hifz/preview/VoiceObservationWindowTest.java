@@ -70,6 +70,43 @@ public final class VoiceObservationWindowTest {
             java.time.Instant.EPOCH,d,RecitationJournal.Category.OMITTED_WORD,false,false);
         assertNull(TilawaEvidenceAdapter.reviewable(future,w));
     }
+    @Test public void heekmaSubstitutionAtUnobservedFolioBoundaryKeepsItsUncertainty()throws Exception{
+        org.junit.Assume.assumeTrue(BuildConfig.AL_HEEKMA_ENABLED);
+        // Isolate an entirely unobserved middle folio.
+        Map<Integer,List<WordGeometryRepository.WordBox>> pages=new TreeMap<>();
+        pages.put(2,Collections.singletonList(box("2:1:2")));
+        pages.put(3,Collections.singletonList(box("2:1:3")));
+        pages.put(4,Collections.singletonList(box("2:2:1")));
+        Word right=new Word(4,2,2,1);
+        VoiceObservationWindow w=new VoiceObservationWindow(VoiceWordScope.freeze(pages,Arrays.asList("2:1:2","2:1:3","2:2:1")));
+        w.accept(lock(b,b,b));w.accept(lock(right,right,right));
+        TilawaEvidenceAdapter adapter=new TilawaEvidenceAdapter("s","ACTIVE_REVIEW",java.time.Instant.EPOCH,
+            Arrays.asList(b,c,right),Collections.emptyList());
+        JSONObject issue=new JSONObject().put("type","checker").put("id","sub").put("state","uncertain")
+            .put("errorClass","wrong_word").put("location",loc(c)).put("before",loc(b)).put("after",loc(right));
+        RecitationJournal.Event e=adapter.finalReports(new JSONArray().put(issue),new JSONArray()).get(0);
+        assertFalse(w.observedPages().contains(3));
+        assertNull(TilawaEvidenceAdapter.reviewable(e,w));
+        assertEquals(RecitationJournal.Verdict.UNCERTAIN,adapter.reviewableForTake(e,w).verdict);
+        issue.put("before",loc(right)).put("after",loc(b));
+        e=adapter.finalReports(new JSONArray().put(issue),new JSONArray()).get(0);
+        assertNull(adapter.reviewableForTake(e,w));
+    }
+    @Test public void heekmaOmissionCannotBeConfirmedByAnchorAlone()throws Exception{
+        org.junit.Assume.assumeTrue(BuildConfig.AL_HEEKMA_ENABLED);
+        VoiceObservationWindow w=window();w.accept(lock(b,b,b));
+        TilawaEvidenceAdapter adapter=new TilawaEvidenceAdapter("s","ACTIVE_REVIEW",java.time.Instant.EPOCH,
+            Arrays.asList(a,b,c,d),Collections.emptyList());
+        JSONObject issue=new JSONObject().put("type","checker").put("id","omit").put("state","confirmed")
+            .put("errorClass","omitted_word").put("location",loc(b)).put("before",loc(a)).put("after",loc(c));
+        RecitationJournal.Event e=adapter.finalReports(new JSONArray().put(issue),new JSONArray()).get(0);
+        assertEquals(RecitationJournal.Verdict.UNCERTAIN,adapter.reviewableForTake(e,w).verdict);
+        w.accept(lock(a,a,a));w.accept(lock(c,c,c));
+        assertEquals(RecitationJournal.Verdict.SIGNALLED,adapter.reviewableForTake(e,w).verdict);
+        issue.put("before",loc(c)).put("after",loc(a));
+        e=adapter.finalReports(new JSONArray().put(issue),new JSONArray()).get(0);
+        assertEquals(RecitationJournal.Verdict.UNCERTAIN,adapter.reviewableForTake(e,w).verdict);
+    }
     @Test public void silenceAndHeldPositionAreNotEvaluation()throws Exception{
         VoiceObservationWindow w=window();w.accept(lock(d,a,d).put("hold",true));
         assertFalse(w.hasEvidence());assertFalse(w.complete());assertFalse(w.contains(d));
