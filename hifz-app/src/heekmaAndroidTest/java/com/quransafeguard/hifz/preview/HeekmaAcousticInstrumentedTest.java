@@ -103,7 +103,7 @@ public final class HeekmaAcousticInstrumentedTest {
         capture.next();
         JSONObject passage = new JSONObject().put("surah", 2).put("fromAyah", first).put("toAyah", last);
         long start = android.os.SystemClock.elapsedRealtime();
-        scenario.onActivity(activity -> capture.runtime.start(GENERATION, passage));
+        scenario.onActivity(activity -> capture.runtime.startFixture(GENERATION, passage));
         capture.await();
         long initializationMs = android.os.SystemClock.elapsedRealtime() - start;
         start = android.os.SystemClock.elapsedRealtime();
