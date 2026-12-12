@@ -33,6 +33,7 @@ class VoiceSession {
   final _reported = <WordIndex>{};
   final _nativeSubstitutions = <WordIndex>{};
   final _nativeDeletedWords = <WordIndex>{};
+  final _nativeInsertionAnchors = <WordIndex>{};
   final _pendingReports = <String, Json>{};
 
   Future<Object?> call(MethodCall call) async {
@@ -116,6 +117,9 @@ class VoiceSession {
         // tajweed. It is not evidence of a completed reference word.
         if (mistake?.errorType == 'delete') {
           _nativeDeletedWords.add(index);
+        }
+        if (mistake?.errorType == 'insert') {
+          _nativeInsertionAnchors.add(index);
         }
         // The official callback is completion evidence. The learner's mask
         // still excludes lexical disputes and deletions.
@@ -244,14 +248,33 @@ class VoiceSession {
               : old.last,
         );
       }
+      final nativeCorrect = <WordIndex>{
+        for (final entry in native.entries)
+          if (entry.value.correct && refs.containsKey(entry.key))
+            refs[entry.key]!,
+      };
+      final lastWords = <int, int>{
+        for (final span in range.wordSpans) span.verseIdx: span.wordIdx,
+      };
       final upgraded = credible.where((word) {
         final bound = observedBounds[word.verseIdx];
-        return !_reported.contains(word) &&
-            nativeCovered.contains(word) &&
-            !fenced.contains(word) &&
-            bound != null &&
-            word.wordIdx > bound.first &&
-            word.wordIdx < bound.last;
+        if (_reported.contains(word) || !nativeCovered.contains(word) ||
+            fenced.contains(word) || bound == null) return false;
+        if (word.wordIdx > bound.first && word.wordIdx < bound.last) {
+          return true;
+        }
+        // A verse-final word has no right neighbour. Only recover it when
+        // the native final verdict is correct, the live tracker specifically
+        // disputed this word with an insertion anchor (not a deletion or
+        // substitution), and its immediately preceding word was observed.
+        // Never infer the end of an unfinished recitation from an interval.
+        return word.wordIdx == lastWords[word.verseIdx] &&
+            nativeCorrect.contains(word) &&
+            _nativeInsertionAnchors.contains(word) &&
+            !_nativeDeletedWords.contains(word) &&
+            !_nativeSubstitutions.contains(word) &&
+            observed.contains((verseIdx: word.verseIdx,
+                wordIdx: word.wordIdx - 1));
       }).toSet();
       final matched = {..._reported, ...upgraded}..removeAll(fenced);
       final events = _positions(upgraded);
@@ -311,6 +334,7 @@ class VoiceSession {
     _reported.clear();
     _nativeSubstitutions.clear();
     _nativeDeletedWords.clear();
+    _nativeInsertionAnchors.clear();
     _pendingReports.clear();
   }
 
