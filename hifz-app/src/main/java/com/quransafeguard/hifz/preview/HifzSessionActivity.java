@@ -748,7 +748,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 voiceReviewDialog.showInterim(interim,observed,page,
                     ()->{
                         if(sessionResumed&&!sessionCompleted){
-                            voiceController.resumeAfterReview();
+                            if(!voiceController.resumeAfterReview())return;
                             voiceStatus.setText(R.string.voice_preparing);
                             if(voiceMicButton!=null){
                                 Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_stop);
@@ -913,7 +913,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(resumeSuspendedVoice())return;
         if(voiceController!=null&&voiceController.busy()){
             if(voiceController.paused()&&sessionResumed&&!sessionCompleted){
-                voiceController.resumeAfterReview();
+                if(!voiceController.resumeAfterReview())return;
                 voiceStatus.setText(R.string.voice_preparing);
                 Ui.setButtonIcon(voiceMicButton,BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_stop:R.drawable.ic_ui_pause);
                 Ui.setIconDescription(voiceMicButton,getString(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action));
