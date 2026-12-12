@@ -662,7 +662,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void refreshReadingQuickMarkers(){
         if(mushaf==null||mapPreview||tilawaCorrection!=null||voiceInspectionWord!=null||BuildConfig.PHONETIC_ENABLED||(!freeActiveMask&&!BuildConfig.AL_HEEKMA_ENABLED))return;
         try{
-            VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview),null,false,Collections.emptyMap());
+            VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview),null,BuildConfig.AL_HEEKMA_ENABLED,Collections.emptyMap());
         }catch(RuntimeException ignored){}
     }
     @Override public void onVoiceMarkerTap(String id){

@@ -151,7 +151,16 @@ final class HeekmaInference implements VoiceInference {
     }
 
     private void startSession(int generation, JSONObject passage, boolean nativeMic) {
-        if(nativeMic&&!MIC_OWNER.compareAndSet(null,this)){callbacks.failed("MIC_BUSY");return;}
+        if(closed)return;
+        if(nativeMic&&!MIC_OWNER.compareAndSet(null,this)){
+            HeekmaInference outgoing=MIC_OWNER.get();
+            if(outgoing==null||outgoing.closed){
+                // A cancelled Activity still owns the official recorder until
+                // Dart acknowledges shutdown. Keep waiting through recreation.
+                main.postDelayed(()->startSession(generation,passage,true),50L);
+            }else callbacks.failed("MIC_BUSY");
+            return;
+        }
         nativeCapture = nativeMic;
         startAcknowledged=false;earlyEvents.clear();
         liveGeneration = generation;

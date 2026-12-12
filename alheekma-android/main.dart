@@ -36,6 +36,7 @@ class VoiceSession {
   final _nativeEvents = <Json>[];
   final _reported = <WordIndex>{};
   final _nativeSubstitutions = <WordIndex>{};
+  final _provisional = <WordIndex, Json>{};
   final _pendingReports = <String, Json>{};
 
   Future<Object?> call(MethodCall call) async {
@@ -146,6 +147,22 @@ class VoiceSession {
             mistake?.errorType == 'replace') {
           _nativeSubstitutions.add(index);
         }
+        if (kind == TasmeeErrorKind.normal &&
+            (mistake?.errorType == 'replace' || mistake?.errorType == 'delete')) {
+          final location = _coordinate(index);
+          // A native unit mismatch is not a confirmed lexical mistake.
+          // Expose only a neutral indication after the next word corroborates the boundary.
+          final category = mistake?.errorType == 'delete' ? 'omitted_word' : 'wrong_word';
+          _provisional[index] = {
+            'type': 'checker',
+            'id': _reportId(category, location),
+            'occurrence': 1,
+            'state': 'uncertain',
+            'errorClass': category,
+            'location': location,
+            'wordIndex': index,
+          };
+        }
         if (nativeCapture) _deliverNativeEvents();
     }
     if (nativeCapture) {
@@ -160,10 +177,35 @@ class VoiceSession {
   // the channel. The official recorder feeds the official engine directly.
   void _deliverNativeEvents() {
     final events = _positions(_completedWords.where(_reported.add));
+    final hasNewObservation = events.isNotEmpty;
     _completedWords.clear();
     if (_nativeEvents.isNotEmpty) {
       events.insert(0, {'type': 'native_words', 'words': _nativeEvents.toList()});
       _nativeEvents.clear();
+    }
+    if (hasNewObservation && _provisional.isNotEmpty) {
+      final spans = _range!.wordSpans;
+      for (var i = 1; i + 1 < spans.length; i++) {
+        final current = spans[i];
+        final key = (verseIdx: current.verseIdx, wordIdx: current.wordIdx);
+        final issue = _provisional[key];
+        if (issue == null) continue;
+        if (_reported.contains(key)) {
+          _provisional.remove(key);
+          if (_pendingReports.remove(issue['id']) != null) {
+            events.add(_wireReport(issue, 'resolved'));
+          }
+          continue;
+        }
+        final before = spans[i - 1], after = spans[i + 1];
+        if (before.verseIdx != current.verseIdx || after.verseIdx != current.verseIdx ||
+            !_reported.contains((verseIdx: before.verseIdx, wordIdx: before.wordIdx)) ||
+            !_reported.contains((verseIdx: after.verseIdx, wordIdx: after.wordIdx))) continue;
+        final id = issue['id'] as String;
+        if (_pendingReports.containsKey(id)) continue;
+        _pendingReports[id] = issue;
+        events.add(_wireReport(issue));
+      }
     }
     if (events.isNotEmpty) channel.invokeMethod<void>('events', jsonEncode(events));
   }
@@ -320,6 +362,7 @@ class VoiceSession {
     _nativeEvents.clear();
     _reported.clear();
     _nativeSubstitutions.clear();
+    _provisional.clear();
     _pendingReports.clear();
   }
 

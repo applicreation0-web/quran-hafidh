@@ -539,7 +539,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
                     assertEquals("Unexpected actual capture startup error","",c.failureCode());
                     OfflineTilawa v=(OfflineTilawa)field(c,"runtime");
-                    ready[0]=c.tracking()&&(Boolean)field(v,"engineStarted")&&(Long)field(v,"capturedBytes")>0L;
+                    ready[0]=c.tracking()&&(Boolean)field(v,"engineStarted")&&v.microphoneAcknowledged();
                 });
                 if(!ready[0])android.os.SystemClock.sleep(100);
             }
@@ -697,7 +697,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                         OfflineTilawa runtime=(OfflineTilawa)field(review,"reread");
                         assertNotNull("Correction microphone must remain active",runtime);
-                        micReady[0]=(Boolean)field(runtime,"engineStarted")&&(Long)field(runtime,"capturedBytes")>0L;
+                        micReady[0]=runtime.microphoneAcknowledged();
                     });
                     if(!micReady[0])android.os.SystemClock.sleep(100);
                 }

@@ -263,7 +263,9 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(runtime.contains("takeStore.reserveFinalization(take);"));
         assertTrue(runtime.contains("takeStore.ended(take);\n            recordEnded=true;\n            MIC_WORKER.set(false);"));
         assertTrue(runtime.contains("finally{takeStore.releaseFinalization(completedTake);}"));
-        assertTrue(runtime.contains("if(takeId!=null)takeStore.releaseFinalization(takeId);"));
+        String cancel=runtime.substring(runtime.indexOf("void cancel()"),runtime.indexOf("private void fail("));
+        assertTrue(cancel.contains("if(takeId!=null){takeStore.releaseFinalization(takeId);"));
+        assertTrue(cancel.contains("if(BuildConfig.AL_HEEKMA_ENABLED)takeStore.ended(takeId);"));
         assertTrue(store.contains("LIVE.contains(id)||FINALIZING.contains(id)"));
         assertTrue(store.contains("if(protectedTake(id))return false;"));
         assertTrue(store.contains("if(protectedTake(id))throw new IOException("));

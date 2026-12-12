@@ -46,10 +46,11 @@ public final class HeekmaAcousticInstrumentedTest {
                 capture.await();
                 JSONObject passage=new JSONObject().put("surah",2).put("fromAyah",83).put("toAyah",84);
                 capture.next();scenario.onActivity(activity -> capture.runtime.start(GENERATION,passage));capture.await();
-                Thread.sleep(700);
-                capture.next();scenario.onActivity(activity -> capture.runtime.pause(GENERATION));capture.await();
-                capture.next();scenario.onActivity(activity -> capture.runtime.resume(GENERATION));capture.await();
-                Thread.sleep(700);
+                for(int cycle=0;cycle<3;cycle++){
+                    Thread.sleep(700);
+                    capture.next();scenario.onActivity(activity -> capture.runtime.pause(GENERATION));capture.await();
+                    capture.next();scenario.onActivity(activity -> capture.runtime.resume(GENERATION));capture.await();
+                }
                 capture.next();scenario.onActivity(activity -> capture.runtime.end(GENERATION));capture.await();
                 assertTrue("Silence must not produce a memory report",capture.reports.length()==0);
             } finally { scenario.onActivity(activity -> capture.runtime.close()); }

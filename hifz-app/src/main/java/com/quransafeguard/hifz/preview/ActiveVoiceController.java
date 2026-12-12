@@ -43,6 +43,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private final android.os.Handler previewHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean previewPending;
     private String previewSignature="";
+    private List<Event> visiblePreview=Collections.emptyList();
     private final Runnable previewDelivery=()->deliverPreview();
     private void deliverPreview(){
         previewPending=false;
@@ -52,7 +53,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             StringBuilder signature=new StringBuilder();
             for(Event e:reports)signature.append(e.id).append(':').append(e.verdict).append(';');
             String encoded=signature.toString();
-            if(!encoded.equals(previewSignature)){previewSignature=encoded;host.previewChanged(reports);}
+            if(!encoded.equals(previewSignature)){
+                previewSignature=encoded;visiblePreview=reports;
+                host.previewChanged(reports);host.displayChanged(0);
+            }
         }catch(Exception ignored){/* provisional UI never breaks capture */}
     }
     private void queuePreview(){
@@ -60,7 +64,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         previewPending=true;previewHandler.postDelayed(previewDelivery,350L);
     }
     private void clearPreview(){
-        previewHandler.removeCallbacks(previewDelivery);previewPending=false;
+        previewHandler.removeCallbacks(previewDelivery);previewPending=false;visiblePreview=Collections.emptyList();
         if(!previewSignature.isEmpty()){previewSignature="";host.previewChanged(Collections.emptyList());}
     }
     private boolean lifecycleSuspended,lifecycleSettled,pauseSettled;
@@ -253,7 +257,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         JSONArray boxes=new JSONArray();
         if(!tracking||tracker==null)return boxes;
         if(restoredDisplay!=null)boxes=restoredDisplay.boxesOnPage(page,WordGeometryRepository.shared(activity));
-        JSONArray current=passage.scope.visibleBoxes(page,tracker.visibleForRender());
+        Set<Word> visible=new LinkedHashSet<>(tracker.visibleForRender());
+        if(BuildConfig.AL_HEEKMA_ENABLED)for(Event report:visiblePreview)
+            if(report.category==Category.WRONG_WORD||report.category==Category.OMITTED_WORD)visible.add(report.word);
+        JSONArray current=passage.scope.visibleBoxes(page,visible);
         for(int i=0;i<current.length();i++)boxes.put(current.optJSONArray(i));
         return boxes;
     }

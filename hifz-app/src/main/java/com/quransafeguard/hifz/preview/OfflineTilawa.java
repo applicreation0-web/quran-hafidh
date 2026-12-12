@@ -76,7 +76,7 @@ final class OfflineTilawa {
     private Thread recorder;
     private final Runnable pump=this::pump;
     // Transport guard only: the worker's own request timeout is 30 seconds.
-    private final Runnable bridgeTimeout=()->{if(active&&!closed&&(inFlight||endSent||resumeInFlight))fail(resumeInFlight?"RESUME_TIMEOUT":"BRIDGE_TIMEOUT");};
+    private final Runnable bridgeTimeout=()->{if(active&&!closed&&(inFlight||endSent||resumeInFlight||nativePauseInFlight))fail(resumeInFlight?"RESUME_TIMEOUT":"BRIDGE_TIMEOUT");};
     private void armBridgeTimeout(){main.removeCallbacks(bridgeTimeout);main.postDelayed(bridgeTimeout,35000);}
     private void clearBridgeTimeout(){main.removeCallbacks(bridgeTimeout);}
 
@@ -115,6 +115,8 @@ final class OfflineTilawa {
     }
     boolean paused(){return active&&pauseRequested&&capturePaused;}
     boolean capturePausedOrRequested(){return pauseRequested;}
+    /** The official session ACK means record.startStream succeeded. Java owns no PCM in Pure B. */
+    boolean microphoneAcknowledged(){return active&&engineStarted&&recordStarted&&capturing&&!pauseRequested;}
     boolean pauseForReview(Runnable callback){
         if(BuildConfig.AL_HEEKMA_ENABLED){
             if(!active||endSent)return false;
@@ -139,7 +141,7 @@ final class OfflineTilawa {
             if(!paused()||!pauseDrained||closed||endSent||resumeInFlight)return false;
             resumeWanted=true;
             if(!nativeLaunched){pauseRequested=false;capturePaused=false;pauseDrained=false;resumeWanted=false;if(ready)launch();return true;}
-            resumeInFlight=true;inference.resume(generation);return true;
+            resumeInFlight=true;armBridgeTimeout();inference.resume(generation);return true;
         }
         if(!paused()||!pauseDrained||closed||endSent||recordEnded||!capturing)return false;
         if(inference==null){releaseResume();return true;}
@@ -293,7 +295,7 @@ final class OfflineTilawa {
         }
         @Override public void paused(int id){
             main.post(()->{if(current(id)&&epoch==webEpoch&&nativePauseInFlight){
-                nativePauseInFlight=false;capturePaused=true;capturing=false;settleNativePause();nativePump();
+                clearBridgeTimeout();nativePauseInFlight=false;capturePaused=true;capturing=false;settleNativePause();nativePump();
             }});
         }
         @Override public void resumed(int id){
@@ -481,8 +483,8 @@ final class OfflineTilawa {
     }
     private void nativePump(){
         if(!active||closed||endSent||!engineStarted||nativePauseInFlight||resumeInFlight)return;
-        if(nativeStopWanted){endSent=true;inference.end(generation);return;}
-        if(pauseRequested&&!capturePaused){nativePauseInFlight=true;inference.pause(generation);}
+        if(nativeStopWanted){endSent=true;armBridgeTimeout();inference.end(generation);return;}
+        if(pauseRequested&&!capturePaused){nativePauseInFlight=true;armBridgeTimeout();inference.pause(generation);}
     }
 
     private void pump(){

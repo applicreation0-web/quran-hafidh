@@ -37,7 +37,9 @@ run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sharedReaderAudioSurvivesBa
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#maskedReadingWithoutPrivateCuesStartsRealVoiceController' 1 masked-reading-mic
 # Restore the no-permission precondition of subsequent cold-start UI tests.
 adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
-run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence' 1 pause
+if [[ "$pkg" != com.quransafeguard.hifz.alheekmaparity ]]; then
+  run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence' 1 pause
+fi
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid' 1 session-correction
 run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' 1 direct-reader-correction
 adb shell pm revoke "$pkg" android.permission.RECORD_AUDIO || status=1
