@@ -80,4 +80,7 @@
     <string name="voice_ped_lengths">Valeurs natives : attendu %1$d / détecté %2$d (estimations)</string>
     <string name="voice_ped_reference_match">Référence : %1$s (unité attendue présente)</string>
     <string name="voice_ped_reference_word">Mot de référence : %1$s</string>
+    <string name="voice_review_reread_verse">Relire le verset</string>
+    <string name="voice_review_remaining">Diagnostics restant à examiner</string>
+    <string name="voice_review_partial">Prise partielle</string>
 </resources>

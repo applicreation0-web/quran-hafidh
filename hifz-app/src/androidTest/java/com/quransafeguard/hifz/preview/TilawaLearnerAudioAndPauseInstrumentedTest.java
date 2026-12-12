@@ -621,6 +621,23 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     ((MushafView)field(review,"pageView")).evaluateJavascript("document.querySelectorAll('#voice-anomaly-highlights > *').length",v->{highlights.set(v);latch.countDown();});
                 });
                 assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals("2",highlights.get());
+                if(BuildConfig.AL_HEEKMA_ENABLED){
+                    boolean[] railReady={false};
+                    for(int i=0;i<80&&!railReady[0];i++){
+                        scenario.onActivity(reader->{
+                            VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                            android.widget.FrameLayout rail=(android.widget.FrameLayout)field(review,"faultRail");
+                            View sheet=(View)field(review,"pageView");
+                            railReady[0]=rail.getChildCount()>0;
+                            if(railReady[0]){
+                                assertTrue(rail.getRight()<=sheet.getLeft()||rail.getLeft()>=sheet.getRight());
+                                assertTrue(rail.getChildAt(0).hasOnClickListeners());
+                            }
+                        });
+                        if(!railReady[0])android.os.SystemClock.sleep(100);
+                    }
+                    assertTrue("Recognised line has a selectable marker in its own gutter",railReady[0]);
+                }
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("direct-masked-reader-review.png");
                 if(BuildConfig.AL_HEEKMA_ENABLED){
                     scenario.onActivity(reader->{

@@ -105,22 +105,70 @@ final class VoiceTakeStore {
         }
     }
 
-    JSONArray unlocatedDiagnostics(String session){
-        JSONArray result=new JSONArray();
+    static final class UnlocatedDiagnostic {
+        final String take;
+        final String id;
+        final JSONObject detail;
+
+        UnlocatedDiagnostic(String take,String id,JSONObject detail){
+            this.take=take;
+            this.id=id;
+            this.detail=detail;
+        }
+    }
+
+    List<UnlocatedDiagnostic> unlocatedDiagnostics(String session){
+        List<UnlocatedDiagnostic> result=new ArrayList<>();
         if(session==null)return result;
         synchronized(LOCK){
             for(Take take:forSession(session)){
-                File source=new File(directory(take.id),"native-unlocated.json");
-                if(!source.isFile())continue;
+                File dir=directory(take.id);
+                File source=new File(dir,"native-unlocated.json");
+                if(!take.evaluated||!source.isFile())continue;
                 try{
                     JSONArray diagnostics=new JSONArray(new String(new AtomicFile(source).readFully(),StandardCharsets.UTF_8));
-                    for(int i=0;i<diagnostics.length();i++)result.put(diagnostics.getJSONObject(i));
+                    JSONObject decisions=readUnlocatedDecisions(dir);
+                    Set<String> seen=new HashSet<>();
+                    for(int i=0;i<diagnostics.length();i++){
+                        JSONObject detail=diagnostics.getJSONObject(i);
+                        String id=NativeRecitation.diagnosticIdentity(detail);
+                        if(seen.add(id)&&!decisions.has(id))result.add(new UnlocatedDiagnostic(take.id,id,detail));
+                    }
                 }catch(Exception invalid){
                     android.util.Log.w("HaafidhVoice","Unlocated diagnostics unavailable",invalid);
                 }
             }
         }
         return result;
+    }
+
+    private static AtomicFile unlocatedDecisions(File dir){
+        return new AtomicFile(new File(dir,"native-unlocated-decisions.json"));
+    }
+
+    private static JSONObject readUnlocatedDecisions(File dir)throws Exception{
+        try{
+            return new JSONObject(new String(unlocatedDecisions(dir).readFully(),StandardCharsets.UTF_8));
+        }catch(FileNotFoundException absent){
+            return new JSONObject();
+        }
+    }
+
+    void acknowledgeUnlocated(String session,UnlocatedDiagnostic signal)throws Exception{
+        synchronized(LOCK){
+            File dir=directory(signal.take);
+            Take take=read(dir);
+            if(!take.evaluated||!take.session.equals(session))
+                throw new IOException("Unlocated diagnostic outside evaluated session");
+            JSONObject decisions=readUnlocatedDecisions(dir);
+            if(decisions.has(signal.id))return;
+            decisions.put(signal.id,new JSONObject().put("verdict","ACKNOWLEDGED")
+                .put("at",java.time.Instant.now().toString()));
+            AtomicFile file=unlocatedDecisions(dir);
+            FileOutputStream out=file.startWrite();
+            try{out.write(decisions.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
+            catch(Exception failed){file.failWrite(out);throw failed;}
+        }
     }
 
     /** Only called after the microphone has stopped and preceding frames have drained.
@@ -198,11 +246,15 @@ final class VoiceTakeStore {
     /** A zero-count report is meaningful only when a native take was evaluated.
      * This uses metadata, not the existence of a playable recording. */
     boolean hasEvaluatedNativeReview(String session){
-        if(session==null)return false;
+        return latestEvaluatedNativeReview(session)!=null;
+    }
+
+    Take latestEvaluatedNativeReview(String session){
+        if(session==null)return null;
         synchronized(LOCK){
             for(Take t:forSession(session))
-                if(t.evaluated&&hasNativeSession(directory(t.id)))return true;
-            return false;
+                if(t.evaluated&&hasNativeSession(directory(t.id)))return t;
+            return null;
         }
     }
 

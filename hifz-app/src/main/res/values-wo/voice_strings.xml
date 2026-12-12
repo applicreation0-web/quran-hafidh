@@ -80,4 +80,7 @@
     <string name="voice_ped_lengths">Xayma yi moteer bi joxe : li war %1$d / li ñu dégg %2$d (xayma)</string>
     <string name="voice_ped_reference_match">Téere bi : %1$s (baad bi war nekk na ci)</string>
     <string name="voice_ped_reference_word">Baat bi ci téere bi : %1$s</string>
+    <string name="voice_review_reread_verse">Jàngaat aaya bi</string>
+    <string name="voice_review_remaining">Ndigal yi des a seet</string>
+    <string name="voice_review_partial">Tànk bu ñu jàng ci xaaj</string>
 </resources>

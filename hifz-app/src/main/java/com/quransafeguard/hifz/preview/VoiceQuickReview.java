@@ -21,8 +21,8 @@ final class VoiceQuickReview implements MushafView.Listener {
     private boolean rereadFinishing;
     private android.content.BroadcastReceiver rereadScreenReceiver;
     private final List<Event> rows=new ArrayList<>();
-    private final Set<VerseRef> reviewedVerses=new HashSet<>();
-    private String reviewedSession;
+    private boolean hadFinalReport;
+    private boolean partialTake;
     private String rememberedSession,rememberedId;
     private int rememberedPage=-1;
     private TextView unlocatedDetail;
@@ -31,7 +31,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private Button listenButton;
     private TextView title;
     private TextView nativeDetail;
-    private JSONArray unlocated=new JSONArray();
+    private List<VoiceTakeStore.UnlocatedDiagnostic> unlocated=Collections.emptyList();
     private Button ack;
     private Button nextButton;
     private HifzAudioDialog audio;
@@ -41,6 +41,8 @@ final class VoiceQuickReview implements MushafView.Listener {
     private int requestedPage=-1;
     private android.app.AlertDialog index;
     private FrameLayout pageHost;
+    private FrameLayout faultRail;
+    private long railRevision;
     private TextView pageError;
     private View inlineIndex;
     private boolean inlineRail, reopenRail;
@@ -90,6 +92,24 @@ final class VoiceQuickReview implements MushafView.Listener {
         .comparingInt((Event e)->e.word.page).thenComparingInt(e->e.word.surah)
         .thenComparingInt(e->e.word.ayah).thenComparingInt(e->e.word.index);
 
+    private static NativeDiagnosticPedagogy.Priority priority(Event event) {
+        switch (event.category) {
+            case WRONG_WORD: case OMITTED_WORD: case ADDED_WORD: case SKIPPED_PASSAGE:
+                return NativeDiagnosticPedagogy.Priority.MAJOR;
+            default:
+                try {
+                    return event.nativeDiagnostics == null ? NativeDiagnosticPedagogy.Priority.UNSPECIFIED
+                        : NativeDiagnosticPedagogy.priority(new JSONArray(event.nativeDiagnostics).optJSONObject(0));
+                } catch (JSONException invalid) {
+                    return NativeDiagnosticPedagogy.Priority.UNSPECIFIED;
+                }
+        }
+    }
+
+    private static int reviewRank(Event event) {
+        return (event.verdict == Verdict.UNCERTAIN ? 3 : 0) + priority(event).ordinal();
+    }
+
     boolean show(List<Event> reports,int preferredPage,String preferredId){
         return show(reports,preferredPage,preferredId,Collections.emptyList(),null);
     }
@@ -99,21 +119,23 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(pending.isEmpty()&&!BuildConfig.AL_HEEKMA_ENABLED)return false;
         close();
         rows.clear();rows.addAll(pending);
-        rows.sort(CORRECTION_ORDER);
+        rows.sort(BuildConfig.AL_HEEKMA_ENABLED
+            ? Comparator.comparingInt(VoiceQuickReview::reviewRank).thenComparing(CORRECTION_ORDER) : CORRECTION_ORDER);
         if(BuildConfig.AL_HEEKMA_ENABLED&&sessionId!=null)rows.removeIf(e->!sessionId.equals(e.session));
         selected=rows.isEmpty()?null:rows.get(0);
-        for(Event e:rows)if(e.word.page==preferredPage){selected=e;break;}
+        if(!BuildConfig.AL_HEEKMA_ENABLED)for(Event e:rows)if(e.word.page==preferredPage){selected=e;break;}
         if(BuildConfig.AL_HEEKMA_ENABLED&&preferredId==null&&Objects.equals(sessionId,rememberedSession)){
             for(Event e:rows)if(e.id.equals(rememberedId)){selected=e;break;}
         }
         if(preferredId!=null)for(Event e:rows)if(e.id.equals(preferredId)){selected=e;break;}
         session=selected==null?sessionId:selected.session;
-        if(!Objects.equals(reviewedSession,session)){
-            reviewedVerses.clear();
-            reviewedSession=session;
+        hadFinalReport=reports.stream().anyMatch(event->Objects.equals(session,event.session));
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            VoiceTakeStore store=new VoiceTakeStore(activity);
+            VoiceTakeStore.Take evaluated=store.latestEvaluatedNativeReview(session);
+            partialTake=evaluated!=null&&!evaluated.complete;
+            unlocated=store.unlocatedDiagnostics(session);
         }
-        unlocated=BuildConfig.AL_HEEKMA_ENABLED
-            ?new VoiceTakeStore(activity).unlocatedDiagnostics(session):new JSONArray();
         if(session!=null)rows.removeIf(e->!session.equals(e.session));
         FrameLayout root=activity.findViewById(android.R.id.content);
         if(root==null)return false;
@@ -137,11 +159,9 @@ final class VoiceQuickReview implements MushafView.Listener {
             nativeDetail.setMaxLines(3);
             nativeDetail.setVisibility(View.GONE);
             nativeDetail.setOnClickListener(v->showNativeDetails());
-            column.addView(nativeDetail,new LinearLayout.LayoutParams(-1,-2));
             unlocatedDetail=Ui.text(activity,"",12f,false);
             unlocatedDetail.setVisibility(View.GONE);
             unlocatedDetail.setOnClickListener(v->showUnlocatedDetails());
-            column.addView(unlocatedDetail,new LinearLayout.LayoutParams(-1,-2));
             pageHost=new FrameLayout(activity);
             pageError=Ui.text(activity,"",14f,false);
             pageError.setGravity(Gravity.CENTER);
@@ -152,7 +172,10 @@ final class VoiceQuickReview implements MushafView.Listener {
                     reopenRail=false;closeInlineIndex();
                 }
             });
+            faultRail=new FrameLayout(activity);
             column.addView(pageHost,new LinearLayout.LayoutParams(-1,0,1f));
+            column.addView(nativeDetail,new LinearLayout.LayoutParams(-1,-2));
+            column.addView(unlocatedDetail,new LinearLayout.LayoutParams(-1,-2));
         }
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
         listenButton=Ui.iconButton(activity,BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_audio:R.drawable.ic_ui_play,activity.getString(BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
@@ -171,7 +194,13 @@ final class VoiceQuickReview implements MushafView.Listener {
         try{
             pageView=new MushafView(activity);
             pageView.setListener(this);
-            if(pageHost!=null)pageHost.addView(pageView,0,new FrameLayout.LayoutParams(-1,-1));
+            if(pageHost!=null){
+                pageHost.addView(pageView,0,new FrameLayout.LayoutParams(-1,-1));
+                pageHost.addView(faultRail,new FrameLayout.LayoutParams(Ui.dp(activity,28),-1));
+                pageView.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                    if(r-l!=or-ol||b-t!=ob-ot)v.post(()->paint());
+                });
+            }
             else column.addView(pageView,1,new LinearLayout.LayoutParams(-1,0,1f));
             if(selected==null)showEmptyPage(BuildConfig.AL_HEEKMA_ENABLED&&Objects.equals(session,rememberedSession)&&rememberedPage>0
                 ?rememberedPage:preferredPage);else select(selected);
@@ -191,7 +220,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(overlay==null)return;
         FrameLayout old=overlay;overlay=null;
         MushafView previousPage=pageView;
-        pageView=null;pageHost=null;pageError=null;
+        pageView=null;pageHost=null;pageError=null;faultRail=null;
         reopenRail=false;
         if(BuildConfig.AL_HEEKMA_ENABLED){
             rememberedSession=session;
@@ -199,7 +228,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             rememberedPage=requestedPage;
         }
         painted=-1;requestedPage=-1;selected=null;rows.clear();
-        nativeDetail=null;unlocatedDetail=null;unlocated=new JSONArray();
+        nativeDetail=null;unlocatedDetail=null;unlocated=Collections.emptyList();
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
         if(previousPage!=null)previousPage.setListener(null);
         cleanup(this::cancelReread);
@@ -216,14 +245,15 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     private void showEmptyPage(int page){
         reopenRail=false;closeInlineIndex();cancelReread();closeAudio();selected=null;
-        String label=activity.getString(R.string.voice_report)+" · "+countLabel(rows);
-        if(BuildConfig.AL_HEEKMA_ENABLED&&rows.isEmpty()){
+        String label=activity.getString(R.string.voice_report)+" · "+reviewCount();
+        if(BuildConfig.AL_HEEKMA_ENABLED&&rows.isEmpty()&&unlocated.isEmpty()){
             if(mainCaptureBusy.getAsBoolean())label=activity.getString(R.string.voice_report)+" · "+activity.getString(R.string.voice_interim_empty);
-            else if(!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session))
+            else if(!hadFinalReport&&!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session))
                 label=activity.getString(R.string.voice_report)+" · "+activity.getString(R.string.voice_no_final_report);
         }
+        if(partialTake)label+=" · "+activity.getString(R.string.voice_review_partial);
         title.setText(label);
-        title.setContentDescription(title.getText());
+        title.setContentDescription(title.getText()+" · "+activity.getString(R.string.voice_review_remaining));
         updateNativeDetail();
         navigate(Math.max(1,Math.min(604,page)));
     }
@@ -238,9 +268,11 @@ final class VoiceQuickReview implements MushafView.Listener {
         boolean provisional=!snap.verdicts.containsKey(e.id);
         String state=activity.getString(snap.verdicts.getOrDefault(e.id,e.verdict)==Verdict.UNCERTAIN?R.string.voice_uncertain:R.string.voice_unverified);
         String label=activity.getString(category)+" · "+e.word.surah+":"+e.word.ayah;
-        String detail=state+" · "+countLabel(rows)+(provisional?" · "+activity.getString(R.string.voice_interim_page,e.word.page):"");
+        String detail=state+" · "+reviewCount()+(provisional?" · "+activity.getString(R.string.voice_interim_page,e.word.page):"");
+        if(partialTake&&!provisional)detail+=" · "+activity.getString(R.string.voice_review_partial);
         title.setText(label+(BuildConfig.AL_HEEKMA_ENABLED?"\n":" · ")+detail);
-        if(BuildConfig.AL_HEEKMA_ENABLED)title.setContentDescription(activity.getString(R.string.voice_report)+" · "+label+" · "+detail);
+        if(BuildConfig.AL_HEEKMA_ENABLED)title.setContentDescription(activity.getString(R.string.voice_report)+" · "+label+" · "+detail
+            +" · "+activity.getString(R.string.voice_review_remaining));
         updateNativeDetail();
         navigate(e.word.page);
     }
@@ -258,12 +290,30 @@ final class VoiceQuickReview implements MushafView.Listener {
         String detail=local.length()>0?(lexical
             ?activity.getString(category(selected))+" · "+activity.getString(R.string.voice_word_reference,selected.word.page,selected.word.surah,selected.word.ayah,selected.word.index)
             :pedagogicalText(local.optJSONObject(0))+(local.length()>1?" (+"+(local.length()-1)+")":"")):"";
+        if(selected!=null){
+            List<Event> at=new ArrayList<>();
+            for(Event event:rows)if(event.word.equals(selected.word))at.add(event);
+            if(at.size()>1)detail+=(detail.isEmpty()?"":" · ")+(at.indexOf(selected)+1)+"/"+at.size();
+            if(selected.verdict!=Verdict.UNCERTAIN||!detail.isEmpty()){
+                NativeDiagnosticPedagogy.Priority action=priority(selected);
+                if(action!=NativeDiagnosticPedagogy.Priority.UNSPECIFIED)
+                    detail+=(detail.isEmpty()?"":" · ")+activity.getString(action==NativeDiagnosticPedagogy.Priority.MAJOR
+                        ?R.string.voice_review_reread_verse:R.string.voice_correction_listen);
+            }
+        }
         nativeDetail.setText(detail);
         nativeDetail.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
         if(unlocatedDetail!=null){
-            unlocatedDetail.setText(activity.getString(R.string.voice_native_unlocated,unlocated.length()));
-            unlocatedDetail.setVisibility(unlocated.length()>0?View.VISIBLE:View.GONE);
+            unlocatedDetail.setText(activity.getString(R.string.voice_native_unlocated,unlocated.size()));
+            unlocatedDetail.setVisibility(unlocated.size()>0?View.VISIBLE:View.GONE);
         }
+    }
+
+    private String reviewCount(){
+        if(unlocated.isEmpty())return countLabel(rows);
+        int certain=0;
+        for(Event event:rows)if(event.verdict!=Verdict.UNCERTAIN)certain++;
+        return (certain>0?certain+"! / ":"")+(rows.size()-certain+unlocated.size())+"?";
     }
 
     private void showNativeDetails(){
@@ -276,13 +326,44 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     private void showUnlocatedDetails(){
-        if(!open()||unlocated.length()==0)return;
-        List<String> lines=new ArrayList<>();
-        for(int i=0;i<unlocated.length();i++)lines.add(diagnosticText(unlocated.optJSONObject(i)));
-        new android.app.AlertDialog.Builder(activity)
-            .setTitle(activity.getString(R.string.voice_native_unlocated,unlocated.length()))
-            .setMessage(android.text.TextUtils.join("\n\n",lines))
-            .setPositiveButton(android.R.string.ok,null).show();
+        if(!open()||unlocated.isEmpty())return;
+        showUnlocatedDetails(0);
+    }
+
+    private void showUnlocatedDetails(int position){
+        VoiceTakeStore.UnlocatedDiagnostic signal=unlocated.get(position);
+        LinearLayout panel=Ui.column(activity);
+        int pad=Ui.dp(activity,16);
+        panel.setPadding(pad,pad,pad,pad);
+        panel.addView(Ui.text(activity,pedagogicalText(signal.detail)+"\n"+diagnosticText(signal.detail),14f,false));
+        LinearLayout actions=Ui.row(activity);
+        actions.setGravity(Gravity.CENTER);
+        panel.addView(actions);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(activity)
+            .setTitle(activity.getString(R.string.voice_native_unlocated,unlocated.size())
+                +" · "+(position+1)+"/"+unlocated.size())
+            .setView(panel).setPositiveButton(android.R.string.ok,null).create();
+        actions.addView(Ui.iconButton(activity,R.drawable.ic_ui_validate,
+            activity.getString(R.string.voice_correction_acknowledge),v->{
+                try{
+                    new VoiceTakeStore(activity).acknowledgeUnlocated(session,signal);
+                    List<VoiceTakeStore.UnlocatedDiagnostic> remaining=new ArrayList<>(unlocated);
+                    remaining.remove(position);
+                    unlocated=remaining;
+                    dialog.dismiss();
+                    if(selected==null)showEmptyPage(requestedPage);else select(selected);
+                    changed.run();
+                    if(!remaining.isEmpty())showUnlocatedDetails(Math.min(position,remaining.size()-1));
+                }catch(Exception failed){
+                    Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();
+                }
+            }));
+        if(unlocated.size()>1)actions.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,
+            activity.getString(R.string.fragility_next),v->{
+                dialog.dismiss();
+                showUnlocatedDetails((position+1)%unlocated.size());
+            }));
+        dialog.show();
     }
 
     private String pedagogicalText(JSONObject d){
@@ -369,7 +450,19 @@ final class VoiceQuickReview implements MushafView.Listener {
     private void navigate(int page){
         ack.setEnabled(false);rereadButton.setEnabled(false);listenButton.setEnabled(false);
         if(nextButton!=null)nextButton.setEnabled(!rows.isEmpty());
+        if(faultRail!=null){
+            boolean right=page%2==1;
+            int width=Ui.dp(activity,28);
+            FrameLayout.LayoutParams sheet=(FrameLayout.LayoutParams)pageView.getLayoutParams();
+            if(sheet.leftMargin!=(right?0:width)||sheet.rightMargin!=(right?width:0)){
+                sheet.leftMargin=right?0:width;
+                sheet.rightMargin=right?width:0;
+                pageView.setLayoutParams(sheet);
+            }
+            faultRail.setLayoutParams(new FrameLayout.LayoutParams(width,-1,right?Gravity.RIGHT:Gravity.LEFT));
+        }
         if(painted==page){paint();return;}
+        if(faultRail!=null)faultRail.removeAllViews();
         painted=-1;requestedPage=page;
         if(pageView==null){onError(activity.getString(R.string.voice_error));return;}
         if(pageError!=null)pageError.setVisibility(View.GONE);
@@ -510,7 +603,9 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     private void paint(){
         if(!open()||painted<1)return;
-        markers(pageView,painted,rows,selected==null?null:selected.id,true,new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts);
+        markers(pageView,painted,rows,selected==null?null:selected.id,true,
+            new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts,
+            faultRail==null?null:railCallback());
         if(reopenRail&&inlineIndex==null&&!rows.isEmpty()){
             reopenRail=false;showInlineIndex(new ArrayList<>(rows),true);return;
         }
@@ -524,11 +619,47 @@ final class VoiceQuickReview implements MushafView.Listener {
         // A live preview is view-only until Tilawa has finalized the take.
         boolean finalized=verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN;
         ack.setEnabled(finalized&&reread==null);
-        boolean eligible=!BuildConfig.AL_HEEKMA_ENABLED||(
-            selected.category!=Category.NATIVE_TAJWEED
-            &&!reviewedVerses.contains(new VerseRef(selected.word.surah,selected.word.ayah)));
+        boolean eligible=!BuildConfig.AL_HEEKMA_ENABLED||priority(selected)==NativeDiagnosticPedagogy.Priority.MAJOR;
         rereadButton.setEnabled(reread!=null||eligible&&finalized&&!mainCaptureBusy.getAsBoolean());
     }
+    private android.webkit.ValueCallback<String> railCallback(){
+        long revision=++railRevision;
+        int page=painted;
+        return raw->{
+            if(!open()||faultRail==null||page!=painted||revision!=railRevision)return;
+            faultRail.removeAllViews();
+            try{
+                JSONArray groups=new JSONArray(raw);
+                int height=faultRail.getHeight();
+                for(int i=0;i<groups.length();i++){
+                    JSONObject line=groups.getJSONObject(i);
+                    double center=line.getDouble("y")*height;
+                    double before=i==0?0:groups.getJSONObject(i-1).getDouble("y")*height;
+                    double after=i+1==groups.length()?height:groups.getJSONObject(i+1).getDouble("y")*height;
+                    int top=(int)Math.max((center+before)/2,center-Ui.dp(activity,15));
+                    int bottom=(int)Math.min((center+after)/2,center+Ui.dp(activity,15));
+                    if(bottom<=top)continue;
+                    TextView marker=Ui.text(activity,line.getString("label"),13f,true);
+                    marker.setGravity(Gravity.CENTER);
+                    marker.setContentDescription(activity.getString(R.string.voice_report)+" "+line.getString("label"));
+                    if(line.optBoolean("selected"))marker.setBackgroundColor(0xffdedbd2);
+                    JSONArray ids=line.getJSONArray("ids");
+                    marker.setOnClickListener(v->{
+                        int next=0;
+                        for(int j=0;j<ids.length();j++)
+                            if(selected!=null&&selected.id.equals(ids.optString(j)))next=(j+1)%ids.length();
+                        onVoiceMarkerTap(ids.optString(next));
+                    });
+                    FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(-1,bottom-top);
+                    bounds.topMargin=top;
+                    faultRail.addView(marker,bounds);
+                }
+            }catch(JSONException invalid){
+                android.util.Log.w("HaafidhVoice","Correction rail coordinates unavailable",invalid);
+            }
+        };
+    }
+
     private void next(){
         if(rows.isEmpty()||rows.size()==1&&selected!=null)return;
         select(rows.get((rows.indexOf(selected)+1)%rows.size()));
@@ -549,7 +680,10 @@ final class VoiceQuickReview implements MushafView.Listener {
                 if(BuildConfig.AL_HEEKMA_ENABLED)showEmptyPage(e.word.page);else close();
                 return;
             }
-            select(rows.get(Math.min(i,rows.size()-1)));
+            Event remaining=rows.get(Math.min(i,rows.size()-1));
+            if(BuildConfig.AL_HEEKMA_ENABLED)
+                for(Event candidate:rows)if(candidate.word.equals(e.word)){remaining=candidate;break;}
+            select(remaining);
         }catch(RuntimeException failed){Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();}
     }
     private void listen(){
@@ -590,7 +724,8 @@ final class VoiceQuickReview implements MushafView.Listener {
                 if(reread!=null&&!reread.busy())finishReread(activity.getString(R.string.voice_no_final_report));}
             return;
         }
-        if(!open()||selected==null||painted!=selected.word.page||mainCaptureBusy.getAsBoolean()||!ack.isEnabled())return;
+        if(!open()||selected==null||painted!=selected.word.page||mainCaptureBusy.getAsBoolean()
+                ||!(BuildConfig.AL_HEEKMA_ENABLED?rereadButton.isEnabled():ack.isEnabled()))return;
         if(activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
             activity.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},OfflineTilawa.PERMISSION);return;
         }
@@ -604,11 +739,10 @@ final class VoiceQuickReview implements MushafView.Listener {
             if(BuildConfig.AL_HEEKMA_ENABLED){
                 Set<Integer> targets=new LinkedHashSet<>();
                 for(Event event:rows)if(event.word.surah==selected.word.surah&&event.word.ayah==selected.word.ayah
-                        &&event.category!=Category.NATIVE_TAJWEED)targets.add(event.word.index);
+                        &&priority(event)==NativeDiagnosticPedagogy.Priority.MAJOR)targets.add(event.word.index);
                 passage.request.put("retryWords",new JSONArray(targets));
                 passage.request.put("retrySeverity",VoiceRetrySettings.read(activity).key);
             }
-            VerseRef retryVerse=new VerseRef(selected.word.surah,selected.word.ayah);
             VoiceObservationWindow coverage=new VoiceObservationWindow(passage.scope);
             String attempt=UUID.randomUUID().toString();
             TilawaEvidenceAdapter adapter=new TilawaEvidenceAdapter(session,attempt,selected.mode,Instant.now(),passage.scope.words(),Collections.emptyList());
@@ -636,7 +770,6 @@ final class VoiceQuickReview implements MushafView.Listener {
                         String result=activity.getString(R.string.voice_no_final_report);
                         if(coverage.complete()){
                             if(retryAccepted!=null){
-                                reviewedVerses.add(retryVerse);
                                 result=activity.getString(retryAccepted
                                     ?R.string.voice_retry_accepted:R.string.voice_retry_remaining);
                             }
@@ -697,6 +830,11 @@ final class VoiceQuickReview implements MushafView.Listener {
         for(Event e:rows)if(e.id.equals(id)&&e.word.page==painted){
             // The selected diagnostic is explicit, even when several share one word.
             // Next and acknowledgement advance to the remaining diagnostic without opening the index.
+            if(BuildConfig.AL_HEEKMA_ENABLED&&selected==e){
+                List<Event> at=new ArrayList<>();
+                for(Event other:rows)if(other.word.equals(e.word))at.add(other);
+                e=at.get((at.indexOf(e)+1)%at.size());
+            }
             select(e);return;
         }
     }
@@ -722,6 +860,11 @@ final class VoiceQuickReview implements MushafView.Listener {
     /** Actual QCF word coordinates only. No glyph reveal, no guessed insertion position.
      * Margin groups use the real SVG screen transform and avoid page/Hizb badges. */
     static void markers(MushafView view,int page,List<Event> events,String selected,boolean showWords,Map<String,Verdict> verdicts){
+        markers(view,page,events,selected,showWords,verdicts,null);
+    }
+
+    private static void markers(MushafView view,int page,List<Event> events,String selected,boolean showWords,
+            Map<String,Verdict> verdicts,android.webkit.ValueCallback<String> rail){
         if(view==null||!view.isPaintedFolio(page))return;
         JSONArray rows=new JSONArray();
         List<WordGeometryRepository.WordBox> boxes=events.isEmpty()?Collections.emptyList():WordGeometryRepository.shared(view.getContext()).wordsForPage(page);
@@ -739,7 +882,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         if(BuildConfig.AL_HEEKMA_ENABLED){
             view.evaluateJavascript(heekmaMarkerScript(rows,page,view.voiceMarkerGeneration(),showWords,
-                view.getContext().getString(R.string.voice_report)),ignored->view.localCounterChanged());
+                view.getContext().getString(R.string.voice_report),rail!=null),result->{
+                    if(rail!=null)rail.onReceiveValue(result);
+                    view.localCounterChanged();
+                });
             return;
         }
         String js="(function(){if(window.__voiceMarkersDispose)window.__voiceMarkersDispose();"+
@@ -769,7 +915,11 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     // Independent Al-Heekma drawing path. Do not change historical Tilawa rendering.
     static String heekmaMarkerScript(JSONArray rows,int page,long generation,boolean showWords,String reportLabel){
-        return "(function(rows,page,generation,showWords,reportLabel){\nif(window.__voiceMarkersDispose)window.__voiceMarkersDispose();\nvar svg=document.querySelector('#mushaf svg'),host=document.getElementById('box');\nif(!svg||!host||!svg.viewBox||svg.viewBox.baseVal.width!==345||svg.viewBox.baseVal.height!==550||!rows.length)return;\nvar ns='http://www.w3.org/2000/svg';\n// The reader sidecar is normalized; pages 1 and 2 retain nonzero SVG origins. Convert once for every overlay and hit target.\nrows=rows.filter(function(r){return validWordBox(r.b);}).map(function(r){return Object.assign({},r,{b:wordBoxInSvgSpace(r.b,svg)});}).filter(function(r){return r.b!==null;});\nif(!rows.length)return;\nvar vb=svg.viewBox.baseVal;\nfunction make(tag,attrs,parent){var el=document.createElementNS(ns,tag);Object.keys(attrs).forEach(function(k){el.setAttribute(k,attrs[k]);});if(parent)parent.appendChild(el);return el;}\nvar marks=make('g',{id:'voice-anomaly-highlights'},svg);marks.style.pointerEvents='none';\nvar hits=make('g',{id:'voice-word-hit-targets'},svg);hits.style.pointerEvents='none';\nvar words=new Map();\nrows.forEach(function(r){var b=r.b;if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1])return;\nvar key=b.join(','),a=words.get(key);if(!a){a={b:b,rows:[]};words.set(key,a);}a.rows.push(r);});\nfunction send(id){HifzNative.voiceMarkerTap(id,page,generation);}\nvar audioExclusion=null;\n// Apply only to audio polygons, only in this correction document. Preserve the\n// black glyphs; remove the audio tint below confirmed anomaly backgrounds.\nif(showWords){\n var certainBoxes=Array.from(words.values()).filter(function(a){return a.rows.some(function(r){return r.word&&!r.uncertain;});});\n if(certainBoxes.length){\n  audioExclusion=make('defs',{},svg);\n  var mask=make('mask',{id:'heekma-audio-exclusion',maskUnits:'userSpaceOnUse',maskContentUnits:'userSpaceOnUse',x:vb.x,y:vb.y,width:vb.width,height:vb.height},audioExclusion);\n  make('rect',{x:vb.x,y:vb.y,width:vb.width,height:vb.height,fill:'white'},mask);\n  certainBoxes.forEach(function(a){var b=a.b;make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'black'},mask);});\n  var css=make('style',{},audioExclusion);\n  css.textContent='#mushaf svg .ayahPolygon.audio { mask: url(#heekma-audio-exclusion); }';\n }\n}\nwords.forEach(function(a){\nvar b=a.b,rs=a.rows.filter(function(r){return r.word;});if(!rs.length)return;\nvar certain=rs.some(function(r){return !r.uncertain;});\nvar phonetic=rs.some(function(r){return r.phonetic&&!r.uncertain;});\nvar target=rs.find(function(r){return r.selected;})||rs[0];\nvar selected=rs.some(function(r){return r.selected;});\nif(certain){\nvar rect=make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'none',stroke:'#222','stroke-width':selected?'1.5':'.85'},marks);\n}else make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'#777','fill-opacity':selected?'.28':'.17',stroke:selected?'#555':'none','stroke-width':'.8','stroke-dasharray':'2 1'},marks);\n// Do not assume free space below Harakat. Until checked against real glyph\n// geometry, indicate phonetic family in the margin/index instead of drawing a line.\nif(phonetic)marks.setAttribute('data-phonetic-family','margin');\nif(showWords){var hit=make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'transparent'},hits);\nhit.style.pointerEvents='all';hit.onclick=function(ev){ev.stopPropagation();send(target.id);};}\n});\nvar layer=document.createElement('div');layer.id='voice-anomaly-margin';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:12';host.appendChild(layer);\nvar frame=0,disposed=false;\nfunction overlap(a,b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}\nfunction layout(){\n if(disposed)return;layer.replaceChildren();\n var t=svg.getScreenCTM(),f=host.getBoundingClientRect(),q=svg.getBoundingClientRect();if(!t||!f.width)return;\n var groups=[];\n var bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\n rows.forEach(function(r){var cy=(r.b[1]+r.b[3])/2;var band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\n var mid=band?(Number(band.top)+Number(band.bottom))/2:cy;\n var p=new DOMPoint((r.b[0]+r.b[2])/2,mid).matrixTransform(t),y=p.y-f.top;\n var key=band?'line:'+String(band.id):'word:'+r.b.join(',');\n var a=groups.find(function(g){return g.key===key;});if(!a){a={key:key,y:y,rows:[]};groups.push(a);}a.rows.push(r);});\n groups.sort(function(a,b){return a.y-b.y;});\n var blocked=[q];\n ['pagebadge','rubmark','sidemarks','centermark'].forEach(function(id){var el=document.getElementById(id);if(!el)return;\n var b=el.getBoundingClientRect();if(b.width>0&&b.height>0)blocked.push(b);});\n var size=24,gap=4;\n groups.forEach(function(a){\n var y=Math.max(0,Math.min(f.height-size,a.y-size/2));\n var left=q.left-f.left,right=q.right-f.left;\n var candidates=[left-size-gap,right+gap,0,f.width-size];\n var x=candidates.find(function(x){if(x<0||x+size>f.width)return false;\n var rect={left:f.left+x-gap,right:f.left+x+size+gap,top:f.top+y-gap,bottom:f.top+y+size+gap};\n return !blocked.some(function(b){return overlap(rect,b);});});\n if(x===undefined)return; // all reports remain accessible from the permanent report/index\n var uncertain=a.rows.every(function(r){return r.uncertain;});\n var allAdded=a.rows.every(function(r){return r.addition;});\n var phonetic=a.rows.some(function(r){return r.phonetic;});\n var count=a.rows.length;\n var b=document.createElement('button');b.type='button';\n var symbol=uncertain?'?':allAdded?'+':a.rows.some(function(r){return r.uncertain;})?'±':'!';\n b.textContent=(count>1?count:'')+symbol;\n b.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;padding:0;background:var(--paper);color:#222;border:1px '+(uncertain?'dashed':'solid')+' #222;border-radius:50%;font-size:11px;pointer-events:auto';\n if(phonetic)b.style.textDecoration='underline';\n b.setAttribute('aria-label',reportLabel+' '+b.textContent);\n b.onclick=function(ev){ev.stopPropagation();send(a.rows[0].id);};\n layer.appendChild(b);\n blocked.push({left:f.left+x,right:f.left+x+size,top:f.top+y,bottom:f.top+y+size});\n });\n}\nfunction resize(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}\nwindow.addEventListener('resize',resize);\nwindow.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\nlayout();\n})"+"("+rows+","+page+","+generation+","+showWords+","+JSONObject.quote(reportLabel)+");";
+        return heekmaMarkerScript(rows,page,generation,showWords,reportLabel,false);
+    }
+
+    private static String heekmaMarkerScript(JSONArray rows,int page,long generation,boolean showWords,String reportLabel,boolean nativeRail){
+        return "(function(rows,page,generation,showWords,reportLabel,nativeRail){\nif(window.__voiceMarkersDispose)window.__voiceMarkersDispose();\nvar svg=document.querySelector('#mushaf svg'),host=document.getElementById('box');\nif(!svg||!host||!svg.viewBox||svg.viewBox.baseVal.width!==345||svg.viewBox.baseVal.height!==550||!rows.length)return [];\nvar ns='http://www.w3.org/2000/svg';\n// The reader sidecar is normalized; pages 1 and 2 retain nonzero SVG origins. Convert once for every overlay and hit target.\nrows=rows.filter(function(r){return validWordBox(r.b);}).map(function(r){return Object.assign({},r,{b:wordBoxInSvgSpace(r.b,svg)});}).filter(function(r){return r.b!==null;});\nif(!rows.length)return [];\nvar vb=svg.viewBox.baseVal;\nfunction make(tag,attrs,parent){var el=document.createElementNS(ns,tag);Object.keys(attrs).forEach(function(k){el.setAttribute(k,attrs[k]);});if(parent)parent.appendChild(el);return el;}\nvar marks=make('g',{id:'voice-anomaly-highlights'},svg);marks.style.pointerEvents='none';\nvar hits=make('g',{id:'voice-word-hit-targets'},svg);hits.style.pointerEvents='none';\nvar words=new Map();\nrows.forEach(function(r){var b=r.b;if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1])return;\nvar key=b.join(','),a=words.get(key);if(!a){a={b:b,rows:[]};words.set(key,a);}a.rows.push(r);});\nfunction send(id){HifzNative.voiceMarkerTap(id,page,generation);}\nvar audioExclusion=null;\n// Apply only to audio polygons, only in this correction document. Preserve the\n// black glyphs; remove the audio tint below confirmed anomaly backgrounds.\nif(showWords){\n var certainBoxes=Array.from(words.values()).filter(function(a){return a.rows.some(function(r){return r.word&&!r.uncertain;});});\n if(certainBoxes.length){\n  audioExclusion=make('defs',{},svg);\n  var mask=make('mask',{id:'heekma-audio-exclusion',maskUnits:'userSpaceOnUse',maskContentUnits:'userSpaceOnUse',x:vb.x,y:vb.y,width:vb.width,height:vb.height},audioExclusion);\n  make('rect',{x:vb.x,y:vb.y,width:vb.width,height:vb.height,fill:'white'},mask);\n  certainBoxes.forEach(function(a){var b=a.b;make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'black'},mask);});\n  var css=make('style',{},audioExclusion);\n  css.textContent='#mushaf svg .ayahPolygon.audio { mask: url(#heekma-audio-exclusion); }';\n }\n}\nwords.forEach(function(a){\nvar b=a.b,rs=a.rows.filter(function(r){return r.word;});if(!rs.length)return;\nvar certain=rs.some(function(r){return !r.uncertain;});\nvar phonetic=rs.some(function(r){return r.phonetic&&!r.uncertain;});\nvar target=rs.find(function(r){return r.selected;})||rs[0];\nvar selected=rs.some(function(r){return r.selected;});\nif(certain){\nvar rect=make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'none',stroke:'#222','stroke-width':selected?'1.5':'.85'},marks);\n}else make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'#777','fill-opacity':selected?'.28':'.17',stroke:selected?'#555':'none','stroke-width':'.8','stroke-dasharray':'2 1'},marks);\n// Do not assume free space below Harakat. Until checked against real glyph\n// geometry, indicate phonetic family in the margin/index instead of drawing a line.\nif(phonetic)marks.setAttribute('data-phonetic-family','margin');\nif(showWords){var hit=make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'transparent'},hits);\nhit.style.pointerEvents='all';hit.onclick=function(ev){ev.stopPropagation();send(target.id);};}\n});\nif(nativeRail){\n window.__voiceMarkersDispose=function(){marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\n var f=host.getBoundingClientRect(),t=svg.getScreenCTM(),lines=new Map();\n if(!t||!f.height)return [];\n var bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\n rows.forEach(function(r){\n  var cy=(r.b[1]+r.b[3])/2;\n  var band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\n  if(!band)return;\n  var mid=(Number(band.top)+Number(band.bottom))/2;\n  var y=(new DOMPoint(0,mid).matrixTransform(t).y-f.top)/f.height;\n  if(y<0||y>1)return;\n  var line=lines.get(band.id);if(!line){line={y:y,ids:[],selected:false,certain:false};lines.set(band.id,line);}\n  line.ids.push(r.id);line.selected=line.selected||r.selected;line.certain=line.certain||!r.uncertain;\n });\n return Array.from(lines.values()).sort(function(a,b){return a.y-b.y;}).map(function(line){line.label=(line.ids.length>1?line.ids.length:'')+(line.certain?'!':'?');return line;});\n}\nvar layer=document.createElement('div');layer.id='voice-anomaly-margin';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:12';host.appendChild(layer);\nvar frame=0,disposed=false;\nfunction overlap(a,b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}\nfunction layout(){\n if(disposed)return;layer.replaceChildren();\n var t=svg.getScreenCTM(),f=host.getBoundingClientRect(),q=svg.getBoundingClientRect();if(!t||!f.width)return;\n var groups=[];\n var bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\n rows.forEach(function(r){var cy=(r.b[1]+r.b[3])/2;var band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\n var mid=band?(Number(band.top)+Number(band.bottom))/2:cy;\n var p=new DOMPoint((r.b[0]+r.b[2])/2,mid).matrixTransform(t),y=p.y-f.top;\n var key=band?'line:'+String(band.id):'word:'+r.b.join(',');\n var a=groups.find(function(g){return g.key===key;});if(!a){a={key:key,y:y,rows:[]};groups.push(a);}a.rows.push(r);});\n groups.sort(function(a,b){return a.y-b.y;});\n var blocked=[q];\n ['pagebadge','rubmark','sidemarks','centermark'].forEach(function(id){var el=document.getElementById(id);if(!el)return;\n var b=el.getBoundingClientRect();if(b.width>0&&b.height>0)blocked.push(b);});\n var size=24,gap=4;\n groups.forEach(function(a){\n var y=Math.max(0,Math.min(f.height-size,a.y-size/2));\n var left=q.left-f.left,right=q.right-f.left;\n var candidates=[left-size-gap,right+gap,0,f.width-size];\n var x=candidates.find(function(x){if(x<0||x+size>f.width)return false;\n var rect={left:f.left+x-gap,right:f.left+x+size+gap,top:f.top+y-gap,bottom:f.top+y+size+gap};\n return !blocked.some(function(b){return overlap(rect,b);});});\n if(x===undefined)return; // all reports remain accessible from the permanent report/index\n var uncertain=a.rows.every(function(r){return r.uncertain;});\n var allAdded=a.rows.every(function(r){return r.addition;});\n var phonetic=a.rows.some(function(r){return r.phonetic;});\n var count=a.rows.length;\n var b=document.createElement('button');b.type='button';\n var symbol=uncertain?'?':allAdded?'+':a.rows.some(function(r){return r.uncertain;})?'±':'!';\n b.textContent=(count>1?count:'')+symbol;\n b.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;padding:0;background:var(--paper);color:#222;border:1px '+(uncertain?'dashed':'solid')+' #222;border-radius:50%;font-size:11px;pointer-events:auto';\n if(phonetic)b.style.textDecoration='underline';\n b.setAttribute('aria-label',reportLabel+' '+b.textContent);\n b.onclick=function(ev){ev.stopPropagation();send(a.rows[0].id);};\n layer.appendChild(b);\n blocked.push({left:f.left+x,right:f.left+x+size,top:f.top+y,bottom:f.top+y+size});\n });\n}\nfunction resize(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}\nwindow.addEventListener('resize',resize);\nwindow.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\nlayout();\n})"+"("+rows+","+page+","+generation+","+showWords+","+JSONObject.quote(reportLabel)+","+nativeRail+");";
     }
 
 }

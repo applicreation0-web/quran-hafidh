@@ -32,6 +32,40 @@ final class NativeDiagnosticPedagogy {
         }
         return result;
     }
+    enum Priority { MAJOR, SECONDARY, UNSPECIFIED }
+
+    static Priority priority(JSONObject detail) {
+        if (detail == null) return Priority.UNSPECIFIED;
+        String operation = detail.optString("operation");
+        Set<String> names = rules(detail);
+        if (detail.optBoolean("isWordRepeat")
+                || "tashkeel".equals(detail.optString("kind")) && isShortVowel(detail)
+                || "replace".equals(operation) && consonantSubstitution(detail)
+                || names.contains("Shadda") && (hasRule(detail, "insertedRules", "Shadda")
+                    || hasRule(detail, "missingRules", "Shadda"))) return Priority.MAJOR;
+        if (names.contains("Madd") || names.contains("Ghunnah")
+                || names.contains("Ikhfāʾ") || names.contains("Qalqalah")) return Priority.SECONDARY;
+        return Priority.UNSPECIFIED;
+    }
+
+    private static boolean hasRule(JSONObject detail, String key, String name) {
+        try {
+            return rules(new JSONObject().put(key, detail.optJSONArray(key))).contains(name);
+        } catch (org.json.JSONException invalid) {
+            return false;
+        }
+    }
+
+    private static boolean isShortVowel(JSONObject detail) {
+        String expected = unit(detail, "expectedUnit");
+        String detected = unit(detail, "detectedUnit");
+        return !expected.equals(detected) && (hasShortVowel(expected) || hasShortVowel(detected));
+    }
+
+    private static boolean hasShortVowel(String unit) {
+        return unit.indexOf('َ') >= 0 || unit.indexOf('ِ') >= 0 || unit.indexOf('ُ') >= 0;
+    }
+
     static String unit(JSONObject d,String key){
         JSONObject u=d==null?null:d.optJSONObject(key);
         if(u==null)return "";

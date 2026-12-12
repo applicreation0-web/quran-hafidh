@@ -392,12 +392,17 @@ class VoiceSession {
           'words': verdicts.skip(i).take(128).toList(),
         });
       }
-      for (final error in result.errors) {
+      for (var index = 0; index < result.errors.length; index++) {
         events.add({
           'type': 'native_diagnostic',
           'phase': 'final',
           'generation': _generation,
-          'diagnostic': _diagnostic(error),
+          'diagnostic': {
+            ..._diagnostic(result.errors[index]),
+            'occurrence': index,
+            'generation': _generation,
+            'phase': 'final',
+          },
         });
       }
       final lexicalObserved = _nativeCapture
