@@ -635,7 +635,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
      * The receipt is already committed; dismissing the report never creates a fragility.
      * A live or draining recorder must finish writing its evidence first. */
     private void requestFinalVoiceReview(){
-        if(BuildConfig.AL_HEEKMA_ENABLED){reloadVoiceReports();return;}
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            try{reloadVoiceReports();}catch(RuntimeException e){voiceNotice();}
+            return;
+        }
         if(!MURAJAAH_ACTIVE.equals(mode)||voiceReviewDialog==null||standaloneFragility)return;
         pendingFinalVoiceReview=voiceSessionId();
         if(voiceHost!=null)voiceHost.post(this::maybeShowFinalVoiceReview);
