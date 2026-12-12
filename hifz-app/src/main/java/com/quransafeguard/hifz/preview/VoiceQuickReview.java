@@ -298,7 +298,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                 NativeDiagnosticPedagogy.Priority action=priority(selected);
                 if(action!=NativeDiagnosticPedagogy.Priority.UNSPECIFIED)
                     detail+=(detail.isEmpty()?"":" · ")+activity.getString(action==NativeDiagnosticPedagogy.Priority.MAJOR
-                        ?R.string.voice_review_reread_verse:R.string.voice_correction_listen);
+                        ?R.string.voice_review_reread_verse:R.string.voice_review_listen_verse);
             }
         }
         nativeDetail.setText(detail);
@@ -536,7 +536,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         panel.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
         inlineIndex=panel;inlineRail=false;
         if(railOnly)panel.setVisibility(View.INVISIBLE);
-        pageHost.addView(panel,new FrameLayout.LayoutParams(-1,-1));
+        pageHost.addView(panel,new FrameLayout.LayoutParams(-1,
+            Math.min(Ui.dp(activity,210),Math.max(Ui.dp(activity,96),pageHost.getHeight()/2)),Gravity.TOP));
         pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         if(nextButton!=null)nextButton.setEnabled(false);
         ack.setEnabled(false);listenButton.setEnabled(false);rereadButton.setEnabled(false);
@@ -614,7 +615,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(selected==null||painted!=selected.word.page||covered){
             listenButton.setEnabled(false);ack.setEnabled(false);rereadButton.setEnabled(false);return;
         }
-        listenButton.setEnabled(true);
+        boolean captureBusy=mainCaptureBusy.getAsBoolean();
+        listenButton.setEnabled(reread==null&&(!BuildConfig.AL_HEEKMA_ENABLED||!captureBusy));
+        if(BuildConfig.AL_HEEKMA_ENABLED&&audio==null)
+            Ui.setIconDescription(listenButton,activity.getString(R.string.voice_review_listen_verse));
         Verdict verdict=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts.get(selected.id);
         // A live preview is view-only until Tilawa has finalized the take.
         boolean finalized=verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN;
@@ -687,7 +691,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         }catch(RuntimeException failed){Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();}
     }
     private void listen(){
-        if(selected==null||painted!=selected.word.page||reread!=null)return;
+        if(selected==null||painted!=selected.word.page||reread!=null
+                ||BuildConfig.AL_HEEKMA_ENABLED&&mainCaptureBusy.getAsBoolean())return;
         if(audio!=null){audio.toggleCorrectionPlayback();return;}
         if(!new HifzAudioGate(activity).installed()){Toast.makeText(activity,R.string.session_feedback_install_audio,Toast.LENGTH_LONG).show();return;}
         List<VerseRef> verses=correctionVerses(selected,rows);

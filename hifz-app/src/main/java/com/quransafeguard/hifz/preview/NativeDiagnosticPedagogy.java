@@ -42,7 +42,8 @@ final class NativeDiagnosticPedagogy {
                 || "tashkeel".equals(detail.optString("kind")) && isShortVowel(detail)
                 || "replace".equals(operation) && consonantSubstitution(detail)
                 || names.contains("Shadda") && (hasRule(detail, "insertedRules", "Shadda")
-                    || hasRule(detail, "missingRules", "Shadda"))) return Priority.MAJOR;
+                    || hasRule(detail, "missingRules", "Shadda") || shaddaDiffers(detail)))
+            return Priority.MAJOR;
         if (names.contains("Madd") || names.contains("Ghunnah")
                 || names.contains("Ikhfāʾ") || names.contains("Qalqalah")) return Priority.SECONDARY;
         return Priority.UNSPECIFIED;
@@ -54,6 +55,15 @@ final class NativeDiagnosticPedagogy {
         } catch (org.json.JSONException invalid) {
             return false;
         }
+    }
+
+    private static boolean shaddaDiffers(JSONObject detail) {
+        JSONObject expected = detail.optJSONObject("expectedUnit");
+        JSONObject detected = detail.optJSONObject("detectedUnit");
+        return expected != null && detected != null
+            && !expected.optString("letter").isEmpty()
+            && expected.optString("letter").equals(detected.optString("letter"))
+            && expected.optBoolean("shadda") != detected.optBoolean("shadda");
     }
 
     private static boolean isShortVowel(JSONObject detail) {

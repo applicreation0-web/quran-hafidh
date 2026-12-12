@@ -588,7 +588,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         try{
             assertTrue(raw.edit().remove(RecitationJournalStore.KEY).commit());
             List<WordGeometryRepository.WordBox> boxes=WordGeometryRepository.shared(app).wordsForPage(folio);
-            WordGeometryRepository.WordBox b=boxes.get(5),c=boxes.get(15);
+            WordGeometryRepository.WordBox b=boxes.get(5),c=BuildConfig.AL_HEEKMA_ENABLED?b:boxes.get(15);
             java.time.Instant now=java.time.Instant.now().minusSeconds(1);
             RecitationJournal.Event one=RecitationJournal.Event.voice("direct-review-ui-1",session,"READING",now,
                 new RecitationJournal.Word(folio,b.surah,b.ayah,b.word),RecitationJournal.Category.OMITTED_WORD,false,false).sessionOnlyVoice();
@@ -620,7 +620,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     ((MushafView)field(review,"pageView")).evaluateJavascript("document.querySelectorAll('#voice-anomaly-highlights > *').length",v->{highlights.set(v);latch.countDown();});
                 });
-                assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals("2",highlights.get());
+                assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"1":"2",highlights.get());
                 if(BuildConfig.AL_HEEKMA_ENABLED){
                     boolean[] railReady={false};
                     for(int i=0;i<80&&!railReady[0];i++){
@@ -741,6 +741,11 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     Button ack=(Button)field(review,"ack");
                     assertTrue(ack.performClick());
                     assertEquals("1?",((Button)field(reader,"readingReport")).getText().toString());
+                    if(BuildConfig.AL_HEEKMA_ENABLED){
+                        assertEquals(RecitationJournal.Verdict.ACKNOWLEDGED,journal.snapshot(java.time.Instant.now()).verdicts.get(one.id));
+                        assertEquals(RecitationJournal.Verdict.UNCERTAIN,journal.snapshot(java.time.Instant.now()).verdicts.get(two.id));
+                        assertEquals(two.id,((RecitationJournal.Event)field(review,"selected")).id);
+                    }
                     assertTrue(ack.performClick());
                     if(BuildConfig.AL_HEEKMA_ENABLED){
                         assertTrue("Zero report stays open until explicit close",review.open());

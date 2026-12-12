@@ -83,4 +83,5 @@
     <string name="voice_review_reread_verse">Relire le verset</string>
     <string name="voice_review_remaining">Diagnostics restant à examiner</string>
     <string name="voice_review_partial">Prise partielle</string>
+    <string name="voice_review_listen_verse">Écouter le verset avec Al-Husary</string>
 </resources>
