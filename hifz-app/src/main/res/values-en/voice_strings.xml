@@ -95,4 +95,14 @@
     <string name="voice_hikma_reread_finished">Rereading finished</string>
     <string name="voice_hikma_tajweed_unspecified">Unspecified tajweed</string>
     <string name="voice_hikma_disclaimer">Automatic correction can make mistakes. It does not replace a qualified teacher. It is less accurate for children under 12.</string>
+    <string name="voice_hikma_final_page">Final review · page %1$d</string>
+    <string name="voice_hikma_interim_page">Interim review · page %1$d</string>
+    <string name="voice_hikma_no_match">No Hikma match</string>
+    <string name="voice_hikma_expected">Expected</string>
+    <string name="voice_hikma_detected">Detected</string>
+    <string name="voice_hikma_hussary_whole_verse">Hussary · whole verse</string>
+    <plurals name="voice_hikma_report_count">
+        <item quantity="one">%d report</item>
+        <item quantity="other">%d reports</item>
+    </plurals>
 </resources>

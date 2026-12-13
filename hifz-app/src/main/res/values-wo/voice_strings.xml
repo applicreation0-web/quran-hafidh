@@ -95,4 +95,14 @@
     <string name="voice_hikma_reread_finished">Jàngaat bi jeex na</string>
     <string name="voice_hikma_tajweed_unspecified">Tajwid bu ñu leeralul</string>
     <string name="voice_hikma_disclaimer">Seetlu otomatik bi mën na juum. Du wuutu jàngalekat bu am sañ-sañ. Gën a néew la ci xale yu amul 12 at.</string>
+    <string name="voice_hikma_final_page">Nettali bu mujj · xët %1$d</string>
+    <string name="voice_hikma_interim_page">Nettali bu jëkk · xët %1$d</string>
+    <string name="voice_hikma_no_match">Hikma gisul lu méngoo</string>
+    <string name="voice_hikma_expected">Li ñu séentu</string>
+    <string name="voice_hikma_detected">Li Hikma gis</string>
+    <string name="voice_hikma_hussary_whole_verse">Hussary · aaya bépp</string>
+    <plurals name="voice_hikma_report_count">
+        <item quantity="one">%d nettali</item>
+        <item quantity="other">%d nettali</item>
+    </plurals>
 </resources>

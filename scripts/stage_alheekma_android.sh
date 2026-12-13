@@ -91,7 +91,16 @@ YAML
 cd "$out/module"
 flutter pub get
 flutter analyze lib
-flutter build aar --no-debug --no-profile --target-platform android-arm,android-arm64,android-x64
+build_log="$out/flutter-aar.log"
+for attempt in 1 2 3; do
+  if flutter build aar --no-debug --no-profile --target-platform android-arm,android-arm64,android-x64 2>&1 | tee "$build_log"; then
+    break
+  fi
+  if [ "$attempt" -eq 3 ] || ! grep -Eq '(429|Too Many Requests)' "$build_log"; then
+    exit 1
+  fi
+  sleep "$((attempt * 25))"
+done
 test -n "$(find build/host/outputs/repo -name '*.aar' -print -quit)"
 find build/host/outputs/repo -type f -name '*.aar' -exec sha256sum {} + > "$out/aar-sha256.txt"
 flutter --version > "$out/flutter-version.txt"

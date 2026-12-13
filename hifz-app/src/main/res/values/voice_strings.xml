@@ -95,4 +95,14 @@
     <string name="voice_hikma_reread_finished">Relecture terminée</string>
     <string name="voice_hikma_tajweed_unspecified">Tajwid non précisé</string>
     <string name="voice_hikma_disclaimer">La correction automatique peut se tromper. Elle ne remplace pas un enseignant qualifié. Elle est moins précise chez les enfants de moins de 12 ans.</string>
+    <string name="voice_hikma_final_page">Bilan final · page %1$d</string>
+    <string name="voice_hikma_interim_page">Bilan provisoire · page %1$d</string>
+    <string name="voice_hikma_no_match">Aucune correspondance Hikma</string>
+    <string name="voice_hikma_expected">Attendu</string>
+    <string name="voice_hikma_detected">Détecté</string>
+    <string name="voice_hikma_hussary_whole_verse">Hussary · verset entier</string>
+    <plurals name="voice_hikma_report_count">
+        <item quantity="one">%d signalement</item>
+        <item quantity="other">%d signalements</item>
+    </plurals>
 </resources>

@@ -30,7 +30,7 @@ public final class HeekmaFinalReviewContractTest {
         String stop=session.substring(session.indexOf("private void finishQuickVoice()"),session.indexOf("@Override public void onVoiceMarkerTap"));
         assertTrue(stop.contains("reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;"));
         String q=java("VoiceQuickReview");
-        assertTrue(q.contains("R.string.voice_hikma_provisional"));
+        assertTrue(q.contains("R.string.voice_hikma_interim_page"));
         assertTrue(q.contains("ack.setEnabled(finalized&&reread==null&&!captureBusy)"));
     }
     @Test public void husaryHeadphonesRemainConsistentInNativeCorrection()throws Exception{

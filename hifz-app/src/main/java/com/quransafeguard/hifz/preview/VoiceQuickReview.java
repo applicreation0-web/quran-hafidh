@@ -30,7 +30,8 @@ final class VoiceQuickReview implements MushafView.Listener {
     private MushafView pageView;
     private Button listenButton;
     private TextView title;
-    private TextView nativeDetail;
+    private TextView nativeDetail, expectedUnit, detectedUnit, audioScope;
+    private LinearLayout comparison;
     private List<VoiceTakeStore.UnlocatedDiagnostic> unlocated=Collections.emptyList();
     private Button ack;
     private Button nextButton;
@@ -163,18 +164,22 @@ final class VoiceQuickReview implements MushafView.Listener {
         header.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.reading_back),v->close()));
         title=Ui.text(activity,"",14f,false);title.setGravity(Gravity.CENTER);
         if(BuildConfig.AL_HEEKMA_ENABLED){
-            title.setOnClickListener(v->{if(inlineIndex!=null){reopenRail=false;closeInlineIndex();}else showIndex(new ArrayList<>(rows));});
-            title.setContentDescription(activity.getString(R.string.voice_report));
-            title.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_ui_voice_report,0,0,0);
-            title.setCompoundDrawablePadding(Ui.dp(activity,4));
+            header.addView(Ui.iconButton(activity,R.drawable.ic_ui_voice_report,activity.getString(reportTitle()),v->{
+                if(inlineIndex!=null){reopenRail=false;closeInlineIndex();}
+                else if(!rows.isEmpty())showIndex(new ArrayList<>(rows));
+                else if(!unlocated.isEmpty())showUnlocatedDetails();
+                else showNativeDetails();
+            }));
             title.setMaxLines(2);
+            title.setTypeface(Ui.typeface(activity,android.graphics.Typeface.BOLD));
+            title.setOnLongClickListener(v->{showNativeDetails();return true;});
         }
         header.addView(title,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
-        if(BuildConfig.AL_HEEKMA_ENABLED)title.setOnLongClickListener(v->{showNativeDetails();return true;});
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
         if(BuildConfig.AL_HEEKMA_ENABLED){
             nativeDetail=Ui.text(activity,"",14f,false);
-            nativeDetail.setMaxLines(3);
+            nativeDetail.setMaxLines(2);
+            nativeDetail.setGravity(Gravity.CENTER);
             nativeDetail.setVisibility(View.GONE);
             nativeDetail.setOnClickListener(v->showNativeDetails());
             unlocatedDetail=Ui.text(activity,"",12f,false);
@@ -193,6 +198,15 @@ final class VoiceQuickReview implements MushafView.Listener {
             faultRail=new FrameLayout(activity);
             column.addView(pageHost,new LinearLayout.LayoutParams(-1,0,1f));
             column.addView(nativeDetail,new LinearLayout.LayoutParams(-1,-2));
+            comparison=Ui.row(activity);
+            comparison.setGravity(Gravity.CENTER);
+            comparison.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            expectedUnit=addComparisonColumn(R.string.voice_hikma_expected);
+            detectedUnit=addComparisonColumn(R.string.voice_hikma_detected);
+            column.addView(comparison,new LinearLayout.LayoutParams(-1,-2));
+            audioScope=Ui.text(activity,"",12f,false);
+            audioScope.setGravity(Gravity.CENTER);
+            column.addView(audioScope,new LinearLayout.LayoutParams(-1,-2));
             column.addView(unlocatedDetail,new LinearLayout.LayoutParams(-1,-2));
         }
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
@@ -276,7 +290,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             rememberedPage=requestedPage;
         }
         painted=-1;requestedPage=-1;selected=null;rows.clear();
-        nativeDetail=null;unlocatedDetail=null;unlocated=Collections.emptyList();
+        nativeDetail=null;expectedUnit=null;detectedUnit=null;comparison=null;audioScope=null;unlocatedDetail=null;unlocated=Collections.emptyList();
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
         if(previousPage!=null)previousPage.setListener(null);
         cleanup(this::cancelReread);
@@ -295,12 +309,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private void showEmptyPage(int page){
         reopenRail=false;closeInlineIndex();cancelReread();closeAudio();selected=null;
         String label=activity.getString(reportTitle())+" · "+reviewCount();
-        if(BuildConfig.AL_HEEKMA_ENABLED&&rows.isEmpty()&&unlocated.isEmpty()){
-            if(mainCaptureBusy.getAsBoolean())label+=" · "+activity.getString(R.string.voice_hikma_provisional);
-            else if(!hadFinalReport&&!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session))
-                label=activity.getString(reportTitle())+" · "+activity.getString(R.string.voice_no_final_report);
-        }
-        if(partialTake)label+=" · "+activity.getString(R.string.voice_review_partial);
+        if(BuildConfig.AL_HEEKMA_ENABLED)label=nativeHeading(page,null,mainCaptureBusy.getAsBoolean());
         title.setText(label);
         title.setContentDescription(title.getText()+" · "+activity.getString(R.string.voice_review_remaining));
         updateNativeDetail();
@@ -320,9 +329,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         String detail=state+" · "+reviewCount()+(provisional?" · "+activity.getString(R.string.voice_interim_page,e.word.page):"");
         if(partialTake&&!provisional)detail+=" · "+activity.getString(R.string.voice_review_partial);
         if(BuildConfig.AL_HEEKMA_ENABLED){
-            String heading=activity.getString(reportTitle())+" · "+reviewCount();
-            if(provisional||mainCaptureBusy.getAsBoolean())heading+=" · "+activity.getString(R.string.voice_hikma_provisional);
-            else if(partialTake)heading+=" · "+activity.getString(R.string.voice_review_partial);
+            String heading=nativeHeading(e.word.page,e.word,provisional||mainCaptureBusy.getAsBoolean());
             title.setText(heading);
             title.setContentDescription(heading+" · "+label+" · "+activity.getString(R.string.voice_review_remaining));
         }else title.setText(label+" · "+detail);
@@ -336,26 +343,51 @@ final class VoiceQuickReview implements MushafView.Listener {
         catch(JSONException invalid){return new JSONArray();}
     }
 
+    private String nativeHeading(int page,Word word,boolean provisional){
+        String heading=activity.getString(provisional?R.string.voice_hikma_interim_page:R.string.voice_hikma_final_page,page);
+        if(!provisional&&rows.isEmpty()&&unlocated.isEmpty()&&!hadFinalReport
+                &&!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session))
+            return heading+"\n"+activity.getString(R.string.voice_hikma_no_match);
+        if(partialTake&&!provisional)heading+=" · "+activity.getString(R.string.voice_review_partial);
+        String number=activity.getResources().getQuantityString(R.plurals.voice_hikma_report_count,
+            rows.size()+unlocated.size(),rows.size()+unlocated.size());
+        return heading+"\n"+number+(word==null?"":" · "+word.surah+":"+word.ayah);
+    }
+
+    private TextView addComparisonColumn(int label){
+        LinearLayout column=Ui.column(activity);
+        column.setGravity(Gravity.CENTER);
+        TextView name=Ui.text(activity,activity.getString(label),12f,false);
+        name.setGravity(Gravity.CENTER);
+        column.addView(name,new LinearLayout.LayoutParams(-1,-2));
+        TextView unit=Ui.text(activity,"",25f,false);
+        unit.setTypeface(android.graphics.Typeface.DEFAULT);
+        unit.setGravity(Gravity.CENTER);
+        unit.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        unit.setMaxLines(1);
+        column.addView(unit,new LinearLayout.LayoutParams(-1,-2));
+        comparison.addView(column,new LinearLayout.LayoutParams(0,-2,1));
+        return unit;
+    }
+
     private void updateNativeDetail(){
         if(nativeDetail==null)return;
-        JSONArray local=selectedDiagnostics();
+        JSONObject diagnostic=selectedDiagnostics().optJSONObject(0);
         boolean lexical=selected!=null&&(selected.category==Category.OMITTED_WORD||selected.category==Category.SKIPPED_PASSAGE);
-        String detail=local.length()>0?(lexical
-            ?activity.getString(category(selected))+" · "+activity.getString(R.string.voice_word_reference,selected.word.page,selected.word.surah,selected.word.ayah,selected.word.index)
-            :pedagogicalText(local.optJSONObject(0))+(local.length()>1?" (+"+(local.length()-1)+")":"")):"";
+        String detail="";
         if(selected!=null){
-            List<Event> at=new ArrayList<>();
-            for(Event event:rows)if(event.word.equals(selected.word))at.add(event);
-            if(at.size()>1)detail+=(detail.isEmpty()?"":" · ")+(at.indexOf(selected)+1)+"/"+at.size();
-            if(BuildConfig.AL_HEEKMA_ENABLED||selected.verdict!=Verdict.UNCERTAIN||!detail.isEmpty()){
-                NativeDiagnosticPedagogy.Priority action=priority(selected);
-                if(action!=NativeDiagnosticPedagogy.Priority.UNSPECIFIED)
-                    detail+=(detail.isEmpty()?"":" · ")+activity.getString(action==NativeDiagnosticPedagogy.Priority.MAJOR
-                        ?R.string.voice_review_reread_verse:R.string.voice_review_listen_verse);
-            }
+            String categoryLabel=diagnostic==null||lexical?activity.getString(category(selected)):diagnosticKind(diagnostic);
+            detail=categoryLabel+" · "+selected.word.surah+":"+selected.word.ayah;
         }
         nativeDetail.setText(detail);
         nativeDetail.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
+        String expected=NativeDiagnosticPedagogy.displayedUnit(diagnostic,true);
+        String detected=NativeDiagnosticPedagogy.displayedUnit(diagnostic,false);
+        comparison.setVisibility(selected!=null&&!lexical&&(!expected.isEmpty()||!detected.isEmpty())?View.VISIBLE:View.GONE);
+        expectedUnit.setText(expected.isEmpty()?"—":expected);
+        detectedUnit.setText(detected.isEmpty()?"—":detected);
+        audioScope.setText(R.string.voice_hikma_hussary_whole_verse);
+        audioScope.setVisibility(selected==null?View.GONE:View.VISIBLE);
         if(unlocatedDetail!=null){
             unlocatedDetail.setText(activity.getString(R.string.voice_native_unlocated,unlocated.size()));
             unlocatedDetail.setVisibility(unlocated.size()>0?View.VISIBLE:View.GONE);
@@ -420,7 +452,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         dialog.show();
     }
 
-    private String pedagogicalText(JSONObject d){
+    private String diagnosticKind(JSONObject d){
         if(d==null)return "";
         List<String> parts=new ArrayList<>();
         Set<String> rules=NativeDiagnosticPedagogy.rules(d);
@@ -450,6 +482,14 @@ final class VoiceQuickReview implements MushafView.Listener {
             else if("tajweed".equals(kind))parts.add(activity.getString(R.string.voice_hikma_tajweed_unspecified));
             else if(!kind.isEmpty())parts.add(kind);
         }
+        return android.text.TextUtils.join(" · ",parts);
+    }
+
+    private String pedagogicalText(JSONObject d){
+        if(d==null)return "";
+        List<String> parts=new ArrayList<>();
+        String kind=diagnosticKind(d);
+        if(!kind.isEmpty())parts.add(kind);
         String expected=NativeDiagnosticPedagogy.displayedUnit(d,true);
         String detected=NativeDiagnosticPedagogy.displayedUnit(d,false);
         // Preserve native raw symbols in details; never translate unknown tokens by guessing.

@@ -104,7 +104,7 @@ jobs:
             printf '%s' "$HAAFIDH_CANDIDATE_RECIPIENT" | base64 --decode |
               openssl x509 -inform DER -out "$certificate"
           else
-            openssl x509 -in .github/haafidh-v9-reception-public.pem -out "$certificate"
+            openssl x509 -in .github/haafidh-v10-test-transfer-public.pem -out "$certificate"
           fi
           openssl x509 -checkend 0 -noout -in "$certificate"
           tar -C reception -cf - . | openssl cms -encrypt -aes-256-gcm -stream -binary \
