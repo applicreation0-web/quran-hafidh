@@ -1,8 +1,8 @@
-name: Quran Haafidh 2.1.0 V10.1 code 67 — official APK v2 signature metadata ONLY
+name: Haafidh code 67 recovered exact APK metadata signing ONLY
 on:
   push:
     branches:
-      - signing/haafidh-210-v101-code67
+      - signing/haafidh-210-v101-code67-recovered
     paths:
       - signing-input/signed_data_210V101Code67.b64
 permissions:
@@ -42,7 +42,7 @@ jobs:
             }
             public static void main(String[] args) throws Exception {
               final String CERT="66adc4f0dcf70d716a8050fd4b0195266307576aa2f9bd54c9cbf2851a330e14";
-              final String SIGNED_DATA="50486188a907b69ec916de639f8215205654b4567335a5ec26cdf66c0358097b";
+              final String SIGNED_DATA="90614cf7cce4dc280c4b35336907557ec6b1ea9a23af87eb9c88e13bae0ecc2d";
               byte[] data=Base64.getMimeDecoder().decode(Files.readString(Path.of("signing-input/signed_data_210V101Code67.b64")));
               if(data.length!=1449 || !hex(MessageDigest.getInstance("SHA-256").digest(data)).equals(SIGNED_DATA))
                 throw new SecurityException("Refusing unapproved APK metadata input");
