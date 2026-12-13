@@ -149,8 +149,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         hadFinalReport=reports.stream().anyMatch(event->Objects.equals(session,event.session));
         if(BuildConfig.AL_HEEKMA_ENABLED){
             VoiceTakeStore store=new VoiceTakeStore(activity);
-            VoiceTakeStore.Take evaluated=store.latestEvaluatedNativeReview(session);
-            partialTake=evaluated!=null&&!evaluated.complete;
+            VoiceTakeStore.Take evaluated=store.latestFinalizedNativeReview(session);
+            partialTake=evaluated!=null&&evaluated.evaluated&&!evaluated.complete;
             unlocated=store.unlocatedDiagnostics(session);
         }
         if(session!=null)rows.removeIf(e->!session.equals(e.session));
@@ -396,6 +396,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             .setView(panel).setPositiveButton(android.R.string.ok,null).create();
         actions.addView(Ui.iconButton(activity,R.drawable.ic_ui_validate,
             activity.getString(R.string.voice_correction_acknowledge),v->{
+                if(mainCaptureBusy.getAsBoolean())return;
                 try{
                     new VoiceTakeStore(activity).acknowledgeUnlocated(session,signal);
                     List<VoiceTakeStore.UnlocatedDiagnostic> remaining=new ArrayList<>(unlocated);
@@ -409,7 +410,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                     Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();
                 }
             }));
-        if(unlocated.size()>1)actions.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,
+        if(unlocated.size()>1)actions.addView(Ui.iconButton(activity,R.drawable.ic_ui_jump_next,
             activity.getString(R.string.fragility_next),v->{
                 dialog.dismiss();
                 showUnlocatedDetails((position+1)%unlocated.size());

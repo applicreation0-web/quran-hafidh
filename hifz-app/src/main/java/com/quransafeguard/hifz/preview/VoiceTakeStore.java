@@ -35,11 +35,16 @@ final class VoiceTakeStore {
     static final class Take {
         final String id,session;
         final long started;
-        final boolean evaluated,complete;
+        final boolean evaluated,complete,finalized;
         final Set<String> reports;
         final Set<Integer> observedPages;
         Take(String id,String session,long started,boolean evaluated,boolean complete,Set<String> reports,Set<Integer> observedPages){
+            this(id,session,started,evaluated,complete,reports,observedPages,evaluated||complete);
+        }
+        Take(String id,String session,long started,boolean evaluated,boolean complete,Set<String> reports,
+             Set<Integer> observedPages,boolean finalized){
             this.id=id;this.session=session;this.started=started;this.evaluated=evaluated;this.complete=complete;
+            this.finalized=finalized;
             this.reports=Collections.unmodifiableSet(new HashSet<>(reports));
             this.observedPages=Collections.unmodifiableSet(new TreeSet<>(observedPages));
         }
@@ -90,7 +95,7 @@ final class VoiceTakeStore {
             Take old=read(dir);
             Set<String> ids=new HashSet<>();
             for(Event e:reports)ids.add(e.id);
-            write(dir,new Take(id,old.session,old.started,evaluated,complete,ids,observedPages));
+            write(dir,new Take(id,old.session,old.started,evaluated,complete,ids,observedPages,true));
         }
     }
 
@@ -246,14 +251,15 @@ final class VoiceTakeStore {
     /** A zero-count report is meaningful only when a native take was evaluated.
      * This uses metadata, not the existence of a playable recording. */
     boolean hasEvaluatedNativeReview(String session){
-        return latestEvaluatedNativeReview(session)!=null;
+        Take latest=latestFinalizedNativeReview(session);
+        return latest!=null&&latest.evaluated;
     }
 
-    Take latestEvaluatedNativeReview(String session){
+    Take latestFinalizedNativeReview(String session){
         if(session==null)return null;
         synchronized(LOCK){
             for(Take t:forSession(session))
-                if(t.evaluated&&hasNativeSession(directory(t.id)))return t;
+                if(t.finalized&&hasNativeSession(directory(t.id)))return t;
             return null;
         }
     }
@@ -272,7 +278,7 @@ final class VoiceTakeStore {
             List<Take> recent=forSession(session);
             if(recent.isEmpty())return null;
             Take newest=recent.get(0);
-            if(newest.evaluated||newest.complete)return null;
+            if(newest.finalized)return null;
             VoicePauseCheckpoint saved=pauseCheckpoint(newest.id);
             if(saved==null||!saved.matchesGeometry(geometry)||saved.resumeIndex(route,folio)<0)return null;
             return saved;
@@ -413,13 +419,14 @@ final class VoiceTakeStore {
             int page=observed.getInt(i);if(page>=1&&page<=604)pages.add(page);
         }
         // Legacy takes did not record coverage. Do not invent full evaluation.
-        return new Take(id,o.getString("session"),o.getLong("started"),o.getBoolean("evaluated"),
-            o.optBoolean("complete",false),ids,pages);
+        boolean evaluated=o.getBoolean("evaluated"), complete=o.optBoolean("complete",false);
+        return new Take(id,o.getString("session"),o.getLong("started"),evaluated,complete,ids,pages,
+            o.optBoolean("finalized",evaluated||complete));
     }
 
     private void write(File dir,Take t)throws Exception{
         JSONObject o=new JSONObject().put("id",t.id).put("session",t.session).put("started",t.started)
-            .put("evaluated",t.evaluated).put("complete",t.complete)
+            .put("evaluated",t.evaluated).put("complete",t.complete).put("finalized",t.finalized)
             .put("observedPages",new JSONArray(t.observedPages)).put("reports",new JSONArray(new TreeSet<>(t.reports)));
         AtomicFile file=metadata(dir);
         FileOutputStream out=file.startWrite();

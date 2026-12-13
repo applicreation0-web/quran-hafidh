@@ -612,7 +612,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 List<RecitationJournal.Event> reports=readingReports(session);
                 List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,reports),readingPreview);
                 VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy()
-                    ||BuildConfig.AL_HEEKMA_ENABLED&&(!reports.isEmpty()||new VoiceTakeStore(this).hasEvaluatedNativeReview(session)));
+                    ||BuildConfig.AL_HEEKMA_ENABLED&&(!reports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(session)!=null));
                 refreshReadingQuickMarkers();
             }else{
                 boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();

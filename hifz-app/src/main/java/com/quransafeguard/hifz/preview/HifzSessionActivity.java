@@ -575,7 +575,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         try{
             List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,voiceReports),voicePreview);
             VoiceQuickReview.counter(voiceReportButton,pending,voiceExerciseStarted||voiceController!=null&&voiceController.busy()
-                ||BuildConfig.AL_HEEKMA_ENABLED&&(!voiceReports.isEmpty()||new VoiceTakeStore(this).hasEvaluatedNativeReview(voiceSessionId())));
+                ||BuildConfig.AL_HEEKMA_ENABLED&&(!voiceReports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(voiceSessionId())!=null));
             if(voiceDisplayedPage==currentPage)VoiceQuickReview.markers(mushaf,currentPage,pending,null,BuildConfig.AL_HEEKMA_ENABLED,Collections.emptyMap());
         }catch(RuntimeException invalid){
             if(BuildConfig.AL_HEEKMA_ENABLED&&voiceReportButton!=null&&voiceExerciseStarted){

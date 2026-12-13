@@ -94,21 +94,26 @@ jobs:
           cp "$RUNNER_TEMP/alheekma"/{aar-sha256.txt,flutter-version.txt} reception/
           cp "$RUNNER_TEMP/alheekma/module/pubspec.lock" reception/flutter-pubspec.lock
       - name: Encrypt the isolated candidate for private reception
-        if: github.event_name == 'workflow_dispatch' && inputs.recipient_certificate != ''
+        if: (github.event_name == 'workflow_dispatch' && inputs.recipient_certificate != '') || (github.event_name == 'push' && github.ref_name == 'work/haafidh-210-v9')
         env:
           HAAFIDH_CANDIDATE_RECIPIENT: ${{ inputs.recipient_certificate }}
         run: |
           set -euo pipefail
           certificate="$RUNNER_TEMP/haafidh-reception-recipient.pem"
-          printf '%s' "$HAAFIDH_CANDIDATE_RECIPIENT" | base64 --decode |
-            openssl x509 -inform DER -out "$certificate"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            printf '%s' "$HAAFIDH_CANDIDATE_RECIPIENT" | base64 --decode |
+              openssl x509 -inform DER -out "$certificate"
+          else
+            openssl x509 -in .github/haafidh-v9-reception-public.pem -out "$certificate"
+          fi
+          openssl x509 -checkend 0 -noout -in "$certificate"
           tar -C reception -cf - . | openssl cms -encrypt -aes-256-gcm -stream -binary \
             -outform DER -out "$RUNNER_TEMP/haafidh-private-candidate.cms" "$certificate"
       - name: Upload encrypted candidate
-        if: github.event_name == 'workflow_dispatch' && inputs.recipient_certificate != ''
+        if: (github.event_name == 'workflow_dispatch' && inputs.recipient_certificate != '') || (github.event_name == 'push' && github.ref_name == 'work/haafidh-210-v9')
         uses: actions/upload-artifact@v4
         with:
-          name: haafidh-v7-private-candidate
+          name: haafidh-private-candidate
           path: ${{ runner.temp }}/haafidh-private-candidate.cms
           if-no-files-found: error
           compression-level: 0

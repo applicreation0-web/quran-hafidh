@@ -18,10 +18,10 @@ public final class NativeCrossModeReviewTest {
     }
     @Test public void zeroReportsDependOnEvaluatedNativeMetadataAndNotAudio()throws Exception{
         String h=source("HifzSessionActivity"),r=source("StudyReaderActivity"),q=source("VoiceQuickReview"),store=source("VoiceTakeStore");
-        assertTrue(h.contains("hasEvaluatedNativeReview(voiceSessionId())"));
-        assertTrue(r.contains("hasEvaluatedNativeReview(session)"));
+        assertTrue(h.contains("latestFinalizedNativeReview(voiceSessionId())"));
+        assertTrue(r.contains("latestFinalizedNativeReview(session)"));
         assertTrue(q.contains("!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session)"));
         assertTrue(q.contains("R.string.voice_no_final_report"));
-        assertTrue(store.contains("t.evaluated&&hasNativeSession(directory(t.id))"));
+        assertTrue(store.contains("t.finalized&&hasNativeSession(directory(t.id))"));
     }
 }

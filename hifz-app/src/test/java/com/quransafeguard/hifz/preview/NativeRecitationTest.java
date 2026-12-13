@@ -108,7 +108,7 @@ public class NativeRecitationTest {
         assertEquals(lexical.id,reports.get(0).id);
         assertEquals(Verdict.SIGNALLED,reports.get(0).verdict);
         assertEquals(2,new JSONArray(reports.get(0).nativeDiagnostics).length());
-        assertEquals(Verdict.UNCERTAIN,reports.get(1).verdict);
+        assertEquals(Verdict.SIGNALLED,reports.get(1).verdict);
         assertEquals(after,reports.get(2).word);
         assertEquals(5,take.finalReports(Collections.singletonList(lexical)).size());
     }
