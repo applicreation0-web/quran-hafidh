@@ -61,7 +61,7 @@ run_update() {
     test "${#old_test[@]}" -eq 1
     check_synthetic_apk "${old_app[0]}"
     local destroy="$package.ProcessDeathPersistenceInstrumentedTest"
-    local dest="$evidence/debug-update-$previous_code-to-67"
+    local dest="$evidence/debug-update-$previous_code-to-68"
     mkdir -p "$dest"
     adb install -r "${old_app[0]}"
     adb install -r "${old_test[0]}"
@@ -75,7 +75,7 @@ run_update() {
     adb install -r "${app_apk[0]}"
     adb install -r "${test_apk[0]}"
     adb shell dumpsys package "$target" > "$dest/after.txt"
-    grep -Eq '^ *versionCode=67( |$)' "$dest/after.txt"
+    grep -Eq '^ *versionCode=68( |$)' "$dest/after.txt"
     test "$first_install" = "$(awk -F= '/firstInstallTime=/{print $2; exit}' "$dest/after.txt")"
     instrument "$destroy#b_verifyFixtureAfterExternalForceStop" 1 "$dest/verify.txt" -e strictAndroidUpdate true
 }
