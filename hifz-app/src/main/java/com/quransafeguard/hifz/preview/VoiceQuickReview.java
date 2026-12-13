@@ -62,6 +62,11 @@ final class VoiceQuickReview implements MushafView.Listener {
                 != HaafidhActivity.DisplayProfile.SMARTPHONE);
     }
 
+    private int bodyHeight() {
+        float fraction=HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE?.22f:.26f;
+        return Ui.dp(activity,Math.max(64,Math.min(280,Math.round(Ui.windowHeightDp(activity)*fraction))));
+    }
+
     boolean showContextual(List<Event> reports,int folio,String id,List<Event> preview,
                             String sessionId,ViewGroup host,MushafView reader,Button microphone,boolean side) {
         close();
@@ -266,14 +271,13 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(BuildConfig.AL_HEEKMA_ENABLED){
             bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_close,activity.getString(R.string.ui_close),v->close()));
             correctionPanel.addView(Ui.readerActionStrip(activity,bar,true),new LinearLayout.LayoutParams(-1,-2));
-            final float bodyFraction=HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE?.22f:.26f;
             ScrollView bodyScroll=new ScrollView(activity){
                 @Override protected void onMeasure(int widthSpec,int heightSpec){
                     if(!sidePanel){
-                        int maximum=Ui.dp(activity,Math.max(64,Math.min(280,Math.round(Ui.windowHeightDp(activity)*bodyFraction))));
+                        int maximum=bodyHeight();
                         int mode=View.MeasureSpec.getMode(heightSpec);
                         if(mode!=View.MeasureSpec.UNSPECIFIED)maximum=Math.min(maximum,View.MeasureSpec.getSize(heightSpec));
-                        heightSpec=View.MeasureSpec.makeMeasureSpec(maximum,View.MeasureSpec.AT_MOST);
+                        heightSpec=View.MeasureSpec.makeMeasureSpec(maximum,contextual?View.MeasureSpec.EXACTLY:View.MeasureSpec.AT_MOST);
                     }
                     super.onMeasure(widthSpec,heightSpec);
                 }
@@ -740,7 +744,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(contextualHost!=null){
             detailScroll.setVisibility(View.GONE);
             panelColumn.addView(panel,sidePanel?new LinearLayout.LayoutParams(-1,0,1f):
-                new LinearLayout.LayoutParams(-1,Ui.dp(activity,Math.max(64,Math.min(160,Ui.windowHeightDp(activity)/4)))));
+                new LinearLayout.LayoutParams(-1,bodyHeight()));
             paint();
             return;
         }
