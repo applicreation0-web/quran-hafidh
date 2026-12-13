@@ -27,7 +27,9 @@ public final class HeekmaReviewNavigationTest {
         assertTrue(review.contains("livePage.setVisibility(View.INVISIBLE)"));
         assertTrue(review.contains("cleanup(this::releaseProjection)"));
         assertTrue(review.contains("painted!=selected.word.page"));
-        assertTrue(review.contains("panelColumn.addView(panel,sidePanel?"));
+        assertTrue(review.contains("detailScroll.setVisibility(View.INVISIBLE)"));
+        assertTrue(review.contains("detailHost.addView(panel,new FrameLayout.LayoutParams(-1,detailScroll.getHeight()))"));
+        assertFalse(review.contains("detailScroll.setVisibility(View.GONE)"));
         assertTrue(source("StudyReaderActivity").contains("side?sideTafsir:bottomCorrection,mushaf,readingMic,side"));
         assertTrue(source("HifzSessionActivity").contains("side?sideVoiceCorrection:bottomVoiceCorrection,mushaf,voiceMicButton,side"));
     }
@@ -44,9 +46,11 @@ public final class HeekmaReviewNavigationTest {
         String s=source("VoiceQuickReview");
         String js=s.substring(s.indexOf("static String heekmaMarkerScript("));
         assertTrue(js.contains("key=band?'line:'+String(band.id)"));
-        assertTrue(js.contains("send(a.rows[0].id)"));
+        assertTrue(js.contains("send(a.rows[(idx+1)%a.rows.length].id)"));
+        assertTrue(js.contains("document.body.dataset.voiceRail=page%2===1?"));
         assertFalse(js.contains("__heekma_index__"));
-        assertTrue(js.contains("'sidemarks','centermark'"));
+        assertTrue(js.contains("updateSideMarks();updateCenterMark();updatePageBadge();"));
+        assertFalse(js.contains("if(x===undefined)return;"));
     }
     @Test public void unlocatedSignalsRemainSeparateAndEnrichmentDoesNotChangeIdentity()throws Exception{
         String s=source("VoiceQuickReview");
