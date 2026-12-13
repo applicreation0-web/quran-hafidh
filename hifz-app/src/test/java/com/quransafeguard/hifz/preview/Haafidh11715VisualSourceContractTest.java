@@ -78,7 +78,7 @@ public final class Haafidh11715VisualSourceContractTest {
     }
     @Test public void buildIdentityIsOnlyIncrement()throws Exception{
         String gradle=source("hifz-app/build.gradle.kts");
-        assertTrue(gradle.contains("versionCode = 65"));
+        assertTrue(gradle.contains("versionCode = 66"));
         assertTrue(gradle.contains("versionName = \"2.1.0\""));
         assertTrue(gradle.contains("applicationId = \"com.quransafeguard.hifz\""));
     }
