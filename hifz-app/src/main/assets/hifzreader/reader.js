@@ -178,9 +178,10 @@ function updateCenterMark(){
   const rightGutter=viewportWidth-rect.right;
   const leftGutter=rect.left;
   const onOuterRight=currentPage%2===1;
-  const gutter=onOuterRight?leftGutter:rightGutter;
+  const reserved=document.body.hasAttribute('data-voice-rail')?26:0;
+  const gutter=(onOuterRight?leftGutter:rightGutter)-reserved;
   if(!(gutter>=minGutter)){mark.classList.remove('show');while(mark.children.length>1)mark.removeChild(mark.lastChild);return}
-  const inset=(gutter-beadSize)/2;
+  const inset=reserved+(gutter-beadSize)/2;
   mark.style.left=onOuterRight?inset+'px':'auto';
   mark.style.right=onOuterRight?'auto':inset+'px';
   mark.style.top=rect.top+'px';
@@ -920,6 +921,8 @@ function render(){
     const cues=semanticCueLayer(svg);
     if(cues.childNodes.length)svg.appendChild(cues);
   }
+  // Restore diagnostic paint order after audio/selection rerenders without changing the mask.
+  ['voice-anomaly-highlights','voice-word-hit-targets'].forEach(id=>{const g=svg.querySelector('#'+id);if(g)svg.appendChild(g);});
 }
 
 /* Move only when the selected passage would actually be hidden by the Tafsir panel. */
@@ -952,7 +955,7 @@ function clearReveal(){document.documentElement.style.setProperty('--reveal-shif
 
 window.HifzReader={
   setGeometry(geometry){pageGeo=geometry||null;render()},
-  setMask(hidden){mask=Number(hidden||0);render()},
+  setMask(hidden){mask=Number(hidden||0);if(!mask){if(window.__voiceMarkersDispose)window.__voiceMarkersDispose();delete document.body.dataset.voiceClean;delete document.body.dataset.voiceRail;updateSideMarks();updateCenterMark();updatePageBadge();}render()},
   setSelection(selection,lines){
     const nextSelected=(selection||[]).map(String),nextLines=(lines||[]).map(String);
     const changed=nextSelected.join(',')!==selected.join(',')||nextLines.join(',')!==lineIds.join(',');
