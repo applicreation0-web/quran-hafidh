@@ -198,6 +198,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             pageView=new MushafView(activity);
             pageView.setListener(this);
             if(pageHost!=null){
+                pageView.enableNativeCorrectionRailLayout();
                 pageHost.addView(pageView,0,new FrameLayout.LayoutParams(-1,-1));
                 pageHost.addView(faultRail,new FrameLayout.LayoutParams(Ui.dp(activity,28),-1));
                 pageView.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
@@ -570,8 +571,13 @@ final class VoiceQuickReview implements MushafView.Listener {
         panel.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
         inlineIndex=panel;inlineRail=false;
         if(railOnly)panel.setVisibility(View.INVISIBLE);
-        pageHost.addView(panel,new FrameLayout.LayoutParams(-1,
-            Math.min(Ui.dp(activity,144),Math.max(Ui.dp(activity,96),pageHost.getHeight()/3)),Gravity.TOP));
+        FrameLayout.LayoutParams sheet=(FrameLayout.LayoutParams)pageView.getLayoutParams();
+        FrameLayout.LayoutParams popup=new FrameLayout.LayoutParams(-1,
+            Math.min(Ui.dp(activity,144),Math.max(Ui.dp(activity,96),pageHost.getHeight()/3)),
+            Gravity.TOP);
+        popup.leftMargin=sheet.leftMargin;
+        popup.rightMargin=sheet.rightMargin;
+        pageHost.addView(panel,popup);
         pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         if(nextButton!=null)nextButton.setEnabled(false);
         ack.setEnabled(false);listenButton.setEnabled(false);rereadButton.setEnabled(false);
@@ -590,7 +596,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(nativeWidth<=0){if(railOnly)closeInlineIndex();return;}
         String js="(function(){var h=document.getElementById('box'),m=document.getElementById('mushaf');"
             +"if(!h||!m)return null;var f=h.getBoundingClientRect(),q=m.getBoundingClientRect();"
-            +"if(f.width<=0||q.width<=0)return null;var l=q.left-36,r=q.right+36;"
+            +"if(f.width<=0||q.width<=0)return null;var l=q.left-12,r=q.right+12;"
             +"['sidemarks','centermark','rubmark','pagebadge','voice-anomaly-margin'].forEach(function(id){"
             +"var el=document.getElementById(id);if(!el)return;var nodes=id==='voice-anomaly-margin'?Array.from(el.children):[el];"
             +"nodes.forEach(function(n){var b=n.getBoundingClientRect();if(!b.width||!b.height)return;"

@@ -35,7 +35,7 @@ public final class AudioImportConcurrencyInstrumentedTest {
             HifzAudioPack.ImportResult result=attempted.get();
             assertNotNull(result);
             assertFalse(result.ok);
-            assertTrue(result.message, result.message.contains("déjà en cours"));
+            assertEquals(R.string.settings_audio_import_busy,result.message);
         }finally {
             lock.unlock();
         }

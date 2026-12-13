@@ -55,4 +55,10 @@
     <string name="settings_audio_importing">"Importing and checking…"</string>
     <string name="settings_audio_installed">"Audio installed."</string>
     <string name="settings_review_no_passages">"No passages are ready for active review."</string>
+    <string name="settings_audio_import_busy">An audio import is already running.</string>
+    <string name="settings_audio_import_storage_error">Audio storage is unavailable.</string>
+    <string name="settings_audio_import_space">Free up storage space and try again.</string>
+    <string name="settings_audio_import_unreadable">Could not read the selected audio file.</string>
+    <string name="settings_audio_import_invalid">Audio pack installation failed. Check the file and free storage.</string>
+    <string name="settings_audio_import_preview">Audio preview installed · 152 / 6,236 verses</string>
 </resources>

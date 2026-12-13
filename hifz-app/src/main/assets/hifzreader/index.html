@@ -62,6 +62,14 @@ body.eink #pagebadge{font-size:16px}
 /* Fit the complete canonical Mushaf inside the native reading zone, reserving a small fixed gutter
    for the side marks above. Keep 2px safety top/bottom on E-Ink. */
 #mushaf{width:min(calc(100vw - 72px),calc((100vh - 4px) * 345 / 550));flex:none;background:var(--sheet);transform:translateY(var(--reveal-shift));transform-origin:center center}
+/* The correction WebView has its own outside rail. Keep 36px for the
+   historical outer badges and 14px for the binding. Centre height-limited pages. */
+body[data-correction-rail]{
+  --review-sheet-width:min(calc(100vw - 50px),calc((100vh - 4px) * 345 / 550));
+  --review-shift:clamp(0px,calc(36px - (100vw - var(--review-sheet-width)) / 2),11px);
+}
+body[data-correction-rail="right"] #mushaf{width:var(--review-sheet-width);transform:translate(calc(0px - var(--review-shift)),var(--reveal-shift))}
+body[data-correction-rail="left"] #mushaf{width:var(--review-sheet-width);transform:translate(var(--review-shift),var(--reveal-shift))}
 #mushaf>svg{display:block;width:100%;height:auto}
 .ayahPolygon{pointer-events:all;cursor:pointer;fill:var(--sel)!important;fill-opacity:0;stroke:none!important;outline:none}
 .ayahPolygon:focus,.ayahPolygon:focus-visible{outline:none}

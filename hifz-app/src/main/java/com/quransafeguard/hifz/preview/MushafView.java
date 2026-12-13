@@ -223,6 +223,12 @@ public final class MushafView extends WebView {
         load(page, Collections.emptyList(), lineIds, exactGeometryReady ? 100 : 0);
     }
 
+    private boolean nativeCorrectionRailLayout;
+
+    void enableNativeCorrectionRailLayout() {
+        nativeCorrectionRailLayout = true;
+    }
+
     /** Correction READ: a clean, unmasked folio; do not mutate a previous WebView document. */
     public void showCorrectionVisiblePage(int page,List<String> lineIds) {
         atomicFreeMaskBoot=false;
@@ -319,6 +325,10 @@ public final class MushafView extends WebView {
             if (!html.contains(SCRIPT_TAG) || !html.contains(SVG_SLOT)) throw new IllegalStateException("reader template incomplete");
             if (!html.contains("'nonce-" + INLINE_NONCE + "'")) throw new IllegalStateException("reader CSP nonce missing");
             boolean correction = correctionVisibleBoot || correctionOpaqueBoot;
+            if (correctionVisibleBoot && nativeCorrectionRailLayout) {
+                html = html.replace("<body>", "<body data-correction-rail=\""
+                    + (page % 2 == 1 ? "right" : "left") + "\">");
+            }
             final String callback = "N?.pageShown(currentPage,Number(boot.renderGeneration||0));";
             if (correction) {
                 if (!javascript.contains(callback)) throw new IllegalStateException("reader page callback missing");

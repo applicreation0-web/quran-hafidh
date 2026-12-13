@@ -55,4 +55,10 @@
     <string name="settings_audio_importing">"Duggal ak saytu…"</string>
     <string name="settings_audio_installed">"Duggal nañu pàccu déglu bi."</string>
     <string name="settings_review_no_passages">"Amul pàcc bu pare ngir nafar gumba."</string>
+    <string name="settings_audio_import_busy">Yóbbu ay kàddu day dox ba tey.</string>
+    <string name="settings_audio_import_storage_error">Dencukaayu kàddu bi jàppandiwul.</string>
+    <string name="settings_audio_import_space">Wàññil li nga denc te nga jéemaat.</string>
+    <string name="settings_audio_import_unreadable">Mëneesul jàng dencukaayu kàddu bi nga tànn.</string>
+    <string name="settings_audio_import_invalid">Packu kàddu bi tàmbaliwul. Seetal dencukaay bi ak bérab bi des.</string>
+    <string name="settings_audio_import_preview">Packu jéem bi jàppandi na · 152 / 6 236 aaya</string>
 </resources>

@@ -1252,8 +1252,9 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             HifzAudioPack.ImportResult result=new HifzAudioPack(getApplicationContext()).importZip(uri);
             runOnUiThread(()->{
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                if(result.ok){refreshAudio();if(result.files==HifzAudioPack.EXPECTED_VERSE_FILES)Toast.makeText(this,R.string.settings_audio_installed,Toast.LENGTH_LONG).show();else Toast.makeText(this,result.message,Toast.LENGTH_LONG).show();}
-                else{audioStatus.setText(result.message);Toast.makeText(this,result.message,Toast.LENGTH_LONG).show();}
+                if(result.ok) refreshAudio();
+                else audioStatus.setText(result.message);
+                Toast.makeText(this,result.message,Toast.LENGTH_LONG).show();
             });
         },"hifz-audio-import").start();
     }

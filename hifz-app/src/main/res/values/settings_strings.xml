@@ -55,4 +55,10 @@
     <string name="settings_audio_importing">"Import et vérification…"</string>
     <string name="settings_audio_installed">"Audio installé."</string>
     <string name="settings_review_no_passages">"Aucun passage disponible pour la révision active."</string>
+    <string name="settings_audio_import_busy">Un import audio est déjà en cours.</string>
+    <string name="settings_audio_import_storage_error">Stockage audio indisponible.</string>
+    <string name="settings_audio_import_space">Espace insuffisant. Libère de la place avant de réessayer.</string>
+    <string name="settings_audio_import_unreadable">Impossible de lire le fichier audio sélectionné.</string>
+    <string name="settings_audio_import_invalid">L’installation du pack audio a échoué. Vérifie le fichier et l’espace libre.</string>
+    <string name="settings_audio_import_preview">Aperçu audio installé · 152 / 6 236 versets</string>
 </resources>

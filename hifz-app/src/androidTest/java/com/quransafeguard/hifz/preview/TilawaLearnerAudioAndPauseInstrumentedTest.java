@@ -196,7 +196,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 }
                 HifzAudioPack imported=new HifzAudioPack(app);
                 HifzAudioPack.ImportResult result=imported.importZip(android.net.Uri.fromFile(archive));
-                assertTrue(result.message,result.ok);
+                assertTrue(app.getString(result.message),result.ok);
                 assertEquals(152,result.files);
                 assertEquals(152,imported.installedFileCount());
                 assertTrue(imported.hasVerse(new VerseRef(2,145)));
@@ -618,9 +618,15 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 java.util.concurrent.atomic.AtomicReference<String> highlights=new java.util.concurrent.atomic.AtomicReference<>();
                 scenario.onActivity(reader->{
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
-                    ((MushafView)field(review,"pageView")).evaluateJavascript("document.querySelectorAll('#voice-anomaly-highlights > *').length",v->{highlights.set(v);latch.countDown();});
+                    String query=BuildConfig.AL_HEEKMA_ENABLED
+                        ? "(function(){var b=document.body.dataset.correctionRail;var p=document.getElementById('mushaf').getBoundingClientRect();"
+                            +"var outer=Math.round(b==='right'?innerWidth-p.right:p.left);"
+                            +"return document.querySelectorAll('#voice-anomaly-highlights > *').length===1"
+                            +"&&b==='"+(folio%2==1?"right":"left")+"'&&outer>=36;})()"
+                        : "document.querySelectorAll('#voice-anomaly-highlights > *').length";
+                    ((MushafView)field(review,"pageView")).evaluateJavascript(query,v->{highlights.set(v);latch.countDown();});
                 });
-                assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"1":"2",highlights.get());
+                assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"true":"2",highlights.get());
                 if(BuildConfig.AL_HEEKMA_ENABLED){
                     boolean[] railReady={false};
                     for(int i=0;i<80&&!railReady[0];i++){

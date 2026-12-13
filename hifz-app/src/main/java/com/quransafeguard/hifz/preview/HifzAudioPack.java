@@ -64,8 +64,8 @@ final class HifzAudioPack {
     static final class ImportResult {
         final boolean ok;
         final int files;
-        final String message;
-        ImportResult(boolean ok, int files, String message) { this.ok = ok; this.files = files; this.message = message; }
+        final int message;
+        ImportResult(boolean ok, int files, int message) { this.ok = ok; this.files = files; this.message = message; }
     }
 
     private final Context context;
@@ -136,12 +136,12 @@ final class HifzAudioPack {
 
     ImportResult importZip(Uri uri) {
       if(!IMPORT_LOCK.tryLock())
-          return new ImportResult(false,0,"Un import audio est déjà en cours.");
+          return new ImportResult(false,0,R.string.settings_audio_import_busy);
       try {
         File parent = dir.getParentFile();
-        if (parent == null) return new ImportResult(false, 0, "Dossier audio interne indisponible.");
-        if (!parent.exists() && !parent.mkdirs()) return new ImportResult(false, 0, "Impossible de créer le dossier audio interne.");
-        if (!parent.isDirectory() || !parent.canWrite()) return new ImportResult(false, 0, "Dossier audio interne non accessible en écriture.");
+        if (parent == null) return new ImportResult(false, 0, R.string.settings_audio_import_storage_error);
+        if (!parent.exists() && !parent.mkdirs()) return new ImportResult(false, 0, R.string.settings_audio_import_storage_error);
+        if (!parent.isDirectory() || !parent.canWrite()) return new ImportResult(false, 0, R.string.settings_audio_import_storage_error);
 
         recoverInterruptedActivation();
         cleanupStaleImports(parent);
@@ -149,12 +149,12 @@ final class HifzAudioPack {
         long minFree=parallelTest()?200_000_000L:MIN_IMPORT_FREE_BYTES;
         if (usable > 0L && usable < minFree) {
             return new ImportResult(false, 0,
-                "Espace insuffisant pour installer l’audio. Libérez davantage d’espace puis réessayez.");
+                R.string.settings_audio_import_space);
         }
 
         File staging = new File(parent, IMPORT_PREFIX + System.currentTimeMillis());
         if (!staging.mkdirs() || !staging.isDirectory()) {
-            return new ImportResult(false, 0, "Impossible de préparer l’import audio.");
+            return new ImportResult(false, 0, R.string.settings_audio_import_storage_error);
         }
 
         Set<String> copiedNames = new HashSet<>();
@@ -217,14 +217,13 @@ final class HifzAudioPack {
             activateVerifiedPack(staging);
             localInstalledCache = Boolean.TRUE;
             return new ImportResult(true, partial?TEST_COUNT:EXPECTED_VERSE_FILES,
-                partial?"152 / 6 236 · Al-Husary Muʿallim · TEST p. 1–22":
-                "✓ 6 236 / 6 236 versets vérifiés · Al-Husary Muʿallim · audio hors ligne prêt.");
+                partial?R.string.settings_audio_import_preview:R.string.settings_audio_installed);
         } catch (Throwable error) {
             deleteRecursive(staging);
             localInstalledCache = null;
-            String message = error.getMessage();
             return new ImportResult(false, copiedNames.size(),
-                "Import audio impossible : " + (message == null ? error.getClass().getSimpleName() : message));
+                copiedNames.size() == 0 ? R.string.settings_audio_import_unreadable
+                    : R.string.settings_audio_import_invalid);
         }
       } finally { IMPORT_LOCK.unlock(); }
     }
