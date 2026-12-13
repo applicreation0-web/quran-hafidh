@@ -18,6 +18,24 @@ public final class HeekmaReviewNavigationTest {
         assertTrue(s.contains("rememberedId=selected==null?null:selected.id"));
         assertTrue(s.contains("selected==null||rows.size()>1"));
     }
+    @Test public void contextualReviewKeepsTheCurrentReaderAndIndexInsideThePanel()throws Exception{
+        String review=source("VoiceQuickReview");
+        assertTrue(review.contains("pageView=reader;"));
+        assertTrue(review.contains("MushafView previousPage=contextualHost==null?pageView:null;"));
+        assertTrue(review.contains("painted=contextualFolio;"));
+        assertTrue(review.contains("panelColumn.addView(panel,sidePanel?"));
+        assertTrue(source("StudyReaderActivity").contains("side?sideTafsir:bottomCorrection,mushaf,readingMic,side"));
+        assertTrue(source("HifzSessionActivity").contains("side?sideVoiceCorrection:bottomVoiceCorrection,mushaf,voiceMicButton,side"));
+    }
+    @Test public void officialScopeAndFinalReviewGateTheMainMicrophone()throws Exception{
+        String reading=source("StudyReaderActivity"), active=source("HifzSessionActivity");
+        assertTrue(reading.contains("private void toggleReadingVoice(){\n        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;"));
+        assertTrue(active.contains("private void toggleVoiceMicrophone(){\n        if(!MURAJAAH_ACTIVE.equals(mode))return;"));
+        assertTrue(active.contains("if(BuildConfig.AL_HEEKMA_ENABLED)return false;\n        return SABQI.equals(mode)"));
+        String review=source("VoiceQuickReview");
+        assertTrue(review.contains("sessionMicrophone.setEnabled(mainCaptureBusy.getAsBoolean())"));
+        assertTrue(review.contains("if(!open()||!ack.isEnabled()||selected==null"));
+    }
     @Test public void lineMarkersUsePhysicalBandsAndDoNotOpenGlobalIndex()throws Exception{
         String s=source("VoiceQuickReview");
         String js=s.substring(s.indexOf("static String heekmaMarkerScript("));

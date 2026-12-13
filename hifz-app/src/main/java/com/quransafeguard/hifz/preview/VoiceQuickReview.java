@@ -49,6 +49,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private View inlineIndex;
     private boolean inlineRail, reopenRail;
     private ViewGroup contextualHost;
+    private Button sessionMicrophone;
     private int contextualFolio;
     private LinearLayout panelColumn;
     private ScrollView detailScroll;
@@ -61,10 +62,16 @@ final class VoiceQuickReview implements MushafView.Listener {
                 != HaafidhActivity.DisplayProfile.SMARTPHONE);
     }
 
+    private int bodyHeight() {
+        float fraction=HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE?.22f:.26f;
+        return Ui.dp(activity,Math.max(64,Math.min(280,Math.round(Ui.windowHeightDp(activity)*fraction))));
+    }
+
     boolean showContextual(List<Event> reports,int folio,String id,List<Event> preview,
-                            String sessionId,ViewGroup host,MushafView reader,boolean side) {
+                            String sessionId,ViewGroup host,MushafView reader,Button microphone,boolean side) {
         close();
         contextualHost=host;
+        sessionMicrophone=microphone;
         contextualFolio=folio;
         pageView=reader;
         sidePanel=side;
@@ -264,14 +271,13 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(BuildConfig.AL_HEEKMA_ENABLED){
             bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_close,activity.getString(R.string.ui_close),v->close()));
             correctionPanel.addView(Ui.readerActionStrip(activity,bar,true),new LinearLayout.LayoutParams(-1,-2));
-            final float bodyFraction=HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE?.22f:.26f;
             ScrollView bodyScroll=new ScrollView(activity){
                 @Override protected void onMeasure(int widthSpec,int heightSpec){
                     if(!sidePanel){
-                        int maximum=Ui.dp(activity,Math.max(64,Math.min(280,Math.round(Ui.windowHeightDp(activity)*bodyFraction))));
+                        int maximum=bodyHeight();
                         int mode=View.MeasureSpec.getMode(heightSpec);
                         if(mode!=View.MeasureSpec.UNSPECIFIED)maximum=Math.min(maximum,View.MeasureSpec.getSize(heightSpec));
-                        heightSpec=View.MeasureSpec.makeMeasureSpec(maximum,View.MeasureSpec.AT_MOST);
+                        heightSpec=View.MeasureSpec.makeMeasureSpec(maximum,contextual?View.MeasureSpec.EXACTLY:View.MeasureSpec.AT_MOST);
                     }
                     super.onMeasure(widthSpec,heightSpec);
                 }
@@ -315,6 +321,12 @@ final class VoiceQuickReview implements MushafView.Listener {
         return true;
     }
     boolean open(){return overlay!=null;}
+    void openIndex(){
+        if(!open())return;
+        if(inlineIndex!=null)return;
+        if(!rows.isEmpty())showIndex(new ArrayList<>(rows));
+        else if(!unlocated.isEmpty())showUnlocatedDetails();
+    }
     void suspend(){
         if(!open())return;
         if(!BuildConfig.AL_HEEKMA_ENABLED){close();return;}
@@ -357,6 +369,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         MushafView previousPage=contextualHost==null?pageView:null;
         if(contextualHost!=null)contextualHost.setVisibility(View.GONE);
         contextualHost=null;
+        if(sessionMicrophone!=null)sessionMicrophone.setEnabled(true);
+        sessionMicrophone=null;
         panelColumn=null;detailScroll=null;
         pageView=null;pageHost=null;pageError=null;faultRail=null;
         reopenRail=false;
@@ -730,7 +744,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(contextualHost!=null){
             detailScroll.setVisibility(View.GONE);
             panelColumn.addView(panel,sidePanel?new LinearLayout.LayoutParams(-1,0,1f):
-                new LinearLayout.LayoutParams(-1,Ui.dp(activity,Math.max(64,Math.min(160,Ui.windowHeightDp(activity)/4)))));
+                new LinearLayout.LayoutParams(-1,bodyHeight()));
             paint();
             return;
         }
@@ -822,8 +836,9 @@ final class VoiceQuickReview implements MushafView.Listener {
             reopenRail=false;showInlineIndex(new ArrayList<>(rows),true);return;
         }
         boolean covered=inlineIndex!=null&&!inlineRail;
+        if(sessionMicrophone!=null)sessionMicrophone.setEnabled(mainCaptureBusy.getAsBoolean());
         if(nextButton!=null)nextButton.setEnabled(!covered&&!rows.isEmpty()&&(selected==null||rows.size()>1));
-        if(selected==null||contextualHost==null&&painted!=selected.word.page||covered){
+        if(selected==null||(contextualHost==null&&painted!=selected.word.page)||covered){
             listenButton.setEnabled(false);ack.setEnabled(false);rereadButton.setEnabled(false);return;
         }
         boolean captureBusy=mainCaptureBusy.getAsBoolean();
@@ -883,7 +898,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         select(rows.get((rows.indexOf(selected)+1)%rows.size()));
     }
     private void acknowledge(){
-        if(selected==null||contextualHost==null&&painted!=selected.word.page)return;
+        if(!open()||!ack.isEnabled()||selected==null
+                ||(contextualHost==null&&painted!=selected.word.page))return;
         Event e=selected;RecitationJournalStore journal=new RecitationJournalStore(activity);
         Instant now=Instant.now();Verdict v=journal.snapshot(now).verdicts.get(e.id);
         try{
@@ -905,7 +921,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         }catch(RuntimeException failed){Toast.makeText(activity,R.string.voice_error,Toast.LENGTH_SHORT).show();}
     }
     private void listen(){
-        if(selected==null||contextualHost==null&&painted!=selected.word.page||reread!=null
+        if(selected==null||(contextualHost==null&&painted!=selected.word.page)||reread!=null
                 ||BuildConfig.AL_HEEKMA_ENABLED&&mainCaptureBusy.getAsBoolean())return;
         if(audio!=null){audio.toggleCorrectionPlayback();return;}
         if(!new HifzAudioGate(activity).installed()){Toast.makeText(activity,R.string.session_feedback_install_audio,Toast.LENGTH_LONG).show();return;}
@@ -943,7 +959,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                 if(reread!=null&&!reread.busy())finishReread(activity.getString(R.string.voice_no_final_report));}
             return;
         }
-        if(!open()||selected==null||contextualHost==null&&painted!=selected.word.page||mainCaptureBusy.getAsBoolean()
+        if(!open()||selected==null||(contextualHost==null&&painted!=selected.word.page)||mainCaptureBusy.getAsBoolean()
                 ||!(BuildConfig.AL_HEEKMA_ENABLED?rereadButton.isEnabled():ack.isEnabled()))return;
         if(activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
             activity.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},OfflineTilawa.PERMISSION);return;

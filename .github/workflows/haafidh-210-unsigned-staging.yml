@@ -1,10 +1,11 @@
-name: Haafidh 2.1.0 V10.1 unsigned offline assembly input
+name: Haafidh 2.1.0 V10.1 private assembly and contextual Android reception
 on:
   push:
     branches: [staging/haafidh-210-v101-private-unsigned]
     paths: ['.github/workflows/haafidh-210-unsigned-staging.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   unsigned-only:
     runs-on: ubuntu-latest
@@ -120,3 +121,48 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 2
+      - name: Reuse the verified Hussary preview from campaign 42
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48891839320
+          name: haafidh-tilawa-reception
+          path: baseline-audio
+      - name: Assemble the isolated Android correction test
+        run: |
+          set -euo pipefail
+          unset AYAH_THEMES_PRIVATE_114 HIFZ_PRIVATE_RELEASE_UPGRADE HIFZ_UNSIGNED_PRIVATE_STAGING
+          export HAAFIDH_PREVIOUS_TEST_APK="$GITHUB_WORKSPACE/baseline-audio/Haafidh-2.1.0-Tilawa-TEST.apk"
+          echo "985bf7c3161a5e636b86b0851c6211869cf51a84bb637ea41b9dea237f527da7  $HAAFIDH_PREVIOUS_TEST_APK" | sha256sum -c
+          python3 scripts/prepare_tilawa_learner_fixtures.py "$RUNNER_TEMP/learner-fixtures"
+          export HAAFIDH_TILAWA_TEST_ASSETS="$RUNNER_TEMP/learner-fixtures"
+          export HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+      - name: Retest the contextual panel, Hussary, reread and final index
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            set -e -o pipefail
+            mkdir -p correction-index-evidence
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell wm size 1080x2400
+            adb shell wm density 480
+            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
+            adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' com.quransafeguard.hifz.alheekmaparity.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee correction-index-evidence/instrumentation.txt
+            adb pull /sdcard/Android/data/com.quransafeguard.hifz.alheekmaparity/files correction-index-evidence/screens
+            grep -Fx 'OK (1 test)' correction-index-evidence/instrumentation.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: haafidh-v101-contextual-android-proof
+          path: correction-index-evidence/
+          retention-days: 3

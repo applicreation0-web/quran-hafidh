@@ -645,19 +645,23 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void openReadingVoiceReport(){
         if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
         if(readingVoiceReview==null)return;
-        if(readingVoice!=null&&readingVoice.busy()&&!BuildConfig.PHONETIC_ENABLED){pauseReadingForBilan(null);return;}
+        if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null&&readingQuickReview.open()){
+            readingQuickReview.openIndex();return;
+        }
+        if(readingVoice!=null&&readingVoice.busy()&&!BuildConfig.PHONETIC_ENABLED){pauseReadingForBilan(null,BuildConfig.AL_HEEKMA_ENABLED);return;}
         if(readingVoice!=null&&readingVoice.busy()){finishReadingQuickVoice(true);return;}
-        openReadingQuickReview(null);
+        openReadingQuickReview(null,BuildConfig.AL_HEEKMA_ENABLED);
     }
-    private void pauseReadingForBilan(String id){
-        if(readingVoice==null||!readingVoice.busy()) {openReadingQuickReview(id);return;}
+    private void pauseReadingForBilan(String id){pauseReadingForBilan(id,false);}
+    private void pauseReadingForBilan(String id,boolean index){
+        if(readingVoice==null||!readingVoice.busy()) {openReadingQuickReview(id,index);return;}
         if(!readingVoice.pauseForReview(()->{
             if(!readingResumed||isFinishing()||isDestroyed())return;
             readingVoiceStatus.setText(R.string.voice_state_paused);
             Ui.setButtonIcon(readingMic,R.drawable.ic_ui_voice_mic);
             Ui.setIconDescription(readingMic,getString(R.string.voice_resume));
             try{readingPreview=readingVoice.interimReports();}catch(Exception invalid){android.util.Log.w("HaafidhVoice","Drained interim report unavailable",invalid);}
-            refreshReadingVoiceReport();showControls();openReadingQuickReview(id);
+            refreshReadingVoiceReport();showControls();openReadingQuickReview(id,index);
         }))readingVoiceError();
     }
     private void finishReadingQuickVoice(boolean review){
@@ -665,7 +669,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         readingStopForReview=review||!BuildConfig.PHONETIC_ENABLED;
         readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();
     }
-    private void openReadingQuickReview(String id){
+    private void openReadingQuickReview(String id){openReadingQuickReview(id,false);}
+    private void openReadingQuickReview(String id,boolean index){
+        if(index&&readingQuickReview!=null&&readingQuickReview.open()){readingQuickReview.openIndex();return;}
         if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
         try{
             String session=currentReadingReportSession();
@@ -679,8 +685,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             List<RecitationJournal.Event> reports=readingReports(session);
             boolean shown=BuildConfig.AL_HEEKMA_ENABLED
                 ?readingQuickReview.showContextual(reports,page,id,readingPreview,session,
-                    side?sideTafsir:bottomCorrection,mushaf,side)
+                    side?sideTafsir:bottomCorrection,mushaf,readingMic,side)
                 :readingQuickReview.show(reports,page,id,readingPreview,session);
+            if(shown&&index)readingQuickReview.openIndex();
             if(!shown){
                 if(BuildConfig.AL_HEEKMA_ENABLED){readingVoiceError();return;}
                 if(readingVoice!=null&&readingVoice.paused())new AlertDialog.Builder(this).setTitle(R.string.voice_report)
@@ -718,6 +725,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(readingAudio!=null){readingAudio.close();readingAudio=null;}
     }
     private void toggleReadingAudio(){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null)readingQuickReview.close();
         if(!readingResumed||geometry==null||mapPreview||isTafsirOpen())return;
         if(readingVoice!=null&&readingVoice.busy()){stopReadingVoice();return;}
         if(readingAudioHost.getVisibility()==View.VISIBLE){closeReadingAudio();return;}
@@ -749,7 +757,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void toggleReadingVoice(){
         if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
-        if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null)readingQuickReview.close();
+        if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null&&readingQuickReview.open()){
+            if(readingVoice==null||!readingVoice.busy())return;
+            readingQuickReview.close();
+        }
         if(readingVoice!=null&&readingVoice.suspendedForLifecycle()){
             if(readingResumed){
                 closeReadingAudio();readingVoice.requestLifecycleResume(()->{

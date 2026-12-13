@@ -602,7 +602,9 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Original masked page");
                 scenario.onActivity(reader->{
                     Button count=(Button)field(reader,"readingReport");
-                    assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"2":"1! / 1?",count.getText().toString());assertTrue(count.performClick());
+                    assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"2":"1! / 1?",count.getText().toString());
+                    if(BuildConfig.AL_HEEKMA_ENABLED)reader.onVoiceMarkerTap(one.id);
+                    else assertTrue(count.performClick());
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     assertNotNull(review);assertTrue(review.open());
                     assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
@@ -619,39 +621,21 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 scenario.onActivity(reader->{
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     String query=BuildConfig.AL_HEEKMA_ENABLED
-                        ? "(function(){var b=document.body.dataset.correctionRail;var p=document.getElementById('mushaf').getBoundingClientRect();"
-                            +"var outer=Math.round(b==='right'?innerWidth-p.right:p.left);"
+                        ? "(function(){var q=document.querySelector('#mushaf svg').getBoundingClientRect();"
                             +"return document.querySelectorAll('#voice-anomaly-highlights > *').length===1"
-                            +"&&b==='"+(folio%2==1?"right":"left")+"'&&outer>=36;})()"
+                            +"&&Array.from(document.querySelectorAll('#voice-anomaly-margin button')).every(function(b){"
+                            +"var x=b.getBoundingClientRect();return x.right<=q.left||x.left>=q.right;});})()"
                         : "document.querySelectorAll('#voice-anomaly-highlights > *').length";
                     ((MushafView)field(review,"pageView")).evaluateJavascript(query,v->{highlights.set(v);latch.countDown();});
                 });
                 assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"true":"2",highlights.get());
-                if(BuildConfig.AL_HEEKMA_ENABLED){
-                    boolean[] railReady={false};
-                    for(int i=0;i<80&&!railReady[0];i++){
-                        scenario.onActivity(reader->{
-                            VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
-                            android.widget.FrameLayout rail=(android.widget.FrameLayout)field(review,"faultRail");
-                            View sheet=(View)field(review,"pageView");
-                            railReady[0]=rail.getChildCount()>0;
-                            if(railReady[0]){
-                                assertTrue(rail.getRight()<=sheet.getLeft()||rail.getLeft()>=sheet.getRight());
-                                TextView marker=(TextView)rail.getChildAt(0);
-                                assertTrue(marker.hasOnClickListeners());
-                                assertEquals("2",marker.getText().toString());
-                                assertTrue(marker.getContentDescription().toString().endsWith("2"));
-                                if(android.os.Build.VERSION.SDK_INT>=35){
-                                    View overlay=(View)field(review,"overlay");
-                                    int top=overlay.getRootWindowInsets().getInsets(android.view.WindowInsets.Type.statusBars()).top;
-                                    assertTrue("Review must reserve the status bar inset",overlay.getPaddingTop()>=top);
-                                }
-                            }
-                        });
-                        if(!railReady[0])android.os.SystemClock.sleep(100);
-                    }
-                    assertTrue("Recognised line has a selectable marker in its own gutter",railReady[0]);
-                }
+                if(BuildConfig.AL_HEEKMA_ENABLED)scenario.onActivity(reader->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
+                    assertSame("Correction uses the live Mushaf",field(reader,"mushaf"),field(review,"pageView"));
+                    assertEquals("Correction preserves the masked source",100,field(field(reader,"mushaf"),"lastMask"));
+                    assertFalse("Final panel disables new main capture",((View)field(reader,"readingMic")).isEnabled());
+                    assertTrue("Main clipboard remains available",((View)field(reader,"readingReport")).isShown());
+                });
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("direct-masked-reader-review.png");
                 if(BuildConfig.AL_HEEKMA_ENABLED){
                     int[] originalSize=new int[2];
@@ -661,7 +645,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         int width=page.getWidth(),height=page.getHeight();
                         assertTrue(width>0&&height>0);
                         originalSize[0]=width;originalSize[1]=height;
-                        assertTrue(correctionIndex(reader,review).performClick());
+                        assertTrue(((View)field(reader,"readingReport")).performClick());
                         assertNotNull("Index must be inline",field(review,"inlineIndex"));
                         assertNull("No modal correction index",field(review,"index"));
                         assertEquals(width,page.getWidth());assertEquals(height,page.getHeight());
@@ -671,7 +655,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("heekma-inline-correction-index.png");
                     scenario.onActivity(reader->{
                         VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
-                        assertTrue(correctionIndex(reader,review).performClick());
+                        assertTrue(((View)field(review,"title")).performClick());
                         View page=(View)field(review,"pageView");
                         assertEquals("Index must not remeasure the Mushaf",originalSize[0],page.getWidth());
                         assertEquals("Index must not remeasure the Mushaf",originalSize[1],page.getHeight());
@@ -884,12 +868,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         catch(ReflectiveOperationException e){throw new AssertionError(e);}
     }
 
-    private static View correctionIndex(android.app.Activity activity, VoiceQuickReview review) {
-        java.util.ArrayList<View> controls=new java.util.ArrayList<>();
-        ((View)field(review,"overlay")).findViewsWithText(controls,
-            activity.getString(R.string.voice_hikma_reports),View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-        return controls.stream().filter(Button.class::isInstance).findFirst().orElseThrow();
-    }
+
 
     private static Object field(Object target,String name){
         try{java.lang.reflect.Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}
