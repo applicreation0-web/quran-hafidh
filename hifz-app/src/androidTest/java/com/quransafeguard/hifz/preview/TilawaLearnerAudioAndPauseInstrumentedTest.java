@@ -667,6 +667,73 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         }
     }
 
+    /** Exercises the actual Hikma drawing path with synthetic diagnostic types, not acoustic scoring. */
+    @Test public void patternedHighlightsKeepGlyphsMaskAndDiagnosticIdentity()throws Exception{
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Context app=ApplicationProvider.getApplicationContext();
+        applyContextualAuditProfile(app);
+        int page=14;
+        List<WordGeometryRepository.WordBox> geometry=WordGeometryRepository.shared(app).wordsForPage(page);
+        List<RecitationJournal.Event> rows=new ArrayList<>();
+        RecitationJournal.Category[] kinds={RecitationJournal.Category.OMITTED_WORD,
+            RecitationJournal.Category.NATIVE_VOWEL,RecitationJournal.Category.WRONG_WORD,
+            RecitationJournal.Category.OMITTED_WORD,RecitationJournal.Category.NATIVE_TAJWEED,
+            RecitationJournal.Category.ADDED_WORD};
+        int[] words={5,6,7,8,8,9};
+        for(int i=0;i<kinds.length;i++){
+            WordGeometryRepository.WordBox b=geometry.get(words[i]);
+            RecitationJournal.Event event=RecitationJournal.Event.voice("pattern-"+i,"patterns","READING",
+                java.time.Instant.now(),new RecitationJournal.Word(page,b.surah,b.ayah,b.word),kinds[i],i==2,false)
+                .withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice();
+            if(i==1||i==4||i==5)event=event.withNativeDiagnostics(
+                new JSONArray().put(new JSONObject().put("covered",true).put("kind",i==1?"tashkeel":i==4?"tajweed":"normal")).toString(),0);
+            rows.add(event);
+        }
+        int credit=new HifzPrefs(app).acquiredLineCountV6();
+        String before=app.getSharedPreferences("quran_hifz_preview_v1",0).getString(RecitationJournalStore.KEY,null);
+        try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+            new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
+            HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Pattern reader");
+            scenario.onActivity(a->assertTrue(((View)field(a,"freeActiveMaskButton")).performClick()));
+            HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Pattern masked reader");
+            java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicReference<String> result=new java.util.concurrent.atomic.AtomicReference<>();
+            scenario.onActivity(a->{
+                MushafView v=(MushafView)field(a,"mushaf");
+                assertEquals(100,field(v,"lastMask"));
+                v.evaluateJavascript("window.__beforePatternMask=document.querySelector('.masklayer').outerHTML",ignored->{});
+                VoiceQuickReview.markers(v,page,rows,"pattern-1",true,Collections.emptyMap());
+                v.evaluateJavascript("(function(){var g=document.getElementById('voice-anomaly-highlights');"
+                    +"var styles=Array.from(g.querySelectorAll('g[data-voice-style]')).map(function(x){return x.dataset.voiceStyle;}).sort().join(',');"
+                    +"return styles==='memory,mixed,phonetic,uncertain'"
+                    +"&&g.querySelectorAll('pattern').length===2"
+                    +"&&g.querySelectorAll('g[data-voice-selected=true][data-voice-style=phonetic]').length===1"
+                    +"&&Array.from(g.querySelectorAll('g[data-voice-style] rect')).every(function(x){return x.getAttribute('stroke')==='none'&&x.getAttribute('fill')!=='white';})"
+                    +"&&document.querySelectorAll('#voice-word-hit-targets > rect').length===4"
+                    +"&&document.querySelector('.masklayer').outerHTML===window.__beforePatternMask;})()",
+                    v0->{result.set(v0);latch.countDown();});
+            });
+            assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals("Distinct patterns, one overlay per word, no insertion highlight and intact mask","true",result.get());
+            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("patterned-masked-diagnostics.png");
+            java.util.concurrent.CountDownLatch clearLatch=new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicReference<String> cleared=new java.util.concurrent.atomic.AtomicReference<>();
+            scenario.onActivity(a->{
+                MushafView v=(MushafView)field(a,"mushaf");
+                VoiceQuickReview.markers(v,page,Collections.emptyList(),null,true,Collections.emptyMap());
+                v.evaluateJavascript("(function(){return !document.getElementById('voice-anomaly-highlights')"
+                    +"&&!document.getElementById('haafidh-voice-hatch')&&!document.getElementById('haafidh-voice-dots')"
+                    +"&&!document.getElementById('heekma-audio-exclusion')"
+                    +"&&document.querySelector('.masklayer').outerHTML===window.__beforePatternMask;})()",
+                    v0->{cleared.set(v0);clearLatch.countDown();});
+                assertEquals(100,field(v,"lastMask"));
+            });
+            assertTrue(clearLatch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals("true",cleared.get());
+        }
+        assertEquals(credit,new HifzPrefs(app).acquiredLineCountV6());
+        assertEquals(before,app.getSharedPreferences("quran_hifz_preview_v1",0).getString(RecitationJournalStore.KEY,null));
+    }
+
     @Test public void directMaskedReaderCounterAndCorrectionPreserveOriginalMask()throws Exception{
         if(BuildConfig.PHONETIC_ENABLED)return;
         Context app=ApplicationProvider.getApplicationContext();
@@ -714,7 +781,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     String query=BuildConfig.AL_HEEKMA_ENABLED
                         ? "(function(){var q=document.querySelector('#mushaf svg').getBoundingClientRect();"
-                            +"return document.querySelectorAll('#voice-anomaly-highlights > *').length===1"
+                            +"return document.querySelectorAll('#voice-anomaly-highlights > g[data-voice-style=memory]').length===1"
                             +"&&Array.from(document.querySelectorAll('#voice-anomaly-margin button')).every(function(b){"
                             +"var x=b.getBoundingClientRect();return x.right<=q.left||x.left>=q.right;});})()"
                         : "document.querySelectorAll('#voice-anomaly-highlights > *').length";
