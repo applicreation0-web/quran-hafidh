@@ -22,7 +22,11 @@ public final class HeekmaReviewNavigationTest {
         String review=source("VoiceQuickReview");
         assertTrue(review.contains("pageView=reader;"));
         assertTrue(review.contains("MushafView previousPage=contextualHost==null?pageView:null;"));
-        assertTrue(review.contains("painted=contextualFolio;"));
+        assertTrue(review.contains("painted=pageView!=null&&pageView.isPaintedFolio(page)?page:-1;"));
+        assertTrue(review.contains("pageView.showCorrectionFullPreparedPage(page,GeometryRepository.get(activity).lineIdsOnPage(page));"));
+        assertTrue(review.contains("livePage.setVisibility(View.INVISIBLE)"));
+        assertTrue(review.contains("cleanup(this::releaseProjection)"));
+        assertTrue(review.contains("painted!=selected.word.page"));
         assertTrue(review.contains("panelColumn.addView(panel,sidePanel?"));
         assertTrue(source("StudyReaderActivity").contains("side?sideTafsir:bottomCorrection,mushaf,readingMic,side"));
         assertTrue(source("HifzSessionActivity").contains("side?sideVoiceCorrection:bottomVoiceCorrection,mushaf,voiceMicButton,side"));
