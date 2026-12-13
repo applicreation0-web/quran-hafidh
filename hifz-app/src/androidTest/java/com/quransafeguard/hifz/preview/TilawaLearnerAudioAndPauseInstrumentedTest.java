@@ -636,6 +636,9 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     assertSame("Correction uses the live Mushaf",field(reader,"mushaf"),field(review,"pageView"));
                     assertEquals("Correction preserves the masked source",100,field(field(reader,"mushaf"),"lastMask"));
                     assertFalse("Final panel disables new main capture",((View)field(reader,"readingMic")).isEnabled());
+                    assertFalse("Final panel has no duplicate main microphone",((View)field(reader,"readingMic")).isShown());
+                    assertFalse("Only correction Hussary control is visible",((View)field(reader,"readingAudioButton")).isShown());
+                    assertFalse("Mask cannot be toggled behind the correction",((View)field(reader,"freeActiveMaskButton")).isShown());
                     assertTrue("Main clipboard remains available past the auto-hide delay",((View)field(reader,"readingReport")).isShown());
                     });
                 }
@@ -802,6 +805,9 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                         review.close();
                         assertFalse(review.open());
+                        assertTrue("Closing restores main audio",((View)field(reader,"readingAudioButton")).isShown());
+                        assertTrue("Closing restores main mask mode",((View)field(reader,"freeActiveMaskButton")).isShown());
+                        assertTrue("Closing restores main microphone",((View)field(reader,"readingMic")).isShown());
                         Button report=(Button)field(reader,"readingReport");
                         assertEquals(View.VISIBLE,report.getVisibility());
                         assertEquals("0",report.getText().toString());
