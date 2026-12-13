@@ -707,6 +707,10 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     +"var styles=Array.from(g.querySelectorAll('g[data-voice-style]')).map(function(x){return x.dataset.voiceStyle;}).sort().join(',');"
                     +"return styles==='memory,mixed,phonetic,uncertain'"
                     +"&&g.querySelectorAll('pattern').length===2"
+                    +"&&document.body.hasAttribute('data-voice-clean')"
+                    +"&&document.querySelectorAll('#voice-anomaly-margin button').length>0"
+                    +"&&Array.from(document.querySelectorAll('#voice-anomaly-margin button')).every(function(b){var q=document.querySelector('#mushaf svg').getBoundingClientRect(),r=b.getBoundingClientRect();return r.width>0&&r.height>0&&(r.right<=q.left||r.left>=q.right);})"
+                    +"&&Array.from(document.querySelectorAll('.ayahPolygon.selected:not(.audio)')).every(function(p){return Number(getComputedStyle(p).fillOpacity)===0;})"
                     +"&&g.querySelectorAll('g[data-voice-selected=true][data-voice-style=phonetic]').length===1"
                     +"&&Array.from(g.querySelectorAll('g[data-voice-style] rect')).every(function(x){return x.getAttribute('stroke')==='none'&&x.getAttribute('fill')!=='white';})"
                     +"&&document.querySelectorAll('#voice-word-hit-targets > rect').length===4"
@@ -887,6 +891,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     if(!micReady[0])android.os.SystemClock.sleep(100);
                 }
                 assertTrue("Official correction engine and real microphone must both start",micReady[0]);
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("heekma-correction-microphone-active.png");
                 scenario.onActivity(reader->{
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     assertTrue(((Button)field(review,"rereadButton")).performClick());
