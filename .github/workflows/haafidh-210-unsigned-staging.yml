@@ -1,10 +1,10 @@
-name: Haafidh code 69 — final targeted corrections, stress and encrypted assembly
+name: Haafidh code 70 — final targeted corrections, stress and encrypted assembly
 on:
   push:
-    branches: [fix/haafidh-210-patterned-highlights]
+    branches: [fix/haafidh-210-compact-voice-layout]
     paths: ['.github/workflows/haafidh-210-unsigned-staging.yml']
 concurrency:
-  group: haafidh-210-code69-reception
+  group: haafidh-210-code70-reception
   cancel-in-progress: true
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: b8da29cc6ca424e80327db835852f87fe11810d0
+          ref: 825111b47dafa651ce8922ec80da16ee0b3a7012
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -64,7 +64,7 @@ jobs:
           test -z "${HIFZ_KEYSTORE_BASE64:-}"
           test -z "${HIFZ_KEYSTORE_PASSWORD:-}"
           test ! -e hifz-app/src/private114/assets
-          test "$(git rev-parse HEAD)" = "b8da29cc6ca424e80327db835852f87fe11810d0"
+          test "$(git rev-parse HEAD)" = "825111b47dafa651ce8922ec80da16ee0b3a7012"
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleRelease
       - name: Verify the unchanged frozen icons and historical Pause
         run: |
@@ -77,7 +77,7 @@ jobs:
           test -s "$apk"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.quransafeguard.hifz' versionCode='69' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.quransafeguard.hifz' versionCode='70' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
           if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
           if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"; then exit 1; fi
@@ -142,7 +142,7 @@ jobs:
           (
             cd "$RUNNER_TEMP/official-input"
             sha256sum ./*.apk > SHA256.txt
-            printf '%s\n' 'b8da29cc6ca424e80327db835852f87fe11810d0' > COMMIT.txt
+            printf '%s\n' '825111b47dafa651ce8922ec80da16ee0b3a7012' > COMMIT.txt
           )
           mkdir -p "$RUNNER_TEMP/official-input/build-tools/lib"
           cp "$tools/zipalign" "$tools/aapt" "$RUNNER_TEMP/official-input/build-tools/"
@@ -150,11 +150,11 @@ jobs:
           if test -d "$tools/lib64"; then cp -a "$tools/lib64" "$RUNNER_TEMP/official-input/build-tools/"; fi
           tar -C "$RUNNER_TEMP/official-input" -cf - . |
             openssl cms -encrypt -aes-256-gcm -stream -binary -outform DER \
-              -out "$RUNNER_TEMP/haafidh-v101-code69-release-input.cms" "$certificate"
+              -out "$RUNNER_TEMP/haafidh-v101-code70-release-input.cms" "$certificate"
       - uses: actions/upload-artifact@v4
         with:
-          name: haafidh-v101-code69-final-input-encrypted
-          path: ${{ runner.temp }}/haafidh-v101-code69-release-input.cms
+          name: haafidh-v101-code70-final-input-encrypted
+          path: ${{ runner.temp }}/haafidh-v101-code70-release-input.cms
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
@@ -189,7 +189,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: haafidh-code69-jvm-evidence
+          name: haafidh-code70-jvm-evidence
           path: hifz-app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn
       - name: Test the corrected context, exact folios and real command transitions
@@ -205,6 +205,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: haafidh-code69-targeted-android-proof
+          name: haafidh-code70-targeted-android-proof
           path: final-contextual/
           retention-days: 7
