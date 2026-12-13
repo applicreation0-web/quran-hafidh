@@ -252,7 +252,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         rootRow.setBackgroundColor(Ui.PAPER);
         readerPane = new FrameLayout(this);
         readerPane.setBackgroundColor(Ui.PAPER);
-        if (largeScreen) {
+        if (largeScreen || BuildConfig.AL_HEEKMA_ENABLED) {
             rootRow.addView(readerPane, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 58f));
             sideTafsir = Ui.column(this);
             sideTafsir.setVisibility(View.GONE);
@@ -684,7 +684,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     readingQuickReview.restorePosition(nativeReviewRestore);
                 nativeReviewRestore=null;
             }
-            boolean side=largeScreen&&VoiceQuickReview.sidePanel(this);
+            boolean side=VoiceQuickReview.sidePanel(this);
             List<RecitationJournal.Event> reports=readingReports(session);
             boolean shown=BuildConfig.AL_HEEKMA_ENABLED
                 ?readingQuickReview.showContextual(reports,page,id,readingPreview,session,
