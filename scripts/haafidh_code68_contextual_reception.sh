@@ -22,6 +22,8 @@ for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE
   adb shell wm size "$size"
   adb shell wm density "$density"
   adb shell pm clear "$pkg"
+  run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#patternedHighlightsKeepGlyphsMaskAndDiagnosticIdentity' "$profile" "final-contextual/$device-patterns"
+  adb shell pm clear "$pkg"
   run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' "$profile" "final-contextual/$device"
   if [[ "$device" == phone411 || "$device" == boox-sim ]]; then
     adb shell pm clear "$pkg"
