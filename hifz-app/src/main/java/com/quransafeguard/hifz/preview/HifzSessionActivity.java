@@ -948,7 +948,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         voiceController.requestLifecycleResume(()->{
             if(!sessionResumed||isFinishing()||isDestroyed())return;
             voiceStatus.setText(R.string.voice_preparing);
-            Ui.setButtonIcon(voiceMicButton,MURAJAAH_ACTIVE.equals(mode)&&!BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_pause:R.drawable.ic_ui_stop);
+            Ui.setButtonIcon(voiceMicButton,MURAJAAH_ACTIVE.equals(mode)&&!BuildConfig.PHONETIC_ENABLED?VoiceQuickReview.pauseIcon():R.drawable.ic_ui_stop);
             Ui.setIconDescription(voiceMicButton,getString(MURAJAAH_ACTIVE.equals(mode)&&!BuildConfig.PHONETIC_ENABLED?R.string.voice_pause_action:R.string.voice_finish));
         });
         return true;
@@ -977,7 +977,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(voiceController.paused()&&sessionResumed&&!sessionCompleted){
                 voiceController.resumeAfterReview();
                 voiceStatus.setText(R.string.voice_preparing);
-                Ui.setButtonIcon(voiceMicButton,BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_stop:R.drawable.ic_ui_pause);
+                Ui.setButtonIcon(voiceMicButton,BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_stop:VoiceQuickReview.pauseIcon());
                 Ui.setIconDescription(voiceMicButton,getString(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action));
             }else if(!BuildConfig.PHONETIC_ENABLED){
                 voiceController.pauseForReview(()->{
@@ -1030,7 +1030,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                         Ui.setIconDescription(voiceMicButton,getString(recording?R.string.voice_finish:R.string.voice_microphone));
                     }
                     if(recording&&!BuildConfig.PHONETIC_ENABLED){
-                        Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_pause);
+                        Ui.setButtonIcon(voiceMicButton,VoiceQuickReview.pauseIcon());
                         Ui.setIconDescription(voiceMicButton,getString(R.string.voice_pause_action));
                     }
                     if(voiceReportButton!=null&&recording&&BuildConfig.PHONETIC_ENABLED)voiceReportButton.setVisibility(View.VISIBLE);
