@@ -30,7 +30,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private MushafView pageView;
     private Button listenButton;
     private TextView title;
-    private TextView nativeDetail, expectedUnit, detectedUnit, audioScope;
+    private TextView nativeDetail, expectedUnit, detectedUnit, audioScope, correctionExplanation;
     private LinearLayout comparison;
     private List<VoiceTakeStore.UnlocatedDiagnostic> unlocated=Collections.emptyList();
     private Button ack;
@@ -161,7 +161,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         overlay.setBackgroundColor(Ui.PAPER);overlay.setClickable(true);overlay.setFocusableInTouchMode(true);
         LinearLayout column=Ui.column(activity);column.setGravity(Gravity.CENTER_HORIZONTAL);
         LinearLayout header=Ui.row(activity);header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.reading_back),v->close()));
+        if(!BuildConfig.AL_HEEKMA_ENABLED)
+            header.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.reading_back),v->close()));
         title=Ui.text(activity,"",14f,false);title.setGravity(Gravity.CENTER);
         if(BuildConfig.AL_HEEKMA_ENABLED){
             header.addView(Ui.iconButton(activity,R.drawable.ic_ui_voice_report,activity.getString(reportTitle()),v->{
@@ -176,6 +177,16 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         header.addView(title,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        // Use the existing Haafidh consultation convention: a fixed action strip,
+        // with independently scrollable content. Portrait keeps the full page width.
+        final int windowWidth=Ui.windowWidthDp(activity), windowHeight=Ui.windowHeightDp(activity);
+        final boolean sidePanel=BuildConfig.AL_HEEKMA_ENABLED
+            && HaafidhActivity.displayUsesWideLayout(activity,720) && windowWidth>windowHeight
+            && DisplayLayout.sideConsultation(windowWidth,windowHeight);
+        LinearLayout correctionPanel=Ui.column(activity);
+        LinearLayout correctionBody=Ui.column(activity);
+        LinearLayout workspace=sidePanel?Ui.row(activity):column;
+        if(sidePanel)column.addView(workspace,new LinearLayout.LayoutParams(-1,0,1f));
         if(BuildConfig.AL_HEEKMA_ENABLED){
             nativeDetail=Ui.text(activity,"",14f,false);
             nativeDetail.setMaxLines(2);
@@ -196,18 +207,22 @@ final class VoiceQuickReview implements MushafView.Listener {
                 }
             });
             faultRail=new FrameLayout(activity);
-            column.addView(pageHost,new LinearLayout.LayoutParams(-1,0,1f));
-            column.addView(nativeDetail,new LinearLayout.LayoutParams(-1,-2));
+            workspace.addView(pageHost,sidePanel?new LinearLayout.LayoutParams(0,-1,58f):new LinearLayout.LayoutParams(-1,0,1f));
+            correctionBody.addView(nativeDetail,new LinearLayout.LayoutParams(-1,-2));
             comparison=Ui.row(activity);
             comparison.setGravity(Gravity.CENTER);
             comparison.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             expectedUnit=addComparisonColumn(R.string.voice_hikma_expected);
             detectedUnit=addComparisonColumn(R.string.voice_hikma_detected);
-            column.addView(comparison,new LinearLayout.LayoutParams(-1,-2));
+            correctionBody.addView(comparison,new LinearLayout.LayoutParams(-1,-2));
             audioScope=Ui.text(activity,"",12f,false);
             audioScope.setGravity(Gravity.CENTER);
-            column.addView(audioScope,new LinearLayout.LayoutParams(-1,-2));
-            column.addView(unlocatedDetail,new LinearLayout.LayoutParams(-1,-2));
+            correctionBody.addView(audioScope,new LinearLayout.LayoutParams(-1,-2));
+            correctionExplanation=Ui.text(activity,"",14f,false);
+            correctionExplanation.setVisibility(View.GONE);
+            correctionExplanation.setTextIsSelectable(true);
+            correctionBody.addView(correctionExplanation,new LinearLayout.LayoutParams(-1,-2));
+            correctionBody.addView(unlocatedDetail,new LinearLayout.LayoutParams(-1,-2));
         }
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
         listenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio,activity.getString(BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
@@ -219,7 +234,26 @@ final class VoiceQuickReview implements MushafView.Listener {
         nextButton=Ui.iconButton(activity,R.drawable.ic_ui_jump_next,activity.getString(R.string.fragility_next),v->next());
         bar.addView(nextButton);
         listenButton.setEnabled(false);rereadButton.setEnabled(false);ack.setEnabled(false);nextButton.setEnabled(false);
-        column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_close,activity.getString(R.string.ui_close),v->close()));
+            correctionPanel.addView(Ui.readerActionStrip(activity,bar,true),new LinearLayout.LayoutParams(-1,-2));
+            final float bodyFraction=HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE?.22f:.26f;
+            ScrollView bodyScroll=new ScrollView(activity){
+                @Override protected void onMeasure(int widthSpec,int heightSpec){
+                    if(!sidePanel){
+                        int maximum=Ui.dp(activity,Math.max(64,Math.min(280,Math.round(Ui.windowHeightDp(activity)*bodyFraction))));
+                        int mode=View.MeasureSpec.getMode(heightSpec);
+                        if(mode!=View.MeasureSpec.UNSPECIFIED)maximum=Math.min(maximum,View.MeasureSpec.getSize(heightSpec));
+                        heightSpec=View.MeasureSpec.makeMeasureSpec(maximum,View.MeasureSpec.AT_MOST);
+                    }
+                    super.onMeasure(widthSpec,heightSpec);
+                }
+            };
+            bodyScroll.setFillViewport(sidePanel);
+            bodyScroll.addView(correctionBody,new FrameLayout.LayoutParams(-1,-2));
+            correctionPanel.addView(bodyScroll,sidePanel?new LinearLayout.LayoutParams(-1,0,1f):new LinearLayout.LayoutParams(-1,-2));
+            workspace.addView(correctionPanel,sidePanel?new LinearLayout.LayoutParams(0,-1,42f):new LinearLayout.LayoutParams(-1,-2));
+        }else column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         overlay.addView(column,new FrameLayout.LayoutParams(-1,-1));root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));
         if(BuildConfig.AL_HEEKMA_ENABLED)Ui.respectSystemBars(activity,overlay,0,0,0,0);
         overlay.requestFocus();
@@ -290,7 +324,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             rememberedPage=requestedPage;
         }
         painted=-1;requestedPage=-1;selected=null;rows.clear();
-        nativeDetail=null;expectedUnit=null;detectedUnit=null;comparison=null;audioScope=null;unlocatedDetail=null;unlocated=Collections.emptyList();
+        nativeDetail=null;expectedUnit=null;detectedUnit=null;comparison=null;audioScope=null;correctionExplanation=null;unlocatedDetail=null;unlocated=Collections.emptyList();
         if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
         if(previousPage!=null)previousPage.setListener(null);
         cleanup(this::cancelReread);
@@ -388,6 +422,13 @@ final class VoiceQuickReview implements MushafView.Listener {
         detectedUnit.setText(detected.isEmpty()?"—":detected);
         audioScope.setText(R.string.voice_hikma_hussary_whole_verse);
         audioScope.setVisibility(selected==null?View.GONE:View.VISIBLE);
+        if(correctionExplanation!=null){
+            // Explain only the native diagnostic actually provided by Hikma.
+            // Never manufacture a word or pronunciation for a missing signal.
+            String explanation=diagnostic==null||lexical?"":pedagogicalText(diagnostic)+"\n"+diagnosticText(diagnostic);
+            correctionExplanation.setText(explanation.trim());
+            correctionExplanation.setVisibility(explanation.trim().isEmpty()?View.GONE:View.VISIBLE);
+        }
         if(unlocatedDetail!=null){
             unlocatedDetail.setText(activity.getString(R.string.voice_native_unlocated,unlocated.size()));
             unlocatedDetail.setVisibility(unlocated.size()>0?View.VISIBLE:View.GONE);

@@ -606,6 +606,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void refreshReadingVoiceReport(){
         if(readingReport==null)return;
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask&&!(readingVoice!=null&&readingVoice.busy())){
+            readingReport.setVisibility(View.GONE);return;
+        }
         try{
             String session=currentReadingReportSession();
             if(!BuildConfig.PHONETIC_ENABLED){
@@ -631,6 +634,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void stopReadingVoice(){if(readingVoice!=null&&readingVoice.busy())readingVoice.stop();}
     private void openReadingVoiceReport(){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask&&!(readingVoice!=null&&readingVoice.busy()))return;
         if(readingVoiceReview==null)return;
         if(readingVoice!=null&&readingVoice.busy()&&!BuildConfig.PHONETIC_ENABLED){pauseReadingForBilan(null);return;}
         if(readingVoice!=null&&readingVoice.busy()){finishReadingQuickVoice(true);return;}
@@ -678,6 +682,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
     }
     @Override public void onVoiceMarkerTap(String id){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask&&!(readingVoice!=null&&readingVoice.busy()))return;
         if(readingVoiceReview==null||BuildConfig.PHONETIC_ENABLED)return;
         if(readingVoice!=null&&readingVoice.busy()){
             for(RecitationJournal.Event e:VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview))
@@ -721,6 +726,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         readingVoiceBoxes="";updateReadingVoiceDisplay();
     }
     private void toggleReadingVoice(){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask&&!(readingVoice!=null&&readingVoice.busy()))return;
         if(readingVoice!=null&&readingVoice.suspendedForLifecycle()){
             if(readingResumed){
                 closeReadingAudio();readingVoice.requestLifecycleResume(()->{
@@ -783,6 +789,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         return WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
     }
     private void startReadingVoice(List<VerseRef> route,int index,int folio,boolean recover){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
         try{
             if(readingVoice!=null&&readingVoice.busy())return;
             ActiveVoicePassage passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,index);
@@ -1709,6 +1716,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 }
             }
             if(readingStop!=null)readingStop.setVisibility(busy?View.VISIBLE:View.GONE);
+            if(BuildConfig.AL_HEEKMA_ENABLED){
+                readingMic.setVisibility(freeActiveMask||busy?View.VISIBLE:View.GONE);
+                refreshReadingVoiceReport();
+            }
         }
     }
 

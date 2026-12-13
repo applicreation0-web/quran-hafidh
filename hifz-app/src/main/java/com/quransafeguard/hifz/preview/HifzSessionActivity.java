@@ -541,6 +541,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private boolean structuredVoiceMode(){
+        // Official Hikma scope: active review and masked free reading only.
+        // Keep historical experimental engines isolated; do not change Hifz receipts.
+        if(BuildConfig.AL_HEEKMA_ENABLED)return false;
         return SABQI.equals(mode)||SABQI_TODAY_REVIEW.equals(mode)||ITQAN.equals(mode)
             ||RECENT_SABQI_REVIEW.equals(mode)||LEARNING_CONSOLIDATION.equals(mode)
             ||CONSOLIDATION_FINAL.equals(mode)||LEARNING_FINAL.equals(mode)||POST_FINAL_RECALL.equals(mode);
