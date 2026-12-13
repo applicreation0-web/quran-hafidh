@@ -58,6 +58,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private LinearLayout panelColumn;
     private ScrollView detailScroll;
     private boolean sidePanel;
+    private ViewGroup.LayoutParams originalContextualParams;
 
     static int pauseIcon() {
         return BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_voice_pause:R.drawable.ic_ui_pause;
@@ -65,9 +66,16 @@ final class VoiceQuickReview implements MushafView.Listener {
 
     static boolean sidePanel(Activity activity) {
         int width=Ui.windowWidthDp(activity), height=Ui.windowHeightDp(activity);
-        return DisplayLayout.sideConsultation(width,height)
-            && (width>height || HaafidhActivity.appliedDisplayProfile(activity)
-                != HaafidhActivity.DisplayProfile.SMARTPHONE);
+        // Compare usable canonical page widths, not just device labels.
+        if(width<600||height<320)return false;
+        int panel=sidePanelWidthDp(width);
+        float side=Math.min(width-panel-98,Math.max(0,height-110)*345f/550f);
+        float bottom=Math.min(width-98,Math.max(0,height-270)*345f/550f);
+        return side>=bottom && side>=180;
+    }
+
+    private static int sidePanelWidthDp(int width){
+        return Math.max(250,Math.min(300,width/3));
     }
 
     private int bodyHeight() {
@@ -79,6 +87,12 @@ final class VoiceQuickReview implements MushafView.Listener {
                             String sessionId,ViewGroup host,MushafView reader,Button microphone,boolean side) {
         close();
         contextualHost=host;
+        originalContextualParams=host.getLayoutParams();
+        if(side&&originalContextualParams instanceof LinearLayout.LayoutParams){
+            LinearLayout.LayoutParams compact=new LinearLayout.LayoutParams((LinearLayout.LayoutParams)originalContextualParams);
+            compact.width=Ui.dp(activity,sidePanelWidthDp(Ui.windowWidthDp(activity)));compact.weight=0;
+            host.setLayoutParams(compact);
+        }
         sessionMicrophone=microphone;
         contextualFolio=folio;
         livePage=reader;
@@ -201,6 +215,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         overlay=new FrameLayout(activity);
         overlay.setBackgroundColor(Ui.PAPER);overlay.setClickable(true);overlay.setFocusableInTouchMode(true);
         LinearLayout column=Ui.column(activity);column.setGravity(Gravity.CENTER_HORIZONTAL);
+        if(contextual)column.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
         LinearLayout header=Ui.row(activity);header.setGravity(Gravity.CENTER_VERTICAL);
         if(!BuildConfig.AL_HEEKMA_ENABLED)
             header.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.reading_back),v->close()));
@@ -218,7 +233,8 @@ final class VoiceQuickReview implements MushafView.Listener {
             title.setTypeface(Ui.typeface(activity,android.graphics.Typeface.BOLD));
             title.setOnLongClickListener(v->{showNativeDetails();return true;});
         }
-        header.addView(title,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
+        header.addView(title,new LinearLayout.LayoutParams(0,contextual?-2:Ui.dp(activity,48),1f));
+        if(contextual){title.setTextSize(13f);title.setIncludeFontPadding(false);title.setEllipsize(android.text.TextUtils.TruncateAt.END);}
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
         // Use the existing Haafidh consultation convention: a fixed action strip,
         // with independently scrollable content. Portrait keeps the full page width.
@@ -228,6 +244,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             && DisplayLayout.sideConsultation(windowWidth,windowHeight);
         LinearLayout correctionPanel=contextual?column:Ui.column(activity);
         LinearLayout correctionBody=Ui.column(activity);
+        if(contextual)correctionBody.setPadding(Ui.dp(activity,4),Ui.dp(activity,2),Ui.dp(activity,4),Ui.dp(activity,2));
         LinearLayout workspace=sidePanel&&!contextual?Ui.row(activity):column;
         if(sidePanel&&!contextual)column.addView(workspace,new LinearLayout.LayoutParams(-1,0,1f));
         if(BuildConfig.AL_HEEKMA_ENABLED){
@@ -280,6 +297,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         bar.addView(nextButton);
         listenButton.setEnabled(false);rereadButton.setEnabled(false);ack.setEnabled(false);nextButton.setEnabled(false);
         if(BuildConfig.AL_HEEKMA_ENABLED){
+            Ui.quietDisabledIcon(nextButton);
             bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_close,activity.getString(R.string.ui_close),v->close()));
             correctionPanel.addView(Ui.readerActionStrip(activity,bar,true),new LinearLayout.LayoutParams(-1,-2));
             ScrollView bodyScroll=new ScrollView(activity){
@@ -288,7 +306,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                         int maximum=bodyHeight();
                         int mode=View.MeasureSpec.getMode(heightSpec);
                         if(mode!=View.MeasureSpec.UNSPECIFIED)maximum=Math.min(maximum,View.MeasureSpec.getSize(heightSpec));
-                        heightSpec=View.MeasureSpec.makeMeasureSpec(maximum,contextual?View.MeasureSpec.EXACTLY:View.MeasureSpec.AT_MOST);
+                        heightSpec=View.MeasureSpec.makeMeasureSpec(maximum,View.MeasureSpec.AT_MOST);
                     }
                     super.onMeasure(widthSpec,heightSpec);
                 }
@@ -378,7 +396,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(overlay==null)return;
         FrameLayout old=overlay;overlay=null;
         MushafView previousPage=contextualHost==null?pageView:null;
-        if(contextualHost!=null)contextualHost.setVisibility(View.GONE);
+        if(contextualHost!=null){contextualHost.setVisibility(View.GONE);if(originalContextualParams!=null)contextualHost.setLayoutParams(originalContextualParams);}
+        originalContextualParams=null;
         contextualHost=null;
         if(sessionMicrophone!=null)sessionMicrophone.setEnabled(true);
         sessionMicrophone=null;
