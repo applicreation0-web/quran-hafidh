@@ -1,0 +1,79 @@
+name: Haafidh V10.1 Android MediaPlayer and codec verification
+on:
+  push:
+    branches: [audit/haafidh-210-v101-hussary-android]
+    paths: ['.github/workflows/haafidh-210-v101-hussary-android.yml']
+permissions:
+  contents: read
+jobs:
+  source-matched-audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Retrieve only the required original recordings and verify all digests
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/hussary"
+          mkdir -p "$work/assets/recordings"
+          manifest="$GITHUB_WORKSPACE/scripts/haafidh-v101-hussary/tracks.sha256"
+          test "$(wc -l < "$manifest")" = 200
+          cd "$work/assets/recordings"
+          awk '{print $2}' "$manifest" | xargs -P 4 -I % curl --fail --silent --show-error --location --retry 3 --max-time 90 "https://everyayah.com/data/Husary_Muallim_128kbps/%" -o %
+          sha256sum -c "$manifest"
+      - name: Build the isolated offline Android audit harness
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/hussary"
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          api="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p "$work/classes" "$work/dex"
+          javac --release 8 -cp "$api" -d "$work/classes" scripts/haafidh-v101-hussary/HaafidhAudioProbe.java
+          "$tools/d8" --lib "$api" --output "$work/dex" "$work/classes/com/quransafeguard/audioaudit/HaafidhAudioProbe.class"
+          cat > "$work/AndroidManifest.xml" <<'ANDROID'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.quransafeguard.audioaudit">
+            <application android:label="Haafidh audio audit" android:allowBackup="false">
+              <activity android:name=".HaafidhAudioProbe" android:exported="true" />
+            </application>
+          </manifest>
+          ANDROID
+          "$tools/aapt2" link -I "$api" --min-sdk-version 26 --target-sdk-version 35 --manifest "$work/AndroidManifest.xml" -A "$work/assets" -o "$work/unsigned.apk"
+          (cd "$work/dex" && zip -q "$work/unsigned.apk" classes.dex)
+          "$tools/zipalign" 4 "$work/unsigned.apk" "$work/aligned.apk"
+          keytool -genkeypair -keystore "$work/audit.p12" -storepass android -keyalg RSA -keysize 2048 -alias audit -dname CN=DisposableAudioAudit -validity 2
+          "$tools/apksigner" sign --ks "$work/audit.p12" --ks-pass pass:android --out "$work/audit.apk" "$work/aligned.apk"
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+      - name: Decode all 200 recordings without network on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            set -e -o pipefail
+            mkdir -p hussary-evidence
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb install -r "$RUNNER_TEMP/hussary/audit.apk"
+            adb shell am start -W -n com.quransafeguard.audioaudit/.HaafidhAudioProbe
+            timeout 720 bash -c 'until adb shell grep -q ANDROID_DECODE_TOTAL /sdcard/Android/data/com.quransafeguard.audioaudit/files/result.tsv 2>/dev/null; do sleep 5; done'
+            adb pull /sdcard/Android/data/com.quransafeguard.audioaudit/files/result.tsv hussary-evidence/result.tsv
+            grep -E '^ANDROID_DECODE_TOTAL[[:space:]]+200[[:space:]]+200[[:space:]]*$' hussary-evidence/result.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: haafidh-v101-android-audio-decode-evidence
+          path: hussary-evidence/
+          retention-days: 3
