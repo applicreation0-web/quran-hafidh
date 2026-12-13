@@ -17,7 +17,7 @@ run_case(){
   grep -Fx 'OK (1 test)' "$dest/instrumentation.txt" || status=1
   adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || status=1
 }
-for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE boox-sim:1264x1680:240:BOOX tablet-sim:1600x2560:320:TABLET; do
+for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE phone-landscape:2400x1080:480:SMARTPHONE boox-sim:1264x1680:240:BOOX tablet-sim:1600x2560:320:TABLET; do
   IFS=: read -r device size density profile <<< "$spec"
   adb shell wm size "$size"
   adb shell wm density "$density"
@@ -25,6 +25,8 @@ for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE
   run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#patternedHighlightsKeepGlyphsMaskAndDiagnosticIdentity' "$profile" "final-contextual/$device-patterns"
   adb shell pm clear "$pkg"
   run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' "$profile" "final-contextual/$device"
+  adb shell pm clear "$pkg"
+  run_case 'FragilityReaderVisualInstrumentedTest#activeContextualReviewNeverDuplicatesControlsOrCreditsLearning' "$profile" "final-contextual/$device-active"
   if [[ "$device" == phone411 || "$device" == boox-sim ]]; then
     adb shell pm clear "$pkg"
     run_case 'TilawaLearnerAudioAndPauseInstrumentedTest#contextualCorrectionDensityAndFiveFoliosPreserveLiveReader' "$profile" "final-contextual/$device-density"
@@ -32,8 +34,6 @@ for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE
 done
 adb shell wm size 1080x2400
 adb shell wm density 480
-adb shell pm clear "$pkg"
-run_case 'FragilityReaderVisualInstrumentedTest#activeContextualReviewNeverDuplicatesControlsOrCreditsLearning' SMARTPHONE final-contextual/active-review
 adb shell pm clear "$pkg"
 run_case 'FragilityReaderVisualInstrumentedTest#approvedActiveReviewBarDuringJokerAcrossProfiles' SMARTPHONE final-contextual/active-idle
 adb shell wm size reset
