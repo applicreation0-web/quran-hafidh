@@ -385,6 +385,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         program.setGravity(Gravity.CENTER_VERTICAL);
         program.setPadding(Ui.dp(this,4),0,Ui.dp(this,4),0);
         program.setMaxLines(2);
+        program.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(program);
         if (MURAJAAH_ACTIVE.equals(mode) || universalSession && (SABQI.equals(mode) || ITQAN.equals(mode)))
             top.addView(Ui.iconButton(this, R.drawable.ic_ui_language, getString(R.string.app_language),
@@ -396,7 +397,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     }
                     fragilityLanguagePicker = chooseLanguage();
                 }));
-        root.addView(top);
+        root.addView(top,new LinearLayout.LayoutParams(-1,-2));
 
         LinearLayout meta = Ui.row(this);
         meta.setPadding(Ui.dp(this,8),0,Ui.dp(this,8),Ui.dp(this,1));
@@ -409,6 +410,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         timerText = Ui.text(this,"",wideBoox ? 13f : 10.5f,false);
         timerText.setTextColor(Ui.MUTED);
         timerText.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        timerText.setSingleLine(true);
         meta.addView(timerText);
         if (activeSlot != null) {
             activeClockAction = Ui.iconButton(this, R.drawable.ic_ui_pause, getString(R.string.session_pause_action), v -> toggleActiveClock());
@@ -456,7 +458,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceActions.addView(voiceMicButton);voiceActions.addView(voiceReportButton);
             reloadVoiceReports();
         }
-        root.addView(meta);
+        root.addView(meta,new LinearLayout.LayoutParams(-1,-2));
         voiceStatus=Ui.text(this,"",11f,false);
         voiceStatus.setTextColor(Ui.MUTED);
         voiceStatus.setGravity(Gravity.CENTER);
