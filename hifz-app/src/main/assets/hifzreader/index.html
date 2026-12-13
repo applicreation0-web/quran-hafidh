@@ -70,10 +70,15 @@ body[data-correction-rail]{
 }
 body[data-correction-rail="right"] #mushaf{width:var(--review-sheet-width);transform:translate(calc(0px - var(--review-shift)),var(--reveal-shift))}
 body[data-correction-rail="left"] #mushaf{width:var(--review-sheet-width);transform:translate(var(--review-shift),var(--reveal-shift))}
+/* Vocal rail owns a 26px gutter on the binding side, distinct from page decorations. */
+body[data-voice-rail]{--voice-sheet-width:min(calc(100vw - 98px),calc((100vh - 4px) * 345 / 550))}
+body[data-voice-rail="left"] #mushaf{width:var(--voice-sheet-width);transform:translate(13px,var(--reveal-shift))}
+body[data-voice-rail="right"] #mushaf{width:var(--voice-sheet-width);transform:translate(-13px,var(--reveal-shift))}
 #mushaf>svg{display:block;width:100%;height:auto}
 .ayahPolygon{pointer-events:all;cursor:pointer;fill:var(--sel)!important;fill-opacity:0;stroke:none!important;outline:none}
 .ayahPolygon:focus,.ayahPolygon:focus-visible{outline:none}
 .ayahPolygon.selected{fill-opacity:var(--sel-op)}
+body[data-voice-clean] .ayahPolygon.selected:not(.audio){fill-opacity:0!important}
 /* The playing ayah uses its original QCF polygons, with translucent shading and no outline. */
 .ayahPolygon.audio,.ayahPolygon.selected.audio{fill:var(--audio)!important;fill-opacity:var(--audio-op);stroke:none!important}
 .masklayer,.weaklayer,.focuscontextlayer{pointer-events:none}
