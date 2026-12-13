@@ -188,7 +188,7 @@ public final class OfficialReleaseContractTest {
 
     @Test public void officialVersionIsIncremented() throws Exception {
         String gradle = read("hifz-app/build.gradle.kts");
-        assertTrue("2.1.0 must increment versionCode above the authenticated code 64 release", gradle.contains("versionCode = 66"));
+        assertTrue("2.1.0 must increment versionCode above the authenticated code 64 release", gradle.contains("versionCode = 67"));
         assertTrue("candidate must identify Quran Haafidh 2.1.0", gradle.contains("versionName = \"2.1.0\""));
     }
 }

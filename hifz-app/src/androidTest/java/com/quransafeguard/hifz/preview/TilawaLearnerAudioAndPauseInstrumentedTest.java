@@ -629,13 +629,16 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     ((MushafView)field(review,"pageView")).evaluateJavascript(query,v->{highlights.set(v);latch.countDown();});
                 });
                 assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"true":"2",highlights.get());
-                if(BuildConfig.AL_HEEKMA_ENABLED)scenario.onActivity(reader->{
+                if(BuildConfig.AL_HEEKMA_ENABLED){
+                    android.os.SystemClock.sleep(4100);
+                    scenario.onActivity(reader->{
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     assertSame("Correction uses the live Mushaf",field(reader,"mushaf"),field(review,"pageView"));
                     assertEquals("Correction preserves the masked source",100,field(field(reader,"mushaf"),"lastMask"));
                     assertFalse("Final panel disables new main capture",((View)field(reader,"readingMic")).isEnabled());
-                    assertTrue("Main clipboard remains available",((View)field(reader,"readingReport")).isShown());
-                });
+                    assertTrue("Main clipboard remains available past the auto-hide delay",((View)field(reader,"readingReport")).isShown());
+                    });
+                }
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("direct-masked-reader-review.png");
                 if(BuildConfig.AL_HEEKMA_ENABLED){
                     int[] originalSize=new int[2];
@@ -806,8 +809,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertTrue(report.performClick());
                         assertTrue(review.open());
                         review.onError(reader.getString(R.string.voice_error));
-                        View error=(View)field(review,"pageError");
-                        assertEquals(View.VISIBLE,error.getVisibility());
+                        assertNull("The contextual error must not mount a replacement page",field(review,"pageError"));
+                        assertSame("The reader stays in place after a correction error",field(reader,"mushaf"),field(review,"pageView"));
                         assertFalse(((View)field(review,"listenButton")).isEnabled());
                         reader.onBackPressed();
                         assertFalse(review.open());

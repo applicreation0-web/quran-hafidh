@@ -35,6 +35,9 @@ public final class HeekmaFinalReviewContractTest {
     }
     @Test public void husaryHeadphonesRemainConsistentInNativeCorrection()throws Exception{
         assertTrue(java("VoiceQuickReview").contains("listenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio"));
-        assertTrue(java("HifzAudioDialog").contains("playing ? R.drawable.ic_ui_pause : R.drawable.ic_ui_audio"));
+        String audio=java("HifzAudioDialog");
+        assertTrue(audio.contains("correctionControl?VoiceQuickReview.pauseIcon():R.drawable.ic_ui_pause"));
+        assertTrue(audio.contains("playing ? pauseIcon : R.drawable.ic_ui_audio"));
+        assertTrue(java("VoiceQuickReview").contains("BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_voice_pause:R.drawable.ic_ui_pause"));
     }
 }

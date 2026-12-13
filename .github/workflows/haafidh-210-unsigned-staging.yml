@@ -1,4 +1,4 @@
-name: Haafidh 2.1.0 V10.1 private release assembly with historical Pause
+name: Haafidh 2.1.0 V10.1 code 67 private assembly and contextual Android reception
 on:
   push:
     branches: [staging/haafidh-210-v101-private-unsigned]
@@ -76,7 +76,7 @@ jobs:
           test -s "$apk"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.quransafeguard.hifz' versionCode='66' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.quransafeguard.hifz' versionCode='67' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
           if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
           if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"; then exit 1; fi
@@ -112,11 +112,60 @@ jobs:
           )
           tar -C "$RUNNER_TEMP/official-input" -cf - . |
             openssl cms -encrypt -aes-256-gcm -stream -binary -outform DER \
-              -out "$RUNNER_TEMP/haafidh-v101-release-input.cms" "$certificate"
+              -out "$RUNNER_TEMP/haafidh-v101-code67-release-input.cms" "$certificate"
       - uses: actions/upload-artifact@v4
         with:
-          name: haafidh-v101-release-input-encrypted
-          path: ${{ runner.temp }}/haafidh-v101-release-input.cms
+          name: haafidh-v101-code67-release-input-encrypted
+          path: ${{ runner.temp }}/haafidh-v101-code67-release-input.cms
           if-no-files-found: error
           compression-level: 0
           retention-days: 2
+      - name: Reuse the verified Hussary preview from campaign 42
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48891839320
+          name: haafidh-tilawa-reception
+          path: baseline-audio
+      - name: Assemble the isolated Android correction test
+        run: |
+          set -euo pipefail
+          unset AYAH_THEMES_PRIVATE_114 HIFZ_PRIVATE_RELEASE_UPGRADE HIFZ_UNSIGNED_PRIVATE_STAGING
+          export HAAFIDH_PREVIOUS_TEST_APK="$GITHUB_WORKSPACE/baseline-audio/Haafidh-2.1.0-Tilawa-TEST.apk"
+          echo "985bf7c3161a5e636b86b0851c6211869cf51a84bb637ea41b9dea237f527da7  $HAAFIDH_PREVIOUS_TEST_APK" | sha256sum -c
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get -q update
+            sudo apt-get -y -q install ffmpeg
+          fi
+          python3 scripts/prepare_tilawa_learner_fixtures.py "$RUNNER_TEMP/learner-fixtures"
+          export HAAFIDH_TILAWA_TEST_ASSETS="$RUNNER_TEMP/learner-fixtures"
+          export HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+      - name: Retest the contextual panel, Hussary, reread and final index
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            set -e -o pipefail
+            mkdir -p correction-index-evidence
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell wm size 1080x2400
+            adb shell wm density 480
+            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
+            adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' com.quransafeguard.hifz.alheekmaparity.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee correction-index-evidence/instrumentation.txt
+            adb pull /sdcard/Android/data/com.quransafeguard.hifz.alheekmaparity/files correction-index-evidence/screens
+            grep -Fx 'OK (1 test)' correction-index-evidence/instrumentation.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: haafidh-v101-code67-contextual-android-proof
+          path: correction-index-evidence/
+          retention-days: 3
