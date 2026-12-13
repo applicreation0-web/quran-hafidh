@@ -321,12 +321,12 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         // Correspondences are reached through the single contextual QCF margin mark.
         // One discreet access point, using the existing Révision pictogram.
         // The 100% mask only affects the current Lecture surface.
-        freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_ui_mask_restore,getString(R.string.reading_recall),
+        freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_ui_revision,getString(R.string.reading_recall),
             v -> toggleFreeActiveMask());
         freeActiveMaskButton.setVisibility(View.VISIBLE);
         readerActions.addView(freeActiveMaskButton);
         if(!mapPreview&&(voiceInspectionWord==null||tilawaCorrection!=null)){
-            readingAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->toggleReadingAudio());
+            readingAudioButton=Ui.iconButton(this,R.drawable.ic_ui_audio,getString(R.string.free_mem_audio),v->toggleReadingAudio());
             readerActions.addView(readingAudioButton);
         }
         updateFreeActiveMaskButton();
@@ -1157,7 +1157,6 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void updateFreeActiveMaskButton() {
         if(freeActiveMaskButton==null)return;
         freeActiveMaskButton.setSelected(freeActiveMask);
-        Ui.setButtonIcon(freeActiveMaskButton,freeActiveMask?R.drawable.ic_ui_reveal:R.drawable.ic_ui_hide_page);
         Ui.setIconDescription(freeActiveMaskButton,freeActiveMask
             ?(freeActiveMaskPageReady
                 ?getString(R.string.reading_mask_disable)

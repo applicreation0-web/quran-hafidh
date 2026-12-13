@@ -648,11 +648,13 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 }
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("direct-masked-reader-review.png");
                 if(BuildConfig.AL_HEEKMA_ENABLED){
+                    int[] originalSize=new int[2];
                     scenario.onActivity(reader->{
                         VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                         View page=(View)field(review,"pageView");
                         int width=page.getWidth(),height=page.getHeight();
                         assertTrue(width>0&&height>0);
+                        originalSize[0]=width;originalSize[1]=height;
                         assertTrue(((View)field(review,"title")).performClick());
                         assertNotNull("Index must be inline",field(review,"inlineIndex"));
                         assertNull("No modal correction index",field(review,"index"));
@@ -664,6 +666,9 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     scenario.onActivity(reader->{
                         VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                         assertTrue(((View)field(review,"title")).performClick());
+                        View page=(View)field(review,"pageView");
+                        assertEquals("Index must not remeasure the Mushaf",originalSize[0],page.getWidth());
+                        assertEquals("Index must not remeasure the Mushaf",originalSize[1],page.getHeight());
                         assertNull(field(review,"inlineIndex"));
                         assertTrue(((View)field(review,"listenButton")).isEnabled());
                     });

@@ -91,7 +91,7 @@ public final class FreeMemActivity extends HaafidhActivity implements MushafView
         // Physical order, independent of locale: next Quran page on the left, previous on the right.
         LinearLayout nav=Ui.row(this);nav.setGravity(Gravity.CENTER);nav.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         nav.addView(Ui.iconButton(this,R.drawable.ic_ui_previous,getString(R.string.fragility_next),v->go(1)));
-        if (new HifzAudioGate(this).installed()) nav.addView(Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio()));
+        if (new HifzAudioGate(this).installed()) nav.addView(Ui.iconButton(this,R.drawable.ic_ui_audio,getString(R.string.free_mem_audio),v->openAudio()));
         nav.addView(Ui.iconButton(this,R.drawable.ic_ui_surah_list,getString(R.string.reading_go_surah),v->showSurahPicker()));
         nav.addView(Ui.iconButton(this,R.drawable.ic_ui_hizb,getString(R.string.reading_go_hizb),v->showRubPicker()));
         nav.addView(Ui.iconButton(this,R.drawable.ic_ui_next,getString(R.string.fragility_previous),v->go(-1)));

@@ -20,7 +20,8 @@ public final class VoiceErgonomicsContractTest {
         assertFalse(s.contains("meta.addView(voiceActions)"));
         assertTrue(s.contains("if(activeVoiceActions==null&&voiceActions.getChildCount()>0)controlBar.addView(voiceActions)"));
         assertTrue(s.contains("if(active && activeVoiceActions!=null)actions.addView(activeVoiceActions)"));
-        assertTrue(s.contains("R.drawable.ic_ui_mask_restore"));
+        assertTrue(s.contains("R.drawable.ic_ui_hide_page"));
+        assertTrue(r.contains("freeActiveMaskButton=Ui.iconButton(this,R.drawable.ic_ui_revision"));
         assertTrue(r.contains("freeActiveMaskButton.setVisibility(View.VISIBLE)"));
         assertTrue(s.contains("Ui.readerActionStrip(this, controlBar)"));
         assertTrue(r.contains("Ui.readerActionStrip(this, readerActions)"));

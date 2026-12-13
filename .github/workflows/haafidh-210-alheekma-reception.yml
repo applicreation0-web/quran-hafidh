@@ -88,12 +88,46 @@ jobs:
           git rev-parse HEAD > reception/COMMIT.txt
           cp "$RUNNER_TEMP/alheekma"/{aar-sha256.txt,flutter-version.txt} reception/
           cp "$RUNNER_TEMP/alheekma/module/pubspec.lock" reception/flutter-pubspec.lock
-      - name: Upload assembled candidate for testing
+      - name: Encrypt the isolated candidate for private reception
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/haafidh-reception-recipient.pem" <<'CERTIFICATE'
+          -----BEGIN CERTIFICATE-----
+          MIIELzCCApegAwIBAgIUGtDvVMKMmgdF3Nmwq3e0/gFnYwMwDQYJKoZIhvcNAQEL
+          BQAwJzElMCMGA1UEAwwcSGFhZmlkaC1WNy1wcml2YXRlLXJlY2VwdGlvbjAeFw0y
+          NjEyMTMwNzEzMjJaFw0yNjEyMjAwNzEzMjJaMCcxJTAjBgNVBAMMHEhhYWZpZGgt
+          VjctcHJpdmF0ZS1yZWNlcHRpb24wggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGK
+          AoIBgQCPwqWPwkW23w5ntKZ8Ax9IZyk8rwtTRlZCT/PYn53ktk3EQ1ztn1XugBHn
+          cSF25/x91e7Cd9xqLUu8aedx21rXyJvstO1Ep+bgoK5+6P4wlZGEVcins8q5XCJl
+          DzbyrLOUZf77ONc+2KunhYJjmOF0uxM5354BKP2b78h+EuJnKcRcU8BdKbpzX2q9
+          SD3HfhhqRx1M27eIaTeykpqQ6AbRDHVejfK/qXNbjW4ul6LBR72Ck7qkefR78r/T
+          pjP+TzUVoyzz9n0IB6rb/T+aLYk7qgRxfRDfKbm1xglz019ZeeN6SBDotDdttJrl
+          Sw2v0AzJcBMmuNITmxpHC7eo/X4xOiOo7V2iHWIsWR7HKd4vls3brNvaXCRT0WDB
+          oNczBTrYM5z/iBzUN8CF4YzeyylLbJcwL9TrHkLPWBXhpjFrIzjpSd2/w0978UAN
+          J4j+PMvadKmov+g5GgP5u3X+5OvS98+DuXszFsialfGqvc8XknDaynS/Rtb0Jl98
+          xOzFFFcCAwEAAaNTMFEwHQYDVR0OBBYEFDbvCMydrwx2hKG1m8EwJcbVrowWMB8G
+          A1UdIwQYMBaAFDbvCMydrwx2hKG1m8EwJcbVrowWMA8GA1UdEwEB/wQFMAMBAf8w
+          DQYJKoZIhvcNAQELBQADggGBACozp2jLX+PVn5Ui79+WLF6ZjeiUqkqs/80FUyqs
+          hnb5gmqNZp2uOtUK/fuUTQ4D1FWceo7FWRmde05eQY8BJksyqj+nc73s9my8CX+k
+          5tW/jxZdscYl7ne4i+yUtjXp+ak2wNRKrI0tZ8NjCCix9BMVXjEzjs6VG23F3NHD
+          fAXrTJhB/QUAk5plUhDI8YFYFUBR7WpiAGVBZagooQXQpJWTHG6yBRQ0QHb6+mjD
+          a4atvkZAr51GQOROR47c9xFXPsJaA5vemitzGpDDb39WOPcftqv68siEnk06iapQ
+          qOfPJy2yyyDCMhARFVEQXHYBzZz/xvjlgRgvDkZhkf1CoKEiWRDdHeiqI8uflwUc
+          F6Mkb8tkSCZ884mSSzDvc/T3sfEPQTlEl2UmU5m6Fef1EOWf8hMcbhcF/NSa+QHv
+          YbLprIGWrorEUk2mHosiIoopGhEjTPV1a0+Ha7kKebOfprMiXtIcnAncPOv72Wyz
+          g3KcDOvbS9Ca+/3iQRaZSNu+mw==
+          -----END CERTIFICATE-----
+          CERTIFICATE
+          tar -C reception -cf - . | openssl cms -encrypt -aes-256-gcm -stream -binary \
+            -outform DER -out "$RUNNER_TEMP/haafidh-private-candidate.cms" \
+            "$RUNNER_TEMP/haafidh-reception-recipient.pem"
+      - name: Upload encrypted candidate
         uses: actions/upload-artifact@v4
         with:
-          name: alheekma-parity-candidate
-          path: reception/
+          name: haafidh-v7-private-candidate
+          path: ${{ runner.temp }}/haafidh-private-candidate.cms
           if-no-files-found: error
+          compression-level: 0
       - name: Run JVM regression tests
         run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
       - name: Preserve JVM results before Android reception

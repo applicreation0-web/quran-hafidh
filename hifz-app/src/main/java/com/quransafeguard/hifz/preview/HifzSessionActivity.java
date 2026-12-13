@@ -517,7 +517,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         // Audio only when the recitation pack is actually installed.
         if (!MURAJAAH_ACTIVE.equals(mode) || new HifzAudioGate(this).installed()) {
-            generalAudioButton=Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.free_mem_audio),v->openAudio());
+            generalAudioButton=Ui.iconButton(this,R.drawable.ic_ui_audio,getString(R.string.free_mem_audio),v->openAudio());
             controlBar.addView(generalAudioButton);
             if(MURAJAAH_ACTIVE.equals(mode)&&!BuildConfig.AL_HEEKMA_ENABLED)generalAudioButton.setOnLongClickListener(v->{if(voiceController==null||!voiceController.busy()){reloadVoiceReports();voiceReviewDialog.show(voiceReports,voiceSessionId());return true;}return false;});
         }
@@ -3051,7 +3051,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         // One physical row: next, aid, mic, report, mask, reveal, validate, previous.
         if(active && activeVoiceActions!=null)actions.addView(activeVoiceActions);
         if (active) {
-            addRoundAction(R.drawable.ic_ui_mask_restore,getString(R.string.reading_recall),v->{
+            addRoundAction(R.drawable.ic_ui_hide_page,getString(R.string.reading_recall),v->{
                 if(sessionCompleted||correctionState!=null||voiceController!=null&&voiceController.busy())return;
                 currentMask=100;
                 currentLineIds=applyActiveLandmarks(currentPage);
@@ -3485,7 +3485,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         });
         primary.addView(fragilityMaskButton);
         primary.addView(Ui.iconButton(this,R.drawable.ic_ui_focus,getString(R.string.fragility_reveal_verse),v->chooseFragilityVerse(generation,false)));
-        primary.addView(Ui.iconButton(this,R.drawable.ic_ui_play,getString(R.string.fragility_audio),v->chooseFragilityVerse(generation,true)));
+        primary.addView(Ui.iconButton(this,R.drawable.ic_ui_audio,getString(R.string.fragility_audio),v->chooseFragilityVerse(generation,true)));
         correctionPageDoneButton=Ui.iconButton(this,R.drawable.ic_ui_validate,getString(R.string.fragility_validate),v->{
             if(!isCurrentCorrectionRender(generation)||!fragilityHasTime())return;
             if(!correctionMaskedPageReady||correctionState.assisted||audioPlayer!=null){
@@ -4314,7 +4314,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         activeClockAction.setEnabled(activeReaderReady);
         Ui.setIconDescription(activeClockAction, getString(activeClockPaused ? R.string.session_resume_action : R.string.session_pause_action));
         Ui.setButtonIcon(activeClockAction, activeClockPaused
-            ? android.R.drawable.ic_media_play : android.R.drawable.ic_media_pause);
+            ? R.drawable.ic_ui_resume : R.drawable.ic_ui_pause);
         timerText.setText(SessionTimerPolicy.label(mode,
             sessionDisplayElapsed(clock.elapsedMs()), targetMinutes()));
     }

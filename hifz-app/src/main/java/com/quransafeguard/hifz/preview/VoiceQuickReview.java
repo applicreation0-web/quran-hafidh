@@ -180,13 +180,13 @@ final class VoiceQuickReview implements MushafView.Listener {
             column.addView(unlocatedDetail,new LinearLayout.LayoutParams(-1,-2));
         }
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
-        listenButton=Ui.iconButton(activity,BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_audio:R.drawable.ic_ui_play,activity.getString(BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
+        listenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio,activity.getString(BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
         bar.addView(listenButton);
         rereadButton=Ui.iconButton(activity,R.drawable.ic_ui_voice_mic,activity.getString(R.string.voice_microphone),v->reread());
         bar.addView(rereadButton);
         ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_acknowledge:R.string.voice_retain),v->acknowledge());
         bar.addView(ack);
-        nextButton=Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.fragility_next),v->next());
+        nextButton=Ui.iconButton(activity,R.drawable.ic_ui_jump_next,activity.getString(R.string.fragility_next),v->next());
         bar.addView(nextButton);
         listenButton.setEnabled(false);rereadButton.setEnabled(false);ack.setEnabled(false);nextButton.setEnabled(false);
         column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
@@ -537,7 +537,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         LinearLayout panel=Ui.column(activity);
         panel.setBackgroundColor(Ui.PAPER);panel.setClickable(true);
         LinearLayout heading=Ui.row(activity);
-        heading.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.ui_close),v->{reopenRail=false;closeInlineIndex();}));
+        heading.addView(Ui.iconButton(activity,R.drawable.ic_ui_close,activity.getString(R.string.ui_close),v->{reopenRail=false;closeInlineIndex();}));
         TextView label=Ui.text(activity,activity.getString(R.string.voice_report)+" · "+countLabel(rows),14f,false);
         heading.addView(label,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1f));
         panel.addView(heading);
@@ -571,7 +571,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         inlineIndex=panel;inlineRail=false;
         if(railOnly)panel.setVisibility(View.INVISIBLE);
         pageHost.addView(panel,new FrameLayout.LayoutParams(-1,
-            Math.min(Ui.dp(activity,210),Math.max(Ui.dp(activity,96),pageHost.getHeight()/2)),Gravity.TOP));
+            Math.min(Ui.dp(activity,144),Math.max(Ui.dp(activity,96),pageHost.getHeight()/3)),Gravity.TOP));
         pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         if(nextButton!=null)nextButton.setEnabled(false);
         ack.setEnabled(false);listenButton.setEnabled(false);rereadButton.setEnabled(false);
@@ -616,8 +616,14 @@ final class VoiceQuickReview implements MushafView.Listener {
                         ||activity.getResources().getConfiguration().fontScale>1.3f)return;
                 int width=Ui.dp(activity,Math.min(64,(int)Math.floor(available-8)));
                 inlineRail=true;
+                boolean dockLeft=left>=right;
                 FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(width,-1,
-                    left>=right?Gravity.LEFT:Gravity.RIGHT);
+                    dockLeft?Gravity.LEFT:Gravity.RIGHT);
+                // The measurements start at the WebView edge. Keep the native
+                // folio gutter clear when the index docks on the same side.
+                FrameLayout.LayoutParams sheet=(FrameLayout.LayoutParams)measured.getLayoutParams();
+                params.leftMargin=dockLeft?sheet.leftMargin:0;
+                params.rightMargin=dockLeft?0:sheet.rightMargin;
                 panel.setLayoutParams(params);panel.setVisibility(View.VISIBLE);
                 // Header title is redundant in a symbol rail; retain the existing close icon.
                 if(heading.getChildCount()>1)heading.getChildAt(1).setVisibility(View.GONE);
@@ -672,10 +678,12 @@ final class VoiceQuickReview implements MushafView.Listener {
                 for(int i=0;i<groups.length();i++){
                     JSONObject line=groups.getJSONObject(i);
                     double center=line.getDouble("y")*height;
-                    double before=i==0?0:groups.getJSONObject(i-1).getDouble("y")*height;
-                    double after=i+1==groups.length()?height:groups.getJSONObject(i+1).getDouble("y")*height;
-                    int top=(int)Math.max((center+before)/2,center-Ui.dp(activity,15));
-                    int bottom=(int)Math.min((center+after)/2,center+Ui.dp(activity,15));
+                    double firstBoundary=i==0?0:
+                        (center+groups.getJSONObject(i-1).getDouble("y")*height)/2;
+                    double lastBoundary=i+1==groups.length()?height:
+                        (center+groups.getJSONObject(i+1).getDouble("y")*height)/2;
+                    int top=(int)Math.max(firstBoundary,center-Ui.dp(activity,24));
+                    int bottom=(int)Math.min(lastBoundary,center+Ui.dp(activity,24));
                     if(bottom<=top)continue;
                     TextView marker=Ui.text(activity,line.getString("label"),13f,true);
                     marker.setGravity(Gravity.CENTER);

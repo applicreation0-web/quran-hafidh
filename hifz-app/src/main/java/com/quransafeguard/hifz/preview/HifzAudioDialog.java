@@ -92,7 +92,7 @@ final class HifzAudioDialog {
 
         if (!targetedVerse)
             panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_previous, activity.getString(R.string.reading_next), v -> next()));
-        playPause = Ui.iconButton(activity, R.drawable.ic_ui_play, activity.getString(R.string.audio_play_pause), v -> toggle());
+        playPause = Ui.iconButton(activity, R.drawable.ic_ui_audio, activity.getString(R.string.audio_play), v -> toggle());
         Button repeat = Ui.iconButton(activity, R.drawable.ic_ui_repeat, activity.getString(R.string.audio_repeat_verse), v -> playCurrent(false));
         Button close = Ui.iconButton(activity, R.drawable.ic_ui_close, activity.getString(R.string.ui_close), v -> detachInline());
         panel.addView(playPause);
@@ -273,10 +273,11 @@ final class HifzAudioDialog {
 
     private void setPlayIcon(boolean playing) {
         if (playPause == null) return;
-        Ui.setButtonIcon(playPause, playing ? R.drawable.ic_ui_pause :
-            correctionControl&&BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_audio:R.drawable.ic_ui_play);
-        playPause.setContentDescription(playing ? activity.getString(R.string.session_pause_action) :
-            activity.getString(correctionControl&&BuildConfig.AL_HEEKMA_ENABLED?R.string.voice_correction_listen:R.string.audio_play));
+        Ui.setButtonIcon(playPause, playing ? R.drawable.ic_ui_pause
+            : paused ? R.drawable.ic_ui_resume : R.drawable.ic_ui_audio);
+        Ui.setIconDescription(playPause, activity.getString(playing ? R.string.session_pause_action
+            : paused ? R.string.session_resume_action
+            : correctionControl ? R.string.voice_correction_listen : R.string.audio_play));
         if (host != null) eink.local(host, prefs);else eink.local(playPause,prefs);
     }
 
