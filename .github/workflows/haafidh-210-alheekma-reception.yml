@@ -111,8 +111,7 @@ jobs:
             adb shell wm density 480
             adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
             adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
-            adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' com.quransafeguard.hifz.alheekmaparity.test/androidx.test.runner.AndroidJUnitRunner |
-              tr -d '\r' | tee correction-index-evidence/instrumentation.txt
+            adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' com.quransafeguard.hifz.alheekmaparity.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee correction-index-evidence/instrumentation.txt
             adb pull /sdcard/Android/data/com.quransafeguard.hifz.alheekmaparity/files correction-index-evidence/screens
             grep -Fx 'OK (1 test)' correction-index-evidence/instrumentation.txt
       - uses: actions/upload-artifact@v4
