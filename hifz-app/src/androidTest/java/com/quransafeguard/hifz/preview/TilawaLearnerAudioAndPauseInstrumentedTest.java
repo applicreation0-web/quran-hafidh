@@ -806,8 +806,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertTrue(report.performClick());
                         assertTrue(review.open());
                         review.onError(reader.getString(R.string.voice_error));
-                        View error=(View)field(review,"pageError");
-                        assertEquals(View.VISIBLE,error.getVisibility());
+                        assertNull("The contextual error must not mount a replacement page",field(review,"pageError"));
+                        assertSame("The reader stays in place after a correction error",field(reader,"mushaf"),field(review,"pageView"));
                         assertFalse(((View)field(review,"listenButton")).isEnabled());
                         reader.onBackPressed();
                         assertFalse(review.open());

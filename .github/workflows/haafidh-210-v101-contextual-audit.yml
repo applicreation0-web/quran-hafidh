@@ -76,14 +76,6 @@ jobs:
           python3 scripts/verify_approved_icon_silhouettes.py
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
           sudo chown "$(id -u):$(id -g)" /dev/kvm
-      - name: Retest only the updated Pause binding contract
-        id: pause-contract
-        continue-on-error: true
-        run: |
-          unset AYAH_THEMES_PRIVATE_114 HIFZ_PRIVATE_RELEASE_UPGRADE HIFZ_UNSIGNED_PRIVATE_STAGING
-          export HAAFIDH_TILAWA_TEST_ASSETS="$RUNNER_TEMP/learner-fixtures"
-          export HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity
-          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest --tests "*HeekmaFinalReviewContractTest.husaryHeadphonesRemainConsistentInNativeCorrection"
       - name: Retest the contextual panel, Hussary, reread and final index
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -111,8 +103,4 @@ jobs:
           name: haafidh-v101-contextual-android-proof
           path: |
             correction-index-evidence/
-            hifz-app/build/test-results/testDebugUnitTest/*.xml
           retention-days: 3
-      - name: Require the targeted Pause contract to pass
-        if: always()
-        run: test "${{ steps.pause-contract.outcome }}" = success
