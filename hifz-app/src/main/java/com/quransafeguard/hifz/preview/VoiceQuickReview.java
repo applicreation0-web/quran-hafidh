@@ -813,7 +813,9 @@ final class VoiceQuickReview implements MushafView.Listener {
             // Overlay the existing detail, never request additional page space.
             detailScroll.setVisibility(View.INVISIBLE);
             panel.setPadding(0,0,0,0);
-            detailHost.addView(panel,new FrameLayout.LayoutParams(-1,-1));
+            // MATCH_PARENT in a wrap-content host can itself inflate the host.
+            // Use the already measured body height; the list scrolls inside it.
+            detailHost.addView(panel,new FrameLayout.LayoutParams(-1,detailScroll.getHeight()));
             int checked=items.indexOf(selected);if(checked>=0)list.setSelection(checked);
             paint();
             return;
