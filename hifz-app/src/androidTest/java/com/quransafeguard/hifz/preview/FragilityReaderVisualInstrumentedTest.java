@@ -922,6 +922,8 @@ public final class FragilityReaderVisualInstrumentedTest {
     @Test public void activeContextualReviewNeverDuplicatesControlsOrCreditsLearning()throws Exception{
         if(!BuildConfig.AL_HEEKMA_ENABLED)return;
         Context context=ApplicationProvider.getApplicationContext();
+        String requested=InstrumentationRegistry.getArguments().getString("haafidhAuditProfile");
+        if(requested!=null&&!requested.isEmpty())assertTrue(HaafidhActivity.setDisplayProfile(context,HaafidhActivity.DisplayProfile.valueOf(requested)));
         new HifzPrefs(context);
         JSONObject original=HifzBackup.export(context);
         SharedPreferences raw=context.getSharedPreferences("quran_hifz_preview_v1",0);
@@ -965,6 +967,24 @@ public final class FragilityReaderVisualInstrumentedTest {
                     assertTrue(((View)field(a,"voiceReportButton")).isShown());
                     assertEquals(100,field(field(a,"mushaf"),"lastMask"));
                 });
+                // The earlier test fixture explicitly used 40 minutes. The UI audit now checks the compact layout separately.
+                activity.onActivity(a->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(a,"voiceQuickReview");
+                    View panel=(View)field(review,"overlay"),sheet=(View)field(a,"mushaf");
+                    assertTrue(sheet.getHeight()>0&&sheet.getWidth()>0);
+                    if(!(Boolean)field(review,"sidePanel"))assertTrue("Single fault must not reserve an empty panel",panel.getHeight()<=Ui.dp(a,180));
+                    for(String name:new String[]{"program","progress","timerText"}){
+                        View v=(View)field(a,name);android.graphics.Rect rect=new android.graphics.Rect();
+                        assertTrue(name+" must be visible",v.getGlobalVisibleRect(rect));
+                        assertTrue(name+" must not overflow its horizontal bounds",rect.width()>=v.getWidth()-1);
+                    }
+                });
+                java.util.concurrent.CountDownLatch railLatch=new java.util.concurrent.CountDownLatch(1);
+                java.util.concurrent.atomic.AtomicReference<String> rail=new java.util.concurrent.atomic.AtomicReference<>();
+                activity.onActivity(a->((MushafView)field(a,"mushaf")).evaluateJavascript(
+                    "String(document.querySelectorAll('#voice-anomaly-margin button').length)",v->{rail.set(v);railLatch.countDown();}));
+                assertTrue(railLatch.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                assertEquals("\"1\"",rail.get());
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("active-contextual-final-no-duplicates.png");
                 activity.onActivity(a->{
                     VoiceQuickReview review=(VoiceQuickReview)field(a,"voiceQuickReview");
