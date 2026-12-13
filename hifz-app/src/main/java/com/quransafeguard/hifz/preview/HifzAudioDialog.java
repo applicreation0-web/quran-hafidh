@@ -273,8 +273,7 @@ final class HifzAudioDialog {
 
     private void setPlayIcon(boolean playing) {
         if (playPause == null) return;
-        Ui.setButtonIcon(playPause, playing ? R.drawable.ic_ui_pause
-            : paused ? R.drawable.ic_ui_resume : R.drawable.ic_ui_audio);
+        Ui.setButtonIcon(playPause, playing ? R.drawable.ic_ui_pause : R.drawable.ic_ui_audio);
         Ui.setIconDescription(playPause, activity.getString(playing ? R.string.session_pause_action
             : paused ? R.string.session_resume_action
             : correctionControl ? R.string.voice_correction_listen : R.string.audio_play));
