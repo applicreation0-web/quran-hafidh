@@ -919,6 +919,72 @@ public final class FragilityReaderVisualInstrumentedTest {
             assertTrue(HaafidhActivity.setDisplayProfile(context,originalProfile));
         }
     }
+    @Test public void activeContextualReviewNeverDuplicatesControlsOrCreditsLearning()throws Exception{
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Context context=ApplicationProvider.getApplicationContext();
+        new HifzPrefs(context);
+        JSONObject original=HifzBackup.export(context);
+        SharedPreferences raw=context.getSharedPreferences("quran_hifz_preview_v1",0);
+        LocalDate day=LocalDate.of(2026,12,7);
+        ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.MORNING;
+        java.time.Instant now=day.atTime(6,0).toInstant(java.time.ZoneOffset.UTC);
+        try{
+            HifzClock.setClockForTests(java.time.Clock.fixed(now,java.time.ZoneOffset.UTC));
+            assertTrue(raw.edit().clear().commit());
+            HifzPrefs prefs=new HifzPrefs(context);
+            GeometryRepository geo=GeometryRepository.get(context);
+            VerseRef first=new VerseRef(2,6);
+            assertTrue(prefs.setV6AcquiredRanges(Collections.singletonList(new VerseRange(new VerseRef(2,1),new VerseRef(2,74))),geo));
+            prefs.setActiveMurajaahCursor(first);
+            assertTrue(prefs.reserveJoker(day));
+            ActiveReviewSlots slots=prefs.activeReviewSlots();
+            int folio=geo.pageForVerse(first);
+            assertTrue(slots.checkpoint(day,slot,first,first,folio,30_000L,true,40));
+            String session=ActiveAidSession.session(day,slot);
+            WordGeometryRepository.WordBox w=WordGeometryRepository.shared(context).wordsForPage(folio).get(5);
+            RecitationJournal.Event signal=RecitationJournal.Event.voice("active-contextual-audit",session,"ACTIVE_REVIEW",now,
+                new RecitationJournal.Word(folio,w.surah,w.ayah,w.word),RecitationJournal.Category.OMITTED_WORD,false,false).sessionOnlyVoice();
+            RecitationJournalStore journal=new RecitationJournalStore(context);
+            assertTrue(journal.append(Collections.singletonList(signal)));
+            int acquired=prefs.acquiredLineCountV6();
+            int receipts=slots.receipts().size();
+            String unchanged=raw.getString(RecitationJournalStore.KEY,null);
+            try(ActivityScenario<HifzSessionActivity> activity=ActivityScenario.launch(
+                new Intent(context,HifzSessionActivity.class).putExtra(HifzSessionActivity.EXTRA_MODE,slot.mode))){
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(activity,"mushaf","Active correction reader");
+                activity.onActivity(a->{
+                    assertEquals(folio,field(a,"currentPage"));
+                    assertEquals("1",((android.widget.Button)field(a,"voiceReportButton")).getText().toString());
+                    a.onVoiceMarkerTap(signal.id);
+                    VoiceQuickReview review=(VoiceQuickReview)field(a,"voiceQuickReview");
+                    assertNotNull(review);assertTrue(review.open());
+                    assertSame(field(a,"mushaf"),field(review,"pageView"));
+                    assertFalse(((View)field(a,"generalAudioButton")).isShown());
+                    assertFalse(((View)field(a,"voiceMicButton")).isShown());
+                    assertFalse(((View)field(a,"murajaahFinishButton")).isShown());
+                    assertTrue(((View)field(a,"voiceReportButton")).isShown());
+                    assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                });
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("active-contextual-final-no-duplicates.png");
+                activity.onActivity(a->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(a,"voiceQuickReview");
+                    review.close();
+                    assertEquals(folio,field(a,"currentPage"));
+                    assertTrue(((View)field(a,"generalAudioButton")).isShown());
+                    assertTrue(((View)field(a,"voiceMicButton")).isShown());
+                    assertTrue(((View)field(a,"murajaahFinishButton")).isShown());
+                    assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                });
+            }
+            assertEquals(acquired,prefs.acquiredLineCountV6());
+            assertEquals(receipts,slots.receipts().size());
+            assertEquals(unchanged,raw.getString(RecitationJournalStore.KEY,null));
+        }finally{
+            HifzClock.resetClockForTests();
+            HifzBackup.restore(context,original);
+        }
+    }
+
     @Test public void approvedActiveReviewBarDuringJokerAcrossProfiles()throws Exception{
         Context context=ApplicationProvider.getApplicationContext();
         new HifzPrefs(context);
