@@ -629,13 +629,16 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     ((MushafView)field(review,"pageView")).evaluateJavascript(query,v->{highlights.set(v);latch.countDown();});
                 });
                 assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"true":"2",highlights.get());
-                if(BuildConfig.AL_HEEKMA_ENABLED)scenario.onActivity(reader->{
+                if(BuildConfig.AL_HEEKMA_ENABLED){
+                    android.os.SystemClock.sleep(4100);
+                    scenario.onActivity(reader->{
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     assertSame("Correction uses the live Mushaf",field(reader,"mushaf"),field(review,"pageView"));
                     assertEquals("Correction preserves the masked source",100,field(field(reader,"mushaf"),"lastMask"));
                     assertFalse("Final panel disables new main capture",((View)field(reader,"readingMic")).isEnabled());
-                    assertTrue("Main clipboard remains available",((View)field(reader,"readingReport")).isShown());
-                });
+                    assertTrue("Main clipboard remains available past the auto-hide delay",((View)field(reader,"readingReport")).isShown());
+                    });
+                }
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("direct-masked-reader-review.png");
                 if(BuildConfig.AL_HEEKMA_ENABLED){
                     int[] originalSize=new int[2];

@@ -675,7 +675,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
         try{
             String session=currentReadingReportSession();
-            if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,this::refreshReadingVoiceReport,()->readingVoice!=null&&readingVoice.busy());
+            if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,()->{
+                refreshReadingVoiceReport();
+                scheduleAutoHide();
+            },()->readingVoice!=null&&readingVoice.busy());
             if(nativeReviewRestore!=null){
                 if(java.util.Objects.equals(currentReadingReportSession(),nativeReviewRestore.getString("nativeReviewSession")))
                     readingQuickReview.restorePosition(nativeReviewRestore);
@@ -687,6 +690,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 ?readingQuickReview.showContextual(reports,page,id,readingPreview,session,
                     side?sideTafsir:bottomCorrection,mushaf,readingMic,side)
                 :readingQuickReview.show(reports,page,id,readingPreview,session);
+            if(shown&&BuildConfig.AL_HEEKMA_ENABLED)showControls();
             if(shown&&index)readingQuickReview.openIndex();
             if(!shown){
                 if(BuildConfig.AL_HEEKMA_ENABLED){readingVoiceError();return;}
@@ -1314,9 +1318,13 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         scheduleAutoHide();
     }
 
+    private boolean isContextualVoiceReviewOpen(){
+        return BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null&&readingQuickReview.open();
+    }
+
     private void hideControls() {
         if (topControls == null || readerActions == null || pageRail == null) return;
-        if (isTafsirOpen()||readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy()) return;
+        if (isTafsirOpen()||isContextualVoiceReviewOpen()||readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy()) return;
         controlsVisible = false;
         topControls.setVisibility(View.GONE);
         readerActions.setVisibility(View.GONE);
@@ -1329,7 +1337,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void scheduleAutoHide() {
         if (mushaf == null) return;
         mushaf.removeCallbacks(autoHide);
-        if (isTafsirOpen() || readingVoiceSession!=null || readingVoice!=null&&readingVoice.busy() || (hifzPrefs != null && eink.isEink(this, hifzPrefs))) return;
+        if (isTafsirOpen() || isContextualVoiceReviewOpen() || readingVoiceSession!=null || readingVoice!=null&&readingVoice.busy() || (hifzPrefs != null && eink.isEink(this, hifzPrefs))) return;
         mushaf.postDelayed(autoHide, 3600L);
     }
 
