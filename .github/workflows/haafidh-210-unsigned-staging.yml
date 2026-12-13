@@ -1,18 +1,14 @@
-name: Quran Haafidh 2.1.0 dual-engine unsigned public-asset staging
+name: Haafidh 2.1.0 V10 unsigned offline assembly input
 on:
   push:
-    branches: [work/haafidh-210-dual-engine-integration]
-    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml','hifz-app/src/release/AndroidManifest.xml','hifz-app/src/phonetic/java/**','hifz-app/src/main/java/com/quransafeguard/hifz/preview/ActiveVoiceController.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoicePauseCheckpoint.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/JokerCalendar.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/SettingsActivity.java','hifz-app/src/main/res/values*/joker_strings.xml','hifz-app/src/main/java/com/quransafeguard/hifz/preview/FragilityHistory*.java','hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceReviewDialog.java','hifz-app/src/main/res/values*/fragility_history_strings.xml','scripts/stage_zipformer_android.sh','hifz-app/src/main/java/com/quransafeguard/hifz/preview/HifzSessionActivity.java']
-  workflow_dispatch:
+    branches: [staging/haafidh-210-v10-private-unsigned]
+    paths: ['.github/workflows/haafidh-210-unsigned-staging.yml']
 permissions:
   contents: read
-concurrency:
-  group: haafidh-210-release-stage-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   unsigned-only:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
@@ -21,14 +17,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Stage pinned official Tilawa Lite offline assets
-        run: |
-          bash voice-runtime/stage.sh "$RUNNER_TEMP/haafidh-voice-assets"
-          echo "HAAFIDH_VOICE_ASSETS=$RUNNER_TEMP/haafidh-voice-assets" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,24 +28,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.5.0'
-      - name: Install SDK and build tools
+      - name: Stage the official Al-Heekma model and adapter
         run: |
           set -euo pipefail
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           yes | "$sdkmanager" --licenses >/dev/null || true
           "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
-      - name: Stage official Zipformer and exact pinned model, no diagnostic audio
-        run: |
-          set -euo pipefail
-          bash scripts/stage_zipformer_android.sh "$RUNNER_TEMP/zipformer-android"
-          mkdir -p "$RUNNER_TEMP/phonetic-assets/phonetic" "$RUNNER_TEMP/empty-phonetic-test"
-          model="$RUNNER_TEMP/phonetic-assets/phonetic/model.onnx"
-          curl -fL --retry 3 'https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx' -o "$model"
-          echo "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  $model" | sha256sum -c
-          echo "HAAFIDH_PHONETIC_HOST=$RUNNER_TEMP/zipformer-android/host-java" >> "$GITHUB_ENV"
-          echo "HAAFIDH_PHONETIC_REPO=$RUNNER_TEMP/zipformer-android/module/build/host/outputs/repo" >> "$GITHUB_ENV"
-          echo "HAAFIDH_PHONETIC_ASSETS=$RUNNER_TEMP/phonetic-assets" >> "$GITHUB_ENV"
-          echo "HAAFIDH_PHONETIC_TEST_ASSETS=$RUNNER_TEMP/empty-phonetic-test" >> "$GITHUB_ENV"
+          bash scripts/stage_alheekma_android.sh "$RUNNER_TEMP/alheekma"
+          assets="$RUNNER_TEMP/alheekma-assets"
+          mkdir -p "$assets/alheekma"
+          release='https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1'
+          curl -fsSL --retry 3 "$release/zipformer_p_arabic_v3.1.int8.onnx" -o "$assets/alheekma/model.onnx"
+          curl -fsSL --retry 3 "$release/LICENSE-NPL-1.2.txt" -o "$assets/alheekma/LICENSE-NPL-1.2.txt"
+          (
+            cd "$assets/alheekma"
+            sha256sum -c <<'HASHES'
+          31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  model.onnx
+          77526bdbfac94132e5114c3a34492c33f915e4b7f310f00b9995500d3610cab5  LICENSE-NPL-1.2.txt
+          HASHES
+          )
+          {
+            echo "HAAFIDH_HEEKMA_REPO=$RUNNER_TEMP/alheekma/module/build/host/outputs/repo"
+            echo "HAAFIDH_HEEKMA_ASSETS=$assets"
+            echo "HAAFIDH_HEEKMA_TRANSPORT=$RUNNER_TEMP/alheekma/android-assets"
+          } >> "$GITHUB_ENV"
       - name: Assemble unsigned private-feature skeleton, no private resources
         run: |
           set -euo pipefail
@@ -67,86 +61,54 @@ jobs:
           test ! -e hifz-app/src/private114/assets
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleRelease
-      - name: Verify identity, unsigned state, offline permissions and byte-for-byte voice runtime
+      - name: Verify and encrypt the unsigned assembly input
         run: |
           set -euo pipefail
           apk="$(find hifz-app/build-private114/outputs/apk/release -name '*.apk' -print -quit)"
           test -s "$apk"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -Fq "package: name='com.quransafeguard.hifz' versionCode='65' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
           if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
-          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"; then
-            echo "::error::Forbidden network or package-enumeration permission in final manifest"
-            exit 1
-          fi
-          grep -Fq 'android.permission.RECORD_AUDIO' "$RUNNER_TEMP/permissions.txt"
-          if "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk" >/dev/null 2>&1; then
-            echo "::error::Signed APK forbidden in staging"; exit 1
-          fi
-          python3 - "$apk" <<'PY'
-          import sys, zipfile, hashlib, json, gzip
+          "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"; then exit 1; fi
+          grep -Fq android.permission.RECORD_AUDIO "$RUNNER_TEMP/permissions.txt"
+          if "$tools/apksigner" verify "$apk" >/dev/null 2>&1; then exit 1; fi
+          python3 - "$apk" <<'VERIFY'
+          import hashlib, sys, zipfile
           from pathlib import Path
-          forbidden=("assets/atlas_private/","assets/ayah_themes_private/","assets/tafsir/al_jalalayn_",
-                     "assets/atlas/atlas_display_catalog_v1.json","assets/atlas/atlas_localized_titles_v1.json",
-                     "assets/reading_packs/","assets/reading_review/")
           with zipfile.ZipFile(sys.argv[1]) as z:
-              names=z.namelist()
-              assert len(names)==len(set(names)) and z.testzip() is None
-              assert not any(n.startswith(forbidden) for n in names), "Private material in staging"
-              assert 'assets/voice/index.html' in names
-              for e in json.loads(Path('voice-runtime/pinned-assets.json').read_text())['files']:
-                  data=z.read('assets/voice/tilawa/v2/'+e['path'])
-                  assert len(data)==e['bytes'] and hashlib.sha256(data).hexdigest()==e['sha256'], e['path']
-              prefix="assets/flutter_assets/packages/quran_library/assets/quran_lab/"
-              expected={"ordered_quran_phonemes.json.gz":"4dfbcb1fe72ddaa2de2665cf3787aa4e7de83970",
-                        "unit_word_map.json.gz":"ca1e474804f72e6aded32bd4b21b4cd3f31fa799"}
-              assert prefix+"tokens.txt" in names
-              for asset,sha in expected.items():
-                  raw=z.read(prefix+asset)
-                  assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==sha,asset
-                  assert gzip.decompress(raw).startswith((b"{",b"[")),asset
-              assert hashlib.sha256(z.read("assets/phonetic/model.onnx")).hexdigest()=="31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b"
-              for abi in ("arm64-v8a","x86_64"):
-                  for lib in ("libflutter.so","libapp.so","libsherpa-onnx-c-api.so"):
-                      assert "lib/"+abi+"/"+lib in names,(abi,lib)
-              assert not any(n.startswith("assets/diagnostic-") or n.endswith((".wav",".mp3",".ogg")) for n in names)
-              print("PASS: unsigned dual-engine skeleton, no private resources or fixture audio, exact official model and voice assets.")
-          PY
-      - name: Record manifest and unsigned APK provenance
-        run: |
-          set -euo pipefail
-          mkdir -p staging-evidence
-          apk="$(find hifz-app/build-private114/outputs/apk/release -name '*.apk' -print -quit)"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > staging-evidence/manifest.txt
-          grep -Fq 'PhoneticBatchService' staging-evidence/manifest.txt
-          grep -Fq ':phonetic' staging-evidence/manifest.txt
-          cp "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/permissions.txt" staging-evidence/
-          printf '%s\n' "$GITHUB_SHA" > staging-evidence/commit.txt
-          sha256sum "$apk" > staging-evidence/apk-sha256.txt
-          du -h "$apk"
+              names = z.namelist()
+              assert len(names) == len(set(names)) and z.testzip() is None
+              forbidden = ("assets/atlas_private/", "assets/ayah_themes_private/",
+                           "assets/reading_packs/", "assets/reading_review/",
+                           "assets/tafsir/al_jalalayn_", "assets/atlas/atlas_display_catalog_v1.json",
+                           "assets/atlas/atlas_localized_titles_v1.json", "assets/voice/", "assets/phonetic/")
+              assert not any(n.startswith(forbidden) or n.endswith((".mp3", ".wav", ".ogg")) for n in names)
+              for abi in ("arm64-v8a", "x86_64"):
+                  for lib in ("libflutter.so", "libapp.so", "libsherpa-onnx-c-api.so"):
+                      assert f"lib/{abi}/{lib}" in names
+              models = [n for n in names if n.endswith(".onnx")]
+              assert models == ["assets/alheekma/model.onnx"]
+              with z.open(models[0]) as model:
+                  assert hashlib.file_digest(model, "sha256").hexdigest() == "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b"
+          VERIFY
+          certificate=.github/haafidh-v10-test-transfer-public.pem
+          openssl x509 -checkend 0 -noout -in "$certificate"
+          mkdir -p "$RUNNER_TEMP/official-input"
+          cp "$apk" "$RUNNER_TEMP/official-input/"
+          (
+            cd "$RUNNER_TEMP/official-input"
+            sha256sum ./*.apk > SHA256.txt
+            printf '%s\n' "$GITHUB_SHA" > COMMIT.txt
+          )
+          tar -C "$RUNNER_TEMP/official-input" -cf - . |
+            openssl cms -encrypt -aes-256-gcm -stream -binary -outform DER \
+              -out "$RUNNER_TEMP/haafidh-v10-unsigned-input.cms" "$certificate"
       - uses: actions/upload-artifact@v4
         with:
-          name: unsigned-dual-engine-provenance
-          path: staging-evidence/
+          name: haafidh-v10-unsigned-input-encrypted
+          path: ${{ runner.temp }}/haafidh-v10-unsigned-input.cms
           if-no-files-found: error
-          retention-days: 3
-      - name: Collect public build tools for local assembly and verification
-        run: |
-          set -euo pipefail
-          mkdir -p offline-tools
-          cp "$ANDROID_HOME/build-tools/36.0.0/aapt" "$ANDROID_HOME/build-tools/36.0.0/zipalign" offline-tools/
-          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" offline-tools/
-          sha256sum offline-tools/* > offline-tools/SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: public-offline-android-tools-210
-          path: offline-tools/
-          if-no-files-found: error
-          retention-days: 3
-      - uses: actions/upload-artifact@v4
-        with:
-          name: 210-dual-engine-unsigned-public-assets-only-${{ github.sha }}
-          path: hifz-app/build-private114/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 3
+          compression-level: 0
+          retention-days: 2
