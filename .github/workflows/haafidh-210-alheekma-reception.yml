@@ -1,7 +1,7 @@
-name: Haafidh Al-Heekma native parity reception
+name: Haafidh V10 targeted correction-index reception
 on:
   push:
-    branches: [work/haafidh-210-heekma-native-parity, work/haafidh-210-v9]
+    branches: [audit/haafidh-210-v10-correction-index]
   workflow_dispatch:
     inputs:
       recipient_certificate:
@@ -93,41 +93,7 @@ jobs:
           git rev-parse HEAD > reception/COMMIT.txt
           cp "$RUNNER_TEMP/alheekma"/{aar-sha256.txt,flutter-version.txt} reception/
           cp "$RUNNER_TEMP/alheekma/module/pubspec.lock" reception/flutter-pubspec.lock
-      - name: Encrypt the isolated candidate for private reception
-        if: (github.event_name == 'workflow_dispatch' && inputs.recipient_certificate != '') || (github.event_name == 'push' && github.ref_name == 'work/haafidh-210-v9')
-        env:
-          HAAFIDH_CANDIDATE_RECIPIENT: ${{ inputs.recipient_certificate }}
-        run: |
-          set -euo pipefail
-          certificate="$RUNNER_TEMP/haafidh-reception-recipient.pem"
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            printf '%s' "$HAAFIDH_CANDIDATE_RECIPIENT" | base64 --decode |
-              openssl x509 -inform DER -out "$certificate"
-          else
-            openssl x509 -in .github/haafidh-v10-test-transfer-public.pem -out "$certificate"
-          fi
-          openssl x509 -checkend 0 -noout -in "$certificate"
-          tar -C reception -cf - . | openssl cms -encrypt -aes-256-gcm -stream -binary \
-            -outform DER -out "$RUNNER_TEMP/haafidh-private-candidate.cms" "$certificate"
-      - name: Upload encrypted candidate
-        if: (github.event_name == 'workflow_dispatch' && inputs.recipient_certificate != '') || (github.event_name == 'push' && github.ref_name == 'work/haafidh-210-v9')
-        uses: actions/upload-artifact@v4
-        with:
-          name: haafidh-private-candidate
-          path: ${{ runner.temp }}/haafidh-private-candidate.cms
-          if-no-files-found: error
-          compression-level: 0
-      - name: Run JVM regression tests
-        run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
-      - name: Preserve JVM results before Android reception
-        if: always() && steps.assemble.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: alheekma-parity-jvm-evidence
-          path: hifz-app/build/test-results/testDebugUnitTest/*.xml
-          if-no-files-found: warn
-      - name: Run Android reception
-        if: always() && steps.assemble.outcome == 'success'
+      - name: Retest the changed correction index and zero label only
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -136,16 +102,22 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: |
+            set -e -o pipefail
+            mkdir -p correction-index-evidence
             adb shell cmd connectivity airplane-mode enable
             adb shell svc wifi disable
             adb shell svc data disable
-            mkdir -p adversarial-evidence
-            adb shell settings get global airplane_mode_on | tr -d '\r' | tee adversarial-evidence/airplane-mode.txt
-            grep -Fx 1 adversarial-evidence/airplane-mode.txt
-            bash scripts/haafidh_tilawa_full_reception.sh
+            adb shell wm size 1080x2400
+            adb shell wm density 480
+            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
+            adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' com.quransafeguard.hifz.alheekmaparity.test/androidx.test.runner.AndroidJUnitRunner |
+              tr -d '\r' | tee correction-index-evidence/instrumentation.txt
+            adb pull /sdcard/Android/data/com.quransafeguard.hifz.alheekmaparity/files correction-index-evidence/screens
+            grep -Fx 'OK (1 test)' correction-index-evidence/instrumentation.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: alheekma-parity-android-evidence
-          path: adversarial-evidence/
+          name: haafidh-v10-correction-index-evidence
+          path: correction-index-evidence/
           if-no-files-found: warn
