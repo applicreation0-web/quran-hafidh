@@ -40,10 +40,25 @@ APPROVED = {
 }
 
 
+# V7 approved this optical adjustment while preserving the pinned Lucide geometry.
+V7_STROKE_22 = {
+    "ic_ui_back.xml",
+    "ic_ui_close.xml",
+    "ic_ui_focus.xml",
+    "ic_ui_pause.xml",
+    "ic_ui_resume.xml",
+    "ic_ui_validate.xml",
+}
+
+
 def geometry_digest(path):
     root = ET.parse(path).getroot()
     pieces = []
     for item in root.findall("path"):
+        if path.name in V7_STROKE_22:
+            if item.get(A + "strokeWidth") != "2.2":
+                raise SystemExit(f"SILHOUETTE FAIL: V7 stroke width changed for {path.name}")
+            item.set(A + "strokeWidth", "2")
         pieces.append("|".join(item.get(A + key, "") for key in (
             "pathData", "strokeWidth", "strokeLineCap", "strokeLineJoin",
             "fillColor", "strokeColor")))

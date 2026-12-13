@@ -4,21 +4,21 @@ principal	Lecture	book-open	ic_ui_reading.xml	630eb9f4ded2387ab929f5945c6b634b5d
 principal	Carte	waypoints	ic_ui_semantic_map.xml	f08368c84894cdbb63760dca926ee79c8c6fa333	lucide:waypoints
 principal	Amorces	key-round	ic_ui_recall_key.xml	f4161d77563b2a572934df143ff1ae5af83cfbc2	lucide:key-round
 principal	Tafsir	book-text	ic_ui_tafsir.xml	ca2b48f87f4f561a018361127d1d152243cd146e	frozen-original
-principal	Focus	scan	ic_ui_focus.xml	96e9398dd047974829023eb4e4a58b8effbbc48c	lucide:scan
+principal	Focus	scan	ic_ui_focus.xml	915b285383e0b9d25e904f83df769e6dacadce02	lucide:scan
 principal	Révision	brain	ic_ui_revision.xml	5edd4b21bb0df323ffa057e76c068b57f764323e	lucide:brain
 principal	Difficulté	flag	ic_ui_difficulty.xml	240fd90b4e606d9517d85b00e6d84ca5fa2477e5	lucide:flag
 principal	Crayon	pencil	ic_ui_edit.xml	9770d143f2854f6356d773375a5e42d2d52dc6e0	frozen-original
 principal	Quiz	check-circle	ic_ui_quiz.xml	1d6dc56b8f1d46ce688f20d74641ce830258e491	lucide:circle-check
 principal	Progression	chart-no-axes-column	ic_ui_progress_map.xml	8c8798fc354f4188e6f3900429548cf9dbd182a7	lucide:chart-no-axes-column
-principal	Reprendre	refresh-cw	ic_ui_resume.xml	85484fb6efb47d8a9294bc3b1ed735388d6b2c86	lucide:refresh-cw
-principal	Retour	arrow-left	ic_ui_back.xml	0af53313884a462b497924586c159f5e2da938ae	lucide:arrow-left
-secondaire	Valider	check	ic_ui_validate.xml	bd90b099e6c17fbf6fb5937e8ff236620544a56f	lucide:check
-secondaire	Fermer	x	ic_ui_close.xml	2acfa3a9af5414b6f7ebbef85580caa87cae3bea	lucide:x
+principal	Reprendre	refresh-cw	ic_ui_resume.xml	3bc09402f3301a48e9c9ce770d7bef0f9039c1e5	lucide:refresh-cw
+principal	Retour	arrow-left	ic_ui_back.xml	a1942e9159e37b1c6cf8286c3cd1b0dc65ae1d0f	lucide:arrow-left
+secondaire	Valider	check	ic_ui_validate.xml	85925b4d97568c4016c33a05d9eb05e2ba68eb39	lucide:check
+secondaire	Fermer	x	ic_ui_close.xml	770fee6a369af22b806e4b7085c16a16d4534f89	lucide:x
 secondaire	Annuler	undo-2	ic_ui_undo.xml	ee3f69cbb72726b7bb5047914bd7c184c0474461	lucide:undo-2
 secondaire	Effacer	trash-2	ic_ui_annotation_erase.xml	ec92daacd2803f4c98b8f516af69756723a04edc	lucide:trash-2
 secondaire	Information	info	ic_ui_info.xml	669d62e945a78a317275a0ee8a2e782b306c5d9a	lucide:info
 secondaire	Révéler	eye	ic_ui_reveal.xml	c97fd1d2640291a8671b87d60f64c6c4d650def7	lucide:eye
 secondaire	Enregistrer	mic	ic_ui_record.xml	3f6b7e1dcba46b98dc7323583edaaec25b3172df	lucide:mic
 secondaire	Lire	play	ic_ui_play.xml	9153d0f470b7aec36d8bfd972e56c76c730728dd	lucide:play
-secondaire	Pause	pause	ic_ui_pause.xml	6edfcc5e2dcbae9a50cdb84dfffe122bbb262126	lucide:pause
+secondaire	Pause	pause	ic_ui_pause.xml	f77c98fe28bde4ae85cfdef36acca98eb3074f57	lucide:pause
 secondaire	Autres options	ellipsis	ic_ui_more.xml	469f3456af11f153466b8a9ffc26ad596c8c6419	lucide:ellipsis
