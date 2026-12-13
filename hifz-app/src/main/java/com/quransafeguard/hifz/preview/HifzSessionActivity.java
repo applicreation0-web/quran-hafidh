@@ -618,7 +618,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ||sideVoiceCorrection==null))return;
         try{
             reloadVoiceReports();
-            if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();refreshQuickVoiceMarkers();},()->voiceController!=null&&voiceController.busy());
+            if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();updateQuickVoiceBar();},()->voiceController!=null&&voiceController.busy());
             if(nativeReviewRestore!=null){
                 if(java.util.Objects.equals(voiceSessionId(),nativeReviewRestore.getString("nativeReviewSession")))
                     voiceQuickReview.restorePosition(nativeReviewRestore);
@@ -629,6 +629,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ?voiceQuickReview.showContextual(voiceReports,currentPage,id,voicePreview,voiceSessionId(),
                     side?sideVoiceCorrection:bottomVoiceCorrection,mushaf,voiceMicButton,side)
                 :voiceQuickReview.show(voiceReports,currentPage,id,voicePreview,voiceSessionId());
+            if(shown&&BuildConfig.AL_HEEKMA_ENABLED)updateQuickVoiceBar();
             if(shown&&index)voiceQuickReview.openIndex();
             if(!shown){
                 if(BuildConfig.AL_HEEKMA_ENABLED){voiceNotice();return;}
@@ -672,6 +673,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void updateQuickVoiceBar(){
         if(!MURAJAAH_ACTIVE.equals(mode)||activeVoiceActions==null||voiceMicButton==null||actions==null||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
         boolean busy=voiceController!=null&&voiceController.busy();
+        boolean reviewOpen=BuildConfig.AL_HEEKMA_ENABLED&&voiceQuickReview!=null&&voiceQuickReview.open();
+        voiceMicButton.setVisibility(reviewOpen&&!busy?View.GONE:View.VISIBLE);
         if(voiceAidButton!=null)voiceAidButton.setVisibility(View.GONE);
         if(voiceStopButton!=null)voiceStopButton.setVisibility(busy?View.VISIBLE:View.GONE);
         refreshQuickVoiceMarkers();
@@ -681,10 +684,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 View b=((LinearLayout)child).getChildAt(0);
                 boolean jump=getString(R.string.review_next_corpus_passage).contentEquals(b.getContentDescription()==null?"":b.getContentDescription())
                     ||getString(R.string.review_previous_corpus_passage).contentEquals(b.getContentDescription()==null?"":b.getContentDescription());
-                child.setVisibility(busy||jump||b==revealButton?View.GONE:View.VISIBLE);
+                child.setVisibility(busy||reviewOpen||jump||b==revealButton?View.GONE:View.VISIBLE);
             }
         }
-        if(generalAudioButton!=null)generalAudioButton.setVisibility(busy?View.GONE:View.VISIBLE);
+        if(generalAudioButton!=null)generalAudioButton.setVisibility(busy||reviewOpen?View.GONE:View.VISIBLE);
         updateDiscriminantAction();
     }
 
@@ -1265,7 +1268,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void updateDiscriminantAction(){
-        boolean listening=MURAJAAH_ACTIVE.equals(mode)&&voiceController!=null&&voiceController.busy()&&!BuildConfig.PHONETIC_ENABLED;
+        boolean listening=MURAJAAH_ACTIVE.equals(mode)&&!BuildConfig.PHONETIC_ENABLED
+            &&(voiceController!=null&&voiceController.busy()||BuildConfig.AL_HEEKMA_ENABLED&&voiceQuickReview!=null&&voiceQuickReview.open());
         if(validatedCorrespondenceButton!=null)
             validatedCorrespondenceButton.setVisibility(
                 !listening&&canCompareCorrespondenceVerse(validatedCorrespondenceVerse)?View.VISIBLE:View.GONE);
