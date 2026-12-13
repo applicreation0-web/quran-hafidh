@@ -661,7 +661,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         int width=page.getWidth(),height=page.getHeight();
                         assertTrue(width>0&&height>0);
                         originalSize[0]=width;originalSize[1]=height;
-                        assertTrue(((View)field(review,"title")).performClick());
+                        assertTrue(correctionIndex(reader,review).performClick());
                         assertNotNull("Index must be inline",field(review,"inlineIndex"));
                         assertNull("No modal correction index",field(review,"index"));
                         assertEquals(width,page.getWidth());assertEquals(height,page.getHeight());
@@ -671,7 +671,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("heekma-inline-correction-index.png");
                     scenario.onActivity(reader->{
                         VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
-                        assertTrue(((View)field(review,"title")).performClick());
+                        assertTrue(correctionIndex(reader,review).performClick());
                         View page=(View)field(review,"pageView");
                         assertEquals("Index must not remeasure the Mushaf",originalSize[0],page.getWidth());
                         assertEquals("Index must not remeasure the Mushaf",originalSize[1],page.getHeight());
@@ -791,7 +791,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertTrue("Zero report stays open until explicit close",review.open());
                         assertEquals(folio,field(review,"painted"));
                         assertNull(field(review,"selected"));
-                        assertTrue(((TextView)field(review,"title")).getText().toString().endsWith("0"));
+                        String zero=reader.getResources().getQuantityString(R.plurals.voice_hikma_report_count,0,0);
+                        assertTrue(((TextView)field(review,"title")).getText().toString().endsWith(zero));
                         for(String control:new String[]{"listenButton","rereadButton","ack","nextButton"})
                             assertFalse(((View)field(review,control)).isEnabled());
                     }else{
@@ -881,6 +882,13 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         try{java.lang.reflect.Method method=OfflineTilawa.class.getDeclaredMethod("pump");
             method.setAccessible(true);method.invoke(runtime);}
         catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    }
+
+    private static View correctionIndex(android.app.Activity activity, VoiceQuickReview review) {
+        java.util.ArrayList<View> controls=new java.util.ArrayList<>();
+        ((View)field(review,"overlay")).findViewsWithText(controls,
+            activity.getString(R.string.voice_hikma_reports),View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        return controls.stream().filter(Button.class::isInstance).findFirst().orElseThrow();
     }
 
     private static Object field(Object target,String name){
