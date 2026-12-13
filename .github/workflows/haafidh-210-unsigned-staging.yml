@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 95
     env:
+      HAAFIDH_SOURCE_SHA: '1fdff29eae2cfe43d0bf48762b228a433ca0ca47'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 1fdff29eae2cfe43d0bf48762b228a433ca0ca47
+          ref: ${{ env.HAAFIDH_SOURCE_SHA }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -64,7 +65,7 @@ jobs:
           test -z "${HIFZ_KEYSTORE_BASE64:-}"
           test -z "${HIFZ_KEYSTORE_PASSWORD:-}"
           test ! -e hifz-app/src/private114/assets
-          test "$(git rev-parse HEAD)" = "825111b47dafa651ce8922ec80da16ee0b3a7012"
+          test "$(git rev-parse HEAD)" = "$HAAFIDH_SOURCE_SHA"
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleRelease
       - name: Verify the unchanged frozen icons and historical Pause
         run: |
@@ -142,7 +143,7 @@ jobs:
           (
             cd "$RUNNER_TEMP/official-input"
             sha256sum ./*.apk > SHA256.txt
-            printf '%s\n' '825111b47dafa651ce8922ec80da16ee0b3a7012' > COMMIT.txt
+            printf '%s\n' "$HAAFIDH_SOURCE_SHA" > COMMIT.txt
           )
           mkdir -p "$RUNNER_TEMP/official-input/build-tools/lib"
           cp "$tools/zipalign" "$tools/aapt" "$RUNNER_TEMP/official-input/build-tools/"
@@ -167,6 +168,7 @@ jobs:
           name: haafidh-tilawa-reception
           path: baseline-audio
       - name: Assemble the isolated Android correction test
+        id: android_build
         run: |
           set -euo pipefail
           unset AYAH_THEMES_PRIVATE_114 HIFZ_PRIVATE_RELEASE_UPGRADE HIFZ_UNSIGNED_PRIVATE_STAGING
@@ -193,7 +195,7 @@ jobs:
           path: hifz-app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn
       - name: Test the corrected context, exact folios and real command transitions
-        if: always()
+        if: ${{ !cancelled() && steps.android_build.outcome == 'success' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
