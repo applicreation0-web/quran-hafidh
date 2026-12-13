@@ -824,10 +824,14 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("heekma-inline-correction-index.png");
                     scenario.onActivity(reader->{
                         VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
-                        assertTrue(((View)field(review,"title")).performClick());
                         View page=(View)field(review,"pageView");
+                        // Assert after the index has actually been laid out, before closing it.
                         assertEquals("Index must not remeasure the Mushaf",originalSize[0],page.getWidth());
                         assertEquals("Index must not remeasure the Mushaf",originalSize[1],page.getHeight());
+                        View panel=(View)field(review,"inlineIndex");
+                        assertNotNull(panel);
+                        assertTrue("Index has a visible scrollable body",panel.isShown()&&panel.getHeight()>0);
+                        assertTrue(((View)field(review,"title")).performClick());
                         assertNull(field(review,"inlineIndex"));
                         assertTrue(((View)field(review,"listenButton")).isEnabled());
                     });
