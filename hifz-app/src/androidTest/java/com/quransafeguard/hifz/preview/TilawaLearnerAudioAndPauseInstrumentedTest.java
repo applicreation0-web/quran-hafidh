@@ -576,6 +576,90 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         }
     }
 
+    @Test public void contextualCorrectionDensityAndFiveFoliosPreserveLiveReader()throws Exception{
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Context app=ApplicationProvider.getApplicationContext();
+        android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
+        String previous=raw.getString(RecitationJournalStore.KEY,null);
+        RecitationJournalStore journal=new RecitationJournalStore(app);
+        int acquired=new HifzPrefs(app).acquiredLineCountV6();
+        int first=14;
+        String session="reading|"+HifzClock.today()+"|"+first;
+        try{
+            for(int count:new int[]{10,18,54,30}){
+                assertTrue(raw.edit().remove(RecitationJournalStore.KEY).commit());
+                java.util.ArrayList<RecitationJournal.Event> reports=new java.util.ArrayList<>();
+                for(int k=0;k<count;k++){
+                    int folio=count==30?first+k/6:first;
+                    int index=count==30?k%6:k;
+                    WordGeometryRepository.WordBox w=WordGeometryRepository.shared(app).wordsForPage(folio).get(index);
+                    reports.add(RecitationJournal.Event.voice("density-"+count+"-"+k,session,"READING",
+                        java.time.Instant.now().minusSeconds(10).plusMillis(k),
+                        new RecitationJournal.Word(folio,w.surah,w.ayah,w.word),
+                        RecitationJournal.Category.OMITTED_WORD,false,false).sessionOnlyVoice());
+                }
+                assertTrue(journal.append(reports));
+                String unchanged=raw.getString(RecitationJournalStore.KEY,null);
+                try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                    new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,first))){
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Density reader");
+                    scenario.onActivity(a->assertTrue(((View)field(a,"freeActiveMaskButton")).performClick()));
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Density masked reader");
+                    scenario.onActivity(a->{
+                        assertEquals(Integer.toString(count),((Button)field(a,"readingReport")).getText().toString());
+                        a.onVoiceMarkerTap(reports.get(0).id);
+                    });
+                    java.util.Set<String> visited=new java.util.HashSet<>();
+                    for(int k=0;k<count;k++){
+                        boolean[] ready={false};
+                        for(int wait=0;wait<120&&!ready[0];wait++){
+                            scenario.onActivity(a->{
+                                VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                                if(review==null||!review.open())return;
+                                RecitationJournal.Event selected=(RecitationJournal.Event)field(review,"selected");
+                                MushafView view=(MushafView)field(review,"pageView");
+                                if(selected!=null&&view!=null&&view.isPaintedFolio(selected.word.page)
+                                        &&Integer.valueOf(selected.word.page).equals(field(review,"painted"))
+                                        &&((View)field(review,"ack")).isEnabled()){
+                                    ready[0]=true;
+                                }
+                            });
+                            if(!ready[0])android.os.SystemClock.sleep(100);
+                        }
+                        assertTrue("Selected diagnostic must have its exact painted folio",ready[0]);
+                        final boolean advance=k+1<count;
+                        scenario.onActivity(a->{
+                            VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                            RecitationJournal.Event selected=(RecitationJournal.Event)field(review,"selected");
+                            assertTrue("No repeated or skipped diagnostic",visited.add(selected.id));
+                            assertEquals(first,field(a,"page"));
+                            assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                            assertEquals(100,field(field(review,"pageView"),"lastMask"));
+                            assertFalse(((View)field(a,"readingAudioButton")).isShown());
+                            if(advance)assertTrue(((Button)field(review,"nextButton")).performClick());
+                        });
+                    }
+                    assertEquals(count,visited.size());
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("contextual-density-"+count+".png");
+                    scenario.onActivity(a->{
+                        VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                        review.close();
+                        assertEquals(first,field(a,"page"));
+                        assertTrue(((View)field(a,"mushaf")).isShown());
+                        assertTrue(((View)field(a,"readingAudioButton")).isShown());
+                        assertNull(field(review,"projectedPage"));
+                        assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                    });
+                }
+                assertEquals(unchanged,raw.getString(RecitationJournalStore.KEY,null));
+                assertEquals(acquired,new HifzPrefs(app).acquiredLineCountV6());
+            }
+        }finally{
+            if(previous==null)raw.edit().remove(RecitationJournalStore.KEY).commit();
+            else raw.edit().putString(RecitationJournalStore.KEY,previous).commit();
+        }
+    }
+
     @Test public void directMaskedReaderCounterAndCorrectionPreserveOriginalMask()throws Exception{
         if(BuildConfig.PHONETIC_ENABLED)return;
         Context app=ApplicationProvider.getApplicationContext();
