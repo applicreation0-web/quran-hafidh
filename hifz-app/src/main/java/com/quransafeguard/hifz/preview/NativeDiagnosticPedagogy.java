@@ -32,48 +32,43 @@ final class NativeDiagnosticPedagogy {
         }
         return result;
     }
+    static String marker(JSONObject detail) {
+        if (detail == null) return "·";
+        if (detail.optBoolean("isWordRepeat")) return "↻";
+        switch (detail.optString("kind")) {
+            case "normal":
+                switch (detail.optString("operation")) {
+                    case "delete": return "−";
+                    case "insert": return "+";
+                    case "replace": return "⇄";
+                    default: return "·";
+                }
+            case "tashkeel": return "◌َ";
+            case "tajweed":
+                Set<String> names = rules(detail);
+                if (names.size() > 1) return "·";
+                if (names.isEmpty()) return "ج";
+                switch (names.iterator().next()) {
+                    case "Shadda": return "◌ّ";
+                    case "Madd": return "مد";
+                    case "Ghunnah": return "غ";
+                    case "Ikhfāʾ": return "خ";
+                    case "Qalqalah": return "ق";
+                    default: return "ج";
+                }
+            default: return "·";
+        }
+    }
+
     enum Priority { MAJOR, SECONDARY, UNSPECIFIED }
 
     static Priority priority(JSONObject detail) {
         if (detail == null) return Priority.UNSPECIFIED;
-        String operation = detail.optString("operation");
-        Set<String> names = rules(detail);
-        if (detail.optBoolean("isWordRepeat")
-                || "tashkeel".equals(detail.optString("kind")) && isShortVowel(detail)
-                || "replace".equals(operation) && consonantSubstitution(detail)
-                || names.contains("Shadda") && (hasRule(detail, "insertedRules", "Shadda")
-                    || hasRule(detail, "missingRules", "Shadda") || shaddaDiffers(detail)))
-            return Priority.MAJOR;
-        if (names.contains("Madd") || names.contains("Ghunnah")
-                || names.contains("Ikhfāʾ") || names.contains("Qalqalah")) return Priority.SECONDARY;
+        if (detail.optBoolean("isWordRepeat")) return Priority.UNSPECIFIED;
+        String kind = detail.optString("kind");
+        if ("normal".equals(kind) || "tashkeel".equals(kind)) return Priority.MAJOR;
+        if ("tajweed".equals(kind)) return rules(detail).contains("Shadda") ? Priority.MAJOR : Priority.SECONDARY;
         return Priority.UNSPECIFIED;
-    }
-
-    private static boolean hasRule(JSONObject detail, String key, String name) {
-        try {
-            return rules(new JSONObject().put(key, detail.optJSONArray(key))).contains(name);
-        } catch (org.json.JSONException invalid) {
-            return false;
-        }
-    }
-
-    private static boolean shaddaDiffers(JSONObject detail) {
-        JSONObject expected = detail.optJSONObject("expectedUnit");
-        JSONObject detected = detail.optJSONObject("detectedUnit");
-        return expected != null && detected != null
-            && !expected.optString("letter").isEmpty()
-            && expected.optString("letter").equals(detected.optString("letter"))
-            && expected.optBoolean("shadda") != detected.optBoolean("shadda");
-    }
-
-    private static boolean isShortVowel(JSONObject detail) {
-        String expected = unit(detail, "expectedUnit");
-        String detected = unit(detail, "detectedUnit");
-        return !expected.equals(detected) && (hasShortVowel(expected) || hasShortVowel(detected));
-    }
-
-    private static boolean hasShortVowel(String unit) {
-        return unit.indexOf('َ') >= 0 || unit.indexOf('ِ') >= 0 || unit.indexOf('ُ') >= 0;
     }
 
     static String unit(JSONObject d,String key){

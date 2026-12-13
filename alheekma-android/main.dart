@@ -374,7 +374,7 @@ class VoiceSession {
         'phase': 'final',
         'generation': _generation,
         'available': result.hasMatch,
-        if (_retryTargets.isNotEmpty)
+        if (result.hasMatch && _retryTargets.isNotEmpty)
           'retryAccepted': _retryTargets.every((word) =>
               nativeCovered.contains((verseIdx: 0, wordIdx: word)) &&
               isContextWordRetryAcceptable(
@@ -392,7 +392,7 @@ class VoiceSession {
           'words': verdicts.skip(i).take(128).toList(),
         });
       }
-      for (var index = 0; index < result.errors.length; index++) {
+      for (var index = 0; result.hasMatch && index < result.errors.length; index++) {
         events.add({
           'type': 'native_diagnostic',
           'phase': 'final',

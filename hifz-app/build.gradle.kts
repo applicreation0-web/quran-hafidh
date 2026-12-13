@@ -587,7 +587,7 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (heekmaEnabled) variant.enable = false
+        if (heekmaEnabled && !privateReleaseUpgrade) variant.enable = false
     }
 }
 

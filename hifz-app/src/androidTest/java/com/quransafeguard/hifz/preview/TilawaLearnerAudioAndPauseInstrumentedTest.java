@@ -602,7 +602,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Original masked page");
                 scenario.onActivity(reader->{
                     Button count=(Button)field(reader,"readingReport");
-                    assertEquals("1! / 1?",count.getText().toString());assertTrue(count.performClick());
+                    assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"2":"1! / 1?",count.getText().toString());assertTrue(count.performClick());
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     assertNotNull(review);assertTrue(review.open());
                     assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
@@ -639,8 +639,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                                 assertTrue(rail.getRight()<=sheet.getLeft()||rail.getLeft()>=sheet.getRight());
                                 TextView marker=(TextView)rail.getChildAt(0);
                                 assertTrue(marker.hasOnClickListeners());
-                                assertEquals("!/?",marker.getText().toString());
-                                assertTrue(marker.getContentDescription().toString().endsWith("1! / 1?"));
+                                assertEquals("2",marker.getText().toString());
+                                assertTrue(marker.getContentDescription().toString().endsWith("2"));
                                 if(android.os.Build.VERSION.SDK_INT>=35){
                                     View overlay=(View)field(review,"overlay");
                                     int top=overlay.getRootWindowInsets().getInsets(android.view.WindowInsets.Type.statusBars()).top;
@@ -759,7 +759,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     Button ack=(Button)field(review,"ack");
                     assertTrue(ack.performClick());
-                    assertEquals("1?",((Button)field(reader,"readingReport")).getText().toString());
+                    assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"1":"1?",((Button)field(reader,"readingReport")).getText().toString());
                     if(BuildConfig.AL_HEEKMA_ENABLED){
                         assertEquals(RecitationJournal.Verdict.ACKNOWLEDGED,journal.snapshot(java.time.Instant.now()).verdicts.get(one.id));
                         assertEquals(RecitationJournal.Verdict.UNCERTAIN,journal.snapshot(java.time.Instant.now()).verdicts.get(two.id));

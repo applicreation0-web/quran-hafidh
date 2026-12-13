@@ -27,7 +27,8 @@ final class NativeRecitation {
     private final Set<Word> visible = new LinkedHashSet<>();
     private final Set<Word> view = Collections.unmodifiableSet(visible);
     private int generation = -1;
-    private boolean finalizing;
+    private boolean finalizing, matched;
+    private final Set<String> unlocatedIdentities = new LinkedHashSet<>();
     private long previewRevision, visibleRevision;
     private Boolean retryAccepted;
 
@@ -47,10 +48,11 @@ final class NativeRecitation {
         generation = incoming;
         if ("native_diagnostic".equals(type)) {
             JSONObject detail = event.optJSONObject("diagnostic");
-            if (finalizing && detail != null) {
+            if (matched && detail != null) {
                 Word word = resolve(detail);
-                if (word == null) unlocated.put(detail);
-                else {
+                if (word == null) {
+                    if (unlocatedIdentities.add(diagnosticIdentity(detail))) unlocated.put(detail);
+                } else {
                     JSONObject verdict = verdicts.get(word);
                     if (verdict != null) {
                         try {
@@ -67,6 +69,7 @@ final class NativeRecitation {
         }
         if ("native_final".equals(type) && event.has("available")) {
             finalizing = true;
+            matched = event.optBoolean("available");
             if(event.has("retryAccepted"))retryAccepted=event.optBoolean("retryAccepted");
             if (!visible.isEmpty()) visibleRevision++;
             if (live.values().stream().anyMatch(NativeRecitation::isSignal)) previewRevision++;
@@ -74,7 +77,7 @@ final class NativeRecitation {
             live.clear();
         }
         JSONArray words = event.optJSONArray("words");
-        if (words == null || finalizing == "native_words".equals(type)) return true;
+        if (words == null || finalizing == "native_words".equals(type) || finalizing && !matched) return true;
         for (int i = 0; i < words.length(); i++) {
             JSONObject status = words.optJSONObject(i);
             if (status == null || !finalizing && !"completed".equals(status.optString("event"))) continue;
@@ -102,13 +105,14 @@ final class NativeRecitation {
     Set<Word> visible() { return view; }
     JSONArray unlocated() { return unlocated; }
     Boolean retryAccepted() { return retryAccepted; }
+    boolean hasMatch() { return matched; }
 
     List<Event> preview() {
         List<Event> reports = new ArrayList<>();
         for (Map.Entry<Word, JSONObject> entry : live.entrySet()) {
             JSONObject status = entry.getValue();
             if (isSignal(status))
-                reports.add(report(entry.getKey(), category(status.optString("kind")), true, new JSONArray().put(status)));
+                reports.add(report(entry.getKey(), category(status.optString("kind")), false, new JSONArray().put(status)));
         }
         return reports;
     }
@@ -118,7 +122,7 @@ final class NativeRecitation {
     }
 
     List<Event> finalReports(List<Event> lexical, Map<String,List<Word>> verifiedBounds) {
-        if (!finalizing) return lexical;
+        if (!matched) return Collections.emptyList();
         // Lexical evidence and acoustic evidence have different meanings.
         // Keep both, without letting a lexical verdict promote unrelated phonemes.
         List<Event> reports = new ArrayList<>();
@@ -137,7 +141,7 @@ final class NativeRecitation {
                     constituents.computeIfAbsent(omission.id, ignored -> new JSONArray()).put(detail);
                     continue;
                 }
-                reports.add(report(word, category(detail.optString("kind")), true,
+                reports.add(report(word, category(detail.optString("kind")), false,
                     new JSONArray().put(detail), ":diagnostic:" + identity));
             }
         }

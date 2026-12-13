@@ -39,7 +39,7 @@ public class NativeRecitationTest {
         assertEquals(Category.NATIVE_TAJWEED, reports.get(1).category);
         assertNotEquals(report.id,reports.get(1).id);
         assertEquals(Category.NATIVE_VOWEL, report.category);
-        assertEquals(Verdict.UNCERTAIN, report.verdict);
+        assertEquals(Verdict.SIGNALLED, report.verdict);
         assertTrue(report.sessionOnly);
         assertEquals(1, new JSONArray(report.nativeDiagnostics).length());
         assertEquals(1, new JSONArray(reports.get(1).nativeDiagnostics).length());
@@ -65,7 +65,7 @@ public class NativeRecitationTest {
         history.add(Event.decision("ack-first", "session", "ACTIVE_REVIEW", now, reports.get(0).id, Verdict.ACKNOWLEDGED));
         Snapshot restored = RecitationJournal.project(RecitationJournalStore.decode(RecitationJournalStore.encode(history)), now.plusSeconds(1));
         assertEquals(Verdict.ACKNOWLEDGED, restored.verdicts.get(reports.get(0).id));
-        assertEquals(Verdict.UNCERTAIN, restored.verdicts.get(reports.get(1).id));
+        assertEquals(Verdict.SIGNALLED, restored.verdicts.get(reports.get(1).id));
         assertTrue(restored.assistance.isEmpty());
     }
 
@@ -87,7 +87,7 @@ public class NativeRecitationTest {
         assertEquals(Category.OMITTED_WORD, reports.get(0).category);
         assertEquals(Verdict.SIGNALLED, reports.get(0).verdict);
         assertEquals(Category.NATIVE_TAJWEED, reports.get(1).category);
-        assertEquals(Verdict.UNCERTAIN, reports.get(1).verdict);
+        assertEquals(Verdict.SIGNALLED, reports.get(1).verdict);
     }
 
     @Test public void provenOmissionGroupsOnlyItsUncoveredDeletedSounds() throws Exception {
@@ -130,6 +130,31 @@ public class NativeRecitationTest {
         Snapshot projection = RecitationJournal.project(restored, time.plusSeconds(2));
         assertEquals(Verdict.ACKNOWLEDGED, projection.verdicts.get(nativeReport.id));
         assertTrue(projection.assistance.isEmpty());
+    }
+
+    @Test public void noMatchWithdrawsPreviewAndCannotBecomeZeroErrorEvaluation() throws Exception {
+        NativeRecitation take=take();
+        take.accept(event("native_words").put("words",new JSONArray()
+            .put(status(1,"normal",true).put("event","completed"))));
+        assertEquals(1,take.preview().size());
+        take.accept(event("native_final").put("available",false));
+        take.accept(event("native_diagnostic").put("diagnostic",status(1,"normal",true)));
+        assertFalse(take.hasMatch());
+        assertTrue(take.preview().isEmpty());
+        assertTrue(take.visible().isEmpty());
+        assertTrue(take.finalReports(Collections.emptyList()).isEmpty());
+    }
+
+    @Test public void nonlocalizedOccurrencesRemainDistinctExceptRetransmission() throws Exception {
+        NativeRecitation take=take();
+        take.accept(event("native_final").put("available",true));
+        JSONObject first=new JSONObject().put("kind","future-kind").put("occurrence",0);
+        take.accept(event("native_diagnostic").put("diagnostic",first));
+        take.accept(event("native_diagnostic").put("diagnostic",new JSONObject(first.toString())));
+        take.accept(event("native_diagnostic").put("diagnostic",new JSONObject(first.toString()).put("occurrence",1)));
+        assertTrue(take.hasMatch());
+        assertEquals(2,take.unlocated().length());
+        assertTrue(take.finalReports(Collections.emptyList()).isEmpty());
     }
 
     private static JSONObject status(int index, String kind, boolean covered) throws Exception {

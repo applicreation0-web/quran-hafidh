@@ -325,7 +325,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             }
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");
             // A silence/partial take cannot become a zero-error completed evaluation.
-            takeStore.finalized(takeId,reports,coverage.hasEvidence(),coverage.complete(),coverage.observedPages());
+            boolean evaluated=nativeRecitation==null?coverage.hasEvidence():nativeRecitation.hasMatch();
+            takeStore.finalized(takeId,reports,evaluated,coverage.complete(),coverage.observedPages());
             // Capture is sealed here, never in onEvent. Optional reference failure
             // must not alter the existing Tilawa report or its completion status.
             if(BuildConfig.PHONETIC_ENABLED)try{takeStore.savePhoneticReference(takeId,

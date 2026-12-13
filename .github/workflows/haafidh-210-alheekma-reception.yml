@@ -1,7 +1,7 @@
 name: Haafidh Al-Heekma native parity reception
 on:
   push:
-    branches: [work/haafidh-210-heekma-native-parity]
+    branches: [work/haafidh-210-heekma-native-parity, work/haafidh-210-v9]
   workflow_dispatch:
     inputs:
       recipient_certificate:

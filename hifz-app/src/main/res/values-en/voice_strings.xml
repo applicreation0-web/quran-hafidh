@@ -84,4 +84,15 @@
     <string name="voice_review_remaining">Diagnostics left to review</string>
     <string name="voice_review_partial">Partial take</string>
     <string name="voice_review_listen_verse">Listen to the verse with Al-Husary</string>
+    <string name="voice_hikma_reports">Hikma reports</string>
+    <string name="voice_hikma_provisional">Interim</string>
+    <string name="voice_hikma_sound_delete">Missing letter or sound</string>
+    <string name="voice_hikma_sound_insert">Extra letter or sound</string>
+    <string name="voice_hikma_sound_replace">Letter or sound substitution</string>
+    <string name="voice_hikma_vowel_delete">Missing vowel</string>
+    <string name="voice_hikma_vowel_insert">Extra vowel</string>
+    <string name="voice_hikma_vowel_replace">Incorrect vowel</string>
+    <string name="voice_hikma_reread_finished">Rereading finished</string>
+    <string name="voice_hikma_tajweed_unspecified">Unspecified tajweed</string>
+    <string name="voice_hikma_disclaimer">Automatic correction can make mistakes. It does not replace a qualified teacher. It is less accurate for children under 12.</string>
 </resources>

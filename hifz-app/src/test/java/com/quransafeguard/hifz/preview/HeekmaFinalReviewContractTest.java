@@ -22,15 +22,16 @@ public final class HeekmaFinalReviewContractTest {
         assertTrue(nativeJs.contains("b:wordBoxInSvgSpace(r.b,svg)"));
         assertTrue(nativeJs.indexOf("b:wordBoxInSvgSpace(r.b,svg)")<nativeJs.indexOf("var words=new Map()"));
         assertTrue(nativeJs.contains("x:vb.x,y:vb.y,width:vb.width,height:vb.height"));
-        assertTrue(nativeJs.contains("fill-opacity':selected?'.28':'.17'"));
+        assertTrue(nativeJs.contains("fill:'none',stroke:'#222'"));
+        assertFalse(nativeJs.contains("r.uncertain"));
     }
     @Test public void explicitStopOffersFinalReviewAndPreviewCannotBeAcknowledged()throws Exception{
         String session=java("HifzSessionActivity");
         String stop=session.substring(session.indexOf("private void finishQuickVoice()"),session.indexOf("@Override public void onVoiceMarkerTap"));
         assertTrue(stop.contains("reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;"));
         String q=java("VoiceQuickReview");
-        assertTrue(q.contains("R.string.voice_interim_page,e.word.page"));
-        assertTrue(q.contains("ack.setEnabled(finalized&&reread==null)"));
+        assertTrue(q.contains("R.string.voice_hikma_provisional"));
+        assertTrue(q.contains("ack.setEnabled(finalized&&reread==null&&!captureBusy)"));
     }
     @Test public void husaryHeadphonesRemainConsistentInNativeCorrection()throws Exception{
         assertTrue(java("VoiceQuickReview").contains("listenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio"));
