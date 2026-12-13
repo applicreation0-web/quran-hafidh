@@ -55,7 +55,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     // The live learning reader is never advanced or credited by the review.
     private MushafView livePage, projectedPage;
     private int liveVisibility, liveAccessibility;
-    private LinearLayout panelColumn;
+    private FrameLayout detailHost;
     private ScrollView detailScroll;
     private boolean sidePanel;
     private ViewGroup.LayoutParams originalContextualParams;
@@ -71,7 +71,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         int panel=sidePanelWidthDp(width);
         float side=Math.min(width-panel-98,Math.max(0,height-110)*345f/550f);
         float bottom=Math.min(width-98,Math.max(0,height-270)*345f/550f);
-        return side>=bottom && side>=180;
+        return side>=bottom && side>0;
     }
 
     private static int sidePanelWidthDp(int width){
@@ -314,9 +314,12 @@ final class VoiceQuickReview implements MushafView.Listener {
             };
             bodyScroll.setFillViewport(sidePanel);
             bodyScroll.addView(correctionBody,new FrameLayout.LayoutParams(-1,-2));
-            correctionPanel.addView(bodyScroll,sidePanel?new LinearLayout.LayoutParams(-1,0,1f):new LinearLayout.LayoutParams(-1,-2));
+            // Keep the measured detail in place while the index covers it.
+            // An invisible view still contributes its natural size to measurement.
+            detailHost=new FrameLayout(activity);
+            detailHost.addView(bodyScroll,new FrameLayout.LayoutParams(-1,sidePanel?-1:-2));
+            correctionPanel.addView(detailHost,sidePanel?new LinearLayout.LayoutParams(-1,0,1f):new LinearLayout.LayoutParams(-1,-2));
             if(!contextual)workspace.addView(correctionPanel,sidePanel?new LinearLayout.LayoutParams(0,-1,42f):new LinearLayout.LayoutParams(-1,-2));
-            panelColumn=correctionPanel;
             detailScroll=bodyScroll;
         }else column.addView(bar,new LinearLayout.LayoutParams(-1,-2));
         if(contextual){
@@ -402,7 +405,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         contextualHost=null;
         if(sessionMicrophone!=null)sessionMicrophone.setEnabled(true);
         sessionMicrophone=null;
-        panelColumn=null;detailScroll=null;
+        detailHost=null;detailScroll=null;
         pageView=null;pageHost=null;pageError=null;faultRail=null;
         reopenRail=false;
         if(BuildConfig.AL_HEEKMA_ENABLED){
@@ -807,9 +810,11 @@ final class VoiceQuickReview implements MushafView.Listener {
         panel.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
         inlineIndex=panel;inlineRail=false;
         if(contextualHost!=null){
-            detailScroll.setVisibility(View.GONE);
-            panelColumn.addView(panel,sidePanel?new LinearLayout.LayoutParams(-1,0,1f):
-                new LinearLayout.LayoutParams(-1,bodyHeight()));
+            // Overlay the existing detail, never request additional page space.
+            detailScroll.setVisibility(View.INVISIBLE);
+            panel.setPadding(0,0,0,0);
+            detailHost.addView(panel,new FrameLayout.LayoutParams(-1,-1));
+            int checked=items.indexOf(selected);if(checked>=0)list.setSelection(checked);
             paint();
             return;
         }
