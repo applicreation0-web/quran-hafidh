@@ -55,6 +55,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     private ScrollView detailScroll;
     private boolean sidePanel;
 
+    static int pauseIcon() {
+        return BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_voice_pause:R.drawable.ic_ui_pause;
+    }
+
     static boolean sidePanel(Activity activity) {
         int width=Ui.windowWidthDp(activity), height=Ui.windowHeightDp(activity);
         return DisplayLayout.sideConsultation(width,height)

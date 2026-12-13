@@ -766,7 +766,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 closeReadingAudio();readingVoice.requestLifecycleResume(()->{
                     if(!readingResumed||isFinishing()||isDestroyed())return;
                     readingVoiceStatus.setText(R.string.voice_preparing);
-                    Ui.setButtonIcon(readingMic,BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_stop:R.drawable.ic_ui_pause);
+                    Ui.setButtonIcon(readingMic,BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_stop:VoiceQuickReview.pauseIcon());
                     Ui.setIconDescription(readingMic,getString(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action));
                 });
             }
@@ -775,7 +775,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(readingVoice!=null&&readingVoice.busy()){
             if(BuildConfig.PHONETIC_ENABLED){readingVoiceStatus.setText(R.string.voice_state_finishing);stopReadingVoice();}
             else if(readingVoice.paused()){
-                readingVoice.resumeAfterReview();Ui.setButtonIcon(readingMic,R.drawable.ic_ui_pause);
+                readingVoice.resumeAfterReview();Ui.setButtonIcon(readingMic,VoiceQuickReview.pauseIcon());
                 Ui.setIconDescription(readingMic,getString(R.string.voice_pause_action));readingVoiceStatus.setText(R.string.voice_preparing);
             }else readingVoice.pauseForReview(()->{
                 if(!readingResumed)return;readingVoiceStatus.setText(R.string.voice_state_paused);
@@ -872,7 +872,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     readingVoiceStatus.setVisibility(recording?View.VISIBLE:View.GONE);
                     if(readingMic!=null){
                         readingMic.setSelected(recording);
-                        Ui.setButtonIcon(readingMic,recording?(BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_stop:R.drawable.ic_ui_pause):R.drawable.ic_ui_voice_mic);
+                        Ui.setButtonIcon(readingMic,recording?(BuildConfig.PHONETIC_ENABLED?R.drawable.ic_ui_stop:VoiceQuickReview.pauseIcon()):R.drawable.ic_ui_voice_mic);
                         Ui.setIconDescription(readingMic,getString(recording?(BuildConfig.PHONETIC_ENABLED?R.string.voice_finish:R.string.voice_pause_action):R.string.voice_microphone));
                     }
                     if(readingResumed&&!isFinishing()&&!isDestroyed()){

@@ -56,6 +56,12 @@ for row in rows:
         fail(f"BOOX ink color mismatch: {filename}")
     if "android:pathData=" not in text: fail(f"No vector geometry: {filename}")
 
+# V10.1 keeps the frozen circular clock icon and reuses the original plain
+# Android Pause drawable from 9405dcb8 for Hikma microphone and correction audio.
+historical_voice_pause=ROOT/"hifz-app/src/main/res/drawable/ic_ui_voice_pause.xml"
+if subprocess.check_output(["git","hash-object",str(historical_voice_pause)],cwd=ROOT,text=True).strip() != "6edfcc5e2dcbae9a50cdb84dfffe122bbb262126":
+    fail("Historical plain Pause drawable changed")
+
 java=ROOT/"hifz-app/src/main/java/com/quransafeguard/hifz/preview"
 roles={
     "StudyReaderActivity.java": (
