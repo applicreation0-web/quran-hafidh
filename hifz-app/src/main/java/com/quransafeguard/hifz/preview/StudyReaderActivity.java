@@ -676,7 +676,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             String session=currentReadingReportSession();
             if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,()->{
-                refreshReadingVoiceReport();
+                updateContextualActions();
                 scheduleAutoHide();
             },()->readingVoice!=null&&readingVoice.busy());
             if(nativeReviewRestore!=null){
@@ -1354,6 +1354,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private boolean isTafsirOpen() {
+        // On wide screens the correction borrows the consultation host, not its semantics.
+        if(isContextualVoiceReviewOpen())return false;
         return (largeScreen && sideTafsir != null && sideTafsir.getVisibility() == View.VISIBLE)
             || (!largeScreen && bottomTafsir != null && bottomTafsir.getVisibility() == View.VISIBLE);
     }
@@ -1732,7 +1734,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
 
     private void updateContextualActions() {
-        boolean visible = controlsVisible && !isTafsirOpen();
+        boolean reviewOpen=isContextualVoiceReviewOpen();
+        boolean visible = controlsVisible && !isTafsirOpen() && !reviewOpen;
         contextualActions.setVisibility(visible && (mapUnitPreview || annotationEnabled)
             ? View.VISIBLE : View.GONE);
         annotationUndoButton.setVisibility(annotationEnabled ? View.VISIBLE : View.GONE);
@@ -1745,9 +1748,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             // learning/semantic button. Private cues remain accessible by long press.
             semanticButton.setVisibility(View.GONE);
             annotationButton.setVisibility(regular);
-            freeActiveMaskButton.setVisibility(busy?View.GONE:View.VISIBLE);
+            freeActiveMaskButton.setVisibility(busy||reviewOpen?View.GONE:View.VISIBLE);
             if(readingAudioButton!=null){
-                readingAudioButton.setVisibility(busy?View.GONE:View.VISIBLE);
+                readingAudioButton.setVisibility(busy||reviewOpen?View.GONE:View.VISIBLE);
                 // In masked idle mode the agreed order is eye, microphone, player.
                 // In ordinary reading the player precedes the microphone.
                 int audioIndex=readerActions.indexOfChild(readingAudioButton);
@@ -1760,7 +1763,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             }
             if(readingStop!=null)readingStop.setVisibility(busy?View.VISIBLE:View.GONE);
             if(BuildConfig.AL_HEEKMA_ENABLED){
-                readingMic.setVisibility(freeActiveMask||busy?View.VISIBLE:View.GONE);
+                readingMic.setVisibility(busy||freeActiveMask&&!reviewOpen?View.VISIBLE:View.GONE);
                 refreshReadingVoiceReport();
             }
         }
