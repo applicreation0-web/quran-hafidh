@@ -576,9 +576,16 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         }
     }
 
+    private static void applyContextualAuditProfile(Context app){
+        String requested=InstrumentationRegistry.getArguments().getString("haafidhAuditProfile");
+        if(requested!=null&&!requested.isEmpty())
+            assertTrue(HaafidhActivity.setDisplayProfile(app,HaafidhActivity.DisplayProfile.valueOf(requested)));
+    }
+
     @Test public void contextualCorrectionDensityAndFiveFoliosPreserveLiveReader()throws Exception{
         if(!BuildConfig.AL_HEEKMA_ENABLED)return;
         Context app=ApplicationProvider.getApplicationContext();
+        applyContextualAuditProfile(app);
         android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
         String previous=raw.getString(RecitationJournalStore.KEY,null);
         RecitationJournalStore journal=new RecitationJournalStore(app);
@@ -663,6 +670,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
     @Test public void directMaskedReaderCounterAndCorrectionPreserveOriginalMask()throws Exception{
         if(BuildConfig.PHONETIC_ENABLED)return;
         Context app=ApplicationProvider.getApplicationContext();
+        applyContextualAuditProfile(app);
         InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(
             app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
         int folio=14;String session="reading|"+HifzClock.today()+"|"+folio;
