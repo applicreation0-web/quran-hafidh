@@ -98,12 +98,12 @@ public final class CorrespondenceContextContractTest {
         }
         assertEquals(2,count);
         assertTrue(glyph.contains("Lucide link, 0.456.0"));
-        assertTrue(glyph.contains("android:strokeWidth=\"2\""));
+        assertTrue(glyph.contains("android:strokeWidth=\"2.2\""));
         assertTrue(gutter.contains("M9 17H7A5 5 0 0 1 7 7h2"));
         assertTrue(gutter.contains("M15 7h2a5 5 0 1 1 0 10h-2"));
-        assertTrue(gutter.contains("stroke-width=\\\"2\\\""));
+        assertTrue(gutter.contains("stroke-width=\\\"2.2\\\""));
         assertTrue(similarity.contains("M9 17H7A5 5 0 0 1 7 7h2 M15 7h2a5 5 0 1 1 0 10h-2 M8 12H16"));
-        assertTrue(similarity.contains("android:strokeWidth=\"2\""));
+        assertTrue(similarity.contains("android:strokeWidth=\"2.2\""));
     }
     @Test public void bothMarkersStayOutsideTheAuthenticQcf()throws Exception{
         String marker=source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CorrespondenceGutterMarkers.java");
