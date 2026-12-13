@@ -431,6 +431,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 voiceActions.addView(voiceMicButton);
             }
             voiceReportButton=Ui.iconButton(this,R.drawable.ic_ui_voice_report,getString(R.string.voice_report),v->{
+                if(BuildConfig.AL_HEEKMA_ENABLED){openActiveVoiceIndex();return;}
                 if(voiceController!=null&&voiceController.busy()){
                     if(BuildConfig.PHONETIC_ENABLED)requestVoiceInterim();else pauseActiveForBilan(null);
                     return;
@@ -441,7 +442,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceReportButton.setVisibility(View.GONE);
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
             voiceActions.addView(voiceReportButton);
-            voiceReportButton.setOnLongClickListener(v->{if(BuildConfig.AL_HEEKMA_ENABLED){if(voiceController!=null&&voiceController.busy())pauseActiveForBilan(null);else openQuickVoiceReview(null);}else voiceReviewDialog.show(voiceReports,voiceSessionId());return true;});
+            voiceReportButton.setOnLongClickListener(v->{if(BuildConfig.AL_HEEKMA_ENABLED)openActiveVoiceIndex();else voiceReviewDialog.show(voiceReports,voiceSessionId());return true;});
             if(voiceMicButton!=null){
                 voiceStopButton=Ui.iconButton(this,R.drawable.ic_ui_stop,getString(R.string.voice_finish),v->finishQuickVoice());
                 voiceStopButton.setVisibility(View.GONE);voiceActions.addView(voiceStopButton,voiceActions.indexOfChild(voiceReportButton));
@@ -605,7 +606,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             android.util.Log.w("HaafidhVoice","Active review marker refresh failed");
         }
     }
-    private void openQuickVoiceReview(String id){
+    private void openActiveVoiceIndex(){
+        if(voiceQuickReview!=null&&voiceQuickReview.open()){voiceQuickReview.openIndex();return;}
+        if(voiceController!=null&&voiceController.busy())pauseActiveForBilan(null,true);
+        else openQuickVoiceReview(null,true);
+    }
+    private void openQuickVoiceReview(String id){openQuickVoiceReview(id,false);}
+    private void openQuickVoiceReview(String id,boolean index){
+        if(index&&voiceQuickReview!=null&&voiceQuickReview.open()){voiceQuickReview.openIndex();return;}
         if(BuildConfig.AL_HEEKMA_ENABLED&&(!MURAJAAH_ACTIVE.equals(mode)||correctionState!=null
                 ||sideVoiceCorrection==null))return;
         try{
@@ -619,8 +627,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             boolean side=VoiceQuickReview.sidePanel(this);
             boolean shown=BuildConfig.AL_HEEKMA_ENABLED
                 ?voiceQuickReview.showContextual(voiceReports,currentPage,id,voicePreview,voiceSessionId(),
-                    side?sideVoiceCorrection:bottomVoiceCorrection,mushaf,side)
+                    side?sideVoiceCorrection:bottomVoiceCorrection,mushaf,voiceMicButton,side)
                 :voiceQuickReview.show(voiceReports,currentPage,id,voicePreview,voiceSessionId());
+            if(shown&&index)voiceQuickReview.openIndex();
             if(!shown){
                 if(BuildConfig.AL_HEEKMA_ENABLED){voiceNotice();return;}
                 if(voiceController!=null&&voiceController.paused())new android.app.AlertDialog.Builder(this).setTitle(R.string.voice_report)
@@ -629,15 +638,16 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             }
         }catch(RuntimeException invalid){voiceNotice();}
     }
-    private void pauseActiveForBilan(String id){
-        if(voiceController==null||!voiceController.busy()){openQuickVoiceReview(id);return;}
+    private void pauseActiveForBilan(String id){pauseActiveForBilan(id,false);}
+    private void pauseActiveForBilan(String id,boolean index){
+        if(voiceController==null||!voiceController.busy()){openQuickVoiceReview(id,index);return;}
         if(!voiceController.pauseForReview(()->{
             if(!sessionResumed||sessionCompleted||isFinishing()||isDestroyed())return;
             voiceStatus.setText(R.string.voice_state_paused);
             Ui.setButtonIcon(voiceMicButton,R.drawable.ic_ui_voice_mic);
             Ui.setIconDescription(voiceMicButton,getString(R.string.voice_resume));
             try{voicePreview=voiceController.interimReports();}catch(Exception invalid){android.util.Log.w("HaafidhVoice","Drained interim report unavailable",invalid);}
-            updateQuickVoiceBar();openQuickVoiceReview(id);
+            updateQuickVoiceBar();openQuickVoiceReview(id,index);
         }))voiceNotice();
     }
     private void finishQuickVoice(){
@@ -958,7 +968,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private void toggleVoiceMicrophone(){
         if(!MURAJAAH_ACTIVE.equals(mode))return;
-        if(BuildConfig.AL_HEEKMA_ENABLED&&voiceQuickReview!=null)voiceQuickReview.close();
+        if(BuildConfig.AL_HEEKMA_ENABLED&&voiceQuickReview!=null&&voiceQuickReview.open()){
+            if(voiceController==null||!voiceController.busy())return;
+            voiceQuickReview.close();
+        }
         if(resumeSuspendedVoice())return;
         if(voiceController!=null&&voiceController.busy()){
             if(voiceController.paused()&&sessionResumed&&!sessionCompleted){
@@ -4067,6 +4080,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void updateRevealButton(){if(revealButton!=null)revealButton.setEnabled(currentMask>0);}
 
     private void openAudio(){
+        if(BuildConfig.AL_HEEKMA_ENABLED&&voiceQuickReview!=null)voiceQuickReview.close();
         if(voiceReviewDialog!=null)voiceReviewDialog.closeAudio();
         if(voiceController!=null&&voiceController.busy()){
             voiceController.stop();
