@@ -109,6 +109,17 @@ final class Ui {
         return button;
     }
 
+    /** Correction-only disabled state: no decorative dashed outline. */
+    static void quietDisabledIcon(Button button){
+        Context context=button.getContext();
+        StateListDrawable states=new StateListDrawable();
+        states.addState(new int[]{-android.R.attr.state_enabled},shape(Color.TRANSPARENT,Color.TRANSPARENT,dp(context,8),0));
+        states.addState(new int[]{android.R.attr.state_pressed},shape(INK,INK,dp(context,8),0));
+        states.addState(new int[]{android.R.attr.state_selected},shape(SURFACE,LINE,dp(context,6),Math.max(1,dp(context,1))));
+        states.addState(new int[]{},shape(Color.TRANSPARENT,Color.TRANSPARENT,dp(context,8),0));
+        button.setBackground(states);
+    }
+
     /**
      * Shared horizontal reading strip. Keep historical drawables and BOOX
      * dimensions; reduce horizontal chrome on narrow phones. Overflow remains
