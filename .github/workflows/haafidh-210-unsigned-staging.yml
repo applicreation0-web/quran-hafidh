@@ -3,6 +3,9 @@ on:
   push:
     branches: [staging/haafidh-210-v101-private-unsigned]
     paths: ['.github/workflows/haafidh-210-unsigned-staging.yml']
+concurrency:
+  group: haafidh-210-v101-private-stage
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
@@ -62,14 +65,6 @@ jobs:
           test ! -e hifz-app/src/private114/assets
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleRelease
-      - name: Check the affected JVM contracts and frozen vectors
-        run: |
-          python3 scripts/verify_contractual_ui_icons.py
-          python3 scripts/verify_approved_icon_silhouettes.py
-          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testReleaseUnitTest \
-            --tests "*NativeCrossModeReviewTest" --tests "*HeekmaReviewNavigationTest" \
-            --tests "*HeekmaFinalReviewContractTest" --tests "*VoiceErgonomicsContractTest" \
-            --tests "*OfficialReleaseContractTest" --tests "*Haafidh11715VisualSourceContractTest"
       - name: Verify and encrypt the unsigned assembly input
         run: |
           set -euo pipefail
@@ -137,7 +132,13 @@ jobs:
           python3 scripts/prepare_tilawa_learner_fixtures.py "$RUNNER_TEMP/learner-fixtures"
           export HAAFIDH_TILAWA_TEST_ASSETS="$RUNNER_TEMP/learner-fixtures"
           export HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity
+          python3 scripts/verify_contractual_ui_icons.py
+          python3 scripts/verify_approved_icon_silhouettes.py
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest \
+            --tests "*NativeCrossModeReviewTest" --tests "*HeekmaReviewNavigationTest" \
+            --tests "*HeekmaFinalReviewContractTest" --tests "*VoiceErgonomicsContractTest" \
+            --tests "*OfficialReleaseContractTest" --tests "*Haafidh11715VisualSourceContractTest"
           sudo chown "$(id -u):$(id -g)" /dev/kvm
       - name: Retest the contextual panel, Hussary, reread and final index
         uses: reactivecircus/android-emulator-runner@v2
@@ -164,5 +165,7 @@ jobs:
         if: always()
         with:
           name: haafidh-v101-contextual-android-proof
-          path: correction-index-evidence/
+          path: |
+            correction-index-evidence/
+            hifz-app/build/test-results/testDebugUnitTest/*.xml
           retention-days: 3
