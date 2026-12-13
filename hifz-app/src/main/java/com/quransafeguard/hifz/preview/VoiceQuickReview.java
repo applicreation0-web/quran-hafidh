@@ -297,7 +297,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         bar.addView(nextButton);
         listenButton.setEnabled(false);rereadButton.setEnabled(false);ack.setEnabled(false);nextButton.setEnabled(false);
         if(BuildConfig.AL_HEEKMA_ENABLED){
-            Ui.quietDisabledIcon(nextButton);
+            Ui.quietDisabledIcon(listenButton);Ui.quietDisabledIcon(rereadButton);
+            Ui.quietDisabledIcon(ack);Ui.quietDisabledIcon(nextButton);
             bar.addView(Ui.iconButton(activity,R.drawable.ic_ui_close,activity.getString(R.string.ui_close),v->close()));
             correctionPanel.addView(Ui.readerActionStrip(activity,bar,true),new LinearLayout.LayoutParams(-1,-2));
             ScrollView bodyScroll=new ScrollView(activity){
@@ -506,9 +507,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         nativeDetail.setText(detail);
         nativeDetail.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
-        String expected=NativeDiagnosticPedagogy.displayedUnit(diagnostic,true);
+        String expected=lexical?NativeDiagnosticPedagogy.referenceWord(diagnostic):NativeDiagnosticPedagogy.displayedUnit(diagnostic,true);
         String detected=NativeDiagnosticPedagogy.displayedUnit(diagnostic,false);
-        comparison.setVisibility(selected!=null&&!lexical&&(!expected.isEmpty()||!detected.isEmpty())?View.VISIBLE:View.GONE);
+        comparison.setVisibility(selected!=null&&(!expected.isEmpty()||!lexical&&!detected.isEmpty())?View.VISIBLE:View.GONE);
         expectedUnit.setText(expected.isEmpty()?"—":expected);
         detectedUnit.setText(detected.isEmpty()?"—":detected);
         audioScope.setText(R.string.voice_hikma_hussary_whole_verse);
