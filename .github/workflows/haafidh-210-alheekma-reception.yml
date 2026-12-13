@@ -1,20 +1,15 @@
-name: Haafidh Al-Heekma native parity reception
+name: Haafidh 2.1.0 code 67 final user journey and stress reception
 on:
   push:
-    branches: [work/haafidh-210-heekma-native-parity, work/haafidh-210-v9]
-  workflow_dispatch:
-    inputs:
-      recipient_certificate:
-        description: Base64 DER public certificate for an optional encrypted test APK
-        required: false
-        type: string
+    branches: [audit/haafidh-210-v101-final-user-journey]
+    paths: ['.github/workflows/haafidh-210-alheekma-reception.yml']
 permissions:
   contents: read
   actions: read
 jobs:
   reception:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,42 +83,17 @@ jobs:
           grep -Fq "package: name='$HAAFIDH_RECEPTION_PACKAGE'" reception/badging.txt
           "$tools/apksigner" verify --print-certs "$apk" > reception/test-signature.txt
           python3 scripts/verify_alheekma_package.py "$apk"
-          cp "$apk" reception/Haafidh-2.1.0-AlHeekma-Parite-TEST.apk
-          sha256sum reception/*.apk > reception/SHA256.txt
+          sha256sum "$apk" > reception/SHA256.txt
           git rev-parse HEAD > reception/COMMIT.txt
           cp "$RUNNER_TEMP/alheekma"/{aar-sha256.txt,flutter-version.txt} reception/
           cp "$RUNNER_TEMP/alheekma/module/pubspec.lock" reception/flutter-pubspec.lock
-      - name: Encrypt the isolated candidate for private reception
-        if: (github.event_name == 'workflow_dispatch' && inputs.recipient_certificate != '') || (github.event_name == 'push' && github.ref_name == 'work/haafidh-210-v9')
-        env:
-          HAAFIDH_CANDIDATE_RECIPIENT: ${{ inputs.recipient_certificate }}
-        run: |
-          set -euo pipefail
-          certificate="$RUNNER_TEMP/haafidh-reception-recipient.pem"
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            printf '%s' "$HAAFIDH_CANDIDATE_RECIPIENT" | base64 --decode |
-              openssl x509 -inform DER -out "$certificate"
-          else
-            openssl x509 -in .github/haafidh-v10-test-transfer-public.pem -out "$certificate"
-          fi
-          openssl x509 -checkend 0 -noout -in "$certificate"
-          tar -C reception -cf - . | openssl cms -encrypt -aes-256-gcm -stream -binary \
-            -outform DER -out "$RUNNER_TEMP/haafidh-private-candidate.cms" "$certificate"
-      - name: Upload encrypted candidate
-        if: (github.event_name == 'workflow_dispatch' && inputs.recipient_certificate != '') || (github.event_name == 'push' && github.ref_name == 'work/haafidh-210-v9')
-        uses: actions/upload-artifact@v4
-        with:
-          name: haafidh-private-candidate
-          path: ${{ runner.temp }}/haafidh-private-candidate.cms
-          if-no-files-found: error
-          compression-level: 0
       - name: Run JVM regression tests
         run: gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
       - name: Preserve JVM results before Android reception
         if: always() && steps.assemble.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: alheekma-parity-jvm-evidence
+          name: haafidh-code67-final-jvm-evidence
           path: hifz-app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: warn
       - name: Run Android reception
@@ -142,10 +112,32 @@ jobs:
             mkdir -p adversarial-evidence
             adb shell settings get global airplane_mode_on | tr -d '\r' | tee adversarial-evidence/airplane-mode.txt
             grep -Fx 1 adversarial-evidence/airplane-mode.txt
-            bash scripts/haafidh_tilawa_full_reception.sh
+            set -o pipefail
+            status=0
+            bash scripts/haafidh_tilawa_full_reception.sh || status=1
+            pkg=com.quransafeguard.hifz.alheekmaparity
+            runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+            mkdir -p adversarial-evidence/contextual-matrix
+            # Stress the revised contextual correction at distinct physical-size simulations.
+            for spec in compact320:960x2160:480 phone411:1233x2700:480 boox-sim:1264x1680:240 tablet-sim:1600x2560:320; do
+              IFS=: read -r device size density <<< "$spec"
+              dest="adversarial-evidence/contextual-matrix/$device"
+              mkdir -p "$dest"
+              adb shell pm clear "$pkg" || status=1
+              adb shell wm size "$size" || status=1
+              adb shell wm density "$density" || status=1
+              { adb shell wm size; adb shell wm density; } > "$dest/display.txt"
+              adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask' "$runner" | tr -d '\r' | tee "$dest/instrumentation.txt" || status=1
+              grep -Fx 'OK (1 test)' "$dest/instrumentation.txt" || status=1
+              adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || status=1
+              adb logcat -d -t 1500 > "$dest/logcat.txt" || status=1
+            done
+            adb shell wm size reset
+            adb shell wm density reset
+            exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: alheekma-parity-android-evidence
+          name: haafidh-code67-final-android-evidence
           path: adversarial-evidence/
           if-no-files-found: warn
