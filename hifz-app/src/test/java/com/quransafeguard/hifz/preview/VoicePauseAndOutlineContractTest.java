@@ -155,7 +155,11 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(reading.contains("if(!freeActiveMask||!freeActiveMaskPageReady)visible.addAll(passage.scope.wordsOnPage(folio))"));
         assertFalse(reading.contains("visible.addAll(passage.scope.words())"));
         assertTrue(reading.contains("ActiveVoicePassage.readingRoute(geometry,folio)"));
-        assertTrue(reading.contains("if(!readingAutoFollow){stopReadingVoice();readingVoicePage=-1;}"));
+        // Manual paging must close the contextual panel before stopping capture; auto-follow must not.
+        String paging=reading.substring(reading.indexOf("private void setPage(int requested)"),reading.indexOf("private String currentReadingReportSession()"));
+        assertTrue(paging.contains("if(!readingAutoFollow){\n            if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null)readingQuickReview.close();\n            stopReadingVoice();readingVoicePage=-1;\n        }"));
+        assertTrue(reading.contains("if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;"));
+        assertTrue(source("HifzSessionActivity.java").contains("if(BuildConfig.AL_HEEKMA_ENABLED)return false;"));
         assertTrue(reading.contains("mushaf.setVoiceWordBoxes(page,boxes)"));
         // Approved lifecycle change: suspend and drain, instead of ending every take.
         assertTrue(reading.contains("readingVoice.suspendForLifecycle(this::showReadingVoiceSuspended)"));
