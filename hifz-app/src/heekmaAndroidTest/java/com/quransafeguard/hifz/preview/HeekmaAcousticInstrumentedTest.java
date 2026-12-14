@@ -87,6 +87,8 @@ public final class HeekmaAcousticInstrumentedTest {
                 assertEquals(0, results.getJSONObject(0).getInt("visibleWords"));
                 assertEquals(0, results.getJSONObject(0).getInt("reports"));
                 assertEquals(0, results.getJSONObject(0).getInt("nativeCompletedWords"));
+                assertEquals("Silence cannot produce an Essential correction",0,
+                    results.getJSONObject(0).getJSONArray("dashboardEssential").length());
                 JSONObject multipage = results.getJSONObject(1);
                 JSONObject skipped = results.getJSONObject(2);
                 assertTrue("Official completions must be exported independently from Haafidh masking",
@@ -96,6 +98,8 @@ public final class HeekmaAcousticInstrumentedTest {
                     multipage.getInt("visibleWords"));
                 assertEquals("No false report for the correct multipage reference", 0,
                     multipage.getInt("reports"));
+                assertEquals("Verified Hussary sample: no false Essential correction. Inspect corpus JSON on failure.",
+                    0,multipage.getJSONArray("dashboardEssential").length());
                 assertTrue("Previously missing 2:83 word 3 must be present",
                     multipage.getJSONArray("coordinates").toString().contains("\"83:3\""));
                 assertEquals("All recited words surrounding the skip must be recognised", 34,
@@ -204,7 +208,45 @@ public final class HeekmaAcousticInstrumentedTest {
             .put("nativeCompletedWords",nativeCompleted.size()).put("nativeFinalAvailable",nativeFinal)
             .put("nativeCompletedCoordinates",new JSONArray(nativeCompleted))
             .put("coordinates", new JSONArray(words)).put("events", capture.events)
-            .put("checker", capture.reports);
+            .put("checker", capture.reports)
+            .put("dashboardEssential",dashboardReports(first,last,capture.events,capture.reports,VoiceCorrectionLevel.ESSENTIAL))
+            .put("dashboardIntegral",dashboardReports(first,last,capture.events,capture.reports,VoiceCorrectionLevel.FULL));
+    }
+
+    // Exercise the existing native callback projection and the exact dashboard
+    // filter with real PCM results. No second decoder or confidence estimator.
+    private static JSONArray dashboardReports(int first,int last,JSONArray events,
+            JSONArray reports,VoiceCorrectionLevel level)throws Exception{
+        android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        List<com.quransafeguard.hifz.core.VerseRef> verses=new ArrayList<>();
+        for(int ayah=first;ayah<=last;ayah++)
+            verses.add(new com.quransafeguard.hifz.core.VerseRef(2,ayah));
+        ActiveVoicePassage passage=ActiveVoicePassage.createAt(GeometryRepository.get(app),
+            WordGeometryRepository.shared(app),verses,0);
+        NativeRecitation nativeTake=new NativeRecitation(passage.scope,"pcm-audit","pcm-take","READING");
+        VoiceObservationWindow coverage=new VoiceObservationWindow(passage.scope);
+        JSONArray checker=new JSONArray();
+        for(int i=0;i<events.length();i++){
+            JSONObject e=events.getJSONObject(i);
+            nativeTake.accept(e);coverage.accept(e);
+            if("checker".equals(e.optString("type")))checker.put(e);
+        }
+        TilawaEvidenceAdapter adapter=new TilawaEvidenceAdapter("pcm-audit","pcm-take","READING",
+            java.time.Instant.EPOCH,passage.scope.words(),Collections.emptyList());
+        List<RecitationJournal.Event> lexical=new ArrayList<>();
+        for(RecitationJournal.Event e:adapter.finalReports(reports,checker)){
+            RecitationJournal.Event accepted=adapter.reviewableForTake(e,coverage);
+            if(accepted!=null)lexical.add(accepted);
+        }
+        JSONArray result=new JSONArray();
+        for(RecitationJournal.Event e:nativeTake.finalReports(lexical,adapter.confirmedOmissionBounds(lexical,coverage))){
+            if(!level.includes(e))continue;
+            result.put(new JSONObject().put("category",e.category.name())
+                .put("surah",e.word.surah).put("ayah",e.word.ayah).put("word",e.word.index)
+                .put("verdict",e.verdict.name()).put("diagnostics",
+                    e.nativeDiagnostics==null?new JSONArray():new JSONArray(e.nativeDiagnostics)));
+        }
+        return result;
     }
 
     private static Set<String> observedWords(JSONArray events) throws Exception {
