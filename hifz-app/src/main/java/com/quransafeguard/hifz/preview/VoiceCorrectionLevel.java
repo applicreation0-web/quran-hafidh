@@ -53,7 +53,10 @@ enum VoiceCorrectionLevel {
         if(event.nativeDiagnostics==null)return false;
         try{
             JSONArray details=new JSONArray(event.nativeDiagnostics);
-            for(int i=0;i<details.length();i++)if(includesDiagnostic(details.optJSONObject(i)))return true;
+            for(int i=0;i<details.length();i++){
+                JSONObject d=details.optJSONObject(i);
+                if(d!=null&&atEventWord(d,event)&&includesDiagnostic(d))return true;
+            }
         }catch(JSONException malformed){return false;}
         return false;
     }
@@ -106,16 +109,21 @@ enum VoiceCorrectionLevel {
         return v.length()==1&&"ًٌٍَُِْ".contains(v)?v:"";
     }
     private static boolean finalLocated(JSONObject d,boolean covered){
-        if(!"final".equals(d.optString("phase"))||!d.has("covered")||
-                d.optBoolean("covered")!=covered)return false;
+        if(!"final".equals(d.optString("phase"))||
+                !Boolean.valueOf(covered).equals(d.opt("covered")))return false;
         JSONObject loc=d.optJSONObject("location"),verdict=d.optJSONObject("nativeVerdict");
         if(loc==null||loc.optInt("surah")<1||loc.optInt("surah")>114||
                 loc.optInt("ayah")<1||loc.optInt("word")<1||verdict==null||
-                !verdict.has("correct")||verdict.optBoolean("correct",true)||
-                !verdict.has("covered")||verdict.optBoolean("covered")!=covered)return false;
+                !Boolean.FALSE.equals(verdict.opt("correct"))||
+                !Boolean.valueOf(covered).equals(verdict.opt("covered")))return false;
         JSONObject anchor=verdict.optJSONObject("location");
         return anchor!=null&&loc.optInt("surah")==anchor.optInt("surah")&&
             loc.optInt("ayah")==anchor.optInt("ayah")&&loc.optInt("word")==anchor.optInt("word");
+    }
+    private static boolean atEventWord(JSONObject d,Event event){
+        JSONObject loc=d.optJSONObject("location");
+        return loc!=null&&event.word!=null&&loc.optInt("surah")==event.word.surah&&
+            loc.optInt("ayah")==event.word.ayah&&loc.optInt("word")==event.word.index;
     }
     private static boolean hasLocatedOmission(Event event){
         if(event.nativeDiagnostics==null||!HEEKMA_ENGINE.equals(event.engine))return false;
@@ -123,11 +131,8 @@ enum VoiceCorrectionLevel {
             JSONArray details=new JSONArray(event.nativeDiagnostics);
             for(int i=0;i<details.length();i++){
                 JSONObject d=details.optJSONObject(i);
-                if(d!=null&&"delete".equals(d.optString("operation"))&&finalLocated(d,false)){
-                    JSONObject loc=d.optJSONObject("location");
-                    if(loc.optInt("surah")==event.word.surah&&loc.optInt("ayah")==event.word.ayah&&
-                            loc.optInt("word")==event.word.index)return true;
-                }
+                if(d!=null&&!d.optBoolean("isWordRepeat")&&"delete".equals(d.optString("operation"))&&
+                    finalLocated(d,false)&&atEventWord(d,event))return true;
             }
         }catch(JSONException malformed){return false;}
         return false;
