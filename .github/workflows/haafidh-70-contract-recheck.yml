@@ -1,0 +1,30 @@
+name: Haafidh 70 — targeted source contract recheck
+on:
+  push:
+    branches: [release/haafidh-70-secure-transfer]
+    paths: ['.github/workflows/haafidh-70-contract-recheck.yml']
+permissions:
+  contents: read
+jobs:
+  targeted-junit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: fbafe4d24530ce06516de73e2ed4d3dca0d876b8
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Re-execute only the revised source contract
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/junit"
+          cd "$RUNNER_TEMP/junit"
+          curl -fsSLO https://repo.maven.apache.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar
+          curl -fsSLO https://repo.maven.apache.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
+          cd "$GITHUB_WORKSPACE"
+          javac -cp "$RUNNER_TEMP/junit/*" -d "$RUNNER_TEMP/junit" hifz-app/src/test/java/com/quransafeguard/hifz/preview/HeekmaFinalReviewContractTest.java
+          java -cp "$RUNNER_TEMP/junit:$RUNNER_TEMP/junit/*" org.junit.runner.JUnitCore com.quransafeguard.hifz.preview.HeekmaFinalReviewContractTest
