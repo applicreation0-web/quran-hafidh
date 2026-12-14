@@ -574,6 +574,20 @@ function protectedWordBoxes(){
 
 
 /** Axis-aligned rectangles [x0,y0,x1,y1] minus every cutter rectangle (up to 4 pieces each). */
+// Diagnostic paint is not a reveal instruction. In a masked correction, only an
+// explicitly protected/revealed word can carry a visible grey or patterned mark.
+// Re-evaluate whenever the reader redraws its mask, including audio and profile changes.
+function refreshVoiceDiagnosticVisibility(svg){
+  const masked=!!svg.querySelector('.masklayer');
+  const revealed=masked?protectedWordBoxes().map(b=>wordBoxInSvgSpace(b,svg)).filter(Boolean):[];
+  svg.querySelectorAll('#voice-anomaly-highlights > g[data-voice-box]').forEach(g=>{
+    const b=g.dataset.voiceBox.split(',').map(Number);
+    const visible=!masked||revealed.some(r=>r.every((v,i)=>Math.abs(v-b[i])<0.01));
+    g.dataset.voiceVisible=String(visible);
+    // Omissions are an opaque paper eraser; all other marks are hidden on hidden text.
+    g.style.visibility=g.dataset.voiceStyle==='omission'||visible?'visible':'hidden';
+  });
+}
 function rectMinus(rects,cutters){
   let out=rects;
   cutters.forEach(c=>{
@@ -924,6 +938,7 @@ function render(){
   }
   // Restore diagnostic paint order after audio/selection rerenders without changing the mask.
   ['voice-anomaly-highlights','voice-word-hit-targets'].forEach(id=>{const g=svg.querySelector('#'+id);if(g)svg.appendChild(g);});
+  refreshVoiceDiagnosticVisibility(svg);
 }
 
 /* Move only when the selected passage would actually be hidden by the Tafsir panel. */
