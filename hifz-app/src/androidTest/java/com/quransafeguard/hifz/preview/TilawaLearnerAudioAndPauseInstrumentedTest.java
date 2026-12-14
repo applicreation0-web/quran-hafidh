@@ -669,10 +669,16 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     n==3?RecitationJournal.Category.NATIVE_VOWEL:RecitationJournal.Category.NATIVE_TAJWEED;
                 RecitationJournal.Event e=RecitationJournal.Event.voice("filter-"+n,session,"READING",
                     java.time.Instant.now(),at,category,n==1,false).sessionOnlyVoice();
-                if(n>=2){
-                    JSONObject d=new JSONObject().put("kind",n==2?"normal":n==3?"tashkeel":"tajweed").put("operation","replace");
+                // Real wire shape: final location, native verdict, official decoded units.
+                // The uncertain omission remains unqualified; the confirmed one carries
+                // the constituent deletion that NativeRecitation groups from verified bounds.
+                if(n!=1){
+                    String kind=n<3?"normal":n==3?"tashkeel":"tajweed";
+                    JSONObject d=dashboardDiagnostic(at,kind,n!=0).put("operation",n==0?"delete":"replace");
                     if(n>=4)d.put("refRules",new JSONArray().put(new JSONObject().put("nameEn",rules[n-4])));
-                    else d.put("expectedSymbol","بَ").put("predictedSymbol","تَ");
+                    if(n==2)dashboardUnits(d,"ي","َ",false,"ت","َ",false);
+                    if(n==3)dashboardUnits(d,"ب","َ",false,"ب","ِ",false);
+                    if(n==4)dashboardUnits(d,"ن","َ",true,"ن","َ",false);
                     e=e.withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice()
                         .withNativeDiagnostics(new JSONArray().put(d).toString(),0);
                 }
@@ -711,6 +717,19 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             if(previous==null)raw.edit().remove(RecitationJournalStore.KEY).commit();
             else raw.edit().putString(RecitationJournalStore.KEY,previous).commit();
         }
+    }
+
+    private static JSONObject dashboardDiagnostic(RecitationJournal.Word word,String kind,boolean covered)throws Exception{
+        JSONObject loc=new JSONObject().put("surah",word.surah).put("ayah",word.ayah).put("word",word.index);
+        return new JSONObject().put("kind",kind).put("phase","final").put("covered",covered)
+            .put("location",loc).put("nativeVerdict",new JSONObject().put("location",loc)
+                .put("correct",false).put("covered",covered))
+            .put("referenceEvidence",new JSONObject().put("word","ب").put("expectedUnitInWord",true));
+    }
+    private static JSONObject dashboardUnits(JSONObject d,String a,String av,boolean as,String b,String bv,boolean bs)throws Exception{
+        return d.put("expectedSymbol",a+(as?"ّ":"")+av).put("predictedSymbol",b+(bs?"ّ":"")+bv)
+            .put("expectedUnit",new JSONObject().put("letter",a).put("haraka",av).put("shadda",as).put("harakaOnly",false))
+            .put("detectedUnit",new JSONObject().put("letter",b).put("haraka",bv).put("shadda",bs).put("harakaOnly",false));
     }
 
     private static void applyContextualAuditProfile(Context app){
@@ -857,16 +876,21 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         controller.onEvent(new JSONObject().put("type","native_final").put("generation",0).put("available",true));
                         controller.onEvent(new JSONObject().put("type","native_final").put("generation",0).put("words",statuses));
                         controller.onEvent(new JSONObject().put("type","native_diagnostic").put("generation",0)
-                            .put("diagnostic",coverageFixture(third,true,"tashkeel").put("operation","replace")
-                                .put("expectedSymbol","بَ").put("predictedSymbol","بِ")));
+                            .put("diagnostic",dashboardUnits(dashboardDiagnostic(third,"tashkeel",true)
+                                .put("operation","replace"),"ب","َ",false,"ب","ِ",false)));
+                        controller.onEvent(new JSONObject().put("type","native_diagnostic").put("generation",0)
+                            .put("diagnostic",dashboardDiagnostic(first,"normal",true).put("operation","replace")));
                         controller.onFinished(new JSONArray());
                         assertFalse("Microphone stops",controller.tracking());
                         assertEquals("Final native coverage remains available",expected,controller.visibleBoxes(page).toString());
                         assertEquals("Host must not erase the read words at stop",expected,field(a,"readingVoiceBoxes"));
                         assertEquals(100,field(field(a,"mushaf"),"lastMask"));
                         List<RecitationJournal.Event> reports=new RecitationJournalStore(app).events();
-                        assertEquals(1,reports.size());
-                        a.onVoiceMarkerTap(reports.get(0).id);
+                        assertEquals("Both native signals remain stored",2,reports.size());
+                        List<RecitationJournal.Event> actionable=VoiceQuickReview.pending(a,reports);
+                        assertEquals("Only the identifiable vowel is actionable",1,actionable.size());
+                        assertEquals(third,actionable.get(0).word);
+                        a.onVoiceMarkerTap(actionable.get(0).id);
                         VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
                         assertNotNull(review);assertTrue(review.open());
                         assertSame(field(a,"mushaf"),field(review,"pageView"));
