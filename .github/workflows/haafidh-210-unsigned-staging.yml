@@ -1,4 +1,4 @@
-name: Haafidh code 72 — landscape rail clearance and full release qualification
+name: Haafidh code 72 — portrait rail spacing and full release qualification
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      HAAFIDH_SOURCE_SHA: '51c56d3aac495d5229a62814e4fae64d7ce7e28b'
+      HAAFIDH_SOURCE_SHA: 'a7d4bcbadf986f240fb61858fd9cc93c59526ea2'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
