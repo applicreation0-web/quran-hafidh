@@ -701,7 +701,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             scenario.onActivity(a->{
                 MushafView v=(MushafView)field(a,"mushaf");
                 assertEquals(100,field(v,"lastMask"));
-                v.evaluateJavascript("window.__beforePatternMask=document.querySelector('.masklayer').outerHTML",ignored->{});
+                // Explicitly reveal the vowel word only; all other hidden words must remain paper.
+                v.evaluateJavascript("HifzReader.setVoiceWordBoxes(["+geometry.get(6).boxJson()+"]);window.__beforePatternMask=document.querySelector('.masklayer').outerHTML",ignored->{});
                 VoiceQuickReview.markers(v,page,rows,"pattern-1",true,Collections.emptyMap());
             });
             // A page load can settle a second layout pass on large/slow E-Ink profiles.
@@ -724,6 +725,10 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     +",Array.from(g.querySelectorAll('g[data-voice-style]:not([data-voice-style=omission]) rect')).every(function(x){return x.getAttribute('height')==='10'&&x.getAttribute('stroke')==='none'&&Number(getComputedStyle(x).fillOpacity)<=1;})"
                     +",Array.from(g.querySelectorAll('g[data-voice-style=memory] rect')).every(function(x){return Number(x.getAttribute('fill-opacity'))<=0.18;})"
                     +",g.querySelectorAll('g[data-voice-style=memory] rect').length===1"
+                    +",g.querySelectorAll('g[data-voice-style=phonetic][data-voice-visible=true]').length===1"
+                    +",Array.from(g.querySelectorAll('g[data-voice-style]:not([data-voice-style=omission])[data-voice-visible=false]')).length>=1"
+                    +",Array.from(g.querySelectorAll('g[data-voice-style]:not([data-voice-style=omission])[data-voice-visible=false]')).every(function(x){return getComputedStyle(x).visibility==='hidden';})"
+                    +",Array.from(g.querySelectorAll('g[data-voice-style=phonetic][data-voice-visible=true]')).every(function(x){return getComputedStyle(x).visibility==='visible';})"
                     +",document.querySelectorAll('#voice-word-hit-targets > rect').length===5"
                     +",document.querySelector('.masklayer').outerHTML===window.__beforePatternMask];return checks.every(Boolean)?'OK':JSON.stringify({styles:styles,dpr:window.devicePixelRatio,borders:Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-mixed=true]')).map(function(b){var c=getComputedStyle(b);return [b.style.borderLeftWidth,c.borderLeftWidth,c.borderLeftStyle];}),failed:checks.map(function(c,i){return c?-1:i;}).filter(function(i){return i>=0;})});})()";
             for(int attempt=0;attempt<20;attempt++){
@@ -748,6 +753,53 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 assertEquals(100,field(v,"lastMask"));
             });
             assertTrue(clearLatch.await(10,java.util.concurrent.TimeUnit.SECONDS));assertEquals("true",cleared.get());
+
+            // Isolated native category fixtures on separate physical QCF lines, so a mixed
+            // counter cannot hide the actual category symbol. Not an acoustic precision test.
+            JSONArray symbols=new JSONArray();
+            String[] rules={"Madd","Ghunnah","Qalqalah","Ikhfaa","Shadda"};
+            String[] expected={"مد","غ","ق","خ","◌ّ"};
+            for(int i=0;i<rules.length;i++){
+                JSONObject diagnostic=new JSONObject().put("kind","tajweed").put("refRules",
+                    new JSONArray().put(new JSONObject().put("nameEn",rules[i])));
+                String symbol=NativeDiagnosticPedagogy.marker(diagnostic);
+                assertEquals(expected[i],symbol);symbols.put(symbol);
+            }
+            for(String operation:new String[]{"delete","insert","replace"}){
+                symbols.put(NativeDiagnosticPedagogy.marker(new JSONObject().put("kind","normal").put("operation",operation)));
+            }
+            symbols.put(NativeDiagnosticPedagogy.marker(new JSONObject().put("kind","tashkeel")));
+            symbols.put(NativeDiagnosticPedagogy.marker(new JSONObject().put("kind","normal").put("isWordRepeat",true)));
+            final java.util.concurrent.CountDownLatch symbolLatch=new java.util.concurrent.CountDownLatch(1);
+            final java.util.concurrent.atomic.AtomicReference<String> symbolResult=new java.util.concurrent.atomic.AtomicReference<>();
+            scenario.onActivity(a->{
+                MushafView v=(MushafView)field(a,"mushaf");
+                String prep="window.__isolatedSymbols="+symbols+";window.__fixtureRows=[];"
+                    +"pageGeo.lines.forEach(function(l){if(__fixtureRows.length>=__isolatedSymbols.length)return;"
+                    +"var b=pageWordBoxes.find(function(p){var cy=(p[1]+p[3])/2;return cy>=Number(l.top)&&cy<=Number(l.bottom);});"
+                    +"if(!b)return;var i=__fixtureRows.length;__fixtureRows.push({id:'isolated-'+i,b:b,word:true,phonetic:i<5||i===8,omission:i===5,uncertain:false,selected:i===0,symbol:__isolatedSymbols[i]});});";
+                String script=VoiceQuickReview.heekmaMarkerScript(new JSONArray(),page,v.voiceMarkerGeneration(),true,"Voice")
+                    .replace("})([],","})(window.__fixtureRows,");
+                v.evaluateJavascript(prep+script,ignored->{});
+                v.evaluateJavascript("(function(){var labels=Array.from(document.querySelectorAll('#voice-anomaly-margin button')).map(function(b){return b.textContent;});return __fixtureRows.length===__isolatedSymbols.length&&labels.length===__isolatedSymbols.length&&__isolatedSymbols.every(function(s){return labels.includes(s);});})()",
+                    value->{symbolResult.set(value);symbolLatch.countDown();});
+            });
+            assertTrue(symbolLatch.await(10,java.util.concurrent.TimeUnit.SECONDS));
+            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("isolated-native-category-rail.png");
+            assertEquals("Every native category has an actual visible rail symbol on its own line","true",symbolResult.get());
+            // Use the same locale context as the real correction activity; reject language fallback.
+            String[] madd={"Madd : prolongation du son","Madd: sound prolongation","Madd : guddal baad bi"};
+            String[] ghunnah={"Ghunnah : nasalisation","Ghunnah: nasalisation","Ghunnah : baad bu jaar ci bakkan"};
+            String[] labels={"fr","en","wo"};
+            for(int language=0;language<labels.length;language++){
+                Context local=HaafidhActivity.localizedContext(app,language);
+                assertEquals(labels[language],local.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                assertEquals(madd[language],local.getString(R.string.voice_ped_madd));
+                assertEquals(ghunnah[language],local.getString(R.string.voice_ped_ghunnah));
+                assertFalse(local.getString(R.string.voice_ped_lengths,4,2).isEmpty());
+                assertFalse(local.getString(R.string.voice_hikma_expected).isEmpty());
+                assertFalse(local.getString(R.string.voice_hikma_detected).isEmpty());
+            }
         }
         assertEquals(credit,new HifzPrefs(app).acquiredLineCountV6());
         assertEquals(before,app.getSharedPreferences("quran_hifz_preview_v1",0).getString(RecitationJournalStore.KEY,null));
