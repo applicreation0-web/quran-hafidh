@@ -204,7 +204,12 @@ public final class ActiveReviewCorrectionInstrumentedTest {
                 assertEquals("true",js(scenario,"mask===0 && protectedWordBoxes().length===0"));
                 scenario.onActivity(a->assertEquals("Saved mnemonics must not overlay corrective READ",
                     View.GONE,((View)field(a,"annotationOverlay")).getVisibility()));
-                scenario.onActivity(a->find((View)field(a,"actions"),"Page relue").performClick());
+                scenario.onActivity(a->{
+                    View mask=(View)field(a,"fragilityMaskButton");
+                    assertNotNull("Actual correction mask action",mask);
+                    assertTrue(mask.isEnabled());assertTrue(mask.performClick());
+                    assertEquals("RECALL",store.pending().stage);
+                });
                 HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Corrective fully masked page");
                 scenario.onActivity(a->assertEquals("Saved mnemonics must not overlay corrective RECALL",
                     View.GONE,((View)field(a,"annotationOverlay")).getVisibility()));
@@ -215,21 +220,23 @@ public final class ActiveReviewCorrectionInstrumentedTest {
                     +"&&!document.querySelector('#hifz-exact-word-holes')"
                     +"&&!document.querySelector('#atlas-discriminant-marks');})()"));
                 scenario.onActivity(a->{
-                    View reveal=find((View)field(a,"actions"),"Révéler");
-                    long now=android.os.SystemClock.uptimeMillis();
-                    MotionEvent down=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,1,1,0);
-                    MotionEvent up=MotionEvent.obtain(now,now,MotionEvent.ACTION_UP,1,1,0);
-                    reveal.dispatchTouchEvent(down);reveal.dispatchTouchEvent(up);
-                    down.recycle();up.recycle();
+                    View reveal=find((View)field(a,"actions"),a.getString(R.string.fragility_reveal_verse));
+                    assertNotNull("Actual verse aid action",reveal);
+                    assertTrue(reveal.isEnabled());assertTrue(reveal.performClick());
+                    android.app.AlertDialog picker=(android.app.AlertDialog)field(a,"fragilityVersePicker");
+                    assertNotNull(picker);assertTrue(picker.isShowing());
+                    android.widget.ListView list=picker.getListView();
+                    assertTrue(list.getCount()>0);
+                    assertTrue(list.performItemClick(list.getChildAt(0),0,list.getAdapter().getItemId(0)));
                     assertTrue(store.pending().assisted);
-                    assertFalse(find((View)field(a,"actions"),"Page récitée sans aide").isEnabled());
+                    assertFalse(((View)field(a,"correctionPageDoneButton")).isEnabled());
                 });
                 scenario.recreate();
                 HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Assisted recall restored");
                 scenario.onActivity(a->{
                     assertEquals("2026-10-29",field(a,"sessionDate").toString());
                     assertTrue(store.pending().assisted);
-                    assertFalse(find((View)field(a,"actions"),"Page récitée sans aide").isEnabled());
+                    assertFalse(((View)field(a,"correctionPageDoneButton")).isEnabled());
                     assertEquals(start,prefs.activeMurajaahCursor());
                     assertEquals(end,prefs.activeMurajaahActualEnd());
                     assertEquals(View.GONE,((View)field(a,"annotationOverlay")).getVisibility());
