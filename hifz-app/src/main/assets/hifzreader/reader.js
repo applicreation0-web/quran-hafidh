@@ -72,7 +72,7 @@ function updateSideMarks(){
   const rightGutter=viewportWidth-rect.right;
   const leftGutter=rect.left;
   const onOuterRight=currentPage%2===1;
-  const reserved=document.body.hasAttribute('data-voice-rail')?32:0;
+  const reserved=document.body.hasAttribute('data-voice-rail')?(parseFloat(document.body.style.getPropertyValue('--voice-rail-width'))||32):0;
   const gutter=(onOuterRight?rightGutter:leftGutter)-reserved;
   if(!(gutter>=minGutter)){marks.classList.remove('show');if(rub)rub.classList.remove('show');return}
   const inset=reserved+(gutter-marksWidth)/2;
@@ -223,7 +223,7 @@ function updatePageBadge(){
   const rightGutter=viewportWidth-rect.right;
   const leftGutter=rect.left;
   const onOuterRight=currentPage%2===1;
-  const reserved=document.body.hasAttribute('data-voice-rail')?32:0;
+  const reserved=document.body.hasAttribute('data-voice-rail')?(parseFloat(document.body.style.getPropertyValue('--voice-rail-width'))||32):0;
   const gutter=(onOuterRight?rightGutter:leftGutter)-reserved;
   if(!(gutter>=minGutter)){badge.classList.remove('show');return}
   const d=Math.min(idealD,gutter-2*safety);
