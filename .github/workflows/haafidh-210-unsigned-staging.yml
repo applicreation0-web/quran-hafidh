@@ -1,4 +1,4 @@
-name: Haafidh code 72 — retain final recitation coverage and compact rail
+name: Haafidh code 72 — distinct vowel signs, final reveal and full learner regression
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      HAAFIDH_SOURCE_SHA: '48a8fab2b2ea1ee7f257462a5268860fd97937ab'
+      HAAFIDH_SOURCE_SHA: 'ff29fb28825f6ed92e73b2aa09081371e0fb1b30'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
