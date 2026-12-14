@@ -175,6 +175,18 @@ public final class ActiveReviewSlotsInstrumentedTest {
                     assertEquals(600_000L,((ActiveReviewSlots.Draft)field(a,"activeDraft")).elapsedMs);
                     assertFalse(((android.widget.TextView)field(a,"program")).getText()
                         .toString().contains("en attente"));
+                    // Current public geometry can boot a real mask without private titles.
+                    // Deliberately request aid on that masked page to test the no-credit rule.
+                    if(Boolean.TRUE.equals(field(a,"activeAyahThemesReady"))){
+                        android.view.View reveal=field(a,"revealButton");
+                        assertNotNull("Actual active-review reveal",reveal);
+                        assertTrue(reveal.isEnabled());
+                        long now=android.os.SystemClock.uptimeMillis();
+                        android.view.MotionEvent down=android.view.MotionEvent.obtain(now,now,android.view.MotionEvent.ACTION_DOWN,1,1,0);
+                        android.view.MotionEvent up=android.view.MotionEvent.obtain(now,now,android.view.MotionEvent.ACTION_UP,1,1,0);
+                        try{reveal.dispatchTouchEvent(down);reveal.dispatchTouchEvent(up);}
+                        finally{down.recycle();up.recycle();}
+                    }
                 });
                 assertNull(prefs.activeReviewSlots().draft(SUNDAY,PM));
                 assertNull(prefs.activeReviewSlots().receipt(SUNDAY,PM));
@@ -196,10 +208,9 @@ public final class ActiveReviewSlotsInstrumentedTest {
             assertNull("Correction must not be claimed completed automatically",correction.pending());
             java.util.List<Integer> revealed=ActiveReviewCorrectionPlan.select(
                 correction.revealed(monday.toString(),START));
-            // Public CI lacks private Ayah Themes word geometry, so the app
-            // safely displays its fallback page in clear. This is REAL help:
-            // it must be logged, then explicitly reread and recalled masked.
-            assertFalse("Unmasked fallback page must require correction",revealed.isEmpty());
+            // Whether aid was requested explicitly or geometry fell back to clear,
+            // the exposure must be logged and the receipt blocked.
+            assertFalse("Actual assisted page must require correction",revealed.isEmpty());
             assertFalse("A revealed page cannot earn a receipt",slots.complete(
                 monday,AM,START,next,"unearned"));
             assertTrue(correction.begin(monday.toString(),START,END,2_700_000L,revealed,page));
