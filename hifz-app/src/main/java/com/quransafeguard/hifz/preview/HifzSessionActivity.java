@@ -595,7 +595,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void refreshQuickVoiceMarkers(){
         if(!MURAJAAH_ACTIVE.equals(mode)||mushaf==null||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
         try{
-            List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,voiceReports),voicePreview);
+            List<RecitationJournal.Event> pending=VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,voiceReports),voicePreview);
             VoiceQuickReview.counter(voiceReportButton,pending,voiceExerciseStarted||voiceController!=null&&voiceController.busy()
                 ||BuildConfig.AL_HEEKMA_ENABLED&&(!voiceReports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(voiceSessionId())!=null));
             if(BuildConfig.AL_HEEKMA_ENABLED&&voiceQuickReview!=null&&voiceQuickReview.open()){
@@ -665,7 +665,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if(!MURAJAAH_ACTIVE.equals(mode)||BuildConfig.PHONETIC_ENABLED)return;
         if(voiceController!=null&&voiceController.busy()){
-            for(RecitationJournal.Event e:VoiceQuickReview.combined(VoiceQuickReview.pending(this,voiceReports),voicePreview))
+            for(RecitationJournal.Event e:VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,voiceReports),voicePreview))
                 if(e.id.equals(id)&&e.word.page==currentPage){pauseActiveForBilan(id);return;}
             return;
         }
@@ -716,7 +716,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             reloadVoiceReports();
             RecitationJournal.Snapshot snapshot=new RecitationJournalStore(this).snapshot(java.time.Instant.now());
             boolean unresolved=false;
-            for(RecitationJournal.Event e:voiceReports){
+            for(RecitationJournal.Event e:VoiceCorrectionLevel.displayed(this,voiceReports)){
                 RecitationJournal.Verdict verdict=snapshot.verdicts.get(e.id);
                 if(verdict==RecitationJournal.Verdict.SIGNALLED||verdict==RecitationJournal.Verdict.UNCERTAIN){
                     unresolved=true;break;
