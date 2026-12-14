@@ -70,7 +70,7 @@ body[data-correction-rail]{
 }
 body[data-correction-rail="right"] #mushaf{width:var(--review-sheet-width);transform:translate(calc(0px - var(--review-shift)),var(--reveal-shift))}
 body[data-correction-rail="left"] #mushaf{width:var(--review-sheet-width);transform:translate(var(--review-shift),var(--reveal-shift))}
-/* Vocal rail owns a 26px gutter on the binding side, distinct from page decorations. */
+/* Vocal rail owns a 32px gutter on the outer folio side, separate from page decorations. */
 body[data-voice-rail]{--voice-sheet-width:min(calc(100vw - 104px),calc((100vh - 4px) * 345 / 550))}
 body[data-voice-rail="left"] #mushaf{width:var(--voice-sheet-width);transform:translate(16px,var(--reveal-shift))}
 body[data-voice-rail="right"] #mushaf{width:var(--voice-sheet-width);transform:translate(-16px,var(--reveal-shift))}
