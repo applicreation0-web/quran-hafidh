@@ -1,0 +1,107 @@
+name: Haafidh 70 — BOOX single physical-pixel border reception
+on:
+  push:
+    branches: [release/haafidh-70-secure-transfer]
+    paths: ['.github/workflows/haafidh-70-boox-border-recheck.yml']
+concurrency:
+  group: haafidh-70-boox-border-reception
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  unsigned-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    env:
+      HAAFIDH_SOURCE_SHA: '0cb31722129bfa66d33fc7f94f019fb64996d773'
+      AYAH_THEMES_PRIVATE_114: '1'
+      HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
+      HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ env.HAAFIDH_SOURCE_SHA }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Stage the official Al-Heekma model and adapter
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          bash scripts/stage_alheekma_android.sh "$RUNNER_TEMP/alheekma"
+          assets="$RUNNER_TEMP/alheekma-assets"
+          mkdir -p "$assets/alheekma"
+          release='https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1'
+          curl -fsSL --retry 3 "$release/zipformer_p_arabic_v3.1.int8.onnx" -o "$assets/alheekma/model.onnx"
+          curl -fsSL --retry 3 "$release/LICENSE-NPL-1.2.txt" -o "$assets/alheekma/LICENSE-NPL-1.2.txt"
+          (
+            cd "$assets/alheekma"
+            sha256sum -c <<'HASHES'
+          31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  model.onnx
+          77526bdbfac94132e5114c3a34492c33f915e4b7f310f00b9995500d3610cab5  LICENSE-NPL-1.2.txt
+          HASHES
+          )
+          {
+            echo "HAAFIDH_HEEKMA_REPO=$RUNNER_TEMP/alheekma/module/build/host/outputs/repo"
+            echo "HAAFIDH_HEEKMA_ASSETS=$assets"
+            echo "HAAFIDH_HEEKMA_TRANSPORT=$RUNNER_TEMP/alheekma/android-assets"
+          } >> "$GITHUB_ENV"
+      - name: Reuse the verified Hussary preview from campaign 42
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48891839320
+          name: haafidh-tilawa-reception
+          path: baseline-audio
+      - name: Assemble the isolated Android correction test
+        id: android_build
+        run: |
+          set -euo pipefail
+          unset AYAH_THEMES_PRIVATE_114 HIFZ_PRIVATE_RELEASE_UPGRADE HIFZ_UNSIGNED_PRIVATE_STAGING
+          export HAAFIDH_PREVIOUS_TEST_APK="$GITHUB_WORKSPACE/baseline-audio/Haafidh-2.1.0-Tilawa-TEST.apk"
+          echo "985bf7c3161a5e636b86b0851c6211869cf51a84bb637ea41b9dea237f527da7  $HAAFIDH_PREVIOUS_TEST_APK" | sha256sum -c
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get -q update
+            sudo apt-get -y -q install ffmpeg
+          fi
+          python3 scripts/prepare_tilawa_learner_fixtures.py "$RUNNER_TEMP/learner-fixtures"
+          export HAAFIDH_TILAWA_TEST_ASSETS="$RUNNER_TEMP/learner-fixtures"
+          export HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+      - name: Recheck only the BOOX rendering predicate
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            mkdir -p final-contextual/boox-sim-patterns
+            adb shell wm size 1264x1680
+            adb shell wm density 240
+            adb shell cmd connectivity airplane-mode enable
+            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
+            adb shell am instrument -w -r -e haafidhAuditProfile BOOX -e class com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#patternedHighlightsKeepGlyphsMaskAndDiagnosticIdentity com.quransafeguard.hifz.alheekmaparity.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee final-contextual/boox-sim-patterns/instrumentation.txt
+            adb pull /sdcard/Android/data/com.quransafeguard.hifz.alheekmaparity/files final-contextual/boox-sim-patterns/screens
+            grep -Fx 'OK (1 test)' final-contextual/boox-sim-patterns/instrumentation.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: haafidh-code70-boox-border-proof
+          path: final-contextual/
+          retention-days: 7
