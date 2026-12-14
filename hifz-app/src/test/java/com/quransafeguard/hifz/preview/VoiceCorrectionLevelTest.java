@@ -15,22 +15,70 @@ public final class VoiceCorrectionLevelTest {
         return d==null?e:e.withVoiceEngine(HEEKMA_ENGINE).sessionOnlyVoice()
             .withNativeDiagnostics(new JSONArray().put(d).toString(),0);
     }
+    private static JSONObject unit(String letter,String haraka,boolean shadda)throws Exception{
+        return new JSONObject().put("letter",letter).put("haraka",haraka)
+            .put("shadda",shadda).put("harakaOnly",false);
+    }
     private static JSONObject diagnostic(String kind,String operation,String rule)throws Exception{
-        JSONObject d=new JSONObject().put("kind",kind).put("operation",operation);
+        JSONObject loc=new JSONObject().put("surah",2).put("ayah",94).put("word",1);
+        JSONObject d=new JSONObject().put("kind",kind).put("operation",operation)
+            .put("phase","final").put("covered",true).put("location",loc)
+            .put("nativeVerdict",new JSONObject().put("location",loc).put("correct",false).put("covered",true))
+            .put("referenceEvidence",new JSONObject().put("word","ب").put("expectedUnitInWord",true));
         if(rule!=null)d.put("refRules",new JSONArray().put(new JSONObject().put("nameEn",rule)));
         return d;
     }
-    @Test public void essentialKeepsLexicalVowelsConsonantsAndShadda()throws Exception{
-        for(Category c:new Category[]{Category.OMITTED_WORD,Category.ADDED_WORD,Category.WRONG_WORD,Category.SKIPPED_PASSAGE}){
-            assertTrue(ESSENTIAL.includes(event(c,false,null)));
-            assertFalse(ESSENTIAL.includes(event(c,true,null)));
-            assertTrue(FULL.includes(event(c,true,null)));
+    private static JSONObject replacement(String kind,String rule,String a,String av,boolean as,String b,String bv,boolean bs)throws Exception{
+        return diagnostic(kind,"replace",rule).put("expectedUnit",unit(a,av,as))
+            .put("detectedUnit",unit(b,bv,bs)).put("expectedSymbol",a+(as?"ّ":"")+av)
+            .put("predictedSymbol",b+(bs?"ّ":"")+bv);
+    }
+    @Test public void onlyExplicitLocatedMajorSignalsSurvive()throws Exception{
+        JSONObject consonant=replacement("normal",null,"ي","َ",false,"ت","َ",false);
+        JSONObject vowel=replacement("tashkeel",null,"ب","َ",false,"ب","ِ",false);
+        JSONObject shadda=replacement("tajweed","Shaddah","ن","َ",true,"ن","َ",false);
+        for(JSONObject d:new JSONObject[]{consonant,vowel,shadda}){
+            assertTrue(ESSENTIAL.includesDiagnostic(d));assertTrue(TAJWEED.includesDiagnostic(d));
+            assertTrue(FULL.includesDiagnostic(d));
+            for(String op:new String[]{"insert","delete","unknown"}){
+                JSONObject bad=new JSONObject(d.toString()).put("operation",op);
+                assertFalse(ESSENTIAL.includesDiagnostic(bad));
+            }
+            for(String key:new String[]{"phase","covered","location","nativeVerdict","expectedUnit","detectedUnit","referenceEvidence","expectedSymbol","predictedSymbol"}){
+                JSONObject bad=new JSONObject(d.toString());bad.remove(key);
+                assertFalse("Missing "+key,ESSENTIAL.includesDiagnostic(bad));
+            }
+            JSONObject live=new JSONObject(d.toString()).put("phase","live");
+            assertFalse(ESSENTIAL.includesDiagnostic(live));
+            JSONObject contradicted=new JSONObject(d.toString());
+            contradicted.getJSONObject("nativeVerdict").put("correct",true);
+            assertFalse(ESSENTIAL.includesDiagnostic(contradicted));
+            JSONObject wrongLocation=new JSONObject(d.toString());
+            wrongLocation.getJSONObject("nativeVerdict").getJSONObject("location").put("word",2);
+            assertFalse(ESSENTIAL.includesDiagnostic(wrongLocation));
+            JSONObject repeat=new JSONObject(d.toString()).put("isWordRepeat",true);
+            assertFalse(ESSENTIAL.includesDiagnostic(repeat));
+            assertFalse(ESSENTIAL.includes(event(Category.NATIVE_PRONUNCIATION,true,d)));
         }
-        for(String operation:new String[]{"insert","delete","replace"}){
-            assertTrue(ESSENTIAL.includesDiagnostic(diagnostic("normal",operation,null)));
-            assertTrue(ESSENTIAL.includesDiagnostic(diagnostic("tashkeel",operation,null)));
+        assertFalse(ESSENTIAL.includesDiagnostic(replacement("normal",null,"ب","َ",false,"ب","ِ",false)));
+        assertFalse(ESSENTIAL.includesDiagnostic(replacement("tashkeel",null,"ب","َ",false,"ت","ِ",false)));
+        assertFalse(ESSENTIAL.includesDiagnostic(replacement("tashkeel",null,"ب","َ",false,"ب","",false)));
+        assertFalse(ESSENTIAL.includesDiagnostic(replacement("tajweed","Shaddah","ن","َ",true,"ن","ِ",false)));
+        assertFalse(ESSENTIAL.includesDiagnostic(diagnostic("normal","replace",null)));
+    }
+    @Test public void onlyBoundedNativeOmissionsCanAppearAsCritical()throws Exception{
+        JSONObject d=diagnostic("normal","delete",null).put("covered",false);
+        d.getJSONObject("nativeVerdict").put("covered",false);
+        for(Category c:new Category[]{Category.OMITTED_WORD,Category.SKIPPED_PASSAGE}){
+            assertTrue(ESSENTIAL.includes(event(c,false,d)));
+            assertFalse(ESSENTIAL.includes(event(c,true,d)));
+            assertFalse(ESSENTIAL.includes(event(c,false,null)));
+            assertFalse(ESSENTIAL.includes(event(c,false,diagnostic("normal","delete",null))));
         }
-        assertTrue(ESSENTIAL.includesDiagnostic(diagnostic("tajweed","replace","Shaddah")));
+        for(Category c:new Category[]{Category.WRONG_WORD,Category.ADDED_WORD}){
+            assertFalse(ESSENTIAL.includes(event(c,false,d)));
+            assertTrue(FULL.includes(event(c,false,d)));
+        }
     }
     @Test public void namedRulesAreOptionalAndUnknownNeverInflatesEssential()throws Exception{
         for(String name:new String[]{"Madd","Ghunnah","Qalqalah","Ikhfaa"}){
