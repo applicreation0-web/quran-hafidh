@@ -53,13 +53,33 @@ public final class NativeDiagnosticPedagogyTest {
         assertEquals(NativeDiagnosticPedagogy.Priority.MAJOR,NativeDiagnosticPedagogy.priority(d));
     }
 
+    @Test public void vowelMarkerUsesExplicitExpectedOrInsertedVowelOnly()throws Exception{
+        for(String mark:new String[]{"َ","ِ","ُ","ْ","ً","ٍ","ٌ"}){
+            JSONObject unit=new JSONObject().put("letter","ب").put("haraka",mark);
+            JSONObject d=new JSONObject().put("kind","tashkeel").put("operation","replace")
+                .put("expectedUnit",unit).put("detectedUnit",new JSONObject().put("haraka","َ"));
+            assertEquals("◌"+mark,NativeDiagnosticPedagogy.marker(d));
+            assertEquals("◌"+mark,NativeDiagnosticPedagogy.marker(d.put("operation","delete")));
+            assertEquals("◌َ",NativeDiagnosticPedagogy.marker(d.put("operation","insert")));
+            assertEquals("◌"+mark,NativeDiagnosticPedagogy.marker(new JSONObject()
+                .put("kind","tashkeel").put("expectedUnit",new JSONObject().put("harakaOnly",true).put("letter",mark))));
+            assertEquals("◌"+mark,NativeDiagnosticPedagogy.marker(new JSONObject()
+                .put("kind","tashkeel").put("expectedSymbol","ب"+mark)));
+        }
+        JSONObject unknown=new JSONObject().put("kind","tashkeel")
+            .put("expectedSymbol","undecoded").put("referenceEvidence",new JSONObject().put("word","بَ"));
+        assertEquals("◌?",NativeDiagnosticPedagogy.marker(unknown));
+        assertEquals("◌?",NativeDiagnosticPedagogy.marker(unknown.put("expectedSymbol","بَِ")));
+        assertEquals("◌?",NativeDiagnosticPedagogy.marker(unknown.put("operation","insert").put("expectedSymbol","بَ")));
+    }
+
     @Test public void markersUseNativeKindOperationAndRule()throws Exception{
         String[] operations={"delete","insert","replace"};
         String[] soundMarkers={"−","+","⇄"};
         for(int i=0;i<operations.length;i++){
             JSONObject signal=new JSONObject().put("kind","normal").put("operation",operations[i]);
             assertEquals(soundMarkers[i],NativeDiagnosticPedagogy.marker(signal));
-            assertEquals("◌َ",NativeDiagnosticPedagogy.marker(signal.put("kind","tashkeel")));
+            assertEquals("◌?",NativeDiagnosticPedagogy.marker(signal.put("kind","tashkeel")));
         }
         String[] rules={"Shaddah","Madd","Ghunnah","Ikhfaa","Qalqalah"};
         String[] symbols={"◌ّ","مد","غ","خ","ق"};
