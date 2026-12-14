@@ -41,6 +41,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private TilawaEvidenceAdapter adapter;
     private final Map<String,JSONObject> checker=new LinkedHashMap<>();
     private boolean tracking;
+    // Native final coverage remains renderable after the microphone stops.
+    // It is scoped to this controller's take, not a Hifz acquisition or a new recording.
+    private boolean retainedNativeDisplay;
     private final android.os.Handler previewHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean previewPending;
     private String previewSignature="";
@@ -227,6 +230,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     void start(ActiveVoicePassage passage,Collection<Word> preVisible,String sessionId,String mode,VoicePauseCheckpoint prior){
         if(busy())return;
+        retainedNativeDisplay=false;
         deferredLifecycleResume=null;
         lifecycleSuspended=false;lifecycleSettled=false;pauseSettled=false;
         this.passage=passage;
@@ -255,12 +259,12 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     void close(){
         deferredLifecycleResume=null;if(runtime.captureRequested())saveObservedCheckpoint();lifecycleSuspended=false;pauseSettled=false;
         if(screenReceiverRegistered){screenReceiverRegistered=false;try{activity.unregisterReceiver(screenReceiver);}catch(IllegalArgumentException ignored){}}
-        try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();}
+        try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;retainedNativeDisplay=false;clearPreview();}
     }
-    void cancel(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();recordingChanged(false);}
+    void cancel(){retainedNativeDisplay=false;deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.cancel();PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();recordingChanged(false);}
     JSONArray visibleBoxes(int page){
         JSONArray boxes=new JSONArray();
-        if(!tracking||tracker==null)return boxes;
+        if((!tracking&&!retainedNativeDisplay)||tracker==null||passage==null)return boxes;
         if(restoredDisplay!=null)boxes=restoredDisplay.boxesOnPage(page,WordGeometryRepository.shared(activity));
         Set<Word> visible=nativeRecitation==null?tracker.visibleForRender():nativeRecitation.visible();
         JSONArray current=passage.scope.visibleBoxes(page,visible);
@@ -313,6 +317,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     @Override public void onFinished(JSONArray mistakes){
         deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;
         PhoneticCapturePriority.PROCESS.captureEnded(this);
+        // onFinished follows the native final-word batches. Preserve their exact
+        // covered-word projection before notifying the host that capture stopped.
+        retainedNativeDisplay=nativeRecitation!=null&&nativeRecitation.hasMatch();
         tracking=false;clearPreview();recordingChanged(false);
         try{
             JSONArray observed=new JSONArray();for(JSONObject e:checker.values())observed.put(e);
@@ -338,6 +345,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         }catch(Exception invalid){failureCode="FINALIZE";takeStore.releaseFinalization(takeId);host.failure();}
     }
     @Override public void onFailure(){
+        retainedNativeDisplay=false;
         failureCode=runtime.lastFailureCode();
         // Only already delivered native observations are recoverable. This is not
         // a drained or evaluated take; resume still requires an explicit tap.
