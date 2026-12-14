@@ -43,7 +43,7 @@ final class NativeDiagnosticPedagogy {
                     case "replace": return "⇄";
                     default: return "·";
                 }
-            case "tashkeel": return "◌َ";
+            case "tashkeel": return vowelMarker(detail);
             case "tajweed":
                 Set<String> names = rules(detail);
                 if (names.size() > 1) return "·";
@@ -58,6 +58,32 @@ final class NativeDiagnosticPedagogy {
                 }
             default: return "·";
         }
+    }
+
+    /** Use only explicit Arabic diacritics supplied by the native lexicon or
+     * its original symbol. No inferred vowels from the reference word.
+     * Insertion describes the extra detected vowel; other operations the expected one.
+     * An undecodable or ambiguous native signal gets its own neutral marker. */
+    private static String vowelMarker(JSONObject detail) {
+        boolean inserted="insert".equals(detail.optString("operation"));
+        JSONObject u=detail.optJSONObject(inserted?"detectedUnit":"expectedUnit");
+        String mark="";
+        if(u!=null){
+            mark=explicitVowel(u.optBoolean("harakaOnly")?u.optString("letter",""):u.optString("haraka",""));
+        }
+        if(mark.isEmpty())mark=explicitVowel(detail.optString(inserted?"predictedSymbol":"expectedSymbol",""));
+        return mark.isEmpty()?"◌?":"◌"+mark;
+    }
+    private static String explicitVowel(String value){
+        String found="";
+        for(int i=0;i<value.length();i++){
+            char c=value.charAt(i);
+            if(c=='َ'||c=='ِ'||c=='ُ'||c=='ْ'||c=='ً'||c=='ٍ'||c=='ٌ'){
+                if(!found.isEmpty()&&!found.equals(String.valueOf(c)))return "";
+                found=String.valueOf(c);
+            }
+        }
+        return found;
     }
 
     enum Priority { MAJOR, SECONDARY, UNSPECIFIED }
