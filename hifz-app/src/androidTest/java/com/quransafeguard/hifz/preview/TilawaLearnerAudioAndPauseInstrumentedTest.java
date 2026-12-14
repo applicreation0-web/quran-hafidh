@@ -643,6 +643,76 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         assertTrue("Native capture state: paused="+paused+", lifecycle="+lifecycle,ready[0]);
     }
 
+    @Test public void correctionLevelsKeepCounterRailMaskAndJournalConsistent()throws Exception{
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Context app=ApplicationProvider.getApplicationContext();
+        applyContextualAuditProfile(app);
+        VoiceCorrectionLevel oldLevel=VoiceCorrectionLevel.read(app);
+        android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
+        new HifzPrefs(app);
+        int acquired=new HifzPrefs(app).acquiredLineCountV6();
+        String previous=raw.getString(RecitationJournalStore.KEY,null);
+        int page=14;
+        String session="reading|"+HifzClock.today()+"|"+page;
+        List<WordGeometryRepository.WordBox> words=WordGeometryRepository.shared(app).wordsForPage(page);
+        List<RecitationJournal.Event> events=new ArrayList<>();
+        String[] rules={"Shadda","Madd","Ghunnah","Qalqalah","Ikhfaa","Unknown"};
+        try{
+            assertTrue(raw.edit().remove(RecitationJournalStore.KEY).commit());
+            // Two lexical incidents (one uncertain), two explicit major phonetic
+            // diagnostics, named Tajweed and one unclassified native report.
+            for(int n=0;n<10;n++){
+                WordGeometryRepository.WordBox word=words.get(n);
+                RecitationJournal.Word at=new RecitationJournal.Word(page,word.surah,word.ayah,word.word);
+                RecitationJournal.Category category=n<2?RecitationJournal.Category.OMITTED_WORD:
+                    n==2?RecitationJournal.Category.NATIVE_PRONUNCIATION:
+                    n==3?RecitationJournal.Category.NATIVE_VOWEL:RecitationJournal.Category.NATIVE_TAJWEED;
+                RecitationJournal.Event e=RecitationJournal.Event.voice("filter-"+n,session,"READING",
+                    java.time.Instant.now(),at,category,n==1,false).sessionOnlyVoice();
+                if(n>=2){
+                    JSONObject d=new JSONObject().put("kind",n==2?"normal":n==3?"tashkeel":"tajweed").put("operation","replace");
+                    if(n>=4)d.put("refRules",new JSONArray().put(new JSONObject().put("nameEn",rules[n-4])));
+                    else d.put("expectedSymbol","بَ").put("predictedSymbol","تَ");
+                    e=e.withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice()
+                        .withNativeDiagnostics(new JSONArray().put(d).toString(),0);
+                }
+                events.add(e);
+            }
+            RecitationJournalStore journal=new RecitationJournalStore(app);
+            assertTrue(journal.append(events));
+            String stored=raw.getString(RecitationJournalStore.KEY,null);
+            int[] counts={4,8,10};
+            for(VoiceCorrectionLevel level:VoiceCorrectionLevel.values()){
+                assertTrue(level.save(app));
+                assertEquals(level,VoiceCorrectionLevel.read(app));
+                int count=counts[level.ordinal()];
+                try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                    new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Level reader");
+                    scenario.onActivity(a->assertTrue(((View)field(a,"freeActiveMaskButton")).performClick()));
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Level masked reader");
+                    scenario.onActivity(a->{
+                        assertEquals(count,VoiceQuickReview.pending(a,events).size());
+                        assertEquals(count,VoiceQuickReview.combined(a,Collections.emptyList(),events).size());
+                        assertEquals(Integer.toString(count),((Button)field(a,"readingReport")).getText().toString());
+                        a.onVoiceMarkerTap(events.get(0).id);
+                        VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                        assertNotNull(review);assertTrue(review.open());
+                        assertEquals(count,((List<?>)field(review,"rows")).size());
+                        assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                    });
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("correction-level-"+level.key+".png");
+                }
+                assertEquals("Filtering must not modify journal",stored,raw.getString(RecitationJournalStore.KEY,null));
+                assertEquals("Filtering must not credit Hifz",acquired,new HifzPrefs(app).acquiredLineCountV6());
+            }
+        }finally{
+            assertTrue(oldLevel.save(app));
+            if(previous==null)raw.edit().remove(RecitationJournalStore.KEY).commit();
+            else raw.edit().putString(RecitationJournalStore.KEY,previous).commit();
+        }
+    }
+
     private static void applyContextualAuditProfile(Context app){
         String requested=InstrumentationRegistry.getArguments().getString("haafidhAuditProfile");
         if(requested!=null&&!requested.isEmpty())
@@ -881,6 +951,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         applyContextualAuditProfile(app);
         int page=14;
         int oldLanguage=HaafidhActivity.languageIndex(app);
+        VoiceCorrectionLevel oldLevel=VoiceCorrectionLevel.read(app);
+        assertTrue(VoiceCorrectionLevel.FULL.save(app));
         android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
         String previous=raw.getString(RecitationJournalStore.KEY,null);
         GeometryRepository geometry=GeometryRepository.get(app);
@@ -1015,6 +1087,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 }
             }
         }finally{
+            assertTrue(oldLevel.save(app));
             HaafidhActivity.setLanguage(app,oldLanguage);
             if(previous==null)raw.edit().remove(RecitationJournalStore.KEY).commit();
             else raw.edit().putString(RecitationJournalStore.KEY,previous).commit();
@@ -1031,6 +1104,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         RecitationJournalStore journal=new RecitationJournalStore(app);
         android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
         String previous=raw.getString(RecitationJournalStore.KEY,null);
+        VoiceCorrectionLevel oldLevel=VoiceCorrectionLevel.read(app);
+        assertTrue(VoiceCorrectionLevel.FULL.save(app));
         try{
             assertTrue(raw.edit().remove(RecitationJournalStore.KEY).commit());
             List<WordGeometryRepository.WordBox> boxes=WordGeometryRepository.shared(app).wordsForPage(folio);
@@ -1282,6 +1357,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 assertTrue(journal.snapshot(java.time.Instant.now()).assistance.isEmpty());
             }
         }finally{
+            assertTrue(oldLevel.save(app));
             android.content.SharedPreferences.Editor e=raw.edit();
             if(previous==null)e.remove(RecitationJournalStore.KEY);else e.putString(RecitationJournalStore.KEY,previous);
             assertTrue(e.commit());
