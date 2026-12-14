@@ -1,4 +1,4 @@
-name: Haafidh code 70 — CDC outer rail and lateral panel reception
+name: Haafidh code 70 — paper omissions and final integrated reception
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 95
     env:
-      HAAFIDH_SOURCE_SHA: '2b77d48e1345a32eecfb17638d0becbbc2d1b51b'
+      HAAFIDH_SOURCE_SHA: 'ed6444b9ffa56c5dc0e5c7316f78a78dd252b0e1'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
