@@ -1,10 +1,10 @@
-name: Haafidh code 71 — typed fault rail and full learner regression
+name: Haafidh code 72 — retain final recitation coverage and compact rail
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
     paths: ['.github/workflows/haafidh-210-unsigned-staging.yml']
 concurrency:
-  group: haafidh-210-code71-reception
+  group: haafidh-210-code72-reception
   cancel-in-progress: true
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      HAAFIDH_SOURCE_SHA: 'f2b224c8e39599cd135b5ba452dc005db4e682e4'
+      HAAFIDH_SOURCE_SHA: '48a8fab2b2ea1ee7f257462a5268860fd97937ab'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: haafidh-code71-full-jvm
+          name: haafidh-code72-full-jvm
           path: hifz-app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: error
       - name: Persistent correction rail in each real profile and language
@@ -102,11 +102,11 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: |
-            bash -c 'set -euo pipefail; pkg=com.quransafeguard.hifz.alheekmaparity; adb shell cmd connectivity airplane-mode enable; adb install -r "$(find hifz-app/build/outputs/apk/debug -name '\''*.apk'\'' -print -quit)"; adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '\''*.apk'\'' -print -quit)"; status=0; for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE phone-landscape:2400x1080:480:SMARTPHONE boox-sim:1264x1680:240:BOOX tablet-sim:1600x2560:320:TABLET; do IFS=: read -r device size density profile <<< "$spec"; dest="final-symbols/$device"; mkdir -p "$dest"; adb shell wm size "$size"; adb shell wm density "$density"; adb shell pm clear "$pkg"; if ! adb shell am instrument -w -r -e haafidhAuditProfile "$profile" -e class com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#mixedFaultCountsPreserveTypesAndStayOutsideMushaf,com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#visibleNativeCategoryRailAndLocalizedCorrection "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\''\r'\'' | tee "$dest/instrumentation.txt"; then status=1; fi; grep -Fx '\''OK (2 tests)'\'' "$dest/instrumentation.txt" || status=1; adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || status=1; done; adb shell wm size 1233x2700; adb shell wm density 480; mkdir -p final-symbols/learner-journey; for group in TilawaLearnerAudioAndPauseInstrumentedTest#patternedHighlightsKeepGlyphsMaskAndDiagnosticIdentity TilawaLearnerAudioAndPauseInstrumentedTest#correctionLevelsKeepCounterRailMaskAndJournalConsistent TilawaLearnerAudioAndPauseInstrumentedTest#maskedReadingWithoutPrivateCuesStartsRealVoiceController TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence TilawaLearnerAudioAndPauseInstrumentedTest#sharedReaderAudioSurvivesBackgroundWithoutAutomaticPlayback TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid TilawaLearnerAudioAndPauseInstrumentedTest#sabqiItqanAndVoiceReferenceUseOriginalLocalReader TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask HifzAndMapRuntimeSmokeInstrumentedTest HifzV6StateTransitionsInstrumentedTest SundayMondayResumeInstrumentedTest HifzCarryoverDateInstrumentedTest ActiveReviewSlotsInstrumentedTest ReaderSevenDayRuntimeInstrumentedTest ActiveReviewCorrectionInstrumentedTest#realCorrectivePageHasNoRecallHolesAndHelpSurvivesRecreation; do adb shell pm clear "$pkg"; dest="final-symbols/learner-journey/$group"; mkdir -p "$dest"; if ! adb shell am instrument -w -r -e haafidhAuditProfile SMARTPHONE -e class "com.quransafeguard.hifz.preview.$group" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\''\r'\'' | tee "$dest/instrumentation.txt"; then status=1; fi; grep -Eq '\''^OK \([1-9][0-9]* tests?\)$'\'' "$dest/instrumentation.txt" || status=1; adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || true; done; exit "$status"'
+            bash -c 'set -euo pipefail; pkg=com.quransafeguard.hifz.alheekmaparity; adb shell cmd connectivity airplane-mode enable; adb install -r "$(find hifz-app/build/outputs/apk/debug -name '\''*.apk'\'' -print -quit)"; adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '\''*.apk'\'' -print -quit)"; status=0; for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE phone-landscape:2400x1080:480:SMARTPHONE boox-sim:1264x1680:240:BOOX tablet-sim:1600x2560:320:TABLET; do IFS=: read -r device size density profile <<< "$spec"; dest="final-symbols/$device"; mkdir -p "$dest"; adb shell wm size "$size"; adb shell wm density "$density"; adb shell pm clear "$pkg"; if ! adb shell am instrument -w -r -e haafidhAuditProfile "$profile" -e class com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#mixedFaultCountsPreserveTypesAndStayOutsideMushaf,com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#visibleNativeCategoryRailAndLocalizedCorrection "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\''\r'\'' | tee "$dest/instrumentation.txt"; then status=1; fi; grep -Fx '\''OK (2 tests)'\'' "$dest/instrumentation.txt" || status=1; adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || status=1; done; adb shell wm size 1233x2700; adb shell wm density 480; mkdir -p final-symbols/learner-journey; for group in TilawaLearnerAudioAndPauseInstrumentedTest#finalNativeCoverageSurvivesStopAndCorrectionWithoutRevealingOmissions TilawaLearnerAudioAndPauseInstrumentedTest#patternedHighlightsKeepGlyphsMaskAndDiagnosticIdentity TilawaLearnerAudioAndPauseInstrumentedTest#correctionLevelsKeepCounterRailMaskAndJournalConsistent TilawaLearnerAudioAndPauseInstrumentedTest#maskedReadingWithoutPrivateCuesStartsRealVoiceController TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence TilawaLearnerAudioAndPauseInstrumentedTest#sharedReaderAudioSurvivesBackgroundWithoutAutomaticPlayback TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid TilawaLearnerAudioAndPauseInstrumentedTest#sabqiItqanAndVoiceReferenceUseOriginalLocalReader TilawaLearnerAudioAndPauseInstrumentedTest#directMaskedReaderCounterAndCorrectionPreserveOriginalMask HifzAndMapRuntimeSmokeInstrumentedTest HifzV6StateTransitionsInstrumentedTest SundayMondayResumeInstrumentedTest HifzCarryoverDateInstrumentedTest ActiveReviewSlotsInstrumentedTest ReaderSevenDayRuntimeInstrumentedTest ActiveReviewCorrectionInstrumentedTest#realCorrectivePageHasNoRecallHolesAndHelpSurvivesRecreation; do adb shell pm clear "$pkg"; dest="final-symbols/learner-journey/$group"; mkdir -p "$dest"; if ! adb shell am instrument -w -r -e haafidhAuditProfile SMARTPHONE -e class "com.quransafeguard.hifz.preview.$group" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\''\r'\'' | tee "$dest/instrumentation.txt"; then status=1; fi; grep -Eq '\''^OK \([1-9][0-9]* tests?\)$'\'' "$dest/instrumentation.txt" || status=1; adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || true; done; exit "$status"'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: haafidh-code71-learner-and-levels
+          name: haafidh-code72-learner-and-levels
           path: final-symbols/
           retention-days: 7
 
@@ -130,7 +130,7 @@ jobs:
           test -s "$apk"
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.quransafeguard.hifz' versionCode='71' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.quransafeguard.hifz' versionCode='72' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
           if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
           "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
           if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"; then exit 1; fi
@@ -198,11 +198,11 @@ jobs:
           if test -d "$tools/lib64"; then cp -a "$tools/lib64" "$RUNNER_TEMP/official-input/build-tools/"; fi
           tar -C "$RUNNER_TEMP/official-input" -cf - . |
             openssl cms -encrypt -aes-256-gcm -stream -binary -outform DER \
-              -out "$RUNNER_TEMP/haafidh-v101-code71-release-input.cms" "$certificate"
+              -out "$RUNNER_TEMP/haafidh-v101-code72-release-input.cms" "$certificate"
       - uses: actions/upload-artifact@v4
         with:
-          name: haafidh-v101-code71-learner-qualified-encrypted
-          path: ${{ runner.temp }}/haafidh-v101-code71-release-input.cms
+          name: haafidh-v101-code72-learner-qualified-encrypted
+          path: ${{ runner.temp }}/haafidh-v101-code72-release-input.cms
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
