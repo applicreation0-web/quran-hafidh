@@ -1,4 +1,4 @@
-name: Haafidh code 70 — stable correction index reception
+name: Haafidh code 70 — CDC outer rail and lateral panel reception
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 95
     env:
-      HAAFIDH_SOURCE_SHA: '1fdff29eae2cfe43d0bf48762b228a433ca0ca47'
+      HAAFIDH_SOURCE_SHA: '2b77d48e1345a32eecfb17638d0becbbc2d1b51b'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
