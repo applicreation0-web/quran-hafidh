@@ -678,15 +678,16 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         RecitationJournal.Category[] kinds={RecitationJournal.Category.OMITTED_WORD,
             RecitationJournal.Category.NATIVE_VOWEL,RecitationJournal.Category.WRONG_WORD,
             RecitationJournal.Category.OMITTED_WORD,RecitationJournal.Category.NATIVE_TAJWEED,
-            RecitationJournal.Category.ADDED_WORD};
-        int[] words={5,6,7,8,8,9};
+            RecitationJournal.Category.ADDED_WORD,RecitationJournal.Category.WRONG_WORD,
+            RecitationJournal.Category.NATIVE_TAJWEED};
+        int[] words={5,6,7,8,8,9,10,10};
         for(int i=0;i<kinds.length;i++){
             WordGeometryRepository.WordBox b=geometry.get(words[i]);
             RecitationJournal.Event event=RecitationJournal.Event.voice("pattern-"+i,"patterns","READING",
                 java.time.Instant.now(),new RecitationJournal.Word(page,b.surah,b.ayah,b.word),kinds[i],i==2,false)
                 .withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice();
-            if(i==1||i==4||i==5)event=event.withNativeDiagnostics(
-                new JSONArray().put(new JSONObject().put("covered",true).put("kind",i==1?"tashkeel":i==4?"tajweed":"normal")).toString(),0);
+            if(i==1||i==4||i==5||i==7)event=event.withNativeDiagnostics(
+                new JSONArray().put(new JSONObject().put("covered",true).put("kind",i==1?"tashkeel":(i==4||i==7)?"tajweed":"normal")).toString(),0);
             rows.add(event);
         }
         int credit=new HifzPrefs(app).acquiredLineCountV6();
@@ -705,7 +706,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 VoiceQuickReview.markers(v,page,rows,"pattern-1",true,Collections.emptyMap());
                 v.evaluateJavascript("(function(){var g=document.getElementById('voice-anomaly-highlights');"
                     +"var styles=Array.from(g.querySelectorAll('g[data-voice-style]')).map(function(x){return x.dataset.voiceStyle;}).sort().join(',');"
-                    +"return styles==='memory,mixed,phonetic,uncertain'"
+                    +"return styles==='memory,omission,omission,phonetic,uncertain'"
                     +"&&g.querySelectorAll('pattern').length===2"
                     +"&&document.body.hasAttribute('data-voice-clean')"
                     +"&&document.body.dataset.voiceRail==='left'"
@@ -716,13 +717,17 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     +"&&Array.from(document.querySelectorAll('#voice-anomaly-margin button')).every(function(b){var q=document.querySelector('#mushaf svg').getBoundingClientRect(),r=b.getBoundingClientRect();return r.width>0&&r.height>0&&r.right<=q.left&&['sidemarks','centermark','pagebadge','rubmark'].every(function(id){var e=document.getElementById(id);if(!e||!e.classList.contains('show'))return true;var t=e.getBoundingClientRect();return r.right<=t.left||r.left>=t.right||r.bottom<=t.top||r.top>=t.bottom;});})"
                     +"&&Array.from(document.querySelectorAll('.ayahPolygon.selected:not(.audio)')).every(function(p){return Number(getComputedStyle(p).fillOpacity)===0;})"
                     +"&&g.querySelectorAll('g[data-voice-selected=true][data-voice-style=phonetic]').length===1"
-                    +"&&Array.from(g.querySelectorAll('g[data-voice-style] rect')).every(function(x){return x.getAttribute('stroke')==='none'&&x.getAttribute('fill')!=='white';})"
-                    +"&&document.querySelectorAll('#voice-word-hit-targets > rect').length===4"
+                    +"&&Array.from(g.querySelectorAll('g[data-voice-style=omission] rect')).length>=2"
+                    +"&&Array.from(g.querySelectorAll('g[data-voice-style=omission] rect')).every(function(x){return x.getAttribute('fill')==='var(--sheet)'&&x.getAttribute('stroke')==='none'&&getComputedStyle(x).fillOpacity==='1';})"
+                    +"&&Array.from(g.querySelectorAll('g[data-voice-style]:not([data-voice-style=omission]) rect')).every(function(x){return x.getAttribute('height')==='10'&&x.getAttribute('stroke')==='none'&&Number(getComputedStyle(x).fillOpacity)<=1;})"
+                    +"&&Array.from(g.querySelectorAll('g[data-voice-style=memory] rect')).every(function(x){return Number(x.getAttribute('fill-opacity'))<=0.18;})"
+                    +"&&g.querySelectorAll('g[data-voice-style=memory] rect').length===1"
+                    +"&&document.querySelectorAll('#voice-word-hit-targets > rect').length===5"
                     +"&&document.querySelector('.masklayer').outerHTML===window.__beforePatternMask;})()",
                     v0->{result.set(v0);latch.countDown();});
             });
             assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));
-            assertEquals("Distinct patterns, one overlay per word, no insertion highlight and intact mask","true",result.get());
+            assertEquals("Paper omissions, memory priority, uniform bands, no insertion highlight, intact mask and exterior rail","true",result.get());
             HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("patterned-masked-diagnostics.png");
             java.util.concurrent.CountDownLatch clearLatch=new java.util.concurrent.CountDownLatch(1);
             java.util.concurrent.atomic.AtomicReference<String> cleared=new java.util.concurrent.atomic.AtomicReference<>();
@@ -791,7 +796,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     String query=BuildConfig.AL_HEEKMA_ENABLED
                         ? "(function(){var q=document.querySelector('#mushaf svg').getBoundingClientRect();"
-                            +"return document.querySelectorAll('#voice-anomaly-highlights > g[data-voice-style=memory]').length===1"
+                            +"return document.querySelectorAll('#voice-anomaly-highlights > g[data-voice-style=omission]').length===1"
                             +"&&Array.from(document.querySelectorAll('#voice-anomaly-margin button')).every(function(b){"
                             +"var x=b.getBoundingClientRect();return x.right<=q.left||x.left>=q.right;});})()"
                         : "document.querySelectorAll('#voice-anomaly-highlights > *').length";
