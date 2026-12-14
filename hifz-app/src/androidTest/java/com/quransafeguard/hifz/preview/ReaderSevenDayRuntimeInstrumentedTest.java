@@ -20,7 +20,7 @@ public final class ReaderSevenDayRuntimeInstrumentedTest {
         View root=a.findViewById(android.R.id.content);
         assertFalse("Quiz must disappear entirely from home",shownText(root,"Quiz"));
         int expectedHeight=-1;
-        for(String label:new String[]{"Lecture","Atlas","Parcours","Progression"}) {
+        for(String label:new String[]{a.getString(R.string.nav_read),a.getString(R.string.nav_atlas),a.getString(R.string.nav_plan),a.getString(R.string.nav_progress)}) {
           java.util.ArrayList<View> candidates=new java.util.ArrayList<>();
           root.findViewsWithText(candidates,label,View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
           View tile=candidates.stream().filter(v->label.equals(v.getContentDescription())
