@@ -708,8 +708,12 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     +"return styles==='memory,mixed,phonetic,uncertain'"
                     +"&&g.querySelectorAll('pattern').length===2"
                     +"&&document.body.hasAttribute('data-voice-clean')"
+                    +"&&document.body.dataset.voiceRail==='left'"
+                    +"&&document.querySelectorAll('#voice-anomaly-margin button[data-mixed=true]').length>0"
+                    +"&&document.querySelectorAll('#voice-anomaly-margin button[data-selected=true]').length===1"
+                    +"&&Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-mixed=true]')).every(function(b){return parseFloat(getComputedStyle(b).borderLeftWidth)>=1;})"
                     +"&&document.querySelectorAll('#voice-anomaly-margin button').length>0"
-                    +"&&Array.from(document.querySelectorAll('#voice-anomaly-margin button')).every(function(b){var q=document.querySelector('#mushaf svg').getBoundingClientRect(),r=b.getBoundingClientRect();return r.width>0&&r.height>0&&(r.right<=q.left||r.left>=q.right);})"
+                    +"&&Array.from(document.querySelectorAll('#voice-anomaly-margin button')).every(function(b){var q=document.querySelector('#mushaf svg').getBoundingClientRect(),r=b.getBoundingClientRect();return r.width>0&&r.height>0&&r.right<=q.left&&['sidemarks','centermark','pagebadge','rubmark'].every(function(id){var e=document.getElementById(id);if(!e||!e.classList.contains('show'))return true;var t=e.getBoundingClientRect();return r.right<=t.left||r.left>=t.right||r.bottom<=t.top||r.top>=t.bottom;});})"
                     +"&&Array.from(document.querySelectorAll('.ayahPolygon.selected:not(.audio)')).every(function(p){return Number(getComputedStyle(p).fillOpacity)===0;})"
                     +"&&g.querySelectorAll('g[data-voice-selected=true][data-voice-style=phonetic]').length===1"
                     +"&&Array.from(g.querySelectorAll('g[data-voice-style] rect')).every(function(x){return x.getAttribute('stroke')==='none'&&x.getAttribute('fill')!=='white';})"
@@ -770,6 +774,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     else assertTrue(count.performClick());
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     assertNotNull(review);assertTrue(review.open());
+                    if(Ui.windowWidthDp(reader)>=600&&Ui.windowHeightDp(reader)>=600&&HaafidhActivity.appliedDisplayProfile(reader)!=HaafidhActivity.DisplayProfile.SMARTPHONE)
+                        assertTrue("Wide BOOX/tablet correction must be lateral",Boolean.TRUE.equals(field(review,"sidePanel")));
                     assertEquals(100,field(field(reader,"mushaf"),"lastMask"));
                 });
                 boolean[] ready={false};
