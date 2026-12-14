@@ -106,6 +106,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         this.activity=a;this.changed=changed;this.mainCaptureBusy=mainCaptureBusy;
     }
     static List<Event> pending(Activity a,List<Event> candidates){
+        return VoiceCorrectionLevel.displayed(a,rawPending(a,candidates));
+    }
+    private static List<Event> rawPending(Activity a,List<Event> candidates){
         Snapshot snapshot=new RecitationJournalStore(a).snapshot(Instant.now());
         List<Event> result=new ArrayList<>();
         Set<String> ids=new HashSet<>();
@@ -120,6 +123,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         for(Event e:finalPending)unique.put(e.id,e);
         for(Event e:preview)unique.putIfAbsent(e.id,e);
         return new ArrayList<>(unique.values());
+    }
+    static List<Event> combined(android.content.Context context,List<Event> finalPending,List<Event> preview){
+        return VoiceCorrectionLevel.displayed(context,combined(finalPending,preview));
     }
     static String countLabel(List<Event> reports){
         if(BuildConfig.AL_HEEKMA_ENABLED)return Integer.toString(reports.size());
@@ -184,7 +190,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     boolean show(List<Event> reports,int preferredPage,String preferredId,List<Event> preview,String sessionId){
         if(activity.isFinishing()||activity.isDestroyed())return false;
-        List<Event> pending=combined(pending(activity,reports),preview);
+        List<Event> pending=combined(activity,pending(activity,reports),preview);
         if(pending.isEmpty()&&!BuildConfig.AL_HEEKMA_ENABLED)return false;
         close();
         rows.clear();rows.addAll(pending);
@@ -204,7 +210,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             VoiceTakeStore store=new VoiceTakeStore(activity);
             VoiceTakeStore.Take evaluated=store.latestFinalizedNativeReview(session);
             partialTake=evaluated!=null&&evaluated.evaluated&&!evaluated.complete;
-            unlocated=store.unlocatedDiagnostics(session);
+            unlocated=VoiceCorrectionLevel.showUnlocated(activity)?store.unlocatedDiagnostics(session):Collections.emptyList();
         }
         if(session!=null)rows.removeIf(e->!session.equals(e.session));
         boolean contextual=contextualHost!=null;
@@ -477,7 +483,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             return heading+"\n"+activity.getString(R.string.voice_hikma_no_match);
         if(partialTake&&!provisional)heading+=" · "+activity.getString(R.string.voice_review_partial);
         String number=activity.getResources().getQuantityString(R.plurals.voice_hikma_report_count,
-            rows.size()+unlocated.size(),rows.size()+unlocated.size());
+            rows.size(),rows.size());
         return heading+"\n"+number+(word==null?"":" · "+word.surah+":"+word.ayah);
     }
 
@@ -529,7 +535,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     private String reviewCount(){
-        return BuildConfig.AL_HEEKMA_ENABLED?Integer.toString(rows.size()+unlocated.size()):countLabel(rows);
+        return BuildConfig.AL_HEEKMA_ENABLED?Integer.toString(rows.size()):countLabel(rows);
     }
 
     private void showNativeDetails(){
@@ -1095,12 +1101,12 @@ final class VoiceQuickReview implements MushafView.Listener {
                             if(accepted!=null)signals.add(accepted);
                         }
                         if(nativeReview!=null)signals=nativeReview.finalReports(signals,adapter.confirmedOmissionBounds(signals,coverage));
-                        int unlocatedCount=nativeReview==null?0:nativeReview.unlocated().length();
+                        int displayedCount=VoiceCorrectionLevel.displayed(activity,signals).size();
                         Boolean retryAccepted=nativeReview==null?null:nativeReview.retryAccepted();
                         String result=activity.getString(R.string.voice_no_final_report);
                         if(nativeReview!=null&&nativeReview.hasMatch()){
                             result=activity.getString(R.string.voice_hikma_reread_finished)
-                                +" · "+activity.getString(reportTitle())+" · "+(signals.size()+unlocatedCount);
+                                +" · "+activity.getString(reportTitle())+" · "+displayedCount;
                             if(Boolean.TRUE.equals(retryAccepted))applyNativeRetry(targetWord);
                         }else if(nativeReview==null&&coverage.complete()){
                             result=signals.isEmpty()?activity.getString(R.string.voice_no_reports)
@@ -1127,8 +1133,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     private void applyNativeRetry(Word target){
         List<Event> withdrawn=new ArrayList<>();
-        for(Event event:rows){
-            if(!event.word.equals(target))continue;
+        // A successful native retry resolves the same word's original pending
+        // diagnostics even when some are hidden by the display level.
+        for(Event event:rawPending(activity,new RecitationJournalStore(activity).events())){
+            if(!Objects.equals(session,event.session)||!event.word.equals(target))continue;
             switch(event.category){
                 case NATIVE_PRONUNCIATION: case NATIVE_VOWEL: case NATIVE_TAJWEED:
                     withdrawn.add(event);
@@ -1146,7 +1154,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(!new RecitationJournalStore(activity).append(decisions))
             throw new IllegalStateException("Native correction could not be persisted");
         int previousIndex=rows.indexOf(selected);
-        rows.removeAll(withdrawn);
+        Set<String> withdrawnIds=new HashSet<>();
+        for(Event event:withdrawn)withdrawnIds.add(event.id);
+        rows.removeIf(event->withdrawnIds.contains(event.id));
         finishNativeWithdrawal(previousIndex,target.page);
     }
 
