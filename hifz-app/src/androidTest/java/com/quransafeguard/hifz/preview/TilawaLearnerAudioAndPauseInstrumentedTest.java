@@ -1102,7 +1102,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             }
         }
         String[] rules={"Madd","Ghunnah","Qalqalah","Ikhfaa","Shadda"};
-        String[] expected={"مد","غ","ق","خ","◌ّ","−","+","⇄","◌َ","↻"};
+        String[] expected={"مد","غ","ق","خ","◌ّ","−","+","⇄","◌َ","↻","◌ِ","◌ُ","◌ْ","◌?"};
         assertTrue(separated.size()>=expected.length);
         String[] languages={"fr","en","wo"};
         String[] madd={"Madd : prolongation du son","Madd: sound prolongation","Madd : guddal baad bi"};
@@ -1124,10 +1124,10 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         if(i==1)diagnostic.put("expectedSymbol","نّ").put("predictedSymbol","ن")
                             .put("expectedUnit",new JSONObject().put("letter","ن").put("shadda",true))
                             .put("detectedUnit",new JSONObject().put("letter","ن"));
-                    }else if(i==8){
+                    }else if(i==8||i>=10){
                         category=RecitationJournal.Category.NATIVE_VOWEL;diagnostic.put("kind","tashkeel");
                         diagnostic.put("operation","replace")
-                            .put("expectedUnit",new JSONObject().put("letter","ب").put("haraka","َ"))
+                            .put("expectedUnit",new JSONObject().put("letter","ب").put("haraka",i==8?"َ":i==10?"ِ":i==11?"ُ":i==12?"ْ":""))
                             .put("detectedUnit",new JSONObject().put("letter","ب").put("haraka","ِ"));
                     }else{
                         category=RecitationJournal.Category.NATIVE_PRONUNCIATION;
@@ -1155,8 +1155,9 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     });
                     String query="(function(){var r=document.querySelectorAll('#voice-anomaly-margin button');"
                         +"var labels=Array.from(r).map(function(b){return b.textContent;});"
-                        +"return labels.length===10&&"+new JSONArray(Arrays.asList(expected))+".every(function(s){return labels.includes(s);})"
-                        +"&&Array.from(r).every(function(b){var t=b.getBoundingClientRect();return t.width>0&&t.height>0&&getComputedStyle(b).visibility==='visible';});})()";
+                        +"return labels.length==="+expected.length+"&&"+new JSONArray(Arrays.asList(expected))+".every(function(s){return labels.includes(s);})"
+                        +"&&Array.from(r).every(function(b){var t=b.getBoundingClientRect();return t.width>0&&t.height>0&&getComputedStyle(b).visibility==='visible'&&b.scrollWidth<=b.clientWidth;})"
+                        +"&&Array.from(r).filter(function(b){return /◌[َُِّْ]/.test(b.textContent);}).every(function(b){var g=b.querySelector('span');return g&&parseFloat(getComputedStyle(g).fontSize)>=15&&g.getBoundingClientRect().height<=b.getBoundingClientRect().height;});})()";
                     for(int pass=0;pass<2;pass++){
                         java.util.concurrent.atomic.AtomicReference<String> result=new java.util.concurrent.atomic.AtomicReference<>();
                         for(int attempt=0;attempt<60;attempt++){
