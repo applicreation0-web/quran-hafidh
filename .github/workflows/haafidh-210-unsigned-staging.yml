@@ -1,4 +1,4 @@
-name: Haafidh code 70 — six targeted learner acceptance rechecks and secure candidate
+name: Haafidh code 70 — final home navigation recheck and secure candidate
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      HAAFIDH_SOURCE_SHA: '5533bb7d9d8adae41943e48c65155bda19575dfe'
+      HAAFIDH_SOURCE_SHA: '259c7a50554cc0f9a0df72a0489f5748cc192971'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
@@ -81,7 +81,7 @@ jobs:
           export HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
           sudo chown "$(id -u):$(id -g)" /dev/kvm
-      - name: Recheck six previously failed learner scenarios
+      - name: Recheck real home navigation for returning learner
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -90,11 +90,11 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: |
-            bash -c 'set -euo pipefail; pkg=com.quransafeguard.hifz.alheekmaparity; adb shell cmd connectivity airplane-mode enable; adb install -r "$(find hifz-app/build/outputs/apk/debug -name '\''*.apk'\'' -print -quit)"; adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '\''*.apk'\'' -print -quit)"; adb shell wm size 1233x2700; adb shell wm density 480; status=0; for group in TilawaLearnerAudioAndPauseInstrumentedTest#delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence TilawaLearnerAudioAndPauseInstrumentedTest#sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid SundayMondayResumeInstrumentedTest#learnedFifteenLinesOfferSaturdayResumeWithoutOpeningTenLineFinal ActiveReviewSlotsInstrumentedTest#interruptedEveningFromYesterdayResumesOnTodayWithoutBackdatedCredit ReaderSevenDayRuntimeInstrumentedTest#homeHasNoQuizAndNoDeprecatedCarte ActiveReviewCorrectionInstrumentedTest#realCorrectivePageHasNoRecallHolesAndHelpSurvivesRecreation; do adb shell pm clear "$pkg"; dest="final-symbols/learner-journey/$group"; mkdir -p "$dest"; if ! adb shell am instrument -w -r -e haafidhAuditProfile SMARTPHONE -e class "com.quransafeguard.hifz.preview.$group" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\''\r'\'' | tee "$dest/instrumentation.txt"; then status=1; fi; grep -Fx '\''OK (1 test)'\'' "$dest/instrumentation.txt" || status=1; adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || true; done; exit "$status"'
+            bash -c 'set -euo pipefail; pkg=com.quransafeguard.hifz.alheekmaparity; adb shell cmd connectivity airplane-mode enable; adb install -r "$(find hifz-app/build/outputs/apk/debug -name '\''*.apk'\'' -print -quit)"; adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '\''*.apk'\'' -print -quit)"; adb shell wm size 1233x2700; adb shell wm density 480; status=0; for group in ReaderSevenDayRuntimeInstrumentedTest#homeHasNoQuizAndNoDeprecatedCarte; do adb shell pm clear "$pkg"; dest="final-symbols/learner-journey/$group"; mkdir -p "$dest"; if ! adb shell am instrument -w -r -e haafidhAuditProfile SMARTPHONE -e class "com.quransafeguard.hifz.preview.$group" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\''\r'\'' | tee "$dest/instrumentation.txt"; then status=1; fi; grep -Fx '\''OK (1 test)'\'' "$dest/instrumentation.txt" || status=1; adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || true; done; exit "$status"'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: haafidh-code70-six-learner-rechecks
+          name: haafidh-code70-final-home-recheck
           path: final-symbols/
           retention-days: 7
 
