@@ -845,12 +845,20 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         category=RecitationJournal.Category.NATIVE_TAJWEED;
                         diagnostic.put("kind","tajweed").put("refRules",new JSONArray().put(new JSONObject().put("nameEn",rules[i])));
                         if(i==0)diagnostic.put("expectedLen",4).put("predictedLen",2);
+                        if(i==1)diagnostic.put("expectedSymbol","نّ").put("predictedSymbol","ن")
+                            .put("expectedUnit",new JSONObject().put("letter","ن").put("shadda",true))
+                            .put("detectedUnit",new JSONObject().put("letter","ن"));
                     }else if(i==8){
                         category=RecitationJournal.Category.NATIVE_VOWEL;diagnostic.put("kind","tashkeel");
+                        diagnostic.put("operation","replace")
+                            .put("expectedUnit",new JSONObject().put("letter","ب").put("haraka","َ"))
+                            .put("detectedUnit",new JSONObject().put("letter","ب").put("haraka","ِ"));
                     }else{
                         category=RecitationJournal.Category.NATIVE_PRONUNCIATION;
                         diagnostic.put("kind","normal").put("operation",i==5?"delete":i==6?"insert":"replace");
                         if(i==9)diagnostic.put("isWordRepeat",true);
+                        if(i==7)diagnostic.put("expectedUnit",new JSONObject().put("letter","ي").put("haraka","َ"))
+                            .put("detectedUnit",new JSONObject().put("letter","ت").put("haraka","َ"));
                     }
                     assertEquals(expected[i],NativeDiagnosticPedagogy.marker(diagnostic));
                     events.add(RecitationJournal.Event.voice("visible-category-"+i,session,"READING",
@@ -892,6 +900,50 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                             android.os.SystemClock.sleep(1000);
                             HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("actual-correction-symbols-"+languages[language]+".png");
                         }
+                    }
+                    // Explicitly select each requested diagnostic through the real WebView rail.
+                    // These are synthetic presentation fixtures, never acoustic qualification.
+                    int[] cases={0,1,8,7};
+                    int[] labels={R.string.voice_ped_madd,R.string.voice_ped_ghunnah,
+                        R.string.voice_hikma_vowel_replace,R.string.voice_hikma_sound_replace};
+                    String[] files={"madd","ghunnah","vowel","consonant"};
+                    String[] expectedUnits={"","نّ","بَ","يَ"};
+                    String[] detectedUnits={"","ن","بِ","تَ"};
+                    for(int k=0;k<cases.length;k++){
+                        final int index=k, eventIndex=cases[k];
+                        if(k!=0){
+                            java.util.concurrent.CountDownLatch clicked=new java.util.concurrent.CountDownLatch(1);
+                            java.util.concurrent.atomic.AtomicReference<String> clickResult=new java.util.concurrent.atomic.AtomicReference<>();
+                            String click="(function(){var b=Array.from(document.querySelectorAll('#voice-anomaly-margin button')).find(function(x){return x.textContent==="+JSONObject.quote(expected[eventIndex])+";});if(!b)return false;b.click();return true;})()";
+                            scenario.onActivity(a->{
+                                VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                                ((MushafView)field(review,"pageView")).evaluateJavascript(click,v->{clickResult.set(v);clicked.countDown();});
+                            });
+                            assertTrue(clicked.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                            assertEquals("Actual rail selection","true",clickResult.get());
+                        }
+                        boolean[] selectedReady={false};
+                        for(int attempt=0;attempt<80&&!selectedReady[0];attempt++){
+                            scenario.onActivity(a->{
+                                VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                                RecitationJournal.Event selected=(RecitationJournal.Event)field(review,"selected");
+                                if(selected==null||!selected.id.equals(events.get(eventIndex).id)||!Integer.valueOf(page).equals(field(review,"painted")))return;
+                                TextView detail=(TextView)field(review,"nativeDetail");
+                                assertTrue(detail.isShown());
+                                assertTrue(detail.getText().toString().contains(a.getString(labels[index])));
+                                if(index!=0){
+                                    TextView expectedView=(TextView)field(review,"expectedUnit"), detectedView=(TextView)field(review,"detectedUnit");
+                                    assertTrue(expectedView.isShown());assertTrue(detectedView.isShown());
+                                    assertEquals(expectedUnits[index],expectedView.getText().toString());
+                                    assertEquals(detectedUnits[index],detectedView.getText().toString());
+                                }
+                                selectedReady[0]=true;
+                            });
+                            if(!selectedReady[0])android.os.SystemClock.sleep(150);
+                        }
+                        assertTrue("Selected diagnostic "+files[k],selectedReady[0]);
+                        android.os.SystemClock.sleep(500);
+                        HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("actual-correction-"+files[k]+"-"+languages[language]+".png");
                     }
                 }
             }
