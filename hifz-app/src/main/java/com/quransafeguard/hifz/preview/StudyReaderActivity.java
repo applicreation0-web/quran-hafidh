@@ -622,7 +622,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             String session=currentReadingReportSession();
             if(!BuildConfig.PHONETIC_ENABLED){
                 List<RecitationJournal.Event> reports=readingReports(session);
-                List<RecitationJournal.Event> pending=VoiceQuickReview.combined(VoiceQuickReview.pending(this,reports),readingPreview);
+                List<RecitationJournal.Event> pending=VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,reports),readingPreview);
                 VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy()
                     ||BuildConfig.AL_HEEKMA_ENABLED&&(!reports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(session)!=null));
                 refreshReadingQuickMarkers();
@@ -706,7 +706,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             readingQuickReview.contextualPageShown(page);return;
         }
         try{
-            VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview),null,BuildConfig.AL_HEEKMA_ENABLED,Collections.emptyMap());
+            VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview),null,BuildConfig.AL_HEEKMA_ENABLED,Collections.emptyMap());
         }catch(RuntimeException invalid){
             android.util.Log.w("HaafidhVoice","Reading marker refresh failed");
         }
@@ -718,7 +718,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             readingQuickReview.onVoiceMarkerTap(id);return;
         }
         if(readingVoice!=null&&readingVoice.busy()){
-            for(RecitationJournal.Event e:VoiceQuickReview.combined(VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview))
+            for(RecitationJournal.Event e:VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview))
                 if(e.id.equals(id)&&e.word.page==page){pauseReadingForBilan(id);return;}
             return;
         }
