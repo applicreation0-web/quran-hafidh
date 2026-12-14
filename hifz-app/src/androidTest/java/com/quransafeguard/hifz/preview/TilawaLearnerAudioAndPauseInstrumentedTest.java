@@ -27,6 +27,8 @@ import static org.junit.Assert.*;
 public final class TilawaLearnerAudioAndPauseInstrumentedTest {
     @Test public void sessionOnlyCorrectionShowsTheMushafAndNeverCreatesFutureAid()throws Exception{
         Context app=ApplicationProvider.getApplicationContext();
+        // Initialize a legitimate progression before taking the round-trip backup.
+        new HifzPrefs(app);
         JSONObject original=HifzBackup.export(app);
         android.content.SharedPreferences reading=app.getSharedPreferences("hifz_study",0);
         boolean hadPage=reading.contains("page");int oldPage=reading.getInt("page",1);
@@ -364,6 +366,12 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
      * checker events and frame acknowledgement are injected deliberately.
      * This is not a measurement of Tilawa acoustic accuracy or BOOX sleep. */
     @Test public void delayedCheckerDrainAndRepeatedLifecyclePausePreserveEvidence()throws Exception{
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            // Pure B owns microphone/PCM in the native worker, not the legacy WebView.
+            // Exercise actual native start, pause, two lifecycle interruptions and resume.
+            maskedReadingWithoutPrivateCuesStartsRealVoiceController();
+            return;
+        }
         Context app=ApplicationProvider.getApplicationContext();
         VoiceTakeStore store=new VoiceTakeStore(app);
         RecitationJournalStore journal=new RecitationJournalStore(app);
@@ -551,9 +559,50 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 }
             });
             HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("masked-reading-page4-voice-started.png");
+            if(BuildConfig.AL_HEEKMA_ENABLED){
+                final String[] take={null};
+                final int beforeCredit=new HifzPrefs(app).acquiredLineCountV6();
+                scenario.onActivity(a->{
+                    ActiveVoiceController controller=(ActiveVoiceController)field(a,"readingVoice");
+                    take[0]=(String)field(controller,"takeId");
+                    assertNotNull(take[0]);
+                    assertTrue(((View)field(a,"readingMic")).performClick());
+                });
+                awaitNativeCaptureState(scenario,take[0],true,false);
+                for(int interruption=0;interruption<2;interruption++){
+                    scenario.moveToState(Lifecycle.State.CREATED);
+                    scenario.moveToState(Lifecycle.State.RESUMED);
+                    awaitNativeCaptureState(scenario,take[0],true,true);
+                    scenario.onActivity(a->{
+                        ActiveVoiceController controller=(ActiveVoiceController)field(a,"readingVoice");
+                        assertTrue(controller.suspendedForLifecycle());
+                        assertTrue(((View)field(a,"readingMic")).performClick());
+                    });
+                    awaitNativeCaptureState(scenario,take[0],false,false);
+                    if(interruption==0){
+                        scenario.moveToState(Lifecycle.State.CREATED);
+                        scenario.moveToState(Lifecycle.State.RESUMED);
+                        awaitNativeCaptureState(scenario,take[0],true,true);
+                        scenario.onActivity(a->assertTrue(((View)field(a,"readingMic")).performClick()));
+                        awaitNativeCaptureState(scenario,take[0],false,false);
+                    }
+                }
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("hikma-native-resumed.png");
+                scenario.onActivity(a->assertTrue(((View)field(a,"readingStop")).performClick()));
+                boolean[] stopped={false};
+                for(int attempt=0;attempt<300&&!stopped[0];attempt++){
+                    scenario.onActivity(a->{
+                        ActiveVoiceController controller=(ActiveVoiceController)field(a,"readingVoice");
+                        stopped[0]=controller==null||!controller.busy();
+                    });
+                    if(!stopped[0])android.os.SystemClock.sleep(200);
+                }
+                assertTrue("Real native stop must complete",stopped[0]);
+                assertEquals(beforeCredit,new HifzPrefs(app).acquiredLineCountV6());
+            }
             scenario.onActivity(a->{
                 ActiveVoiceController c=(ActiveVoiceController)field(a,"readingVoice");
-                c.cancel();
+                if(c!=null&&c.busy())c.cancel();
                 if(!BuildConfig.PHONETIC_ENABLED){
                     Button count=(Button)field(a,"readingReport");
                     assertTrue("Stop must not remove report",count.isShown());
@@ -574,6 +623,24 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 });
             }
         }
+    }
+
+    private static void awaitNativeCaptureState(ActivityScenario<StudyReaderActivity> scenario,String take,boolean paused,boolean lifecycle){
+        boolean[] ready={false};
+        for(int attempt=0;attempt<300&&!ready[0];attempt++){
+            scenario.onActivity(a->{
+                ActiveVoiceController controller=(ActiveVoiceController)field(a,"readingVoice");
+                assertNotNull("Native controller survives interruption",controller);
+                assertEquals("Same native take",take,field(controller,"takeId"));
+                assertEquals("No native transport failure","",controller.failureCode());
+                OfflineTilawa runtime=(OfflineTilawa)field(controller,"runtime");
+                ready[0]=paused?controller.paused()&&!runtime.microphoneAcknowledged()
+                    &&(!lifecycle||controller.suspendedForLifecycle())
+                    :runtime.microphoneAcknowledged()&&!controller.paused()&&!controller.suspendedForLifecycle();
+            });
+            if(!ready[0])android.os.SystemClock.sleep(200);
+        }
+        assertTrue("Native capture state: paused="+paused+", lifecycle="+lifecycle,ready[0]);
     }
 
     private static void applyContextualAuditProfile(Context app){
