@@ -56,6 +56,16 @@ public final class HeekmaReviewNavigationTest {
         assertTrue(js.contains("updateSideMarks();updateCenterMark();updatePageBadge();"));
         assertFalse(js.contains("if(x===undefined)return;"));
     }
+    @Test public void omissionsUseSheetAndMixedSignalsUseOnePriorityWithoutFilteringEvents()throws Exception{
+        String s=source("VoiceQuickReview");
+        assertTrue(s.contains(".put(\"omission\",e.category==Category.OMITTED_WORD||e.category==Category.SKIPPED_PASSAGE)"));
+        assertTrue(s.contains("var style=omission?'omission':memory?'memory':confirmed.length?'phonetic':'uncertain'"));
+        assertTrue(s.contains("fill:'var(--sheet)'"));
+        assertTrue(s.contains("var h=10,mid="));
+        assertTrue(s.contains("selected?'.18':'.14'"));
+        assertTrue(s.contains("rectMinus([b],neighbors)"));
+        assertTrue(s.contains("send(a.rows[(idx+1)%a.rows.length].id)"));
+    }
     @Test public void unlocatedSignalsRemainSeparateAndEnrichmentDoesNotChangeIdentity()throws Exception{
         String s=source("VoiceQuickReview");
         assertTrue(s.contains("unlocatedDetail.setOnClickListener(v->showUnlocatedDetails())"));
