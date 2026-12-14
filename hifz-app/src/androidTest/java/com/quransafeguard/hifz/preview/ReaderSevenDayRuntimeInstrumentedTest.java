@@ -14,6 +14,10 @@ import static org.junit.Assert.*;
 /** Reader and home regression coverage for the six-day cadence. */
 public final class ReaderSevenDayRuntimeInstrumentedTest {
  @Test public void homeHasNoQuizAndNoDeprecatedCarte() {
+    // This scenario is a returning learner, not the first-install setup wizard.
+    Context context=ApplicationProvider.getApplicationContext();
+    HifzPrefs prefs=new HifzPrefs(context);
+    assertFalse("Returning learner fixture must have completed setup",prefs.universalSetupPending());
     try(ActivityScenario<MainActivity> s=ActivityScenario.launch(MainActivity.class)){
       InstrumentationRegistry.getInstrumentation().waitForIdleSync();
       s.onActivity(a->{
@@ -33,6 +37,23 @@ public final class ReaderSevenDayRuntimeInstrumentedTest {
         }
       });
       HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("audit-accueil-sans-quiz.png");
+      android.app.Instrumentation instrumentation=InstrumentationRegistry.getInstrumentation();
+      android.app.Instrumentation.ActivityMonitor monitor=instrumentation.addMonitor(StudyReaderActivity.class.getName(),null,false);
+      try {
+        s.onActivity(a->{
+          View root=a.findViewById(android.R.id.content);
+          java.util.ArrayList<View> candidates=new java.util.ArrayList<>();
+          String label=a.getString(R.string.nav_read);
+          root.findViewsWithText(candidates,label,View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+          View tile=candidates.stream().filter(v->label.equals(v.getContentDescription())
+              &&v.isShown()&&v.isClickable()).findFirst().orElse(null);
+          assertNotNull("Lecture navigation control",tile);
+          assertTrue(tile.performClick());
+        });
+        android.app.Activity reader=instrumentation.waitForMonitorWithTimeout(monitor,15000);
+        assertNotNull("Lecture must open the actual StudyReaderActivity",reader);
+        instrumentation.runOnMainSync(reader::finish);
+      } finally {instrumentation.removeMonitor(monitor);}
     }
  }
  @Test public void sundayIsReservedForFinalsAndManualCadenceUsesSixDays() {
