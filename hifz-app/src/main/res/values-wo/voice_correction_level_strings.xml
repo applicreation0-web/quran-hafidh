@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_correction_level">Jubbanti wax</string>
+    <string name="voice_correction_essential">Li gën a am solo</string>
+    <string name="voice_correction_tajweed">Tajwid</string>
+    <string name="voice_correction_full">Lépp</string>
+</resources>
