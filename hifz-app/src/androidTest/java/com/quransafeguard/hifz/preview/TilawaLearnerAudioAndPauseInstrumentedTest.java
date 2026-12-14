@@ -805,6 +805,103 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         assertEquals(before,app.getSharedPreferences("quran_hifz_preview_v1",0).getString(RecitationJournalStore.KEY,null));
     }
 
+    /** Persistent reports exercise the same correction screen as a learner. Synthetic native
+     * diagnostic fixtures demonstrate UI, not detection accuracy. Capture only while the actual
+     * correction panel is open, and assert the rail both before and after the screenshot. */
+    @Test public void visibleNativeCategoryRailAndLocalizedCorrection()throws Exception{
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Context app=ApplicationProvider.getApplicationContext();
+        applyContextualAuditProfile(app);
+        int page=14;
+        int oldLanguage=HaafidhActivity.languageIndex(app);
+        android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
+        String previous=raw.getString(RecitationJournalStore.KEY,null);
+        GeometryRepository geometry=GeometryRepository.get(app);
+        List<WordGeometryRepository.WordBox> words=WordGeometryRepository.shared(app).wordsForPage(page);
+        List<WordGeometryRepository.WordBox> separated=new ArrayList<>();
+        for(GeometryRepository.LineMeta line:geometry.linesForExactIds(geometry.lineIdsOnPage(page))){
+            for(WordGeometryRepository.WordBox b:words){
+                double cy=(b.y0+b.y1)/2;
+                if(cy>=line.top&&cy<=line.bottom){separated.add(b);break;}
+            }
+        }
+        String[] rules={"Madd","Ghunnah","Qalqalah","Ikhfaa","Shadda"};
+        String[] expected={"مد","غ","ق","خ","◌ّ","−","+","⇄","◌َ","↻"};
+        assertTrue(separated.size()>=expected.length);
+        String[] languages={"fr","en","wo"};
+        String[] madd={"Madd : prolongation du son","Madd: sound prolongation","Madd : guddal baad bi"};
+        String session="reading|"+HifzClock.today()+"|"+page;
+        try{
+            for(int language=0;language<3;language++){
+                final int locale=language;
+                assertTrue(HaafidhActivity.setLanguage(app,language));
+                assertTrue(raw.edit().remove(RecitationJournalStore.KEY).commit());
+                List<RecitationJournal.Event> events=new ArrayList<>();
+                for(int i=0;i<expected.length;i++){
+                    WordGeometryRepository.WordBox b=separated.get(i);
+                    JSONObject diagnostic=new JSONObject().put("covered",true);
+                    RecitationJournal.Category category;
+                    if(i<5){
+                        category=RecitationJournal.Category.NATIVE_TAJWEED;
+                        diagnostic.put("kind","tajweed").put("refRules",new JSONArray().put(new JSONObject().put("nameEn",rules[i])));
+                        if(i==0)diagnostic.put("expectedLen",4).put("predictedLen",2);
+                    }else if(i==8){
+                        category=RecitationJournal.Category.NATIVE_VOWEL;diagnostic.put("kind","tashkeel");
+                    }else{
+                        category=RecitationJournal.Category.NATIVE_PRONUNCIATION;
+                        diagnostic.put("kind","normal").put("operation",i==5?"delete":i==6?"insert":"replace");
+                        if(i==9)diagnostic.put("isWordRepeat",true);
+                    }
+                    assertEquals(expected[i],NativeDiagnosticPedagogy.marker(diagnostic));
+                    events.add(RecitationJournal.Event.voice("visible-category-"+i,session,"READING",
+                        java.time.Instant.now().minusSeconds(10).plusMillis(i),
+                        new RecitationJournal.Word(page,b.surah,b.ayah,b.word),category,false,false)
+                        .withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice()
+                        .withNativeDiagnostics(new JSONArray().put(diagnostic).toString(),0));
+                }
+                assertTrue(new RecitationJournalStore(app).append(events));
+                try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                    new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Actual category reader");
+                    scenario.onActivity(a->assertTrue(((View)field(a,"freeActiveMaskButton")).performClick()));
+                    HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Actual masked category reader");
+                    scenario.onActivity(a->{
+                        assertEquals(Integer.toString(events.size()),((Button)field(a,"readingReport")).getText().toString());
+                        a.onVoiceMarkerTap(events.get(0).id);
+                    });
+                    String query="(function(){var r=document.querySelectorAll('#voice-anomaly-margin button');"
+                        +"var labels=Array.from(r).map(function(b){return b.textContent;});"
+                        +"return labels.length===10&&"+new JSONArray(Arrays.asList(expected))+".every(function(s){return labels.includes(s);})"
+                        +"&&Array.from(r).every(function(b){var t=b.getBoundingClientRect();return t.width>0&&t.height>0&&getComputedStyle(b).visibility==='visible';});})()";
+                    for(int pass=0;pass<2;pass++){
+                        java.util.concurrent.atomic.AtomicReference<String> result=new java.util.concurrent.atomic.AtomicReference<>();
+                        for(int attempt=0;attempt<60;attempt++){
+                            java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+                            scenario.onActivity(a->{
+                                VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                                if(review==null||!review.open()||!Integer.valueOf(page).equals(field(review,"painted"))){latch.countDown();return;}
+                                assertTrue(((android.widget.TextView)field(review,"nativeDetail")).getText().toString().contains(madd[locale]));
+                                ((MushafView)field(review,"pageView")).evaluateJavascript(query,v->{result.set(v);latch.countDown();});
+                            });
+                            assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                            if("true".equals(result.get()))break;
+                            android.os.SystemClock.sleep(200);
+                        }
+                        assertEquals("Persistent category rail visible before/after screenshot","true",result.get());
+                        if(pass==0){
+                            android.os.SystemClock.sleep(1000);
+                            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("actual-correction-symbols-"+languages[language]+".png");
+                        }
+                    }
+                }
+            }
+        }finally{
+            HaafidhActivity.setLanguage(app,oldLanguage);
+            if(previous==null)raw.edit().remove(RecitationJournalStore.KEY).commit();
+            else raw.edit().putString(RecitationJournalStore.KEY,previous).commit();
+        }
+    }
+
     @Test public void directMaskedReaderCounterAndCorrectionPreserveOriginalMask()throws Exception{
         if(BuildConfig.PHONETIC_ENABLED)return;
         Context app=ApplicationProvider.getApplicationContext();
