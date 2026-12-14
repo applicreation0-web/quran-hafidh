@@ -1,4 +1,4 @@
-name: Haafidh code 70 recovered exact APK metadata signing ONLY
+name: Haafidh code 70 qualified private assembly exact APK metadata signing ONLY
 on:
   push:
     branches:
@@ -42,7 +42,7 @@ jobs:
             }
             public static void main(String[] args) throws Exception {
               final String CERT="66adc4f0dcf70d716a8050fd4b0195266307576aa2f9bd54c9cbf2851a330e14";
-              final String SIGNED_DATA="ae961188c5200b69307bcbe3b9e34122fe0947022e4975bc7431fe754504b888";
+              final String SIGNED_DATA="1f37d97aaee129537caa26fbbf8a9caa14138583f41b9215bc1cead17754e103";
               byte[] data=Base64.getMimeDecoder().decode(Files.readString(Path.of("signing-input/signed_data_210V101Code70.b64")));
               if(data.length!=1449 || !hex(MessageDigest.getInstance("SHA-256").digest(data)).equals(SIGNED_DATA))
                 throw new SecurityException("Refusing unapproved APK metadata input");
