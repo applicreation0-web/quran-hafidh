@@ -914,7 +914,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
 
     private static JSONObject coverageFixture(RecitationJournal.Word word,boolean covered,String kind)throws Exception{
         return new JSONObject().put("kind",kind).put("event","completed").put("covered",covered)
-            .put("location",new JSONObject().put("surah",word.surah).put("ayah",word.ayah).put("word",word.index));
+            .put("correct","correct".equals(kind)).put("location",new JSONObject().put("surah",word.surah).put("ayah",word.ayah).put("word",word.index));
     }
 
     /** Render actual grouped markers, including an extreme mixed line, in the real reader. */
