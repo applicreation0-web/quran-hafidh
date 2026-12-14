@@ -82,6 +82,9 @@ dependencies:
     sdk: flutter
   quran_library:
     path: ../official
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
 flutter:
   module:
     androidX: true
@@ -91,6 +94,9 @@ YAML
 cd "$out/module"
 flutter pub get
 flutter analyze lib
+mkdir -p test
+cp "$root/alheekma-android/coverage_test.dart" test/coverage_test.dart
+flutter test test/coverage_test.dart
 build_log="$out/flutter-aar.log"
 for attempt in 1 2 3; do
   if flutter build aar --no-debug --no-profile --target-platform android-arm,android-arm64,android-x64 2>&1 | tee "$build_log"; then
