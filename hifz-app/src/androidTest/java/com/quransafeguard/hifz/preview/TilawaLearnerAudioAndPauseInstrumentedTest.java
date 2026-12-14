@@ -804,6 +804,95 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         }
     }
 
+    /** Reproduce the final callback that previously emptied voiceWordBoxes.
+     * Real reader/host/controller and canonical geometry; synthetic native events,
+     * not an acoustic accuracy assertion. No microphone or private data required. */
+    @Test public void finalNativeCoverageSurvivesStopAndCorrectionWithoutRevealingOmissions()throws Exception{
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Context app=ApplicationProvider.getApplicationContext();
+        applyContextualAuditProfile(app);
+        VoiceCorrectionLevel previousLevel=VoiceCorrectionLevel.read(app);
+        android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
+        String previous=raw.getString(RecitationJournalStore.KEY,null);
+        int credit=new HifzPrefs(app).acquiredLineCountV6();
+        String take=UUID.randomUUID().toString(),session="native-final-retention|"+take;
+        ActiveVoicePassage passage=ActiveVoicePassage.createAt(GeometryRepository.get(app),
+            WordGeometryRepository.shared(app),Arrays.asList(new VerseRef(2,25),new VerseRef(2,26)),0);
+        List<RecitationJournal.Word> words=passage.scope.words();
+        RecitationJournal.Word first=words.get(0),omitted=words.get(1),third=words.get(2);
+        int page=first.page;
+        assertEquals(page,omitted.page);assertEquals(page,third.page);
+        VoiceTakeStore store=new VoiceTakeStore(app);
+        try{
+            assertTrue(VoiceCorrectionLevel.ESSENTIAL.save(app));
+            assertTrue(raw.edit().remove(RecitationJournalStore.KEY).commit());
+            store.reserveFinalization(take);store.beginNative(take,session);store.ended(take);
+            try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Final retention reader");
+                scenario.onActivity(a->assertTrue(((View)field(a,"freeActiveMaskButton")).performClick()));
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Final retention masked reader");
+                scenario.onActivity(a->{
+                    try{
+                        java.lang.reflect.Method ensure=StudyReaderActivity.class.getDeclaredMethod("ensureReadingVoiceController");
+                        ensure.setAccessible(true);ensure.invoke(a);
+                        ActiveVoiceController controller=(ActiveVoiceController)field(a,"readingVoice");
+                        setField(a,"readingVoicePage",page);setField(a,"readingVoiceSession",session);
+                        setField(a,"readingVoiceBoxes","");
+                        setField(controller,"takeId",take);setField(controller,"passage",passage);
+                        setField(controller,"tracker",new VoiceTrackerProjection(passage.scope));
+                        setField(controller,"coverage",new VoiceObservationWindow(passage.scope));
+                        setField(controller,"adapter",new TilawaEvidenceAdapter(session,take,"READING",
+                            java.time.Instant.now(),words,Collections.emptyList()));
+                        setField(controller,"nativeRecitation",new NativeRecitation(passage.scope,session,take,"READING"));
+                        setField(controller,"tracking",true);
+                        JSONObject one=coverageFixture(first,true,"correct");
+                        JSONObject skip=coverageFixture(omitted,false,"normal");
+                        JSONObject three=coverageFixture(third,true,"tashkeel");
+                        JSONArray statuses=new JSONArray().put(one).put(skip).put(three);
+                        controller.onEvent(new JSONObject().put("type","native_words").put("generation",0).put("words",statuses));
+                        String expected=passage.scope.visibleBoxes(page,new HashSet<>(Arrays.asList(first,third))).toString();
+                        assertEquals(expected,controller.visibleBoxes(page).toString());
+                        assertEquals(expected,field(a,"readingVoiceBoxes"));
+                        controller.onEvent(new JSONObject().put("type","native_final").put("generation",0).put("available",true));
+                        controller.onEvent(new JSONObject().put("type","native_final").put("generation",0).put("words",statuses));
+                        controller.onEvent(new JSONObject().put("type","native_diagnostic").put("generation",0)
+                            .put("diagnostic",coverageFixture(third,true,"tashkeel").put("operation","replace")
+                                .put("expectedSymbol","بَ").put("predictedSymbol","بِ")));
+                        controller.onFinished(new JSONArray());
+                        assertFalse("Microphone stops",controller.tracking());
+                        assertEquals("Final native coverage remains available",expected,controller.visibleBoxes(page).toString());
+                        assertEquals("Host must not erase the read words at stop",expected,field(a,"readingVoiceBoxes"));
+                        assertEquals(100,field(field(a,"mushaf"),"lastMask"));
+                        List<RecitationJournal.Event> reports=new RecitationJournalStore(app).events();
+                        assertEquals(1,reports.size());
+                        a.onVoiceMarkerTap(reports.get(0).id);
+                        VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                        assertNotNull(review);assertTrue(review.open());
+                        assertSame(field(a,"mushaf"),field(review,"pageView"));
+                        assertEquals(expected,field(a,"readingVoiceBoxes"));
+                        review.close();
+                        assertEquals(expected,controller.visibleBoxes(page).toString());
+                        assertEquals(expected,field(a,"readingVoiceBoxes"));
+                        controller.cancel();
+                        assertEquals(0,controller.visibleBoxes(page).length());
+                    }catch(Exception invalid){throw new AssertionError(invalid);}
+                });
+            }
+            assertEquals("No memorization credit from voice",credit,new HifzPrefs(app).acquiredLineCountV6());
+        }finally{
+            store.ended(take);store.releaseFinalization(take);store.delete(take);
+            assertTrue(previousLevel.save(app));
+            if(previous==null)raw.edit().remove(RecitationJournalStore.KEY).commit();
+            else raw.edit().putString(RecitationJournalStore.KEY,previous).commit();
+        }
+    }
+
+    private static JSONObject coverageFixture(RecitationJournal.Word word,boolean covered,String kind)throws Exception{
+        return new JSONObject().put("kind",kind).put("event","completed").put("covered",covered)
+            .put("location",new JSONObject().put("surah",word.surah).put("ayah",word.ayah).put("word",word.index));
+    }
+
     /** Render actual grouped markers, including an extreme mixed line, in the real reader. */
     @Test public void mixedFaultCountsPreserveTypesAndStayOutsideMushaf()throws Exception{
         if(!BuildConfig.AL_HEEKMA_ENABLED)return;
