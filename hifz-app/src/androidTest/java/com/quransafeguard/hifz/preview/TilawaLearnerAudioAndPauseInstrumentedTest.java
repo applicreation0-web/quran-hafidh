@@ -804,6 +804,53 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         }
     }
 
+    /** Render actual grouped markers, including an extreme mixed line, in the real reader. */
+    @Test public void mixedFaultCountsPreserveTypesAndStayOutsideMushaf()throws Exception{
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Context app=ApplicationProvider.getApplicationContext();
+        applyContextualAuditProfile(app);
+        for(int page:new int[]{14,15}){
+            try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Mixed rail reader");
+                scenario.onActivity(a->assertTrue(((View)field(a,"freeActiveMaskButton")).performClick()));
+                HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Mixed rail masked reader");
+                String prep="window.__mixedRailFixture=[];window.__mixedMask=document.querySelector('.masklayer').outerHTML;"
+                    +"var cases=[['−','−','◌َ'],['مد','غ','غ'],['−','+','⇄','◌َ','◌ّ','مد','غ','ق','خ','ج','↻','·']];"
+                    +"var lines=pageGeo.lines.slice(0,3);lines.forEach(function(l,k){var b=pageWordBoxes.find(function(p){var cy=(p[1]+p[3])/2;return cy>=Number(l.top)&&cy<=Number(l.bottom);});"
+                    +"if(!b)return;cases[k].forEach(function(symbol,i){__mixedRailFixture.push({id:'mixed-'+k+'-'+i,b:b,word:true,phonetic:true,omission:false,uncertain:false,selected:k===0&&i===0,symbol:symbol});});});";
+                String query="(function(){var r=Array.from(document.querySelectorAll('#voice-anomaly-margin button')),q=document.querySelector('#mushaf svg').getBoundingClientRect(),f=document.getElementById('box').getBoundingClientRect();"
+                    +"if(r.length!==3||window.__mixedRailFixture.length!==18)return 'group count';"
+                    +"var labels=r.map(function(b){return b.textContent;});"
+                    +"var expected=['2 − · 1 ◌َ','1 مد · 2 غ','1 − · 1 + · 1 ⇄ · 1 ◌َ · 1 ◌ّ · 1 مد · 1 غ · 1 ق · 1 خ · 1 ج · 1 ↻ · 1 ·'];"
+                    +"if(!expected.every(function(e,i){return labels[i]===e;}))return JSON.stringify(labels);"
+                    +"if(!r.every(function(b){var a=b.getBoundingClientRect();return a.width>0&&a.height>0&&a.left>=f.left&&a.right<=f.right&&(a.right<=q.left||a.left>=q.right)&&['sidemarks','centermark','pagebadge','rubmark'].every(function(id){var d=document.getElementById(id);if(!d||!d.classList.contains('show'))return true;var t=d.getBoundingClientRect();return a.right<=t.left||a.left>=t.right||a.bottom<=t.top||a.top>=t.bottom;});}))return 'overlap';"
+                    +"if(!r.every(function(b){return b.scrollWidth<=b.clientWidth||(b.dataset.overflow==='true'&&getComputedStyle(b).overflowX==='auto');}))return 'clipped';"
+                    +"if(r[2].scrollWidth>r[2].clientWidth){r[2].scrollLeft=r[2].scrollWidth;if(r[2].scrollLeft<=0)return 'not scrollable';r[2].scrollLeft=0;}"
+                    +"return document.querySelector('.masklayer').outerHTML===window.__mixedMask?'OK':'mask changed';})()";
+                java.util.concurrent.CountDownLatch installed=new java.util.concurrent.CountDownLatch(1);
+                scenario.onActivity(a->{
+                    MushafView v=(MushafView)field(a,"mushaf");
+                    String script=VoiceQuickReview.heekmaMarkerScript(new JSONArray(),page,v.voiceMarkerGeneration(),true,"Voice")
+                        .replace("})([],","})(window.__mixedRailFixture,");
+                    v.evaluateJavascript(prep+script,ignored->installed.countDown());
+                    assertEquals(100,field(v,"lastMask"));
+                });
+                assertTrue(installed.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                java.util.concurrent.atomic.AtomicReference<String> result=new java.util.concurrent.atomic.AtomicReference<>();
+                for(int attempt=0;attempt<30;attempt++){
+                    java.util.concurrent.CountDownLatch ready=new java.util.concurrent.CountDownLatch(1);
+                    scenario.onActivity(a->((MushafView)field(a,"mushaf")).evaluateJavascript(query,value->{result.set(value);ready.countDown();}));
+                    assertTrue(ready.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                    if("\"OK\"".equals(result.get()))break;
+                    android.os.SystemClock.sleep(150);
+                }
+                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("mixed-rail-page-"+page+".png");
+                assertEquals("Type-specific counts, accessible overflow, no overlap, unchanged mask","\"OK\"",result.get());
+            }
+        }
+    }
+
     /** Exercises the actual Hikma drawing path with synthetic diagnostic types, not acoustic scoring. */
     @Test public void patternedHighlightsKeepGlyphsMaskAndDiagnosticIdentity()throws Exception{
         if(!BuildConfig.AL_HEEKMA_ENABLED)return;
