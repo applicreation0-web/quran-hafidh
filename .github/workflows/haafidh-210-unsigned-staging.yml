@@ -1,4 +1,4 @@
-name: Haafidh code 70 — paper omissions and final integrated reception
+name: Haafidh code 70 — hidden-word and multilingual symbol reception
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 95
     env:
-      HAAFIDH_SOURCE_SHA: 'ed6444b9ffa56c5dc0e5c7316f78a78dd252b0e1'
+      HAAFIDH_SOURCE_SHA: '613ede73ea4b225d2e6f03c102cedec9e26e50c1'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
@@ -106,35 +106,30 @@ jobs:
           certificate="$RUNNER_TEMP/recovery-transfer.pem"
           cat > "$certificate" <<'CERT'
           -----BEGIN CERTIFICATE-----
-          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
-          NuO31aVRRdjN+5PoZw==
+          MIIEXzCCAsegAwIBAgIUKQPebVM4G9WOJNKCfIMR86TdgZEwDQYJKoZIhvcNAQEL
+          BQAwPzE9MDsGA1UEAww0SGFhZmlkaCBjb2RlNzAgcHJpdmF0ZSBhc3NlbWJseSB0
+          cmFuc3BvcnQgMjAyNi0xMi0xNDAeFw0yNjEyMTQwMDQ4MDRaFw0yNzEyMTQwMDQ4
+          MDRaMD8xPTA7BgNVBAMMNEhhYWZpZGggY29kZTcwIHByaXZhdGUgYXNzZW1ibHkg
+          dHJhbnNwb3J0IDIwMjYtMTItMTQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGK
+          AoIBgQDONr6wxiKwY2RkZ3dKisP9wxIDdMXi7eWRjNwJBpPFYRGRuKjmCv+UBMCg
+          t3pO7g1fECkZh/TQiY9hIDIljl58XOHyd9agVwugnXbxR27SB4+GLR5aS9CzJTXa
+          cUEOoJuVobIgZTZl/qrIsEzi/F8kLRPgenxEafWwqIgKwajCI3AkIjatL2si6AD5
+          yjp8fN07xIXbySj+u3O8amaEdFc+wiQNGZAF5iZpYfdSlLp6btL176tujw629veB
+          HAL9F49r+MB1J+Gs/+UmhwYX0mbTAj3e+kCCIYo3WVpcDWwEb+SW9YX3nOxik6ch
+          U5nMKvrPbI1wxSDqcrEVwCxV38qUiY0Mh7PaFNF+dzYpfN82Bm+iS6IUqVlCEBqF
+          zuxsExgTxhVIW7kEZpoodOHmIiyRp8uiInAlu5vMayEl0N/nnTBCtnPs0tm/wTap
+          DC8/v1dSsj9606bSGUSFpqXyQWOxFfTFgXJ1eI+S8dBdkkL4xFhfNolqxxJrG/Ao
+          HZffI/cCAwEAAaNTMFEwHQYDVR0OBBYEFP2Crd6Qrz3+5i43nCbVNkynDEmMMB8G
+          A1UdIwQYMBaAFP2Crd6Qrz3+5i43nCbVNkynDEmMMA8GA1UdEwEB/wQFMAMBAf8w
+          DQYJKoZIhvcNAQELBQADggGBAME5h68idJgB2yMIUznu1bibd5VcuX0EUnc1fxSc
+          FpaHtp9unpVtHd6xwd0klbkQ6WHGxQcuowf+qfUFN5e8RnU7etcy8Pm+egTHFiME
+          KrJ8oX8QoveuYl6bftD69z4xkqvwkJs25lVAtL42yMW7cstHFkmV3ejUkYD6AyPE
+          uYw+taxKZYVQRFHEIdq6sDMdXFKTYZvBNHPqB/C9maO6BomDtO1cubYfq06B7V+K
+          uPt5A/X44G4Zijh9m3TNNzJ31bqhUWq/bE8990NvRnrm5q+pmSwfttenSQlnruY8
+          RwCZxc1DhB2hPvAeWS+42PC8Doe9sn82AQhVTQqLZlnXJagPKF2wO3jzkQxXUxvn
+          UuL/gYybzSBybeEjMyQDL0OtgYPGvAaXSCaPINIXY9Ou85dbWNy8JINQY9/OSkvF
+          DIeVhdCOuu7YqDD03MXXuRB6HG4EHaXSYn2lny1HMgKB0E4g2ntd3J/RcviEvvlV
+          K2Vwq9PrazDlrxx8rMmwszfsCQ==
           -----END CERTIFICATE-----
           CERT
           openssl x509 -checkend 0 -noout -in "$certificate"
@@ -154,7 +149,7 @@ jobs:
               -out "$RUNNER_TEMP/haafidh-v101-code70-release-input.cms" "$certificate"
       - uses: actions/upload-artifact@v4
         with:
-          name: haafidh-v101-code70-final-input-encrypted
+          name: haafidh-v101-code70-hidden-symbols-encrypted
           path: ${{ runner.temp }}/haafidh-v101-code70-release-input.cms
           if-no-files-found: error
           compression-level: 0
