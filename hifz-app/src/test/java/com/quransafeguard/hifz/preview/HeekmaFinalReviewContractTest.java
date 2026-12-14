@@ -24,8 +24,14 @@ public final class HeekmaFinalReviewContractTest {
         assertTrue(nativeJs.contains("x:vb.x,y:vb.y,width:vb.width,height:vb.height"));
         // New user-approved convention: only fills, no word outlines.
         assertTrue(nativeJs.contains("data-voice-style"));
-        assertTrue(nativeJs.contains("confirmed.length===0?'uncertain'"));
-        assertTrue(nativeJs.contains("phonetic?(memory?'mixed':'phonetic'):'memory'"));
+        // Updated CDC: omission stays paper, memory takes priority; no mixed paint stacking.
+        assertTrue(nativeJs.contains("var style=omission?'omission':memory?'memory':confirmed.length?'phonetic':'uncertain'"));
+        assertTrue(nativeJs.contains("var confirmed=rs.filter(function(r){return !r.uncertain;})"));
+        assertTrue(nativeJs.contains("style==='phonetic'||style==='uncertain'"));
+        assertTrue(nativeJs.contains("rectMinus([b],neighbors)"));
+        assertTrue(nativeJs.contains("fill:'var(--sheet)'"));
+        assertTrue(nativeJs.contains("var h=10,mid="));
+        assertFalse(nativeJs.contains("phonetic?(memory?'mixed':'phonetic')"));
         assertTrue(nativeJs.contains("patternUnits:'userSpaceOnUse'"));
         assertTrue(nativeJs.contains("style==='uncertain'?'dots':'hatch'"));
         assertTrue(nativeJs.contains("stroke:'none'"));
