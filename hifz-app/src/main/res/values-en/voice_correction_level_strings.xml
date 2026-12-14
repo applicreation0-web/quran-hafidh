@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_correction_level">Voice corrections</string>
+    <string name="voice_correction_essential">Essential</string>
+    <string name="voice_correction_tajweed">Tajweed</string>
+    <string name="voice_correction_full">Full</string>
+</resources>
