@@ -11,6 +11,23 @@ typedef NativeWordDone = void Function(
   int verseIdx, int wordIdx, TasmeeErrorKind kind, TasmeeWordMistake? mistake,
 );
 
+/// Conservative display projection of the native completion callback.
+/// The official range tracker counts every marked unit (insert/delete/replace).
+/// An insertion with fewer marked units than reference units cannot by itself
+/// justify hiding the whole completed word. Never treat a fully deleted word
+/// or a current-word callback as verified coverage. Final coverage is supplied
+/// separately by the native alignment and is not changed here.
+bool nativeCompletionHasCoverage(
+  TasmeeErrorKind kind, TasmeeWordMistake? mistake, int unitCount,
+) {
+  if (unitCount <= 0) return false;
+  if (kind == TasmeeErrorKind.correct) return true;
+  if (mistake == null) return false;
+  if (mistake.errorType == 'replace') return true;
+  return (mistake.errorType == 'delete' || mistake.errorType == 'insert') &&
+      mistake.wrongUnits > 0 && mistake.wrongUnits < unitCount;
+}
+
 /// One official session, owned by the native module. The host must serialize
 /// commands and never acquire a second microphone. All indices and verdicts
 /// are returned unchanged; Haafidh alone decides how to paint its Mushaf.
