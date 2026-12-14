@@ -973,6 +973,8 @@ public final class FragilityReaderVisualInstrumentedTest {
                     View panel=(View)field(review,"overlay"),sheet=(View)field(a,"mushaf");
                     assertTrue(sheet.getHeight()>0&&sheet.getWidth()>0);
                     if(!(Boolean)field(review,"sidePanel"))assertTrue("Single fault must not reserve an empty panel",panel.getHeight()<=Ui.dp(a,180));
+                    if(Ui.windowWidthDp(a)>=600&&Ui.windowHeightDp(a)>=600&&HaafidhActivity.appliedDisplayProfile(a)!=HaafidhActivity.DisplayProfile.SMARTPHONE)
+                        assertTrue("Wide BOOX/tablet correction must be lateral",Boolean.TRUE.equals(field(review,"sidePanel")));
                     for(String name:new String[]{"program","progress","timerText"}){
                         View v=(View)field(a,name);android.graphics.Rect rect=new android.graphics.Rect();
                         assertTrue(name+" must be visible",v.getGlobalVisibleRect(rect));
@@ -982,9 +984,9 @@ public final class FragilityReaderVisualInstrumentedTest {
                 java.util.concurrent.CountDownLatch railLatch=new java.util.concurrent.CountDownLatch(1);
                 java.util.concurrent.atomic.AtomicReference<String> rail=new java.util.concurrent.atomic.AtomicReference<>();
                 activity.onActivity(a->((MushafView)field(a,"mushaf")).evaluateJavascript(
-                    "String(document.querySelectorAll('#voice-anomaly-margin button').length)",v->{rail.set(v);railLatch.countDown();}));
+                    "String(document.querySelectorAll('#voice-anomaly-margin button').length)+\':\'+document.body.dataset.voiceRail",v->{rail.set(v);railLatch.countDown();}));
                 assertTrue(railLatch.await(10,java.util.concurrent.TimeUnit.SECONDS));
-                assertEquals("\"1\"",rail.get());
+                assertEquals("\"1:right\"",rail.get());
                 HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("active-contextual-final-no-duplicates.png");
                 activity.onActivity(a->{
                     VoiceQuickReview review=(VoiceQuickReview)field(a,"voiceQuickReview");
