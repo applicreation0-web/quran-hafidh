@@ -518,7 +518,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(correctionExplanation!=null){
             // Explain only the native diagnostic actually provided by Hikma.
             // Never manufacture a word or pronunciation for a missing signal.
-            String explanation=diagnostic==null||lexical?"":pedagogicalText(diagnostic)+"\n"+diagnosticText(diagnostic);
+            String explanation=diagnostic==null||lexical?"":compactNativeExplanation(diagnostic);
             correctionExplanation.setText(explanation.trim());
             correctionExplanation.setVisibility(explanation.trim().isEmpty()?View.GONE:View.VISIBLE);
         }
@@ -617,6 +617,19 @@ final class VoiceQuickReview implements MushafView.Listener {
             else if(!kind.isEmpty())parts.add(kind);
         }
         return android.text.TextUtils.join(" · ",parts);
+    }
+
+    // The heading already describes the localized diagnostic family and the columns show
+    // the two native units. Keep the main correction panel compact in FR/EN/WO.
+    private String compactNativeExplanation(JSONObject d){
+        if(d==null)return "";
+        List<String> parts=new ArrayList<>();
+        if(d.optInt("expectedLen",-1)>0&&d.optInt("predictedLen",-1)>=0)
+            parts.add(activity.getString(R.string.voice_ped_lengths,d.optInt("expectedLen"),d.optInt("predictedLen")));
+        String word=NativeDiagnosticPedagogy.referenceWord(d);
+        if(!word.isEmpty())parts.add(activity.getString(NativeDiagnosticPedagogy.wordSupportsExpected(d)
+            ?R.string.voice_ped_reference_match:R.string.voice_ped_reference_word,word));
+        return android.text.TextUtils.join("\n",parts);
     }
 
     private String pedagogicalText(JSONObject d){
