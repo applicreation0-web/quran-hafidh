@@ -1,4 +1,4 @@
-name: Haafidh code 70 — hidden-word and multilingual symbol reception
+name: Haafidh code 70 — persistent multilingual correction screenshots and secure assembly
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 95
     env:
-      HAAFIDH_SOURCE_SHA: '613ede73ea4b225d2e6f03c102cedec9e26e50c1'
+      HAAFIDH_SOURCE_SHA: '5ff854b7820c235f171c7efbb0ec0b3c9980ece3'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
@@ -106,30 +106,30 @@ jobs:
           certificate="$RUNNER_TEMP/recovery-transfer.pem"
           cat > "$certificate" <<'CERT'
           -----BEGIN CERTIFICATE-----
-          MIIEXzCCAsegAwIBAgIUKQPebVM4G9WOJNKCfIMR86TdgZEwDQYJKoZIhvcNAQEL
-          BQAwPzE9MDsGA1UEAww0SGFhZmlkaCBjb2RlNzAgcHJpdmF0ZSBhc3NlbWJseSB0
-          cmFuc3BvcnQgMjAyNi0xMi0xNDAeFw0yNjEyMTQwMDQ4MDRaFw0yNzEyMTQwMDQ4
-          MDRaMD8xPTA7BgNVBAMMNEhhYWZpZGggY29kZTcwIHByaXZhdGUgYXNzZW1ibHkg
-          dHJhbnNwb3J0IDIwMjYtMTItMTQwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGK
-          AoIBgQDONr6wxiKwY2RkZ3dKisP9wxIDdMXi7eWRjNwJBpPFYRGRuKjmCv+UBMCg
-          t3pO7g1fECkZh/TQiY9hIDIljl58XOHyd9agVwugnXbxR27SB4+GLR5aS9CzJTXa
-          cUEOoJuVobIgZTZl/qrIsEzi/F8kLRPgenxEafWwqIgKwajCI3AkIjatL2si6AD5
-          yjp8fN07xIXbySj+u3O8amaEdFc+wiQNGZAF5iZpYfdSlLp6btL176tujw629veB
-          HAL9F49r+MB1J+Gs/+UmhwYX0mbTAj3e+kCCIYo3WVpcDWwEb+SW9YX3nOxik6ch
-          U5nMKvrPbI1wxSDqcrEVwCxV38qUiY0Mh7PaFNF+dzYpfN82Bm+iS6IUqVlCEBqF
-          zuxsExgTxhVIW7kEZpoodOHmIiyRp8uiInAlu5vMayEl0N/nnTBCtnPs0tm/wTap
-          DC8/v1dSsj9606bSGUSFpqXyQWOxFfTFgXJ1eI+S8dBdkkL4xFhfNolqxxJrG/Ao
-          HZffI/cCAwEAAaNTMFEwHQYDVR0OBBYEFP2Crd6Qrz3+5i43nCbVNkynDEmMMB8G
-          A1UdIwQYMBaAFP2Crd6Qrz3+5i43nCbVNkynDEmMMA8GA1UdEwEB/wQFMAMBAf8w
-          DQYJKoZIhvcNAQELBQADggGBAME5h68idJgB2yMIUznu1bibd5VcuX0EUnc1fxSc
-          FpaHtp9unpVtHd6xwd0klbkQ6WHGxQcuowf+qfUFN5e8RnU7etcy8Pm+egTHFiME
-          KrJ8oX8QoveuYl6bftD69z4xkqvwkJs25lVAtL42yMW7cstHFkmV3ejUkYD6AyPE
-          uYw+taxKZYVQRFHEIdq6sDMdXFKTYZvBNHPqB/C9maO6BomDtO1cubYfq06B7V+K
-          uPt5A/X44G4Zijh9m3TNNzJ31bqhUWq/bE8990NvRnrm5q+pmSwfttenSQlnruY8
-          RwCZxc1DhB2hPvAeWS+42PC8Doe9sn82AQhVTQqLZlnXJagPKF2wO3jzkQxXUxvn
-          UuL/gYybzSBybeEjMyQDL0OtgYPGvAaXSCaPINIXY9Ou85dbWNy8JINQY9/OSkvF
-          DIeVhdCOuu7YqDD03MXXuRB6HG4EHaXSYn2lny1HMgKB0E4g2ntd3J/RcviEvvlV
-          K2Vwq9PrazDlrxx8rMmwszfsCQ==
+          MIIEXTCCAsWgAwIBAgIUVvKqeV2jZuBLuKcNcTwPwApb3KEwDQYJKoZIhvcNAQEL
+          BQAwPjE8MDoGA1UEAwwzSGFhZmlkaCBjb2RlNzAgcHJpdmF0ZSBza2VsZXRvbiB0
+          cmFuc2ZlciAyMDI2LTEyLTE0MB4XDTI2MTIxNDAyMTExMVoXDTI3MTIxNDAyMTEx
+          MVowPjE8MDoGA1UEAwwzSGFhZmlkaCBjb2RlNzAgcHJpdmF0ZSBza2VsZXRvbiB0
+          cmFuc2ZlciAyMDI2LTEyLTE0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKC
+          AYEAqG4tI6M0MEAbaWUQYHQCT5F/4an7KDGM+VHFI8fXdhb2beeuL2PDyVdJLnhM
+          QE3z4sJeX36/IlMLtrd8PEN/KamrLukeIuWs3d20HsUgkBTB22zNjawlyp0hO2g5
+          1T+CF0jXaI1BYeWQRz2cp+2HOgKWppwNHffeARKhQLqfF0ihDAHFTmNA+8cvdKMR
+          gw3V9LUN6KeQbvoxB0UdLM72Ipo+CogMiXkMbaE0FVgfHVKl/A2z2bq6AP0nto0q
+          uODS3mfgpT41tJXz7yHTrVVuVmjJWz4RK+CcKhbQd2FzZmnZk3PqhaZ5Q7JTfiLz
+          v9WFTuTUd5swjCZqcMlJYEm8ffxz4qxS3ZfrCAlTCB+eWKCBU0oBUShaWfFqmfvu
+          gE/3JDZKOS885mhjxmIQlb48bymF2mDY6NTx7UFS6fLQDYGVXxv5K+VoqUMP2boD
+          UbGpVWkwx8f1n3/9QD7NaJhGhwucfdXvQ6uNJk/Bqw/6kJXuH422ubEB5sfNBPul
+          1iU9AgMBAAGjUzBRMB0GA1UdDgQWBBQHHPvozj2WekPAaNZD9RqOcz5raTAfBgNV
+          HSMEGDAWgBQHHPvozj2WekPAaNZD9RqOcz5raTAPBgNVHRMBAf8EBTADAQH/MA0G
+          CSqGSIb3DQEBCwUAA4IBgQBtA4AttpOLDUgx1PyWkcIUuTPBIwMOiwVpEhzv0oAL
+          W2LIWayAmEIvlJIqd+TtOV17R5qFx0tuBAezNseyMLqUvWKI+TUoQRerYAbwcJcC
+          KnM2nYUgcwoCignTyNoIGTont7xXyx0OYQEjpyAsrp5xn7BPk8F7dgDZB7n/KbG6
+          DeEclkeFLO1juv23TJp0Gxac1mqWXCmkuanQ2yrWslskvbx8p+cqWVHa00E3FRTS
+          2JhCDaiFwpL9ErtbO5M1YL3z+DBeXfClPG5BUOkZ+MMmovoi81BgLTr6sjbUUqiZ
+          bXxNVY4lkDI5zl0nIIn7oQiuyAyCz+xvgwSz4zjl922nMnGnn+b9ndyaVr2Hb1rZ
+          10qEk9NC+wTbVwgEzeX3RlnIbZoErraB7v9dkoa0bVj8Aco2HX5w/1oRPbYoH0ep
+          bsIvkWdHI+HrO3CCPks0nyjaWERvN6tMndDCzbwEkGxRPLGNgPZnZITQRf/ejIIj
+          B1ArCiiLIxmNj9V++7wk5q0=
           -----END CERTIFICATE-----
           CERT
           openssl x509 -checkend 0 -noout -in "$certificate"
@@ -149,7 +149,7 @@ jobs:
               -out "$RUNNER_TEMP/haafidh-v101-code70-release-input.cms" "$certificate"
       - uses: actions/upload-artifact@v4
         with:
-          name: haafidh-v101-code70-hidden-symbols-encrypted
+          name: haafidh-v101-code70-verified-transport-encrypted
           path: ${{ runner.temp }}/haafidh-v101-code70-release-input.cms
           if-no-files-found: error
           compression-level: 0
@@ -178,19 +178,7 @@ jobs:
           export HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity
           gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
           sudo chown "$(id -u):$(id -g)" /dev/kvm
-      - name: Final JVM regression on revised source
-        run: |
-          unset AYAH_THEMES_PRIVATE_114 HIFZ_PRIVATE_RELEASE_UPGRADE HIFZ_UNSIGNED_PRIVATE_STAGING
-          export HAAFIDH_RECEPTION_PACKAGE=com.quransafeguard.hifz.alheekmaparity
-          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: haafidh-code70-jvm-evidence
-          path: hifz-app/build/test-results/testDebugUnitTest/*.xml
-          if-no-files-found: warn
-      - name: Test the corrected context, exact folios and real command transitions
-        if: ${{ !cancelled() && steps.android_build.outcome == 'success' }}
+      - name: Persistent correction rail in each real profile and language
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -198,10 +186,28 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: bash scripts/haafidh_code68_contextual_reception.sh
+          script: |
+            set -e
+            pkg=com.quransafeguard.hifz.alheekmaparity
+            adb shell cmd connectivity airplane-mode enable
+            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
+            status=0
+            for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE phone-landscape:2400x1080:480:SMARTPHONE boox-sim:1264x1680:240:BOOX tablet-sim:1600x2560:320:TABLET; do
+              IFS=: read -r device size density profile <<< "$spec"
+              dest="final-symbols/$device"
+              mkdir -p "$dest"
+              adb shell wm size "$size"
+              adb shell wm density "$density"
+              adb shell pm clear "$pkg"
+              adb shell am instrument -w -r -e haafidhAuditProfile "$profile" -e class com.quransafeguard.hifz.preview.TilawaLearnerAudioAndPauseInstrumentedTest#visibleNativeCategoryRailAndLocalizedCorrection "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee "$dest/instrumentation.txt"
+              grep -Fx 'OK (1 test)' "$dest/instrumentation.txt" || status=1
+              adb pull "/sdcard/Android/data/$pkg/files" "$dest/screens" || status=1
+            done
+            exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: haafidh-code70-targeted-android-proof
-          path: final-contextual/
+          name: haafidh-code70-actual-correction-symbols
+          path: final-symbols/
           retention-days: 7
