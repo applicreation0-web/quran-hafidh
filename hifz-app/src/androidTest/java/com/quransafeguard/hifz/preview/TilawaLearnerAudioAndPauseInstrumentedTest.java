@@ -714,7 +714,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     +",document.body.dataset.voiceRail==='left'"
                     +",document.querySelectorAll('#voice-anomaly-margin button[data-mixed=true]').length>0"
                     +",document.querySelectorAll('#voice-anomaly-margin button[data-selected=true]').length===1"
-                    +",Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-mixed=true]')).every(function(b){return parseFloat(getComputedStyle(b).borderLeftWidth)>=1;})"
+                    +",Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-mixed=true]')).every(function(b){var c=getComputedStyle(b);return b.style.borderLeftWidth==='1px'&&c.borderLeftStyle==='solid'&&parseFloat(c.borderLeftWidth)*window.devicePixelRatio>=0.99;})"
                     +",document.querySelectorAll('#voice-anomaly-margin button').length>0"
                     +",Array.from(document.querySelectorAll('#voice-anomaly-margin button')).every(function(b){var q=document.querySelector('#mushaf svg').getBoundingClientRect(),r=b.getBoundingClientRect();return r.width>0&&r.height>0&&r.right<=q.left&&['sidemarks','centermark','pagebadge','rubmark'].every(function(id){var e=document.getElementById(id);if(!e||!e.classList.contains('show'))return true;var t=e.getBoundingClientRect();return r.right<=t.left||r.left>=t.right||r.bottom<=t.top||r.top>=t.bottom;});})"
                     +",Array.from(document.querySelectorAll('.ayahPolygon.selected:not(.audio)')).every(function(p){return Number(getComputedStyle(p).fillOpacity)===0;})"
@@ -725,7 +725,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     +",Array.from(g.querySelectorAll('g[data-voice-style=memory] rect')).every(function(x){return Number(x.getAttribute('fill-opacity'))<=0.18;})"
                     +",g.querySelectorAll('g[data-voice-style=memory] rect').length===1"
                     +",document.querySelectorAll('#voice-word-hit-targets > rect').length===5"
-                    +",document.querySelector('.masklayer').outerHTML===window.__beforePatternMask];return checks.every(Boolean)?'OK':JSON.stringify({styles:styles,failed:checks.map(function(c,i){return c?-1:i;}).filter(function(i){return i>=0;})});})()";
+                    +",document.querySelector('.masklayer').outerHTML===window.__beforePatternMask];return checks.every(Boolean)?'OK':JSON.stringify({styles:styles,dpr:window.devicePixelRatio,borders:Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-mixed=true]')).map(function(b){var c=getComputedStyle(b);return [b.style.borderLeftWidth,c.borderLeftWidth,c.borderLeftStyle];}),failed:checks.map(function(c,i){return c?-1:i;}).filter(function(i){return i>=0;})});})()";
             for(int attempt=0;attempt<20;attempt++){
                 java.util.concurrent.CountDownLatch ready=new java.util.concurrent.CountDownLatch(1);
                 scenario.onActivity(a->((MushafView)field(a,"mushaf")).evaluateJavascript(query,v0->{result.set(v0);ready.countDown();}));
@@ -733,8 +733,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 if("\"OK\"".equals(result.get()))break;
                 android.os.SystemClock.sleep(150);
             }
-            assertEquals("Paper omissions, memory priority, uniform bands, no insertion highlight, intact mask and exterior rail","\"OK\"",result.get());
             HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("patterned-masked-diagnostics.png");
+            assertEquals("Paper omissions, memory priority, uniform bands, no insertion highlight, intact mask and exterior rail","\"OK\"",result.get());
             java.util.concurrent.CountDownLatch clearLatch=new java.util.concurrent.CountDownLatch(1);
             java.util.concurrent.atomic.AtomicReference<String> cleared=new java.util.concurrent.atomic.AtomicReference<>();
             scenario.onActivity(a->{
