@@ -149,9 +149,10 @@ class VoiceSession {
         final index = (verseIdx: verse, wordIdx: word);
         final units = unitCounts[index];
         if (units == null) return;
-        final covered = kind == TasmeeErrorKind.correct ||
-            (mistake != null && (mistake.errorType == 'replace' ||
-                (mistake.errorType == 'delete' && mistake.wrongUnits < units)));
+        // A phonetic remark is not proof that the word was skipped.
+        // Use the official completion and error-unit evidence independently
+        // of the diagnostic kind. Final coverage remains matchedWordSpans.
+        final covered = nativeCompletionHasCoverage(kind, mistake, units);
         _nativeEvents.add({
           'event': 'completed',
           'covered': covered,
