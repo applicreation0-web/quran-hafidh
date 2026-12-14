@@ -911,9 +911,10 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 String query="(function(){var r=Array.from(document.querySelectorAll('#voice-anomaly-margin button')),q=document.querySelector('#mushaf svg').getBoundingClientRect(),f=document.getElementById('box').getBoundingClientRect();"
                     +"if(r.length!==3||window.__mixedRailFixture.length!==18)return 'group count';"
                     +"var labels=r.map(function(b){return b.textContent;});"
-                    +"var expected=['2 − · 1 ◌َ','1 مد · 2 غ','1 − · 1 + · 1 ⇄ · 1 ◌َ · 1 ◌ّ · 1 مد · 1 غ · 1 ق · 1 خ · 1 ج · 1 ↻ · 1 ·'];"
+                    +"var expected=['2− 1◌َ','1مد 2غ','1− 1+ 1⇄ 1◌َ 1◌ّ 1مد 1غ 1ق 1خ 1ج 1↻ 1·'];"
                     +"if(!expected.every(function(e,i){return labels[i]===e;}))return JSON.stringify(labels);"
                     +"if(!r.every(function(b){var a=b.getBoundingClientRect();return a.width>0&&a.height>0&&a.left>=f.left&&a.right<=f.right&&(a.right<=q.left||a.left>=q.right)&&['sidemarks','centermark','pagebadge','rubmark'].every(function(id){var d=document.getElementById(id);if(!d||!d.classList.contains('show'))return true;var t=d.getBoundingClientRect();return a.right<=t.left||a.left>=t.right||a.bottom<=t.top||a.top>=t.bottom;});}))return 'overlap';"
+                    +"if(r[0].scrollWidth>r[0].clientWidth||r[1].scrollWidth>r[1].clientWidth)return 'ordinary groups clipped';"
                     +"if(!r.every(function(b){return b.scrollWidth<=b.clientWidth||(b.dataset.overflow==='true'&&getComputedStyle(b).overflowX==='auto');}))return 'clipped';"
                     +"if(r[2].scrollWidth>r[2].clientWidth){r[2].scrollLeft=r[2].scrollWidth;if(r[2].scrollLeft<=0)return 'not scrollable';r[2].scrollLeft=0;}"
                     +"return document.querySelector('.masklayer').outerHTML===window.__mixedMask?'OK':'mask changed';})()";
