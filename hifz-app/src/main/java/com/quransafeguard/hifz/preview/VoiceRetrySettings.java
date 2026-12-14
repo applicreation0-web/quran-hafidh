@@ -9,7 +9,9 @@ enum VoiceRetrySettings {
     STRICT("strict", R.string.voice_retry_strict);
 
     private static final String FILE = "haafidh-voice";
-    private static final String SEVERITY = "retry-severity";
+    // Code 72 intentionally starts with the official most lenient retry level.
+    // Later explicit changes are retained under the new key.
+    private static final String SEVERITY = "retry-severity-v2";
 
     final String key;
     final int label;
