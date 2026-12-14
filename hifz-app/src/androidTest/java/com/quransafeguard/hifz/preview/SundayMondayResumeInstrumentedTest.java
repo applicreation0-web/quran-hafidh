@@ -191,11 +191,12 @@ public final class SundayMondayResumeInstrumentedTest {
                 try {
                     Field field=HifzSessionActivity.class.getDeclaredField("progress");field.setAccessible(true);
                     String explanation=((android.widget.TextView)field.get(activity)).getText().toString();
-                    assertTrue(explanation.contains("Apprises"));assertTrue(explanation.contains("2026-10-24"));
+                    String saturday=java.time.LocalDate.parse("2026-10-24").format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(activity.getResources().getConfiguration().getLocales().get(0)));
+                    assertEquals(activity.getString(R.string.session_feedback_sabqi_overdue,saturday),explanation);
                     field=HifzSessionActivity.class.getDeclaredField("actions");field.setAccessible(true);
                     android.widget.LinearLayout actions=(android.widget.LinearLayout)field.get(activity);
                     android.view.ViewGroup action=(android.view.ViewGroup)actions.getChildAt(0);
-                    assertEquals("Reprendre",action.getChildAt(0).getContentDescription().toString());
+                    assertEquals(activity.getString(R.string.session_resume_action),action.getChildAt(0).getContentDescription().toString());
                     assertFalse(raw.contains("v6ConsolidationLearningStateFinalV1"));
                     assertEquals(frozen,raw.getString("v6ConsolidationLearningState",""));
                     assertEquals(new java.util.LinkedHashSet<>(page),new HifzPrefs(context).progressionSnapshotV6().learned);
