@@ -47,7 +47,11 @@ public final class HeekmaReviewNavigationTest {
         String js=s.substring(s.indexOf("static String heekmaMarkerScript("));
         assertTrue(js.contains("key=band?'line:'+String(band.id)"));
         assertTrue(js.contains("send(a.rows[(idx+1)%a.rows.length].id)"));
-        assertTrue(js.contains("document.body.dataset.voiceRail=page%2===1?"));
+        assertTrue(js.contains("document.body.dataset.voiceRail=page%2===1?'right':'left'"));
+        assertTrue(js.contains("b.dataset.mixed=String(mixed)"));
+        assertTrue(js.contains("mixed?'1px solid #222':'0'"));
+        assertTrue(js.contains("b.dataset.selected=String(selected)"));
+        assertTrue(s.contains("DisplayLayout.sideConsultation(width,height)&&width-sidePanelWidthDp(width)>=350"));
         assertFalse(js.contains("__heekma_index__"));
         assertTrue(js.contains("updateSideMarks();updateCenterMark();updatePageBadge();"));
         assertFalse(js.contains("if(x===undefined)return;"));
