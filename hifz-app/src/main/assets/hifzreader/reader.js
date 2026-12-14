@@ -72,9 +72,10 @@ function updateSideMarks(){
   const rightGutter=viewportWidth-rect.right;
   const leftGutter=rect.left;
   const onOuterRight=currentPage%2===1;
-  const gutter=onOuterRight?rightGutter:leftGutter;
+  const reserved=document.body.hasAttribute('data-voice-rail')?32:0;
+  const gutter=(onOuterRight?rightGutter:leftGutter)-reserved;
   if(!(gutter>=minGutter)){marks.classList.remove('show');if(rub)rub.classList.remove('show');return}
-  const inset=(gutter-marksWidth)/2;
+  const inset=reserved+(gutter-marksWidth)/2;
   marks.style.left=onOuterRight?'auto':inset+'px';
   marks.style.right=onOuterRight?inset+'px':'auto';
   marks.style.width=marksWidth+'px';
@@ -94,7 +95,7 @@ function updateSideMarks(){
     // Real interruption of the lines around the écusson — they never pass behind it.
     const gapTop=mark.y-mark.size/2-3-top,gapBottom=mark.y+mark.size/2+3-top;
     place(segs[0],0,Math.min(span,gapTop));place(segs[1],gapBottom,span);
-    const rubInset=(gutter-mark.size)/2;
+    const rubInset=reserved+(gutter-mark.size)/2;
     rub.style.left=onOuterRight?'auto':rubInset+'px';
     rub.style.right=onOuterRight?rubInset+'px':'auto';
     rub.style.top=(mark.y-mark.size/2)+'px';
@@ -178,10 +179,9 @@ function updateCenterMark(){
   const rightGutter=viewportWidth-rect.right;
   const leftGutter=rect.left;
   const onOuterRight=currentPage%2===1;
-  const reserved=document.body.hasAttribute('data-voice-rail')?26:0;
-  const gutter=(onOuterRight?leftGutter:rightGutter)-reserved;
+  const gutter=onOuterRight?leftGutter:rightGutter;
   if(!(gutter>=minGutter)){mark.classList.remove('show');while(mark.children.length>1)mark.removeChild(mark.lastChild);return}
-  const inset=reserved+(gutter-beadSize)/2;
+  const inset=(gutter-beadSize)/2;
   mark.style.left=onOuterRight?inset+'px':'auto';
   mark.style.right=onOuterRight?'auto':inset+'px';
   mark.style.top=rect.top+'px';
@@ -223,11 +223,12 @@ function updatePageBadge(){
   const rightGutter=viewportWidth-rect.right;
   const leftGutter=rect.left;
   const onOuterRight=currentPage%2===1;
-  const gutter=onOuterRight?rightGutter:leftGutter;
+  const reserved=document.body.hasAttribute('data-voice-rail')?32:0;
+  const gutter=(onOuterRight?rightGutter:leftGutter)-reserved;
   if(!(gutter>=minGutter)){badge.classList.remove('show');return}
   const d=Math.min(idealD,gutter-2*safety);
   const font=floorFont+(idealFont-floorFont)*(d-floorD)/(idealD-floorD);
-  const inset=(gutter-d)/2;
+  const inset=reserved+(gutter-d)/2;
   badge.style.left=onOuterRight?'auto':inset+'px';
   badge.style.right=onOuterRight?inset+'px':'auto';
   // A boundary on the page's last lines keeps its canonical height: the badge steps just below the
