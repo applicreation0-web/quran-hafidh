@@ -1048,6 +1048,10 @@ public final class FragilityReaderVisualInstrumentedTest {
                             a.getString(R.string.voice_assistance),a.getString(R.string.voice_microphone),
                             a.getString(R.string.voice_report),a.getString(R.string.reading_recall),a.getString(R.string.itqan_reader_reveal),
                             a.getString(R.string.review_confirm_through_here),a.getString(R.string.review_previous_corpus_passage)}
+                            :BuildConfig.AL_HEEKMA_ENABLED?new String[]{a.getString(R.string.review_next_corpus_passage),
+                                a.getString(R.string.voice_microphone),a.getString(R.string.reading_recall),
+                                a.getString(R.string.free_mem_audio),a.getString(R.string.review_confirm_through_here),
+                                a.getString(R.string.review_previous_corpus_passage)}
                             :new String[]{a.getString(R.string.voice_microphone),a.getString(R.string.reading_recall),a.getString(R.string.free_mem_audio),a.getString(R.string.review_confirm_through_here)};
                         assertEquals("Contextual idle commands",labels.length,commands.size());
                         if(!old){
@@ -1076,12 +1080,12 @@ public final class FragilityReaderVisualInstrumentedTest {
                                 assertTrue("Commands overlap or reverse",p.right<=r.left);
                             }
                         }
-                        assertFalse(commands.get(old?6:3).isEnabled());
+                        assertFalse(commands.get(old?6:BuildConfig.AL_HEEKMA_ENABLED?4:3).isEnabled());
                         ActiveVoiceController idle=(ActiveVoiceController)field(a,"voiceController");
                         assertTrue("Prewarm is allowed; capture is not",idle==null||!idle.busy());
                         assertTrue("Public APK must still have a usable canonical mask", (Boolean)field(a,"activeAyahThemesReady"));
                         assertEquals(100,field(field(a,"mushaf"),"lastMask"));
-                        assertTrue("Mask button actually restores canonical mask",commands.get(old?4:1).performClick());
+                        assertTrue("Mask button actually restores canonical mask",commands.get(old?4:BuildConfig.AL_HEEKMA_ENABLED?2:1).performClick());
                         if(old)assertTrue(((View)field(a,"voiceAidButton")).performClick());
                         else assertTrue(((View)field(a,"voiceMicButton")).performLongClick());
                         assertTrue((Boolean)field(a,"voiceAidEnabled"));
