@@ -26,12 +26,19 @@ public final class VoiceCorrectionLevelTest {
             .put("nativeVerdict",new JSONObject().put("location",loc).put("correct",false).put("covered",true))
             .put("referenceEvidence",new JSONObject().put("word","ب").put("expectedUnitInWord",true));
         if(rule!=null)d.put("refRules",new JSONArray().put(new JSONObject().put("nameEn",rule)));
-        return d;
+        d.put("expectedSymbol","بَ").put("predictedSymbol","بِ");
+        return withLive(d);
+    }
+    private static JSONObject withLive(JSONObject d)throws Exception{
+        return d.put("liveVerdict",new JSONObject().put("event","completed")
+            .put("location",new JSONObject(d.getJSONObject("location").toString())).put("covered",true)
+            .put("kind",d.getString("kind")).put("operation",d.getString("operation"))
+            .put("expectedSymbol",d.getString("expectedSymbol")).put("predictedSymbol",d.getString("predictedSymbol")));
     }
     private static JSONObject replacement(String kind,String rule,String a,String av,boolean as,String b,String bv,boolean bs)throws Exception{
-        return diagnostic(kind,"replace",rule).put("expectedUnit",unit(a,av,as))
+        return withLive(diagnostic(kind,"replace",rule).put("expectedUnit",unit(a,av,as))
             .put("detectedUnit",unit(b,bv,bs)).put("expectedSymbol",a+(as?"ّ":"")+av)
-            .put("predictedSymbol",b+(bs?"ّ":"")+bv);
+            .put("predictedSymbol",b+(bs?"ّ":"")+bv));
     }
     @Test public void onlyExplicitLocatedMajorSignalsSurvive()throws Exception{
         JSONObject consonant=replacement("normal",null,"ي","َ",false,"ت","َ",false);
@@ -44,7 +51,7 @@ public final class VoiceCorrectionLevelTest {
                 JSONObject bad=new JSONObject(d.toString()).put("operation",op);
                 assertFalse(ESSENTIAL.includesDiagnostic(bad));
             }
-            for(String key:new String[]{"phase","covered","location","nativeVerdict","expectedUnit","detectedUnit","referenceEvidence","expectedSymbol","predictedSymbol"}){
+            for(String key:new String[]{"phase","covered","location","nativeVerdict","expectedUnit","detectedUnit","referenceEvidence","expectedSymbol","predictedSymbol","liveVerdict"}){
                 JSONObject bad=new JSONObject(d.toString());bad.remove(key);
                 assertFalse("Missing "+key,ESSENTIAL.includesDiagnostic(bad));
             }
@@ -56,6 +63,20 @@ public final class VoiceCorrectionLevelTest {
             JSONObject wrongLocation=new JSONObject(d.toString());
             wrongLocation.getJSONObject("nativeVerdict").getJSONObject("location").put("word",2);
             assertFalse(ESSENTIAL.includesDiagnostic(wrongLocation));
+            for(String key:new String[]{"kind","operation","expectedSymbol","predictedSymbol"}){
+                JSONObject disagrees=new JSONObject(d.toString());
+                disagrees.getJSONObject("liveVerdict").put(key,"different");
+                assertFalse("Different live "+key,ESSENTIAL.includesDiagnostic(disagrees));
+            }
+            JSONObject liveCorrect=new JSONObject(d.toString());
+            liveCorrect.getJSONObject("liveVerdict").put("kind","correct");
+            assertFalse(ESSENTIAL.includesDiagnostic(liveCorrect));
+            JSONObject skipped=new JSONObject(d.toString());
+            skipped.getJSONObject("liveVerdict").put("covered",false);
+            assertFalse(ESSENTIAL.includesDiagnostic(skipped));
+            JSONObject wrongLiveLocation=new JSONObject(d.toString());
+            wrongLiveLocation.getJSONObject("liveVerdict").getJSONObject("location").put("word",2);
+            assertFalse(ESSENTIAL.includesDiagnostic(wrongLiveLocation));
             JSONObject repeat=new JSONObject(d.toString()).put("isWordRepeat",true);
             assertFalse(ESSENTIAL.includesDiagnostic(repeat));
             assertFalse(ESSENTIAL.includes(event(Category.NATIVE_PRONUNCIATION,true,d)));
