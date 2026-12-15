@@ -6,6 +6,7 @@ on:
       - '.github/workflows/haafidh-code75-app-stabilization.yml'
       - 'hifz-app/src/main/**'
       - 'hifz-app/src/test/**'
+      - 'hifz-app/src/tajweedformer/**'
       - 'hifz-app/build.gradle.kts'
       - 'hifz-core/**'
   workflow_dispatch:
@@ -61,6 +62,13 @@ jobs:
           print("HAAFIDH_ONLY_BUILD: unrelated Compose app excluded; product source unchanged")
           PY
           gradle --no-daemon --no-build-cache --no-configuration-cache --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest
+      - name: Compile real app with V4 transport enabled (no delivery)
+        env:
+          HAAFIDH_V4_SDK_PROBE: '1'
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --no-build-cache --no-configuration-cache --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug
       - name: Record test totals
         if: always()
         run: |
