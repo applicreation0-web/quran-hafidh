@@ -37,12 +37,14 @@ class TajweedFormerSdkActivationTest {
                 }
                 try {
                     val calibration = requireNotNull(model.calibration) { "Calibration unavailable" }
+                    val contextName = JSONObject(calibration.json.toString()).getString("default_context")
                     val signalStatus = listOf("vowel_sub", "vowel_del", "vowel_ins", "short_to_long", "long_to_short", "cons_sub", "cons_del", "insertion").joinToString(",") { name ->
-                        val status = calibration.status("recitation", name).toString()
+                        val status = calibration.status(contextName, name).toString()
                         name + "=" + safeToken(status)
                     }
                     InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
                         putString("haafidh_calibration_sha256", safeToken(calibration.sha256))
+                        putString("haafidh_calibration_context", safeToken(contextName))
                         putString("haafidh_calibration_recitation", signalStatus)
                     })
                     val reference = requireNotNull(model.reference) { "Reference unavailable" }
