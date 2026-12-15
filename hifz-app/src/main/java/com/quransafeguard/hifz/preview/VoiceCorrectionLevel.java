@@ -61,13 +61,16 @@ enum VoiceCorrectionLevel {
 
     boolean includesDiagnostic(JSONObject detail){
         if(detail==null)return false;
-        // Use the existing native evidence gate. Never infer additional fault types.
-        if(detail.optBoolean("isWordRepeat")||!finalLocated(detail,true)||!sameLiveSignal(detail))return false;
+        // A final localized replacement is the detailed evidence. The live tracker
+        // is only a word-level corroboration/conflict check: it keeps one priority
+        // mistake per word, not a second phoneme-by-phoneme diagnostic.
+        if(detail.optBoolean("isWordRepeat")||!finalLocated(detail,true)||!compatibleLiveReplacement(detail))return false;
         String kind=detail.optString("kind");
         if(!"normal".equals(kind)&&!"tashkeel".equals(kind))return false;
         if(!"replace".equals(detail.optString("operation"))||!NativeDiagnosticPedagogy.wordSupportsExpected(detail))return false;
         JSONObject a=detail.optJSONObject("expectedUnit"),b=detail.optJSONObject("detectedUnit");
-        if(a==null||b==null||a.optBoolean("harakaOnly")||b.optBoolean("harakaOnly"))return false;
+        if(a==null||b==null||a.optBoolean("harakaOnly")||b.optBoolean("harakaOnly")
+                ||a.optBoolean("madd")||b.optBoolean("madd"))return false;
         String x=letter(a),y=letter(b);
         String expected=detail.optString("expectedSymbol",""),actual=detail.optString("predictedSymbol","");
         if(x.isEmpty()||y.isEmpty()||expected.isEmpty()||actual.isEmpty()
@@ -81,15 +84,26 @@ enum VoiceCorrectionLevel {
         return x.equals(y)&&!v.isEmpty()&&!w.isEmpty()&&!v.equals(w)
                 &&a.optBoolean("shadda")==b.optBoolean("shadda");
     }
-    private static boolean sameLiveSignal(JSONObject detail){
+    private static boolean compatibleLiveReplacement(JSONObject detail){
         JSONObject live=detail.optJSONObject("liveVerdict");
-        if(!liveCoverage(detail,true))return false;
-        // Exact native category, operation and symbols; no score, acoustic reanalysis or Waqf rules.
-        for(String key:new String[]{"kind","operation","expectedSymbol","predictedSymbol"}){
-            String expected=detail.optString(key,"");
-            if(expected.isEmpty()||"null".equals(expected)||!expected.equals(live.optString(key,"")))return false;
+        if(live==null){
+            // A final-only word may be recovered by official reconciliation.
+            // Require the native final word's own category to corroborate it.
+            JSONObject verdict=detail.optJSONObject("nativeVerdict");
+            return verdict!=null&&detail.optString("kind").equals(verdict.optString("kind"));
         }
-        return true;
+        // A live correct completion or uncovered word conflicts with a final
+        // phonetic substitution. Verified clean Husary audio demonstrates these
+        // are real false-positive paths. Do not silently relax these safeguards.
+        return liveCoverage(detail,true)&&detail.optString("kind").equals(live.optString("kind"))
+            &&"replace".equals(live.optString("operation"));
+    }
+    private static boolean compatibleLiveOmission(JSONObject detail){
+        JSONObject live=detail.optJSONObject("liveVerdict");
+        // Lexical omission already has independently verified preceding/following
+        // bounds and final deleted units. Do not require a second identical
+        // phoneme deletion from the live tracker. A covered word conflicts.
+        return live==null||liveCoverage(detail,false)&&!"correct".equals(live.optString("kind"));
     }
     private static boolean liveCoverage(JSONObject detail,boolean covered){
         JSONObject live=detail.optJSONObject("liveVerdict");
@@ -132,8 +146,8 @@ enum VoiceCorrectionLevel {
             for(int i=0;i<details.length();i++){
                 JSONObject d=details.optJSONObject(i);
                 if(d!=null&&!d.optBoolean("isWordRepeat")&&"normal".equals(d.optString("kind"))
-                    &&"delete".equals(d.optString("operation"))&&finalLocated(d,false)&&liveCoverage(d,false)
-                    &&atEventWord(d,event)&&"delete".equals(d.optJSONObject("liveVerdict").optString("operation")))return d;
+                    &&"delete".equals(d.optString("operation"))&&finalLocated(d,false)&&compatibleLiveOmission(d)
+                    &&atEventWord(d,event))return d;
             }
         }catch(JSONException malformed){return null;}
         return null;
