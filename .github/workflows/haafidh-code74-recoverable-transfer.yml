@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      HAAFIDH_SOURCE_SHA: '2dd2bb824d3ca44d69d7a66bb07aa62c3ebbfe25'
+      HAAFIDH_SOURCE_SHA: '2969417a841fb4cea79ca1423635d6471d630e64'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
