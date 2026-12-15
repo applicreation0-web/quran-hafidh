@@ -1,6 +1,8 @@
 package com.quransafeguard.hifz.preview
 
 import ai.quranlab.tajweedformer.TajweedModel
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Reference lookup only. No acoustic recognition, alignment, correction
@@ -15,6 +17,15 @@ internal object TajweedReferenceAnchors {
     fun observedAnchors(anchors: List<Anchor>, observed: List<IntArray>): List<Anchor> {
         val visible = TajweedExactWordLocation.visible(anchors.map { it.units }, observed)
         return anchors.filterIndexed { index, _ -> visible.get(index) }
+    }
+
+    /** Display-only event consumed by ActiveVoiceController. No report fields. */
+    fun observedEvent(anchors: List<Anchor>, observed: List<IntArray>): JSONObject {
+        val words = JSONArray()
+        observedAnchors(anchors, observed).forEach { at ->
+            words.put(JSONObject().put("surah", at.surah).put("ayah", at.ayah).put("word", at.word))
+        }
+        return JSONObject().put("type", "v4_observed").put("words", words)
     }
 
     suspend fun load(model: TajweedModel, verses: List<Verse>): List<Anchor> {
