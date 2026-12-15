@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Isolated test of the official client/model/sample, not a learner APK.
+set -euo pipefail
+out="${1:?scratch project directory required}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p "$out/src/main" "$out/src/androidTest/kotlin/com/quransafeguard/hifz/preview" "$out/src/main/java/com/quransafeguard/hifz/preview" "$out/src/test/java/com/quransafeguard/hifz/preview"
+cat > "$out/settings.gradle.kts" <<'EOF'
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "HaafidhV4SdkProbe"
+EOF
+cat > "$out/build.gradle.kts" <<'EOF'
+plugins { id("com.android.application") version "9.3.0" }
+val key = providers.environmentVariable("QURANLAB_KEY").orNull ?: ""
+check(key.matches(Regex("qlk_v1_[A-Za-z0-9_-]+"))) { "QURANLAB_KEY missing or invalid" }
+android {
+    namespace = "com.quransafeguard.hifz.preview"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "com.quransafeguard.hifz.tajweedformer75"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 74
+        versionName = "2.1.0-SDK-PROBE-NOT-DELIVERY"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "QURANLAB_KEY", "\"$key\"")
+    }
+    buildFeatures { buildConfig = true }
+}
+dependencies {
+    implementation("ai.quranlab:tajweedformer:4.1.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("junit:junit:4.13.2")
+    testImplementation("junit:junit:4.13.2")
+}
+EOF
+printf '%s\n' 'android.useAndroidX=true' 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8' > "$out/gradle.properties"
+cat > "$out/src/main/AndroidManifest.xml" <<'EOF'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Haafidh V4 SDK probe — not delivery" android:allowBackup="false" android:supportsRtl="true" />
+</manifest>
+EOF
+cp "$root/hifz-app/src/tajweedformerAndroidTest/kotlin/com/quransafeguard/hifz/preview/TajweedFormerSdkActivationTest.kt" "$out/src/androidTest/kotlin/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedCtcReference.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedCtcReferenceTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
