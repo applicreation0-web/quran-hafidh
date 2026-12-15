@@ -25,6 +25,26 @@ public class NativeRecitationTest {
         assertTrue(take.preview().isEmpty());
     }
 
+    @Test public void finalIncorrectAlignmentCannotReverseExplicitLiveCoverage() throws Exception {
+        NativeRecitation take=take();
+        take.accept(event("native_words").put("words",new JSONArray(Arrays.asList(
+            status(1,"normal",false).put("event","completed").put("operation","delete"),
+            status(2,"correct",true).put("event","completed"),
+            status(3,"normal",false).put("event","completed").put("operation","insert")))));
+        assertEquals(Collections.singleton(new Word(5,2,20,2)),take.visible());
+        take.accept(event("native_final").put("available",true));
+        take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
+            status(1,"normal",true).put("correct",false),
+            status(2,"normal",false).put("correct",false),
+            status(3,"correct",true).put("correct",true)))));
+        assertEquals(new java.util.HashSet<>(Arrays.asList(new Word(5,2,20,2),new Word(5,2,20,3))),take.visible());
+        take.accept(event("native_diagnostic").put("diagnostic",status(1,"normal",true).put("operation","replace")));
+        JSONObject raw=new JSONArray(take.finalReports(Collections.emptyList()).get(0).nativeDiagnostics).getJSONObject(0);
+        assertTrue(raw.getBoolean("covered"));
+        assertFalse(raw.getJSONObject("liveVerdict").getBoolean("covered"));
+        assertFalse(VoiceCorrectionLevel.ESSENTIAL.includesDiagnostic(raw));
+    }
+
     @Test public void keepsMultipleDiagnosticsAndRejectsStaleGenerationWithoutGuessingLocation() throws Exception {
         NativeRecitation take = take();
         take.accept(event("native_final").put("available", true));
