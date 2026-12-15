@@ -1,3 +1,4 @@
+import java.util.Properties
 import java.nio.file.Files
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -436,7 +437,7 @@ val heekmaEnabled = !providers.environmentVariable("HAAFIDH_HEEKMA_REPO").orNull
 val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
 // Isolated SDK qualification only; never silently substitutes for the learner engine.
 val v4SdkProbe = providers.environmentVariable("HAAFIDH_V4_SDK_PROBE").orNull == "1"
-val v4LocalProperties = java.util.Properties().apply {
+val v4LocalProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
 val v4Key = if (v4SdkProbe) (providers.environmentVariable("QURANLAB_KEY").orNull
