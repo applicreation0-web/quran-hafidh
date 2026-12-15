@@ -5,4 +5,10 @@
     <string name="voice_page_verify_label">Word to check</string>
     <string name="voice_page_verify_word">Recognition could not confirm a mistake. Recite the passage again.</string>
     <string name="voice_page_corrections_complete">Page reviewed. You can turn the page.</string>
+    <string name="voice_profile_omission">Omission</string>
+    <string name="voice_profile_consonant">Consonant substitution</string>
+    <string name="voice_profile_vowel">Short vowel</string>
+    <string name="voice_profile_count">%1$d selected families</string>
+    <string name="voice_page_mic_unavailable">Microphone unavailable. Retry or acknowledge manually.</string>
+    <string name="voice_page_no_match">No recitation could be evaluated. Retry the page or close without voice validation.</string>
 </resources>

@@ -223,6 +223,31 @@ public class NativeRecitationTest {
         assertTrue(take.finalReports(Collections.emptyList()).isEmpty());
     }
 
+    @Test public void uncoveredWordProducesNeutralVerificationOnlyOnItsPage() throws Exception {
+        NativeRecitation take=take();
+        take.accept(event("native_final").put("available",true));
+        take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
+            status(1,"correct",true).put("correct",true),
+            status(2,"normal",false).put("correct",false),
+            status(3,"correct",true).put("correct",true)))));
+        assertTrue(take.pageVerifications(6,Collections.emptyList()).isEmpty());
+        List<RecitationJournal.Event> rows=take.pageVerifications(5,Collections.emptyList());
+        assertEquals(1,rows.size());
+        assertEquals(2,rows.get(0).word.index);
+        assertTrue(VoiceCorrectionLevel.neutral(rows.get(0)));
+        assertNull(VoiceCorrectionLevel.diagnosticFor(rows.get(0)));
+    }
+
+    @Test public void nativeEndRequiresCoveredLastWordAndNoFinalization() throws Exception {
+        NativeRecitation take=take();
+        take.accept(event("native_words").put("words",new JSONArray().put(status(2,"correct",true).put("event","completed"))));
+        assertFalse(take.reachedNativeEnd());
+        take.accept(event("native_words").put("words",new JSONArray().put(status(3,"correct",true).put("event","completed"))));
+        assertTrue(take.reachedNativeEnd());
+        take.accept(event("native_final").put("available",true));
+        assertFalse(take.reachedNativeEnd());
+    }
+
     private static JSONObject status(int index, String kind, boolean covered) throws Exception {
         return new JSONObject().put("kind", kind).put("covered", covered).put("location",
             new JSONObject().put("surah", 2).put("ayah", 20).put("word", index));

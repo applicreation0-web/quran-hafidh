@@ -153,6 +153,7 @@ final class NativeRecitation {
     /** Review completeness follows the actual native Mushaf projection, not the
      * compatibility position stream. Unrecognized words do not become faults. */
     boolean reviewComplete(){return matched&&visible.containsAll(scope.words());}
+    boolean hasLiveEvidence(){return !live.isEmpty();}
     boolean reachedNativeEnd(){
         return !finalizing&&liveCovered(scope.words().get(scope.words().size()-1));
     }

@@ -24,8 +24,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     private boolean hadFinalReport;
     private boolean partialTake;
     private boolean activePageReview;
+    private boolean activePageUnassessed;
     private final Set<String> failedNativeRetries=new HashSet<>();
     void setActivePageReview(boolean enabled){activePageReview=enabled;}
+    void setActivePageUnassessed(boolean unassessed){activePageUnassessed=unassessed;}
     private String rememberedSession,rememberedId;
     private int rememberedPage=-1;
     private TextView unlocatedDetail;
@@ -143,9 +145,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     static void counter(Button b,List<Event> reports,boolean busy){
         if(b==null)return;
-        reports=VoiceCorrectionLevel.displayed(b.getContext(),reports);
+        reports=VoiceCorrectionLevel.actionable(b.getContext(),reports);
         int count=reports.size();
-        String label=countLabel(reports);
+        long verify=reports.stream().filter(VoiceCorrectionLevel::neutral).count();
+        String label=countLabel(reports)+(verify>0?" · "+verify+"□":"");
         boolean visible=busy||count>0;
         b.setVisibility(visible?View.VISIBLE:View.GONE);
         b.setEnabled(visible);
@@ -202,7 +205,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     private static int reviewRank(Event event) {
-        return priority(event).ordinal();
+        return VoiceCorrectionLevel.neutral(event)?3:priority(event).ordinal();
     }
 
     boolean show(List<Event> reports,int preferredPage,String preferredId){
@@ -509,6 +512,8 @@ final class VoiceQuickReview implements MushafView.Listener {
 
     private String nativeHeading(int page,Word word,boolean provisional){
         String heading=activity.getString(provisional?R.string.voice_hikma_interim_page:R.string.voice_hikma_final_page,page);
+        if(!provisional&&activePageReview&&activePageUnassessed&&rows.isEmpty())
+            return heading+"\n"+activity.getString(R.string.voice_hikma_no_match);
         if(!provisional&&rows.isEmpty()&&unlocated.isEmpty()&&!hadFinalReport
                 &&!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session))
             return heading+"\n"+activity.getString(R.string.voice_hikma_no_match);
@@ -1158,6 +1163,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(!open()||selected==null||painted!=selected.word.page||mainCaptureBusy.getAsBoolean()
                 ||!(BuildConfig.AL_HEEKMA_ENABLED?rereadButton.isEnabled():ack.isEnabled()))return;
         if(activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+            if(activePageReview){
+                failedNativeRetries.add(selected.id);paint();
+                Toast.makeText(activity,R.string.voice_page_mic_unavailable,Toast.LENGTH_LONG).show();
+            }
             activity.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},OfflineTilawa.PERMISSION);return;
         }
         closeAudio();
@@ -1184,7 +1193,12 @@ final class VoiceQuickReview implements MushafView.Listener {
             reread=new OfflineTilawa(activity,overlay,new OfflineTilawa.Listener(){
                 public void onStarted(){}
                 public void onEvent(JSONObject event){
-                    if(nativeReview!=null&&nativeReview.accept(event))return;
+                    if(nativeReview!=null&&nativeReview.accept(event)){
+                        if(activePageReview&&nativeReview.reachedNativeEnd()&&!rereadFinishing&&reread!=null){
+                            rereadFinishing=true;rereadButton.setEnabled(false);reread.stop();
+                        }
+                        return;
+                    }
                     coverage.accept(event);
                     if("checker".equals(event.optString("type"))&&!event.optString("id").isEmpty())
                         checker.put(event.optString("id")+":"+event.optInt("occurrence",1),event);
@@ -1208,12 +1222,14 @@ final class VoiceQuickReview implements MushafView.Listener {
                                 // A single accepted word cannot silently resolve a multiword report.
                                 if(activePageReview&&rows.stream().anyMatch(e->e.id.equals(attemptedId)))failedNativeRetries.add(attemptedId);
                             }else if(activePageReview)failedNativeRetries.add(attemptedId);
+                        }else if(nativeReview!=null&&activePageReview&&nativeReview.hasLiveEvidence()){
+                            failedNativeRetries.add(attemptedId);
                         }else if(nativeReview==null&&coverage.complete()){
                             result=signals.isEmpty()?activity.getString(R.string.voice_no_reports)
                                 :activity.getString(R.string.voice_report)+" · "+countLabel(signals);
                         }
                         finishReread(result);
-                    }catch(Exception invalid){finishReread(activity.getString(R.string.voice_error));}
+                    }catch(Exception invalid){if(activePageReview)failedNativeRetries.add(attemptedId);finishReread(activity.getString(R.string.voice_error));}
                 }
                 public void onFailure(){if(activePageReview)failedNativeRetries.add(attemptedId);finishReread(activity.getString(R.string.voice_error));}
             },true);
@@ -1237,6 +1253,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         // diagnostics even when some are hidden by the display level.
         for(Event event:rawPending(activity,new RecitationJournalStore(activity).events())){
             if(!Objects.equals(session,event.session)||!event.word.equals(target))continue;
+            if(VoiceCorrectionLevel.neutral(event)){withdrawn.add(event);continue;}
+            if(activePageReview&&!VoiceFaultProfile.allows(VoiceFaultProfile.read(activity),event))continue;
             switch(event.category){
                 case OMITTED_WORD:
                     // A native accepted retry of this exact word resolves a single-word

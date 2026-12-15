@@ -5,4 +5,10 @@
     <string name="voice_page_verify_label">Baat bu war a seet</string>
     <string name="voice_page_verify_word">Hikma mënu la dëggal ne am na njuumte. Jàngaat wax ji.</string>
     <string name="voice_page_corrections_complete">Xët wi jeex na. Mën nga wëlbati xët wi.</string>
+    <string name="voice_profile_omission">Baat bu ñu bàyyi</string>
+    <string name="voice_profile_consonant">Soppi araf</string>
+    <string name="voice_profile_vowel">Vowel bu gàtt</string>
+    <string name="voice_profile_count">%1$d xeeti njuumte yu ñu tànn</string>
+    <string name="voice_page_mic_unavailable">Mikro bi doxul. Jéemaat walla dëggal ak sa loxo.</string>
+    <string name="voice_page_no_match">Hikma mënu la seet sa jàng. Jàngaat xët wi walla tëj bilan bi.</string>
 </resources>

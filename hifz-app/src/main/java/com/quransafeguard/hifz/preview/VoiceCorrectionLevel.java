@@ -168,7 +168,8 @@ enum VoiceCorrectionLevel {
     static List<Event> displayed(Context context,List<Event> reports){
         if(!BuildConfig.AL_HEEKMA_ENABLED)return reports;
         List<Event> visible=new ArrayList<>();
-        for(Event e:reports)if(ESSENTIAL.includes(e))visible.add(e);
+        int mask=VoiceFaultProfile.read(context);
+        for(Event e:reports)if(ESSENTIAL.includes(e)&&VoiceFaultProfile.allows(mask,e))visible.add(e);
         return visible;
     }
     static boolean showUnlocated(Context context){
