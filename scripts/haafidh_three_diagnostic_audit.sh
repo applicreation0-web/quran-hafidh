@@ -21,6 +21,9 @@ for spec in compact320:960x2160:480:SMARTPHONE phone411:1233x2700:480:SMARTPHONE
   adb shell wm density "$density"
   run_case "$profile" 'TilawaLearnerAudioAndPauseInstrumentedTest#correctionLevelsKeepCounterRailMaskAndJournalConsistent' "three-diagnostics/$device"
 done
+# The previous full campaign qualified microphone, audio, pause, navigation and slots.
+# For a presentation-only retest, keep the same five-profile guide/counter/rail assertions.
+if [[ "${HAAFIDH_GUIDE_ONLY:-0}" == 1 ]]; then exit "$status"; fi
 adb shell wm size 1080x2400
 adb shell wm density 480
 run_case SMARTPHONE 'FragilityReaderVisualInstrumentedTest#approvedActiveReviewBarDuringJokerAcrossProfiles' 'three-diagnostics/navigation'
