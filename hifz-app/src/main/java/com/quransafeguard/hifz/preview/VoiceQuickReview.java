@@ -175,6 +175,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if (event.category == Category.OMITTED_WORD || event.category == Category.SKIPPED_PASSAGE) return "−";
         if (event.category == Category.ADDED_WORD) return "+";
         if (event.category == Category.WRONG_WORD && event.nativeDiagnostics == null) return "⇄";
+        if(BuildConfig.AL_HEEKMA_ENABLED)return NativeDiagnosticPedagogy.marker(VoiceCorrectionLevel.diagnosticFor(event));
         try {
             return event.nativeDiagnostics == null ? "·"
                 : NativeDiagnosticPedagogy.marker(new JSONArray(event.nativeDiagnostics).optJSONObject(0));
@@ -183,8 +184,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
     }
 
-    // Integral retains raw signals. Reuse the prudent filter to distinguish
-    // them visually; never upgrade or rewrite the persisted native report.
+    // Uncertain native reports are excluded before rendering. Keep the legacy verdict unchanged.
     static boolean displayUncertain(android.content.Context context,Event event,Verdict verdict){
         return verdict==Verdict.UNCERTAIN;
     }
@@ -487,6 +487,10 @@ final class VoiceQuickReview implements MushafView.Listener {
 
     private JSONArray selectedDiagnostics(){
         if(selected==null||selected.nativeDiagnostics==null)return new JSONArray();
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            JSONObject diagnostic=VoiceCorrectionLevel.diagnosticFor(selected);
+            return diagnostic==null?new JSONArray():new JSONArray().put(diagnostic);
+        }
         try{return new JSONArray(selected.nativeDiagnostics);}
         catch(JSONException invalid){return new JSONArray();}
     }
@@ -558,7 +562,15 @@ final class VoiceQuickReview implements MushafView.Listener {
     private void showNativeDetails(){
         JSONArray local=selectedDiagnostics();
         List<String> lines=new ArrayList<>();
-        for(int i=0;i<local.length();i++){JSONObject d=local.optJSONObject(i);lines.add(pedagogicalText(d)+"\n"+diagnosticText(d));}
+        if(BuildConfig.AL_HEEKMA_ENABLED&&selected!=null
+                &&(selected.category==Category.OMITTED_WORD||selected.category==Category.SKIPPED_PASSAGE)){
+            lines.add(activity.getString(category(selected))+" · "+selected.word.surah+":"+selected.word.ayah);
+            String word=NativeDiagnosticPedagogy.referenceWord(local.optJSONObject(0));
+            if(!word.isEmpty())lines.add(word);
+        }else for(int i=0;i<local.length();i++){
+            JSONObject d=local.optJSONObject(i);
+            lines.add(BuildConfig.AL_HEEKMA_ENABLED?pedagogicalText(d):pedagogicalText(d)+"\n"+diagnosticText(d));
+        }
         lines.add(activity.getString(R.string.voice_hikma_disclaimer));
         new android.app.AlertDialog.Builder(activity)
             .setTitle(reportTitle()).setMessage(android.text.TextUtils.join("\n\n",lines))
@@ -647,7 +659,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private String compactNativeExplanation(JSONObject d){
         if(d==null)return "";
         List<String> parts=new ArrayList<>();
-        if(d.optInt("expectedLen",-1)>0&&d.optInt("predictedLen",-1)>=0)
+        if(!BuildConfig.AL_HEEKMA_ENABLED&&d.optInt("expectedLen",-1)>0&&d.optInt("predictedLen",-1)>=0)
             parts.add(activity.getString(R.string.voice_ped_lengths,d.optInt("expectedLen"),d.optInt("predictedLen")));
         String word=NativeDiagnosticPedagogy.referenceWord(d);
         if(!word.isEmpty())parts.add(activity.getString(NativeDiagnosticPedagogy.wordSupportsExpected(d)
@@ -665,7 +677,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         // Preserve native raw symbols in details; never translate unknown tokens by guessing.
         if(!expected.isEmpty())parts.add(activity.getString(R.string.voice_native_expected,expected));
         if(!detected.isEmpty())parts.add(activity.getString(R.string.voice_native_detected,detected));
-        if(d.optInt("expectedLen",-1)>0&&d.optInt("predictedLen",-1)>=0)
+        if(!BuildConfig.AL_HEEKMA_ENABLED&&d.optInt("expectedLen",-1)>0&&d.optInt("predictedLen",-1)>=0)
             parts.add(activity.getString(R.string.voice_ped_lengths,d.optInt("expectedLen"),d.optInt("predictedLen")));
         String word=NativeDiagnosticPedagogy.referenceWord(d);
         if(!word.isEmpty())parts.add(activity.getString(NativeDiagnosticPedagogy.wordSupportsExpected(d)
@@ -1285,6 +1297,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private static boolean markWord(Event e){
         if(e.category==Category.OMITTED_WORD||e.category==Category.SKIPPED_PASSAGE)return true;
         if(e.nativeDiagnostics==null)return e.category==Category.WRONG_WORD;
+        if(BuildConfig.AL_HEEKMA_ENABLED)return VoiceCorrectionLevel.diagnosticFor(e)!=null;
         try{
             JSONObject first=new JSONArray(e.nativeDiagnostics).optJSONObject(0);
             return first!=null&&(!first.has("covered")||first.optBoolean("covered"));
