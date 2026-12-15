@@ -186,13 +186,19 @@ final class NativeRecitation {
         return result;
     }
     /** Page-local coverage gap, not an acoustic verdict. No manufactured phoneme. */
-    List<Event> pageVerifications(int page,List<Event> reports){
+    List<Event> pageVerifications(int page,List<Event> reports){return pageVerifications(page,reports,true);}
+    List<Event> pageVerifications(int page,List<Event> reports,boolean requestedPageEnd){
         if(!finalizing||!matched||generation<0)return Collections.emptyList();
+        int lastObserved=-1;
+        for(Word w:visible)if(w.page==page)lastObserved=Math.max(lastObserved,scope.indexOf(w));
+        for(Word w:live.keySet())if(w.page==page&&liveCovered(w))lastObserved=Math.max(lastObserved,scope.indexOf(w));
+        for(Event e:reports)if(e.word.page==page&&VoiceCorrectionLevel.diagnosticFor(e)!=null)
+            lastObserved=Math.max(lastObserved,scope.indexOf(e.word));
         Set<Word> faults=new LinkedHashSet<>();
         for(Event e:reports)if(VoiceCorrectionLevel.diagnosticFor(e)!=null)faults.add(e.word);
         List<Event> result=new ArrayList<>();
         for(Word w:scope.wordsOnPage(page)){
-            if(faults.contains(w))continue;
+            if(faults.contains(w)||!VoicePageReviewPolicy.eligibleVerification(scope.indexOf(w),lastObserved,requestedPageEnd))continue;
             JSONObject v=verdicts.get(w);
             boolean unresolved=!visible.contains(w);
             if(v!=null&&Boolean.FALSE.equals(v.opt("correct"))){

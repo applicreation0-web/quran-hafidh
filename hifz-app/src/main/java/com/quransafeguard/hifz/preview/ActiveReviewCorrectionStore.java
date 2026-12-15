@@ -286,8 +286,9 @@ final class ActiveReviewCorrectionStore {
             state.originPage,state.pageIndex,state.stage,state.assisted,elapsedMs,state.deferred));
     }
 
+    private List<Integer> storedQueue(){return decodeQueue(prefs.getString(KEY_QUEUE,"[]"));}
     List<Integer> queuedPages() {
-        List<Integer> queued=decodeQueue(prefs.getString(KEY_QUEUE,"[]"));
+        List<Integer> queued=storedQueue();
         return BuildConfig.AL_HEEKMA_ENABLED?FragilityQueuePolicy.merge(queued,NativeFragilitySchedule.duePages(prefs)):queued;
     }
 
@@ -313,6 +314,7 @@ final class ActiveReviewCorrectionStore {
         List<Integer> remaining=FragilityQueuePolicy.remaining(queuedPages(),state.pages,
             state.pageIndex,"DONE".equals(state.stage));
         remaining=FragilityQueuePolicy.merge(remaining,state.deferred);
+        retainLegacyReasons(remaining,state);
         JSONArray values=new JSONArray();
         for(Integer page:remaining)values.put(page);
         return editor.putString(KEY_QUEUE,values.toString());
@@ -320,10 +322,21 @@ final class ActiveReviewCorrectionStore {
 
     /** Save every page before closing active recall; correction has a separate receipt. */
     SharedPreferences.Editor enqueue(SharedPreferences.Editor editor,State state){
-        List<Integer> pages=FragilityQueuePolicy.merge(queuedPages(),state.pages);
+        List<Integer> pages=FragilityQueuePolicy.merge(storedQueue(),state.pages);
+        retainLegacyReasons(pages,state);
         JSONArray values=new JSONArray();
         for(Integer page:pages)values.put(page);
         return editor.putString(KEY_QUEUE,values.toString());
+    }
+
+    /** Native due items are projected from their own two-session ledger, not copied
+     * into the ordinary queue forever. Keep independently revealed or already queued pages. */
+    private void retainLegacyReasons(List<Integer> pages,State state){
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Set<Integer> nativePages=NativeFragilitySchedule.decode(prefs.getString(NativeFragilitySchedule.KEY,"[]")).keySet();
+        Set<Integer> independentlyQueued=new LinkedHashSet<>(storedQueue());
+        independentlyQueued.addAll(revealed(state.date,state.start));
+        pages.removeIf(page->nativePages.contains(page)&&!independentlyQueued.contains(page));
     }
 
     boolean finishIndependent(State state){

@@ -362,6 +362,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceNextSegment=readAtlasVerse(state,"voiceNextSegment");
             voiceReviewedFolio=state.getInt("voiceReviewedFolio",-1);
             voicePageUnassessed=state.getBoolean("voicePageUnassessed");
+            int[] coveredWords=state.getIntArray("voicePageCovered");
+            if(coveredWords!=null&&coveredWords.length%4==0)for(int i=0;i<coveredWords.length;i+=4)
+                voicePageCovered.add(new RecitationJournal.Word(coveredWords[i],coveredWords[i+1],coveredWords[i+2],coveredWords[i+3]));
         }
         buildUi();
         renderMode();
@@ -661,7 +664,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     private void finishQuickVoice(){
         if(voiceController==null||!voiceController.busy())return;
-        if(nativeActivePageReview()){finalizeVoicePage();return;}
+        if(nativeActivePageReview()){finalizeVoicePage(false);return;}
         // An explicit stop remains available, independently of page advancement.
         // Explicit stop opens finalized pending reports, not a paused preview.
         reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;
@@ -814,6 +817,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private int voiceReviewedFolio=-1;
     private boolean voiceRestartOnPaint;
     private boolean voiceBoundaryStop;
+    private boolean voiceRequestedPageEnd;
     private boolean voicePageUnassessed;
     private final java.util.Set<RecitationJournal.Word> voicePageCovered=new java.util.LinkedHashSet<>();
 
@@ -827,12 +831,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         return false;
     }
 
-    private void finalizeVoicePage(){
+    private void finalizeVoicePage(boolean requestedPageEnd){
         if(voicePageFinalizing||voiceController==null||!voiceController.busy())return;
         voicePageFinalizing=true;
+        voiceRequestedPageEnd=requestedPageEnd;
         voiceReviewedFolio=currentPage;
         voiceStatus.setText(R.string.voice_state_finishing);
-        voiceController.stop();
+        voiceController.finishPage(requestedPageEnd);
         if(!voiceController.busy())voicePageFinalizing=false;
     }
 
@@ -840,7 +845,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private boolean allowVoicePageTurn(){
         if(!nativeActivePageReview())return true;
         if(voicePageFinalizing)return false;
-        if(voiceController!=null&&voiceController.busy()){finalizeVoicePage();return false;}
+        if(voiceController!=null&&voiceController.busy()){finalizeVoicePage(true);return false;}
         try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();return false;}
         if(currentPageHasVoiceCorrections()){
             if(voiceQuickReview==null||!voiceQuickReview.open())openQuickVoiceReview(null);
@@ -1133,7 +1138,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     if(!nativeActivePageReview()||voiceHost==null)return;
                     final int folio=currentPage;
                     voiceHost.post(()->{if(sessionResumed&&currentPage==folio&&voiceController!=null&&voiceController.tracking()){
-                        voiceBoundaryStop=true;finalizeVoicePage();
+                        voiceBoundaryStop=true;finalizeVoicePage(true);
                     }});
                 }
                 @Override public void reportAvailable(java.util.List<RecitationJournal.Event> reports){
@@ -1141,7 +1146,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     voicePageFinalizing=false;
                     boolean boundary=voiceBoundaryStop;voiceBoundaryStop=false;
                     if(pageFinalized&&nativeActivePageReview()){
-                        voicePageUnassessed=!voiceController.nativeMatched();
+                        voicePageUnassessed=!voiceController.nativeMatched()
+                            ||!voiceRequestedPageEnd&&!voiceController.nativeRangeComplete();
                         for(RecitationJournal.Word word:voiceController.nativeVisibleWords())if(word.page==currentPage)voicePageCovered.add(word);
                         try{reloadVoiceReports();updateVoiceBoxes();}catch(RuntimeException invalid){voiceNotice();}
                         final int folio=currentPage;
@@ -1446,7 +1452,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             state.putBoolean("voiceAidEnabled",voiceAidEnabled);
             state.putBoolean("voiceManualBrowse",voiceManualBrowse);
             state.putInt("voiceReviewedFolio",voiceReviewedFolio);
-            state.putBoolean("voicePageUnassessed",voicePageUnassessed);
+            state.putBoolean("voicePageUnassessed",voicePageUnassessed||voicePageFinalizing);
+            int[] coveredWords=new int[voicePageCovered.size()*4];int coveredIndex=0;
+            for(RecitationJournal.Word word:voicePageCovered){coveredWords[coveredIndex++]=word.page;coveredWords[coveredIndex++]=word.surah;coveredWords[coveredIndex++]=word.ayah;coveredWords[coveredIndex++]=word.index;}
+            state.putIntArray("voicePageCovered",coveredWords);
             if(voiceNextSegment!=null)state.putString("voiceNextSegment",voiceNextSegment.toString());
         }
         if (universalSession && ITQAN.equals(mode)) {
@@ -3403,7 +3412,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void finishMurajaah(){
         if(nativeActivePageReview()){
             if(voicePageFinalizing)return;
-            if(voiceController!=null&&voiceController.busy()){finalizeVoicePage();return;}
+            if(voiceController!=null&&voiceController.busy()){finalizeVoicePage(false);return;}
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();return;}
             if(currentPageHasVoiceCorrections()){openQuickVoiceReview(null);return;}
             List<RecitationJournal.Event> pending=VoiceQuickReview.pending(this,voiceReports);

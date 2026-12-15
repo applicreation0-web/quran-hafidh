@@ -46,6 +46,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     // It is scoped to this controller's take, not a Hifz acquisition or a new recording.
     private boolean retainedNativeDisplay;
     private boolean boundaryDelivered;
+    private boolean requestedPageEnd;
     private final android.os.Handler previewHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean previewPending;
     private String previewSignature="";
@@ -127,6 +128,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     int completedRouteIndex(){return lastCompletedSegmentIndex;}
     int pageSegmentEnd(){return passage==null?-1:passage.lastRouteIndex;}
     boolean nativeMatched(){return nativeRecitation!=null&&nativeRecitation.hasMatch();}
+    boolean nativeRangeComplete(){return nativeRecitation!=null&&nativeRecitation.reviewComplete();}
     Set<Word> nativeVisibleWords(){return nativeRecitation==null?Collections.emptySet():new LinkedHashSet<>(nativeRecitation.visible());}
     /** Only the exact finished take, after its metadata is committed. */
     String completedTakeId(){return !busy()&&lastCompletedSegmentIndex>=0&&coverage!=null&&coverage.complete()?takeId:null;}
@@ -239,7 +241,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         deferredLifecycleResume=null;
         lifecycleSuspended=false;lifecycleSettled=false;pauseSettled=false;
         this.passage=passage;
-        boundaryDelivered=false;
+        boundaryDelivered=false;requestedPageEnd=false;
         failureCode="";
         tracker=new VoiceTrackerProjection(passage.scope);
         coverage=new VoiceObservationWindow(passage.scope);
@@ -261,6 +263,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         recordingChanged(runtime.captureRequested());
     }
     void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);recordingChanged(runtime.captureRequested());}
+    void finishPage(boolean pageEndRequested){requestedPageEnd=pageEndRequested;stop();}
     void stop(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();recordingChanged(false);}}
     void close(){
         deferredLifecycleResume=null;if(runtime.captureRequested())saveObservedCheckpoint();lifecycleSuspended=false;pauseSettled=false;
@@ -341,7 +344,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
                 takeStore.saveUnlocatedDiagnostics(takeId,nativeRecitation.unlocated());
                 if(passage.reviewPage>0){
                     reports=nativeRecitation.pageReports(passage.reviewPage,reports);
-                    reports.addAll(nativeRecitation.pageVerifications(passage.reviewPage,reports));
+                    reports.addAll(nativeRecitation.pageVerifications(passage.reviewPage,reports,requestedPageEnd));
                 }
             }
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");

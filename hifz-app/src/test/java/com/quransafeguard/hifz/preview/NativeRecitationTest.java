@@ -248,6 +248,17 @@ public class NativeRecitationTest {
         assertFalse(take.reachedNativeEnd());
     }
 
+    @Test public void partialStopDoesNotRequireUnreadTail() throws Exception {
+        NativeRecitation take=take();
+        take.accept(event("native_final").put("available",true));
+        take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
+            status(1,"correct",true).put("correct",true),
+            status(2,"normal",false).put("correct",false),
+            status(3,"normal",false).put("correct",false)))));
+        assertTrue(take.pageVerifications(5,Collections.emptyList(),false).isEmpty());
+        assertEquals(2,take.pageVerifications(5,Collections.emptyList(),true).size());
+    }
+
     private static JSONObject status(int index, String kind, boolean covered) throws Exception {
         return new JSONObject().put("kind", kind).put("covered", covered).put("location",
             new JSONObject().put("surah", 2).put("ayah", 20).put("word", index));

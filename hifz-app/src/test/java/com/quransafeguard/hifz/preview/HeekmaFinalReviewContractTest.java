@@ -22,10 +22,13 @@ public final class HeekmaFinalReviewContractTest {
         assertTrue(nativeJs.contains("b:wordBoxInSvgSpace(r.b,svg)"));
         assertTrue(nativeJs.indexOf("b:wordBoxInSvgSpace(r.b,svg)")<nativeJs.indexOf("var words=new Map()"));
         assertTrue(nativeJs.contains("x:vb.x,y:vb.y,width:vb.width,height:vb.height"));
-        // New user-approved convention: only fills, no word outlines.
+        // Confirmed faults retain the existing fills; only neutral verification may use a dashed outline.
         assertTrue(nativeJs.contains("data-voice-style"));
         // Updated CDC: omission stays paper, memory takes priority; no mixed paint stacking.
         assertTrue(nativeJs.contains("var style=omission?'omission':memory?'memory':confirmed.length?'phonetic':'uncertain'"));
+        assertTrue(nativeJs.contains("if(style==='uncertain'&&rs.every(function(r){return r.neutral;}))style='neutral'"));
+        assertTrue(nativeJs.contains("if(style==='neutral')make('rect'"));
+        assertTrue(nativeJs.contains("rows.filter(function(r){return !r.neutral;})"));
         assertTrue(nativeJs.contains("var confirmed=rs.filter(function(r){return !r.uncertain;})"));
         assertTrue(nativeJs.contains("style==='phonetic'||style==='uncertain'"));
         assertTrue(nativeJs.contains("rectMinus([b],neighbors)"));
@@ -45,7 +48,9 @@ public final class HeekmaFinalReviewContractTest {
         assertTrue(stop.contains("reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;"));
         String q=java("VoiceQuickReview");
         assertTrue(q.contains("R.string.voice_hikma_interim_page"));
-        assertTrue(q.contains("ack.setEnabled(finalized&&reread==null&&!captureBusy)"));
+        assertTrue(stop.contains("if(nativeActivePageReview()){finalizeVoicePage(false);return;}"));
+        assertTrue(q.contains("ack.setEnabled(VoicePageReviewPolicy.canAcknowledge(finalized,reread!=null,captureBusy,"));
+        assertTrue(q.contains("activePageReview,failedNativeRetries.contains(selected.id)"));
     }
     @Test public void husaryHeadphonesRemainConsistentInNativeCorrection()throws Exception{
         assertTrue(java("VoiceQuickReview").contains("listenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio"));
