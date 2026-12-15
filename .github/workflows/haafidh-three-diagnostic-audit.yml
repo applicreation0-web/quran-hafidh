@@ -1,4 +1,4 @@
-name: Haafidh — three diagnostic coherence audit (test only)
+name: Haafidh — three diagnostics and local pedagogy (test only)
 on:
   push:
     branches: [fix/haafidh-210-three-diagnostics]
