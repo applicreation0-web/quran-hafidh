@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ordered by ConsonantPedagogy.LETTERS; 28 consonants, not 756 pair-specific entries. -->
+    <string-array name="voice_consonant_guides">
+        <item>Fais une brève fermeture de la glotte.</item>
+        <item>Ferme les deux lèvres puis ouvre-les.</item>
+        <item>Pose la pointe de la langue à la base des incisives du haut, sans emphase.</item>
+        <item>Place la pointe de la langue au bord des incisives du haut et laisse passer l’air.</item>
+        <item>Rapproche le milieu de la langue du palais, ferme puis relâche avec friction.</item>
+        <item>Resserre le milieu de la gorge et laisse passer l’air sans voix.</item>
+        <item>Fais passer l’air dans un resserrement en haut de la gorge, sans voix.</item>
+        <item>Pose la pointe de la langue à la base des incisives du haut ; relâche avec voix, sans emphase.</item>
+        <item>Place la pointe de la langue au bord des incisives du haut et fais vibrer la voix.</item>
+        <item>Fais un bref battement de la pointe de la langue près des gencives supérieures.</item>
+        <item>Produis un sifflement avec la pointe de la langue près des dents du bas, avec voix.</item>
+        <item>Produis un sifflement près des dents du bas, sans voix ni emphase.</item>
+        <item>Rapproche le milieu de la langue du palais ; laisse l’air passer sans voix.</item>
+        <item>Produis le sifflement en relevant l’arrière de la langue pour l’emphase.</item>
+        <item>Appuie un bord de la langue contre les molaires du haut et relève son arrière.</item>
+        <item>Pose la pointe de la langue à la base des incisives du haut et relève son arrière.</item>
+        <item>Place la pointe de la langue au bord des incisives du haut, avec voix et emphase.</item>
+        <item>Resserre le milieu de la gorge en gardant la voix.</item>
+        <item>Fais vibrer la voix dans un resserrement en haut de la gorge.</item>
+        <item>Pose la lèvre inférieure contre le bord des incisives du haut et souffle.</item>
+        <item>Ferme puis relâche tout l’arrière de la langue contre le fond du palais.</item>
+        <item>Ferme puis relâche l’arrière de la langue contre le palais, un peu plus en avant que ق.</item>
+        <item>Pose l’avant du bord de la langue près des gencives du haut ; laisse l’air passer sur les côtés.</item>
+        <item>Pose la pointe de la langue près des gencives supérieures et laisse résonner dans le nez.</item>
+        <item>Ferme les lèvres et laisse le son résonner dans le nez.</item>
+        <item>Laisse passer un souffle léger au niveau de la glotte, sans resserrer le milieu de la gorge.</item>
+        <item>Arrondis les lèvres sans les fermer, pour la consonne و.</item>
+        <item>Rapproche le milieu de la langue du palais, sans fermer le passage, pour la consonne ي.</item>
+    </string-array>
+    <string name="voice_guide_omission">Le moteur a signalé un passage non reconnu entre deux passages reconnus. Réécoute le verset.</string>
+    <string name="voice_guide_pair">%1$s : %2$s\n%3$s : %4$s</string>
+    <string name="voice_guide_fatha">Fatha : ouvre légèrement la bouche.</string>
+    <string name="voice_guide_kasra">Kasra : relève l’avant de la langue.</string>
+    <string name="voice_guide_damma">Damma : arrondis les lèvres.</string>
+</resources>
