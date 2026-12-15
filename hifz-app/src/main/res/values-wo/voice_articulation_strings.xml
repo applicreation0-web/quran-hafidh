@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ordered by ConsonantPedagogy.LETTERS; 28 consonants, not 756 pair-specific entries. -->
+    <string-array name="voice_consonant_guides">
+        <item>Tëj tuuti buntu baat bi ci biir baat.</item>
+        <item>Tëj ñaari tuñ yi, ba noppi ubbi leen.</item>
+        <item>Teg boppu làmmiñ wi ci cosaani bëñ yu kanam yu kaw yi, te bul dëgëral baad bi.</item>
+        <item>Teg boppu làmmiñ wi ci catu bëñ yu kanam yu kaw yi, bàyyi ngelaw li mu romb.</item>
+        <item>Yékkati diggu làmmiñ wi ci kaw gémmiñ gi, tëj ko te ubbi ko ndànk.</item>
+        <item>Xatal diggu baat wi, bàyyi ngelaw li mu romb te bul yëngal baad bi.</item>
+        <item>Bàyyi ngelaw li mu romb ci xataayu kaw baat wi, te bul yëngal baad bi.</item>
+        <item>Teg boppu làmmiñ wi ci cosaani bëñ yu kanam yu kaw yi, génne baad bi te bul dëgëral ko.</item>
+        <item>Teg boppu làmmiñ wi ci catu bëñ yu kanam yu kaw yi, te yëngal baad bi.</item>
+        <item>Lal boppu làmmiñ wi benn yoon ci wetu cosaani bëñ yu kaw yi.</item>
+        <item>Def coow ci boppu làmmiñ wi ak wetu bëñ yu suuf yi, te yëngal baad bi.</item>
+        <item>Def coow ci wetu bëñ yu suuf yi, te bul yëngal walla dëgëral baad bi.</item>
+        <item>Yékkati diggu làmmiñ wi ci kaw gémmiñ gi, bàyyi ngelaw li mu romb te bul yëngal baad bi.</item>
+        <item>Def coow te yékkati ginnaawu làmmiñ wi ngir dëgëral baad bi.</item>
+        <item>Bës wet wu làmmiñ wi ci bëñ yu mag yu kaw yi, te yékkati ginnaawam.</item>
+        <item>Teg boppu làmmiñ wi ci cosaani bëñ yu kanam yu kaw yi, te yékkati ginnaawam.</item>
+        <item>Teg boppu làmmiñ wi ci catu bëñ yu kanam yu kaw yi, yëngal baad bi te dëgëral ko.</item>
+        <item>Xatal diggu baat wi te yëngal baad bi.</item>
+        <item>Yëngal baad bi ci xataayu kaw baat wi.</item>
+        <item>Teg tuñ wu suuf wi ci catu bëñ yu kanam yu kaw yi, te wal ngelaw.</item>
+        <item>Teg ginnaaw gu mujj gu làmmiñ wi ci ginnaawu kaw gémmiñ gi, tëj te ubbi.</item>
+        <item>Teg ginnaawu làmmiñ wi ci kaw gémmiñ gi, tuuti ci kanam gu ق, tëj te ubbi.</item>
+        <item>Teg wet wu kanam wu làmmiñ wi ci wetu cosaani bëñ yu kaw yi, bàyyi ngelaw li mu romb ci wet yi.</item>
+        <item>Teg boppu làmmiñ wi ci wetu cosaani bëñ yu kaw yi, bàyyi baad bi mu génn ci bakkan bi.</item>
+        <item>Tëj tuñ yi, bàyyi baad bi mu génn ci bakkan bi.</item>
+        <item>Bàyyi ngelaw lu woyof li mu romb ci buntu baat bi, te bul xatal diggu baat wi.</item>
+        <item>Wërël tuñ yi te bul tëj leen, ngir araf و.</item>
+        <item>Yékkati diggu làmmiñ wi ci kaw gémmiñ gi te bul tëj yoon wi, ngir araf ي.</item>
+    </string-array>
+    <string name="voice_guide_omission">Hikma gisul pàcc bi ci diggante ñaari pàcc yu mu xam. Déglu aaya biwaat.</string>
+    <string name="voice_guide_pair">%1$s : %2$s\n%3$s : %4$s</string>
+    <string name="voice_guide_fatha">Fatha : ubbi gémmiñ gi tuuti.</string>
+    <string name="voice_guide_kasra">Kasra : yékkati kanamu làmmiñ wi.</string>
+    <string name="voice_guide_damma">Damma : wërël tuñ yi.</string>
+</resources>
