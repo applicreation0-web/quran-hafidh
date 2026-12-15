@@ -1,11 +1,11 @@
 # Réception Work du code 75
 
-15 décembre 2026 UTC · branche `work/haafidh-210-code75-tajweedformer`.
+15 décembre 2026 UTC · reprise mandat V3 · branche `work/haafidh-210-code75-tajweedformer`.
 
 - HEAD distant vérifié à l'ouverture : `ca980a3559d3a9217d4b384176b65236c99436c3`.
 - Preuves réutilisées : 49650729132 (compilation/JVM), 49650699931 (probe SDK), 49652216748 (compilation du calcul), 49659370752 (probe SDK, 28 frontières de calibration contrôlées). Cette dernière campagne ne fournit pas de nombre vérifié de sites comparés dans les artefacts disponibles.
 - Phase 0 : ingestion du mandat et vérification de l'applicabilité. La documentation publique décrit un calcul CTC sur la prise entière et la référence d'un verset. La page vitrine décrit un contrôle serveur par verset. La méthode et la calibration d'une prise de plusieurs versets restent à établir.
-- Première divergence : `TajweedCaptureBridge.end()` termine la capture puis produit `V4_REPORT_NOT_READY`. Configuration de livraison privée séparée à établir.
+- Première divergence actuelle : la capture V4 est drainée puis se termine sans évaluation. Aucune voie calibrée multiverset ni aucune transmission des défauts au bilan Haafidh ne sont établies.
 - Lot 1 : la fin de prise V4 passe désormais par un événement dédié de capture terminée sans évaluation. Les deux modes bornent la prise au folio et affichent son état sans remise de crédit Hifz. L'observation intégrale autorise une demande d'arrêt automatique, distincte d'un verdict. Aucun scoring de page ni familial n'est encore raccordé.
 - Lot 1 distant : `c6e622b782bb3859476ba2f70a5890a984b11a0c`. La campagne 49663583154 a compilé le code ordinaire puis détecté deux assertions source exigeant les anciens gardes explicites (1141 tests, 2 échecs, 3 ignorés). Correction : conserver ces gardes et ajouter les contrôles V4 indépendamment. La campagne SDK 49663583142 a réussi le test d'échantillon et de transport.
 - Lot 2 : la parité CTC vérifie valeurs, alternatives, sélection et quatre presets sur 299 sites (29 cas : 21 réemplois de heads, 8 calibrations modifiées, 4 cas opt-in vérifiés avec la politique Haafidh validée uniquement). Exécution JVM locale : 19 tests réussis, avec SHA-256 fournisseur vérifié. Chaque contexte c24_l72, c24_l256 et c8_l64 garde 20 cas à exécuter avec des heads CPU vivants. Les mesures annexes restent hors couverture.
@@ -13,12 +13,18 @@
 - Dépendances locales : pas de SDK Android, Gradle ou `local.properties` dans le checkout. Corpus privé non stagé. Le dépôt public permet les probes de compilation et SDK sans publication de binaire.
 - Reprise : récupérer le HEAD distant, vérifier le diff puis examiner `TajweedCaptureBridge.end()`, `VoiceInference.Callbacks` et leurs consommateurs. Vérifier la portée des vecteurs et les mécanismes de staging existants.
 
+- HEAD de reprise V3 : `0a89b1975aa47b2798d8de287ab2affb939f5833`. Campagne 49664587126 vérifiée : compilation application et transport V4, 1 141 tests JVM, 3 ignorés, 0 échec. Campagne 49664587237 : test SDK instrumenté x86_64 réussi. Aucun essai apprenant sur ces campagnes.
+- L'inspection du HEAD confirme que la parité étendue (299 sites, 29 cas vérifiés précédemment en local) n'a pas été incluse dans le commit du lot 2. Le test distant ignore encore les cas avec `heads_from`. Reconstitution ciblée de cet acquis et ajout d'un contrôle des sorties réellement produites sur les clips officiels.
+- V3 : appliquer C10 et D12–D15 sur un APK unique. Aucune remise à l'utilisateur tant que l'évaluation utile en situation réelle, la correction dans les deux modes, le corpus/audio intégral, l'activation privée et la conformité visuelle et fonctionnelle ne sont pas prouvés.
+- Disponibilité contrôlée à la reprise : ni clé locale configurée ni SDK Android/Gradle local, 3,4 Go libres sur le volume de travail, /tmp en mémoire. La clé Actions a fonctionné sur le probe. Réutiliser la vérification des 10 actifs privés, les bytes déjà contrôlés ne sont pas présents dans ce nouveau scratch.
+- Décision actuelle : NO-GO pour remise du candidat quasi final. Aucun APK privé construit. Reprise immédiate : parité `heads_from` et CPU isolée, frontière d’applicabilité sur un folio continu, puis parcours des signaux réellement localisés sans seuil nouveau.
+
 | ID | Mode | Environnement | État | Contrôle | Preuve / limite |
 |---|---|---|---|---|---|
 | A01 | Lecture masquée | Candidat privé | NON TESTÉ | Activation et renouvellement autorisés, partage audio désactivé; aucun fallback | Réception à exécuter |
 | A01 | Révision active | Candidat privé | NON TESTÉ | Activation et renouvellement autorisés, partage audio désactivé; aucun fallback | Réception à exécuter |
 | A02 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Référence/calibration signées, contexte réel par prise, 38 unités et géométrie vérifiée | Réception à exécuter |
-| A03 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Vecteurs officiels : valeurs, alternatives, égalités, seuils, variantes, couverture mesurée | Réception à exécuter |
+| A03 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Vecteurs officiels : valeurs, alternatives, égalités, seuils, variantes, couverture mesurée | 299 sites appliqués en JVM locale précédente, pas de preuve apprenant |
 | A04 | Lecture masquée | Candidat privé | NON TESTÉ | Un seul micro; aucune écriture PCM ni partage audio; drainage intégral | Réception à exécuter |
 | A04 | Révision active | Candidat privé | NON TESTÉ | Un seul micro; aucune écriture PCM ni partage audio; drainage intégral | Réception à exécuter |
 | A05 | Lecture masquée | Candidat privé | NON TESTÉ | Veille/retour, permission, annulation et panne; générations obsolètes rejetées | Réception à exécuter |
@@ -29,8 +35,8 @@
 | A07 | Révision active | Candidat privé | NON TESTÉ | Reprise 2–3 mots, mot répété, passage similaire; aucun saut de page ni pénalité | Réception à exécuter |
 | A08 | Lecture masquée | Candidat privé | NON TESTÉ | 604 folios QCF, page 48, 106/221/604, Basmala, waqf/wasl; capture continue | Réception à exécuter |
 | A08 | Révision active | Candidat privé | NON TESTÉ | 604 folios QCF, page 48, 106/221/604, Basmala, waqf/wasl; capture continue | Réception à exécuter |
-| B01 | Lecture masquée | Candidat privé | NON TESTÉ | Analyse page entière documentée; reprise/arrêt partiel traités sans faux verdict | Réception à exécuter |
-| B01 | Révision active | Candidat privé | NON TESTÉ | Analyse page entière documentée; reprise/arrêt partiel traités sans faux verdict | Réception à exécuter |
+| B01 | Lecture masquée | Candidat privé | BLOQUÉ | Analyse page entière documentée; reprise/arrêt partiel traités sans faux verdict | Référence officielle et seuils établis par verset. La prise multiverset reste à vérifier. |
+| B01 | Révision active | Candidat privé | BLOQUÉ | Analyse page entière documentée; reprise/arrêt partiel traités sans faux verdict | Référence officielle et seuils établis par verset. La prise multiverset reste à vérifier. |
 | B02 | Lecture masquée | Candidat privé | NON TESTÉ | Mot omis réellement détecté et localisé; mot non reconnu ≠ omission | Réception à exécuter |
 | B02 | Révision active | Candidat privé | NON TESTÉ | Mot omis réellement détecté et localisé; mot non reconnu ≠ omission | Réception à exécuter |
 | B03 | Lecture masquée | Candidat privé | NON TESTÉ | Ajout confirmé et ancrage inter-mots réel; insertion off non inventée | Réception à exécuter |
@@ -67,7 +73,7 @@
 | C08 | Révision active | Candidat privé | NON TESTÉ | Cinq symboles approuvés; neutre encadré hors compteur/frise; identité stable | Réception à exécuter |
 | C09 | Lecture masquée | Candidat privé | NON TESTÉ | Feuilletage manuel RTL; micro repris seulement après bon folio affiché | Réception à exécuter |
 | C09 | Révision active | Candidat privé | NON TESTÉ | Feuilletage manuel RTL; micro repris seulement après bon folio affiché | Réception à exécuter |
-| C10 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Démos Quran Lab : observation/documentation distinctes; pédagogie adaptée, pas serveur | Réception à exécuter |
+| C10 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Signal officiel applicable, seuil et famille, représentation pédagogique indépendante; aucun benchmark ni serveur | Complément V3 intégré à la grille, captures du candidat manquantes |
 | D01 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | BOOX, smartphone portrait/paysage, tablette, auto et override; aucune refonte | Réception à exécuter |
 | D02 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | FR/EN/WO, Patrick Hand et diacritiques; messages courts et cohérents | Réception à exécuter |
 | D03 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | 23 pictos historiques une ligne sans labels; crème/noir, barre état visible | Réception à exécuter |
@@ -79,4 +85,8 @@
 | D09 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Latence dévoilement/bilan, mémoire page longue, faux positifs/site/page, taux non évalué | Réception à exécuter |
 | D10 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | APK réel code 75 package test; checksum, certificat, installation et démarrage | Réception à exécuter |
 | D11 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Émulateur vs BOOX physique explicitement séparés, captures réelles, GO/NO-GO | Réception à exécuter |
+| D12 | Commun aux deux modes | Candidat privé | BLOQUÉ | Page multiverset et cinq familles démontrées en positif et négatif dans les deux modes aux quatre sensibilités | Prise continue et cinq familles non prouvées |
+| D13 | Commun aux deux modes | Candidat privé | BLOQUÉ | Programme, consultation, audio, correction, reprise, validations, Joker et restauration sur le même candidat | APK privé absent |
+| D14 | Commun aux deux modes | Candidat privé | NON TESTÉ | Écarts test et production justifiés, options de prévisualisation, activation, restrictions release et migration identifiées | Configuration code 75 isolée au niveau source, identité et contenu de l’APK à contrôler |
+| D15 | Commun aux deux modes | Candidat privé | BLOQUÉ | Même APK identifié et vérifié, aucun P0/P1 ouvert, P2 documentés, réserves physiques isolées | NO-GO, preuves de réception sur candidat absent |
 | P01 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Checkpoint distant régulier, SHA stable/WIP, preuves et commandes de reprise | Réception à exécuter |
