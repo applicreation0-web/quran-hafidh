@@ -1,7 +1,7 @@
 # Haafidh 2.1.0 code 75 — TajweedFormer V4 transition
 
 Status: isolated engineering branch; NOT a replacement engine, APK or release.
-Base: cb1386f2fee846046abc53b2ac220cd2b2a8ec8d (versionCode 74, fix/haafidh-210-code74-native-coherence).
+Base: 2dd2bb824d3ca44d69d7a66bb07aa62c3ebbfe25 (versionCode 74, fix/haafidh-210-code74-native-coherence). Audit 49589095828 succeeded; Android emulator only, not physical BOOX/acoustic receipt. Merged in PR #37 at ef9ec6fd04f5e984455b32ceec6c1d43b8f31359; comparison verified zero behind and only code 75 documents/scripts differed at that point. Binding handoff: docs/HAAFIDH_CODE74_TRANSFER_CODE75.md.
 Code 74 remains unchanged and may continue receiving corrections independently. Reconcile its newest verified commits before qualifying 75; do not overwrite them. The code 74 acceptance contract in docs/HAAFIDH_CODE74_PAGE_REVIEW.md is binding.
 
 ## Frozen behavior
@@ -14,7 +14,7 @@ Code 74 remains unchanged and may continue receiving corrections independently. 
 - hifz-app/build.gradle.kts: minSdk 26, versionCode 74, AL_HEEKMA_ENABLED, explicit offline verification and model.onnx asset check.
 - VoiceInference.java: callback interface; open() reflects HeekmaInference. Capture is currently owned by native provider.
 - OfflineTilawa.java: asset presence, warmup, native lifecycle, generation fencing, pause/resume, drain and finalization.
-- VoiceCorrectionLevel.java: hardcoded HEEKMA_ENGINE and native final diagnostic structure, current selection is ESSENTIAL irrespective of stored level. Registry is therefore not fully implemented yet.
+- VoiceCorrectionLevel.java: hardcoded HEEKMA_ENGINE and native final diagnostic structure, profile registry now uses VoiceFaultProfile from the qualified code 74 baseline; preserve its selection and confirmed-only semantics.
 - VoiceQuickReview.java, VoiceTakeStore.java, HifzSessionActivity.java: consume native reports, retry, page review and journal. Preserve semantics, do not manufacture Hikma-labelled evidence from V4. Retain old journal records and backup compatibility.
 - Android SDK V4 is not an ONNX drop-in. Introduce a versioned backend adapter behind VoiceInference, retain single microphone owner and generation checks; adapt structured final evidence with truthful engine ID. Use SDK's settled tokens for reveal, not speculative text; validate missing terminal word separately. Explicitly qualify pause/resume, background, silence, multipage and corrective retry before replacing runtime.
 
@@ -36,6 +36,14 @@ V4 provides decoded tokens, acoustic heads, calibrated thresholds and reference 
 - When official needs_connection occurs, distinguish initial model download from lease renewal via errorCause.needs if exposed; offer retry after internet connection. Refusal, download failure and key problems get distinct messages. No unnecessary redownload. Do not interrupt an already running session solely due to nominal lease expiry. Never record false learner faults due to SDK unavailability or lost audio.
 - Nonintrusive cream/black Patrick Hand text, FR/EN/WO. No permanent icon, new dashboard fault family or change to fault counts. Check before beginning vocal sessions; all nonvoice Hifz functionality, manual reading, acquired progress and calendar remain usable. No silent fallback or new backend without separate decision.
 - Verify activation, online renewal, offline warm/cold start, grace, actual error, retry, alert clearing, Wi-Fi reconnect, no network/credential leaks and preservation of session state on BOOX and Android. See https://sdk.quranlab.ai/docs/problems and https://sdk.quranlab.ai/docs/quickstart/android.
+
+## SDK integration and test APK gates (verified 2026-12-15)
+- Official Android dependency: ai.quranlab:tajweedformer:4.1.2 as stated by the current Android quick start; model revision is separately served and must be recorded from the SDK, never inferred from the AAR version. ARM64/ARMv7 only in the published Android AAR; do not treat the code 74 x86_64 emulator run as V4 qualification.
+- Development key must be created by an authorized user at https://sdk.quranlab.ai/ after signing in with Hugging Face; register the exact test application ID separately from production (proposed com.quransafeguard.hifz.tajweedformer75). Register applicable signing certificate digest through official portal; keep keys out of public Git and public CI artifacts. No key is available/verified in this session. No private assets or audio in public artifacts.
+- Native listen() ends when backgrounded; use the documented push PCM session with single microphone owner for continuity, or qualify another supported lifecycle mechanism. No invented pause acknowledgement or false completion. Source: https://sdk.quranlab.ai/docs/quickstart/android.
+- Vendor calibrated check expects one complete ayah from start to stop. Joined ayat alter pronunciation at the boundary; no flag at the affected terminal word. Page slices, joined verses, unfinished recitations and omissions require bounded alignment/qualification, not direct whole-page CTC comparison. Source: https://sdk.quranlab.ai/docs/engine. No Ghunna flag from unsupported readouts. Preserve default three fault families; unresolved evidence is neutral.
+- TajweedCtcReference.java and TajweedCtcReferenceTest.java are an exact forward-likelihood numerical oracle and exhaustive tiny-path tests, not a production scorer or SDK adapter. Tests not yet executed in Android/CI. Implement and verify the efficient windowed calculation, model version calibration, reference, live word alignment and whole-take vector comparisons before enabling any V4 verdict.
+- No version bump, APK, signed artifact or active runtime switch yet. An APK running only Hikma must never be labelled a V4 test. A debug-only side-by-side APK may be produced after real V4 activation and end-to-end integration, without waiting for historical production signing.
 
 ## Qualification / release gates
 1. Freeze actual newest code 74 commit and confirm all outstanding page-review obligations (including neutral word state, page lock, checkbox/retry and family registry).
