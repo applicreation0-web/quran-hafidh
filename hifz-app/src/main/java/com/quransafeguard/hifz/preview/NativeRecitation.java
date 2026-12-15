@@ -41,6 +41,7 @@ final class NativeRecitation {
 
     boolean accept(JSONObject event) {
         String type = event.optString("type");
+        if("checker".equals(type)&&finalizing&&matched) reconcileSkipDisplay(event);
         if (!"native_words".equals(type) && !"native_final".equals(type)
                 && !"native_diagnostic".equals(type)) return false;
         int incoming = event.optInt("generation", -1);
@@ -98,18 +99,46 @@ final class NativeRecitation {
         return true;
     }
 
-    // Display only: a final incorrect verdict must not reverse an explicit
-    // earlier correct completion or an explicit uncovered deletion.
-    // A final correct verdict still completes/reconciles the native coverage.
-    // Preserve both original callbacks for reports; never change the engine.
+    // Display only: a final incorrect verdict cannot erase an earlier
+    // explicitly correct completion. The native final result may still
+    // complete an isolated missed word (e.g. after a voluntary repetition).
     private static boolean displayCoverage(JSONObject end,JSONObject before){
         boolean covered=end.optBoolean("covered");
         if(before==null||!Boolean.FALSE.equals(end.opt("correct")))return covered;
         if(!covered&&Boolean.TRUE.equals(before.opt("covered"))&&
                 "correct".equals(before.optString("kind")))return true;
-        if(covered&&Boolean.FALSE.equals(before.opt("covered"))&&
-                "delete".equals(before.optString("operation")))return false;
         return covered;
+    }
+
+    // Existing checker already identifies the bounded passage. Only suppress
+    // conflicting final coverage inside that passage if native live coverage
+    // explicitly marked the word as an uncovered deletion. Never promote the
+    // uncertain skip to a confirmed fault or alter the original callbacks.
+    private void reconcileSkipDisplay(JSONObject event){
+        if(!"skipped_passage".equals(event.optString("errorClass")))return;
+        Word before=resolveCoordinate(event.optJSONObject("before"));
+        Word after=resolveCoordinate(event.optJSONObject("after"));
+        Word start=resolve(event);
+        int a=before==null?-1:scope.indexOf(before),b=after==null?-1:scope.indexOf(after);
+        if(a<0||b<=a+1||start==null||scope.indexOf(start)!=a+1)return;
+        if(!liveCovered(before)||!liveCovered(after))return;
+        for(Word word:live.keySet()){
+            int i=scope.indexOf(word);
+            if(i<=a||i>=b)continue;
+            JSONObject l=live.get(word),v=verdicts.get(word);
+            if(v!=null&&Boolean.FALSE.equals(v.opt("correct"))&&
+                    Boolean.FALSE.equals(l.opt("covered"))&&"delete".equals(l.optString("operation"))&&
+                    visible.remove(word))visibleRevision++;
+        }
+    }
+
+    private boolean liveCovered(Word word){
+        JSONObject status=live.get(word);
+        return status!=null&&Boolean.TRUE.equals(status.opt("covered"));
+    }
+
+    private Word resolveCoordinate(JSONObject coord){
+        return coord==null?null:scope.resolve(coord.optInt("surah",-1),coord.optInt("ayah",-1),coord.optInt("word",-1));
     }
 
     private Word resolve(JSONObject detail) {
