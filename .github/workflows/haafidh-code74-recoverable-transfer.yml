@@ -1,0 +1,163 @@
+name: Haafidh code 74 — exact qualified source, recoverable encrypted transfer ONLY
+on:
+  push:
+    branches: [test/haafidh-210-code74-private-transfer]
+    paths: ['.github/workflows/haafidh-code74-recoverable-transfer.yml']
+concurrency:
+  group: haafidh-code74-recoverable-transfer
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  unsigned-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      HAAFIDH_SOURCE_SHA: '2dd2bb824d3ca44d69d7a66bb07aa62c3ebbfe25'
+      AYAH_THEMES_PRIVATE_114: '1'
+      HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
+      HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ env.HAAFIDH_SOURCE_SHA }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - name: Stage the official Al-Heekma model and adapter
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          bash scripts/stage_alheekma_android.sh "$RUNNER_TEMP/alheekma"
+          assets="$RUNNER_TEMP/alheekma-assets"
+          mkdir -p "$assets/alheekma"
+          release='https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1'
+          curl -fsSL --retry 3 "$release/zipformer_p_arabic_v3.1.int8.onnx" -o "$assets/alheekma/model.onnx"
+          curl -fsSL --retry 3 "$release/LICENSE-NPL-1.2.txt" -o "$assets/alheekma/LICENSE-NPL-1.2.txt"
+          (
+            cd "$assets/alheekma"
+            sha256sum -c <<'HASHES'
+          31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  model.onnx
+          77526bdbfac94132e5114c3a34492c33f915e4b7f310f00b9995500d3610cab5  LICENSE-NPL-1.2.txt
+          HASHES
+          )
+          {
+            echo "HAAFIDH_HEEKMA_REPO=$RUNNER_TEMP/alheekma/module/build/host/outputs/repo"
+            echo "HAAFIDH_HEEKMA_ASSETS=$assets"
+            echo "HAAFIDH_HEEKMA_TRANSPORT=$RUNNER_TEMP/alheekma/android-assets"
+          } >> "$GITHUB_ENV"
+      - name: Assemble unsigned private-feature skeleton, no private resources
+        run: |
+          set -euo pipefail
+          test -z "${HIFZ_KEYSTORE_PATH:-}"
+          test -z "${HIFZ_KEYSTORE_BASE64:-}"
+          test -z "${HIFZ_KEYSTORE_PASSWORD:-}"
+          test ! -e hifz-app/src/private114/assets
+          test "$(git rev-parse HEAD)" = "$HAAFIDH_SOURCE_SHA"
+          gradle --no-daemon --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleRelease
+      - name: Verify the unchanged frozen icons and historical Pause
+        run: |
+          python3 scripts/verify_contractual_ui_icons.py
+          python3 scripts/verify_approved_icon_silhouettes.py
+      - name: Verify and encrypt the unsigned assembly input
+        run: |
+          set -euo pipefail
+          apk="$(find hifz-app/build-private114/outputs/apk/release -name '*.apk' -print -quit)"
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.quransafeguard.hifz' versionCode='74' versionName='2.1.0'" "$RUNNER_TEMP/badging.txt"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
+          "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|QUERY_ALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"; then exit 1; fi
+          grep -Fq android.permission.RECORD_AUDIO "$RUNNER_TEMP/permissions.txt"
+          if "$tools/apksigner" verify "$apk" >/dev/null 2>&1; then exit 1; fi
+          python3 - "$apk" <<'VERIFY'
+          import hashlib, sys, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = z.namelist()
+              assert len(names) == len(set(names)) and z.testzip() is None
+              forbidden = ("assets/atlas_private/", "assets/ayah_themes_private/",
+                           "assets/reading_packs/", "assets/reading_review/",
+                           "assets/tafsir/al_jalalayn_", "assets/atlas/atlas_display_catalog_v1.json",
+                           "assets/atlas/atlas_localized_titles_v1.json", "assets/voice/", "assets/phonetic/")
+              assert not any(n.startswith(forbidden) or n.endswith((".mp3", ".wav", ".ogg")) for n in names)
+              for abi in ("arm64-v8a", "x86_64"):
+                  for lib in ("libflutter.so", "libapp.so", "libsherpa-onnx-c-api.so"):
+                      assert f"lib/{abi}/{lib}" in names
+              models = [n for n in names if n.endswith(".onnx")]
+              assert models == ["assets/alheekma/model.onnx"]
+              with z.open(models[0]) as model:
+                  assert hashlib.file_digest(model, "sha256").hexdigest() == "31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b"
+          VERIFY
+          certificate="$RUNNER_TEMP/recovery-transfer.pem"
+          cat > "$certificate" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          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
+          9zezpLSuTo/hZjmSq3aekkbYtpwm3+ix
+          -----END CERTIFICATE-----
+          CERT
+          openssl x509 -checkend 0 -noout -in "$certificate"
+          openssl x509 -in "$certificate" -noout -fingerprint -sha256 | grep -Fq "68:43:75:10:77:A6:F2:6F:1B:99:64:8D:1B:17:B6:EB:1C:57:7F:D6:7E:E5:55:73:F2:7B:32:6C:60:E7:52:B8"
+          mkdir -p "$RUNNER_TEMP/official-input"
+          cp "$apk" "$RUNNER_TEMP/official-input/"
+          (
+            cd "$RUNNER_TEMP/official-input"
+            sha256sum ./*.apk > SHA256.txt
+            printf '%s\n' "$HAAFIDH_SOURCE_SHA" > COMMIT.txt
+          )
+          mkdir -p "$RUNNER_TEMP/official-input/build-tools/lib"
+          cp "$tools/zipalign" "$tools/aapt" "$RUNNER_TEMP/official-input/build-tools/"
+          cp "$tools/lib/apksigner.jar" "$RUNNER_TEMP/official-input/build-tools/lib/"
+          if test -d "$tools/lib64"; then cp -a "$tools/lib64" "$RUNNER_TEMP/official-input/build-tools/"; fi
+          tar -C "$RUNNER_TEMP/official-input" -cf - . |
+            openssl cms -encrypt -aes-256-gcm -stream -binary -outform DER \
+              -out "$RUNNER_TEMP/haafidh-code74-recoverable-input.cms" "$certificate"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haafidh-code74-recoverable-encrypted
+          path: ${{ runner.temp }}/haafidh-code74-recoverable-input.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
