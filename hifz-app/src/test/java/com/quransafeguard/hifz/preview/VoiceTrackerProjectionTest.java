@@ -24,6 +24,26 @@ public final class VoiceTrackerProjectionTest {
             .put("observed",new JSONArray().put(new JSONObject().put("word",loc(w))
                 .put("span",new JSONObject().put("start",loc(start)))));
     }
+    @Test public void v4SnapshotUsesOnlyObservedScopeAndCanWithdraw()throws Exception{
+        VoiceTrackerProjection t=tracker();
+        assertTrue(t.acceptV4Snapshot(new JSONObject().put("type","v4_observed")
+            .put("words",new JSONArray().put(loc(first)).put(loc(third)))));
+        assertEquals(new HashSet<>(Arrays.asList(first,third)),t.visible());
+        long revision=t.revision();
+        t.acceptV4Snapshot(new JSONObject().put("type","v4_observed")
+            .put("words",new JSONArray().put(loc(first)).put(loc(third))));
+        assertEquals(revision,t.revision());
+        t.acceptV4Snapshot(new JSONObject().put("type","v4_observed")
+            .put("words",new JSONArray().put(loc(first))));
+        assertEquals(Collections.singleton(first),t.visible());
+        try {
+            t.acceptV4Snapshot(new JSONObject().put("type","v4_observed")
+                .put("words",new JSONArray().put(loc(second)).put(loc(new Word(4,2,3,1)))));
+            fail("Out of scope snapshot must be rejected");
+        } catch(IllegalArgumentException expected) {
+            assertEquals(Collections.singleton(first),t.visible());
+        }
+    }
     @Test public void terminalAndPreviousObservedWordOnly()throws Exception{
         VoiceTrackerProjection t=tracker();
         assertEquals(first,t.accept(lock(first,first)));assertTrue(t.visible().isEmpty());
