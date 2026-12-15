@@ -90,6 +90,7 @@ final class OfflineTilawa {
     }
 
     static boolean assetsAvailable(Activity activity){
+        if(BuildConfig.TAJWEEDFORMER_ENABLED)return true; // SDK manages its own protected model.
         try(java.io.InputStream ignored=activity.getAssets().open(BuildConfig.AL_HEEKMA_ENABLED ? "alheekma/model.onnx" : "voice/index.html")){
             return true;
         }catch(java.io.IOException absent){return false;}
@@ -98,7 +99,7 @@ final class OfflineTilawa {
     /** Prepare only the local worker/model; never request permission or capture PCM. */
     void prewarm(){
         if(closed||busy()||!assetsAvailable(activity))return;
-        if(BuildConfig.AL_HEEKMA_ENABLED){
+        if(BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED){
             if(inference==null)createInference();
             return;
         }
@@ -257,7 +258,7 @@ final class OfflineTilawa {
         startRecording(id);
         if(!current(id))return;
         try{
-            if(BuildConfig.AL_HEEKMA_ENABLED){if(inference==null)createInference();}
+            if(BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED){if(inference==null)createInference();}
             else if(web==null)createWeb();
             if(ready)launch();
         }
@@ -326,7 +327,7 @@ final class OfflineTilawa {
             }});
         }
         @JavascriptInterface public void failed(String message){
-            final String code=BuildConfig.AL_HEEKMA_ENABLED?message:
+            final String code=BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED?message:
                 message!=null&&message.contains("timeout")?"WORKER_TIMEOUT":"WORKER";
             main.post(()->{if(!closed&&epoch==webEpoch){if(active)fail(code);else{android.util.Log.w("HaafidhVoice","Prewarm failure: "+code);cancel();}}});
         }
@@ -356,7 +357,10 @@ final class OfflineTilawa {
             if(min<=0)throw new IllegalStateException("No audio input");
             int bytes=BuildConfig.AL_HEEKMA_ENABLED ? min*2 : RATE*2*80/1000;
             captureFailureCode="PCM_OPEN";
-            if(!ephemeralCorrection)audio=takeStore.begin(take,session);
+            if(BuildConfig.TAJWEEDFORMER_ENABLED){
+                // Store only take metadata; never persist the V4 learner PCM.
+                if(!ephemeralCorrection)takeStore.beginNative(take,session);
+            }else if(!ephemeralCorrection)audio=takeStore.begin(take,session);
             while(capturing){
                 if(pauseRequested){
                     if(record!=null){releaseEffects(effects);releaseRecord(record);record=null;}
