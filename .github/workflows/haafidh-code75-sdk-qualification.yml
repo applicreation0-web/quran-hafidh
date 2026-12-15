@@ -60,6 +60,10 @@ jobs:
           else:
               print("Official Android SDK pin confirmed: "+version)
           PY
+      - name: Install decoder for the public continuous-folio test fixture
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Compile isolated Android app and test, and run CTC reference tests
         env:
           QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}

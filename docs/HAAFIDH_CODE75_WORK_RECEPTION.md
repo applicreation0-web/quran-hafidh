@@ -21,6 +21,10 @@
 
 - Lot de qualification V3 : sauvegarde de la parité étendue (20 tests locaux, 299 sites/29 prises, sans heads CPU vivants non-default). Réduction des rescans des préfixes à chaque observation, mêmes correspondances exactes ; test ciblé sur un passage répété. Le probe instrumenté doit comparer deux versets fournisseurs (propre et faute implantée) sur CPU aux vecteurs, puis mesurer une prise unique avec Al-Fatiha intégrale et les coordonnées QCF de la page 1. Le probe de folio relève la projection et le dernier mot ; il ne valide aucun seuil prévu pour un verset isolé. Aucun cas de reprise intentionnelle ni transition entre sourates dans ce clip public.
 
+- Source QCF de l'application vérifiée : 604 folios, 6 236 versets, 54 pages multi-sourates, 0 verset coupé. Les index des mots correspondent aux versets des lignes sur 604 pages. Folio 1 : 29 mots. Folio 48 : 128 mots du seul 2:282. Folios 106, 221 et 604 : 125, 128 et 58 mots respectivement. Aucune conclusion acoustique tirée de ce contrôle de données.
+- Campagne SDK 49673687139 sur `4245d5b8` : la préparation a vérifié la source audio puis s'est arrêtée avant compilation du probe, FFmpeg absent du runner. Correction : installer le décodeur explicitement dans le job de qualification, puis relancer sur le nouveau SHA. La préparation locale a construit les 56,8 secondes de PCM et les 7 références du folio 1.
+- Correctif indépendant : pendant une prise et lorsqu'aucune analyse n'est applicable, le bouton bilan des deux modes conserve son action et n'affiche aucun compteur à zéro. Révision active V4 ignore les anciens rapports dans le chemin encore non évalué. Le compteur qualifié et la correction restant à intégrer, ce lot ne rend pas le parcours apprenant recevable.
+
 | ID | Mode | Environnement | État | Contrôle | Preuve / limite |
 |---|---|---|---|---|---|
 | A01 | Lecture masquée | Candidat privé | NON TESTÉ | Activation et renouvellement autorisés, partage audio désactivé; aucun fallback | Réception à exécuter |
