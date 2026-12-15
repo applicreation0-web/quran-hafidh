@@ -150,6 +150,9 @@ final class NativeRecitation {
     long previewRevision() { return previewRevision; }
     long visibleRevision() { return visibleRevision; }
     Set<Word> visible() { return view; }
+    /** Review completeness follows the actual native Mushaf projection, not the
+     * compatibility position stream. Unrecognized words do not become faults. */
+    boolean reviewComplete(){return matched&&visible.containsAll(scope.words());}
     JSONArray unlocated() { return unlocated; }
     Boolean retryAccepted() { return retryAccepted; }
     boolean hasMatch() { return matched; }
