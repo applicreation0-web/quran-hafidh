@@ -32,7 +32,7 @@
         <item>Rapproche le milieu de la langue du palais, sans fermer le passage, pour la consonne ي.</item>
     </string-array>
     <string name="voice_guide_omission">Le moteur a signalé un passage non reconnu entre deux passages reconnus. Réécoute le verset.</string>
-    <string name="voice_guide_pair">%1$s : %2$s\n%3$s : %4$s</string>
+    <string name="voice_guide_pair">Pour %1$s : %2$s\nPour %3$s : %4$s</string>
     <string name="voice_guide_fatha">Fatha : ouvre légèrement la bouche.</string>
     <string name="voice_guide_kasra">Kasra : relève l’avant de la langue.</string>
     <string name="voice_guide_damma">Damma : arrondis les lèvres.</string>
