@@ -90,10 +90,14 @@ public final class VoiceCorrectionLevelTest {
     @Test public void onlyBoundedNativeOmissionsCanAppearAsCritical()throws Exception{
         JSONObject d=diagnostic("normal","delete",null).put("covered",false);
         d.getJSONObject("nativeVerdict").put("covered",false);
+        d.getJSONObject("liveVerdict").put("covered",false);
         for(Category c:new Category[]{Category.OMITTED_WORD,Category.SKIPPED_PASSAGE}){
             assertTrue(ESSENTIAL.includes(event(c,false,d)));
             assertFalse(ESSENTIAL.includes(event(c,true,d)));
             assertFalse(ESSENTIAL.includes(event(c,false,null)));
+            JSONObject contradict=new JSONObject(d.toString());
+            contradict.getJSONObject("liveVerdict").put("covered",true);
+            assertFalse(ESSENTIAL.includes(event(c,false,contradict)));
             assertFalse(ESSENTIAL.includes(event(c,false,diagnostic("normal","delete",null))));
         }
         for(Category c:new Category[]{Category.WRONG_WORD,Category.ADDED_WORD}){
