@@ -102,6 +102,12 @@ public final class HeekmaAcousticInstrumentedTest {
                     0,multipage.getJSONArray("dashboardEssential").length());
                 assertTrue("Previously missing 2:83 word 3 must be present",
                     multipage.getJSONArray("coordinates").toString().contains("\"83:3\""));
+                assertEquals("Real dashboard projection: all correct words",44,
+                    multipage.getJSONArray("dashboardVisibleCoordinates").length());
+                JSONArray visible=skipped.getJSONArray("dashboardVisibleCoordinates");
+                assertEquals("Real dashboard projection: exactly the recited words surrounding the skip",34,visible.length());
+                for(int i=0;i<visible.length();i++)assertFalse("The actual dashboard must not reveal the skipped verse",
+                    visible.getString(i).startsWith("111:"));
                 assertEquals("All recited words surrounding the skip must be recognised", 34,
                     skipped.getInt("visibleWords"));
                 assertEquals("Skipped ayah must remain masked", 0, skipped.getInt("visibleInSkippedAyah"));
@@ -117,6 +123,8 @@ public final class HeekmaAcousticInstrumentedTest {
                     0,skipped.getJSONArray("dashboardEssential").length());
                 JSONObject resumed=results.getJSONObject(3);
                 assertEquals("Correct recitation after three resumes",0,resumed.getJSONArray("dashboardEssential").length());
+                assertEquals("Real dashboard projection: all recited words after resume",69,
+                    resumed.getJSONArray("dashboardVisibleCoordinates").length());
                 assertEquals("Every restart returned its Dart ACK",3,resumed.getJSONArray("resumeAcksMs").length());
                 assertTrue("Continuation before Stop after the last ACK",
                     resumed.getInt("liveVisibleWords")>resumed.getJSONArray("visibleBeforeResume").getInt(2));
@@ -125,6 +133,8 @@ public final class HeekmaAcousticInstrumentedTest {
                 JSONObject repeated=results.getJSONObject(4);
                 assertEquals("Voluntary repetition cannot create Essential false alerts",0,
                     repeated.getJSONArray("dashboardEssential").length());
+                assertEquals("Real dashboard projection: all recited words after repeat",44,
+                    repeated.getJSONArray("dashboardVisibleCoordinates").length());
                 assertTrue("Continuation before Stop after repeated verse",repeated.getInt("liveVisibleWords")>29);
                 for(int i=0;i<repeated.getJSONArray("checker").length();i++)
                     assertNotEquals("Natural repetition is not an addition","added_word",
@@ -216,12 +226,27 @@ public final class HeekmaAcousticInstrumentedTest {
             .put("nativeCompletedCoordinates",new JSONArray(nativeCompleted))
             .put("coordinates", new JSONArray(words)).put("events", capture.events)
             .put("checker", capture.reports)
+            .put("dashboardVisibleCoordinates",dashboardVisible(first,last,capture.events))
             .put("dashboardEssential",dashboardReports(first,last,capture.events,capture.reports,VoiceCorrectionLevel.ESSENTIAL))
             .put("dashboardIntegral",dashboardReports(first,last,capture.events,capture.reports,VoiceCorrectionLevel.FULL));
     }
 
     // Exercise the existing native callback projection and the exact dashboard
     // filter with real PCM results. No second decoder or confidence estimator.
+    private static JSONArray dashboardVisible(int first,int last,JSONArray events)throws Exception{
+        android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        List<com.quransafeguard.hifz.core.VerseRef> verses=new ArrayList<>();
+        for(int ayah=first;ayah<=last;ayah++)
+            verses.add(new com.quransafeguard.hifz.core.VerseRef(2,ayah));
+        ActiveVoicePassage passage=ActiveVoicePassage.createAt(GeometryRepository.get(app),
+            WordGeometryRepository.shared(app),verses,0);
+        NativeRecitation take=new NativeRecitation(passage.scope,"pcm-audit","pcm-take","READING");
+        for(int i=0;i<events.length();i++)take.accept(events.getJSONObject(i));
+        JSONArray result=new JSONArray();
+        for(RecitationJournal.Word word:take.visible())result.put(word.ayah+":"+word.index);
+        return result;
+    }
+
     private static JSONArray dashboardReports(int first,int last,JSONArray events,
             JSONArray reports,VoiceCorrectionLevel level)throws Exception{
         android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
