@@ -32,7 +32,7 @@
         <item>Raise the middle of the tongue toward the palate without closing the passage, for consonantal ي.</item>
     </string-array>
     <string name="voice_guide_omission">Hikma flagged an unrecognized passage between recognized passages. Listen to the verse again.</string>
-    <string name="voice_guide_pair">%1$s: %2$s\n%3$s: %4$s</string>
+    <string name="voice_guide_pair">For %1$s: %2$s\nFor %3$s: %4$s</string>
     <string name="voice_guide_fatha">Fatha: open your mouth slightly.</string>
     <string name="voice_guide_kasra">Kasra: raise the front of the tongue.</string>
     <string name="voice_guide_damma">Damma: round the lips.</string>
