@@ -1,4 +1,4 @@
-name: Haafidh code 73 — conservative dashboard, native PCM and full release qualification
+name: Haafidh code 73 — final native dashboard agreement and verified rail
 on:
   push:
     branches: [fix/haafidh-210-compact-voice-layout]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      HAAFIDH_SOURCE_SHA: 'c2637c987ad87f553dc3d77b5091539fb30548af'
+      HAAFIDH_SOURCE_SHA: '1c53b104b9f6a0a74e37453c5abd28268111d26a'
       AYAH_THEMES_PRIVATE_114: '1'
       HIFZ_PRIVATE_RELEASE_UPGRADE: '1'
       HIFZ_UNSIGNED_PRIVATE_STAGING: '1'
