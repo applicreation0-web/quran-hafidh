@@ -34,6 +34,12 @@ final class ConsonantPedagogy {
         }
     }
 
+    // Arabic labels are isolated inside the three left-to-right interface languages.
+    private static String pair(Context context,String expected,String expectedGuide,String detected,String detectedGuide){
+        return context.getString(R.string.voice_guide_pair,
+            "\u2067"+expected+"\u2069",expectedGuide,"\u2067"+detected+"\u2069",detectedGuide);
+    }
+
     static String explain(Context context,RecitationJournal.Event event){
         JSONObject d=VoiceCorrectionLevel.diagnosticFor(event);
         if(d==null)return "";
@@ -48,12 +54,12 @@ final class ConsonantPedagogy {
                     int i=index(x),j=index(y);
                     String[] guides=context.getResources().getStringArray(R.array.voice_consonant_guides);
                     if(i<0||j<0||i==j||guides.length!=LETTERS.length())return "";
-                    return context.getString(R.string.voice_guide_pair,x,guides[i],y,guides[j]);
+                    return pair(context,x,guides[i],y,guides[j]);
                 }
                 String v=a.optString("haraka"),w=b.optString("haraka");
                 String expected=shortVowel(context,v),detected=shortVowel(context,w);
                 if(expected.isEmpty()||detected.isEmpty()||v.equals(w))return "";
-                return context.getString(R.string.voice_guide_pair,"◌"+v,expected,"◌"+w,detected);
+                return pair(context,"◌"+v,expected,"◌"+w,detected);
             default:return "";
         }
     }
