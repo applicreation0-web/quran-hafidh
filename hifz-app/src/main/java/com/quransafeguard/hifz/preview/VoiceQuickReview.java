@@ -139,9 +139,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         return (certain>0?certain+"!":"")+(certain>0&&uncertain>0?" / ":"")+(uncertain>0?uncertain+"?":"");
     }
     static void counter(Button b,List<Event> reports,boolean busy){
+        if(b==null)return;
+        reports=VoiceCorrectionLevel.displayed(b.getContext(),reports);
         int count=reports.size();
         String label=countLabel(reports);
-        if(b==null)return;
         boolean visible=busy||count>0;
         b.setVisibility(visible?View.VISIBLE:View.GONE);
         b.setEnabled(visible);
@@ -185,9 +186,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     // Integral retains raw signals. Reuse the prudent filter to distinguish
     // them visually; never upgrade or rewrite the persisted native report.
     static boolean displayUncertain(android.content.Context context,Event event,Verdict verdict){
-        return verdict==Verdict.UNCERTAIN||(BuildConfig.AL_HEEKMA_ENABLED
-            &&VoiceCorrectionLevel.read(context)==VoiceCorrectionLevel.FULL
-            &&!VoiceCorrectionLevel.TAJWEED.includes(event));
+        return verdict==Verdict.UNCERTAIN;
     }
     private static String displayMarker(Event event,boolean uncertain){
         String symbol=marker(event);
@@ -1307,6 +1306,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private static void markers(MushafView view,int page,List<Event> events,String selected,boolean showWords,
             Map<String,Verdict> verdicts,android.webkit.ValueCallback<String> rail){
         if(view==null||!view.isPaintedFolio(page))return;
+        events=VoiceCorrectionLevel.displayed(view.getContext(),events);
         JSONArray rows=new JSONArray();
         List<WordGeometryRepository.WordBox> boxes=events.isEmpty()?Collections.emptyList():WordGeometryRepository.shared(view.getContext()).wordsForPage(page);
         for(Event e:events){
