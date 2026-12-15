@@ -2,7 +2,7 @@ name: Haafidh code75 — official V4 SDK qualification (not delivery)
 on:
   push:
     branches: [work/haafidh-210-code75-tajweedformer]
-    paths: ['.github/workflows/haafidh-code75-sdk-qualification.yml', 'hifz-app/src/tajweedformerAndroidTest/**', 'scripts/stage_code75_sdk_probe.sh']
+    paths: ['.github/workflows/haafidh-code75-sdk-qualification.yml', 'hifz-app/src/tajweedformerAndroidTest/**', 'scripts/stage_code75_sdk_probe.sh', 'scripts/run_code75_sdk_probe.sh']
   workflow_dispatch:
 permissions:
   contents: read
@@ -78,19 +78,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            set -euo pipefail
-            probe="$RUNNER_TEMP/haafidh-v4-probe/build/outputs/apk"
-            adb install -r "$(find "$probe/debug" -maxdepth 1 -name '*.apk' -print -quit)"
-            adb install -r "$(find "$probe/androidTest/debug" -maxdepth 1 -name '*.apk' -print -quit)"
-            adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.TajweedFormerSdkActivationTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/v4-instrumentation.txt"
-            if ! grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/v4-instrumentation.txt"; then
-              echo "SDK sample test failed; sanitized SDK status only:"
-              grep -Eo 'Quran Lab SDK failure: [a-z_]+' "$RUNNER_TEMP/v4-instrumentation.txt" || true
-              exit 1
-            fi
-            echo "Real V4 SDK sample test passed (one instrumented test)."
-            grep -Eo 'HAAFIDH_V4_SAMPLE_OK model=[a-zA-Z0-9._-]+ build=[a-f0-9]+ calibration=[a-f0-9]+' "$RUNNER_TEMP/v4-instrumentation.txt" || true
+          script: bash scripts/run_code75_sdk_probe.sh "$RUNNER_TEMP/haafidh-v4-probe" "$RUNNER_TEMP/v4-instrumentation.txt"
       - name: Remove all key-bearing APKs and generated files (never upload)
         if: always()
         run: |
