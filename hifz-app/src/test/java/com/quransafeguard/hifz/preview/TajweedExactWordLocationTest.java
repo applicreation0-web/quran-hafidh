@@ -28,6 +28,10 @@ public class TajweedExactWordLocationTest {
         assertEquals(at(),TajweedExactWordLocation.visible(words(3,4,3,5),words(3)));
         assertEquals(at(0,1),TajweedExactWordLocation.visible(words(3,4,3,5),words(3,4)));
     }
+    @Test public void repeatedPassageWaitsForDistinguishingWord() {
+        assertEquals(at(),TajweedExactWordLocation.visible(words(3,4,5,3,4,6),words(3,4)));
+        assertEquals(at(3,4,5),TajweedExactWordLocation.visible(words(3,4,5,3,4,6),words(3,4,6)));
+    }
     @Test public void revisedSnapshotWithdrawsOldDisplayEvidence() {
         assertEquals(at(0,1),TajweedExactWordLocation.visible(words(3,4,5),words(3,4)));
         assertEquals(at(0),TajweedExactWordLocation.visible(words(3,4,5),words(3,9)));

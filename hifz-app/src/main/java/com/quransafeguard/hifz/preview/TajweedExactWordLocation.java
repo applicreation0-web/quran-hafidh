@@ -18,14 +18,17 @@ final class TajweedExactWordLocation {
 
     static BitSet visible(List<int[]> reference, List<int[]> observed) {
         BitSet result = new BitSet(reference.size());
-        for (int end = 0; end < observed.size(); end++) {
+        // Longest exact suffix ending at each reference word. Walk backwards
+        // so each predecessor still belongs to the previous observed word.
+        int[] suffixLengths = new int[reference.size()];
+        for (int[] heard : observed) {
             int bestLength = 0, bestEnd = -1;
             boolean ambiguous = false;
-            for (int at = 0; at < reference.size(); at++) {
-                int length = 0;
-                while (at-length >= 0 && end-length >= 0 &&
-                        Arrays.equals(reference.get(at-length), observed.get(end-length)))
-                    length++;
+            for (int at = reference.size() - 1; at >= 0; at--) {
+                int length = Arrays.equals(reference.get(at), heard)
+                    ? (at == 0 ? 1 : suffixLengths[at - 1] + 1)
+                    : 0;
+                suffixLengths[at] = length;
                 if (length > bestLength) {
                     bestLength = length; bestEnd = at; ambiguous = false;
                 } else if (length > 0 && length == bestLength) {
@@ -33,7 +36,7 @@ final class TajweedExactWordLocation {
                 }
             }
             if (bestLength > 0 && !ambiguous)
-                result.set(bestEnd-bestLength+1, bestEnd+1);
+                result.set(bestEnd - bestLength + 1, bestEnd + 1);
         }
         return result;
     }

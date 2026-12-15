@@ -19,6 +19,8 @@
 - Disponibilité contrôlée à la reprise : ni clé locale configurée ni SDK Android/Gradle local, 3,4 Go libres sur le volume de travail, /tmp en mémoire. La clé Actions a fonctionné sur le probe. Réutiliser la vérification des 10 actifs privés, les bytes déjà contrôlés ne sont pas présents dans ce nouveau scratch.
 - Décision actuelle : NO-GO pour remise du candidat quasi final. Aucun APK privé construit. Reprise immédiate : parité `heads_from` et CPU isolée, frontière d’applicabilité sur un folio continu, puis parcours des signaux réellement localisés sans seuil nouveau.
 
+- Lot de qualification V3 : sauvegarde de la parité étendue (20 tests locaux, 299 sites/29 prises, sans heads CPU vivants non-default). Réduction des rescans des préfixes à chaque observation, mêmes correspondances exactes ; test ciblé sur un passage répété. Le probe instrumenté doit comparer deux versets fournisseurs (propre et faute implantée) sur CPU aux vecteurs, puis mesurer une prise unique avec Al-Fatiha intégrale et les coordonnées QCF de la page 1. Le probe de folio relève la projection et le dernier mot ; il ne valide aucun seuil prévu pour un verset isolé. Aucun cas de reprise intentionnelle ni transition entre sourates dans ce clip public.
+
 | ID | Mode | Environnement | État | Contrôle | Preuve / limite |
 |---|---|---|---|---|---|
 | A01 | Lecture masquée | Candidat privé | NON TESTÉ | Activation et renouvellement autorisés, partage audio désactivé; aucun fallback | Réception à exécuter |

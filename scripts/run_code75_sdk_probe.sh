@@ -9,10 +9,11 @@ adb install -r "$app"
 adb install -r "$tests"
 adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.TajweedFormerSdkActivationTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$report"
 grep -E '^INSTRUMENTATION_RESULT: haafidh_calibration_(sha256|context|recitation|boundaries)=[A-Za-z0-9_,=-]+$' "$report" || true
+grep -E '^INSTRUMENTATION_RESULT: haafidh_v4_(live_sites|folio_anchors|folio_last_word|folio_audio_ms|folio_runtime_ms)=[0-9/]+$' "$report" || true
 if ! grep -Eq '^OK \(1 test\)' "$report"; then
     echo "SDK sample test failed; sanitized SDK status only:"
     grep -Eo 'Quran Lab SDK failure: [a-z_]+ stage=[A-Za-z0-9_-]+ reason=[A-Za-z0-9_-]+ needs=[A-Za-z0-9_-]+ http=[A-Za-z0-9_-]+ error=[A-Za-z0-9_-]+' "$report" || true
-    grep -Eo 'Calibration unavailable|Reference unavailable|Reference empty|No final chunk|Empty final sample output|Missing required head: [a-z0-9_]+|Empty required head: [a-z0-9_]+|Head shape: [a-z0-9_]+|Key not accepted|Model not verified|ClassNotFoundException|NoClassDefFoundError|UnsatisfiedLinkError|TimeoutCancellationException' "$report" || true
+    grep -Eo 'Calibration unavailable|Reference unavailable|Reference empty|No final chunk|Empty final sample output|Missing required head: [a-z0-9_]+|Empty required head: [a-z0-9_]+|Head shape: [a-z0-9_]+|Key not accepted|Model not verified|Required official live vector clip is unavailable|Reference units differ from indexed fixture|Unexpected model build|No public folio observations|Empty whole-folio output|ClassNotFoundException|NoClassDefFoundError|UnsatisfiedLinkError|TimeoutCancellationException' "$report" || true
     exit 1
 fi
 echo "Real V4 SDK sample test passed (one instrumented test)."

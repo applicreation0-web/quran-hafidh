@@ -2,14 +2,18 @@ package com.quransafeguard.hifz.preview
 
 import ai.quranlab.tajweedformer.TajweedClient
 import ai.quranlab.tajweedformer.TajweedError
+import ai.quranlab.tajweedformer.TajweedModel
 import ai.quranlab.tajweedformer.TajweedSessionOptions
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import android.os.Bundle
 import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -26,6 +30,8 @@ class TajweedFormerSdkActivationTest {
             assertEquals("com.quransafeguard.hifz.tajweedformer75", context.packageName)
             val client = TajweedClient(context, BuildConfig.QURANLAB_KEY)
             try {
+                client.sharing.setOn(false)
+                assertFalse("Audio sharing enabled", client.sharing.isOn)
                 // Opening the model is the documented download/lease path. Retry only a
                 // transient connection failure, on the same client and installation.
                 val model = try {
@@ -128,6 +134,11 @@ class TajweedFormerSdkActivationTest {
                     } finally {
                         take.cancel()
                     }
+                    val assets = InstrumentationRegistry.getInstrumentation().context.assets
+                    val vectors = assets.open("v4-engine-vectors.json").bufferedReader().use { JSONObject(it.readText()) }
+                    checkLiveSites(model, vectors, calJson)
+                    val page = assets.open("folio-1.json").bufferedReader().use { JSONArray(it.readText()) }
+                    assets.open("folio-1.pcm").use { testContinuousFolio(model, page, it) }
                     // Exercise the same official push/finish transport intended for the
                     // app's microphone. Silence is a transport fixture, not recitation.
                     val pcm = TajweedPcmSession.open(model, 16000)
@@ -162,6 +173,124 @@ class TajweedFormerSdkActivationTest {
         }
         Unit
     }
+
+    /** CPU inference against two whole official ayah clips and their independent vectors. */
+    private suspend fun checkLiveSites(model: TajweedModel, vectors: JSONObject, cal: JSONObject) {
+        val key = vectors.getJSONObject("model")
+        assertEquals(key.getString("calibration_sha256"), model.calibration?.sha256)
+        assertEquals(key.getString("version"), model.version)
+        assertTrue("Unexpected model build", key.getJSONArray("builds").let { builds ->
+            (0 until builds.length()).any { builds.getString(it) == model.build }
+        })
+        val context = key.getString("default_context")
+        val classes = cal.getJSONArray("classes")
+        val calibration = object : TajweedOfficialSiteCheck.Calibration {
+            private val contextJson = cal.getJSONObject("contexts").getJSONObject(context)
+            private val sites = contextJson.getJSONObject("sites")
+            private val fusion = contextJson.getJSONObject("fusion")
+            override fun status(c: String, m: String) = sites.getJSONObject(m).getString("status")
+            override fun threshold(c: String, m: String, p: String): Double? =
+                sites.getJSONObject(m).optJSONObject("thresholds")?.optDouble(p, Double.NaN)
+                    ?.takeIf { it.isFinite() }
+            override fun weight(c: String, r: String): Double = fusion.getJSONObject("a").let {
+                it.optDouble(r, it.getDouble("default"))
+            }
+            override fun clipMin(c: String) = fusion.getJSONArray("clip").getDouble(0)
+            override fun clipMax(c: String) = fusion.getJSONArray("clip").getDouble(1)
+            override fun classes() = (0 until classes.length()).map { classes.getString(it) }
+        }
+        val tolerance = vectors.getJSONObject("tolerance").getDouble("llr")
+        val cases = vectors.getJSONArray("cases")
+        val reference = requireNotNull(model.reference)
+        var compared = 0
+        for (name in listOf("Husary_001001", "Husary_112001_vsub2")) {
+            val row = (0 until cases.length()).map { cases.getJSONObject(it) }
+                .single { it.getString("id") == "$context/$name" }
+            val clip = model.sampleClips.singleOrNull { it.name == name }
+                ?: throw AssertionError("Required official live vector clip is unavailable")
+            val ayah = row.getJSONArray("ayah")
+            val canonical = reference.units(ayah.getInt(0), ayah.getInt(1))
+            assertArrayEquals("Reference units differ from indexed fixture",
+                units(row.getJSONObject("input").getJSONArray("units")), canonical)
+            val path = canonical.filter { it != model.tokens.wordBar }.toIntArray()
+            assertArrayEquals(units(row.getJSONArray("path")), path)
+            var word = 0
+            val words = ArrayList<Int>()
+            for (unit in canonical) if (unit == model.tokens.wordBar) word++ else words.add(word)
+            assertArrayEquals(units(row.getJSONArray("path_word")), words.toIntArray())
+            val take = model.listen(from = clip, options = TajweedSessionOptions(
+                context = context, heads = listOf("log_probs", "inter1_log_probs"),
+                backend = TajweedSessionOptions.Backend.CPU, pace = TajweedSessionOptions.Pace.FAST
+            ))
+            val heads = try {
+                take.chunks.collect {}
+                take.finish()
+            } finally { take.cancel() }
+            val main = requireNotNull(heads["log_probs"])
+            val inter = requireNotNull(heads["inter1_log_probs"])
+            val actual = TajweedOfficialSiteCheck.evaluate(main.values, main.frames, inter.values, inter.frames,
+                path, words.toIntArray(), calibration, context)
+            val expected = row.getJSONArray("sites")
+            assertEquals(expected.length(), actual.size)
+            actual.forEachIndexed { index, result ->
+                val site = expected.getJSONObject(index)
+                assertEquals(site.getInt("word"), result.word)
+                assertEquals(site.getInt("i"), result.index)
+                for ((rule, evidence) in result.classes) {
+                    val wanted = site.getJSONObject("classes").getJSONObject(rule)
+                    assertArrayEquals(units(wanted.getJSONArray("alternative")), evidence.alternative)
+                    assertEquals(wanted.getDouble("fused"), evidence.fused, tolerance)
+                }
+                for (preset in TajweedCorrectionSensitivity.values()) {
+                    val flag = site.getJSONObject("flagged").getJSONObject(preset.vendorKey)
+                    val wanted = if (flag.isNull("site_class")) null else flag.getString("site_class")
+                    assertEquals(wanted, result.winner(calibration, context, preset)?.rule)
+                }
+                compared++
+            }
+        }
+        InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
+            putString("haafidh_v4_live_sites", compared.toString())
+        })
+    }
+
+    /** Continuous public audio and exact application folio coordinates. No
+     * per-verse head slicing or reuse of the isolated-ayah thresholds. */
+    private suspend fun testContinuousFolio(model: TajweedModel, page: JSONArray, pcm: java.io.InputStream) {
+        val verses = (0 until page.length()).map { index ->
+            val verse = page.getJSONObject(index)
+            TajweedReferenceAnchors.Verse(verse.getInt("surah"), verse.getInt("ayah"), verse.getInt("words"))
+        }
+        val anchors = TajweedReferenceAnchors.load(model, verses)
+        val session = TajweedPcmSession.open(model, 16000)
+        val started = android.os.SystemClock.elapsedRealtime()
+        var bytes = 0L
+        val decoded = try {
+            coroutineScope {
+                val collector = async { session.chunks.collect {} }
+                while (true) {
+                    val frame = pcm.readNBytes(16000 * 2 * 80 / 1000)
+                    if (frame.isEmpty()) break
+                    session.pushPcm16(frame)
+                    bytes += frame.size
+                }
+                val finalHeads = session.finish()
+                collector.await()
+                assertTrue("Empty whole-folio output", requireNotNull(finalHeads["log_probs"]).frames > 0)
+                finalHeads.decoded()
+            }
+        } finally { session.cancel() }
+        val observed = TajweedReferenceAnchors.observedAnchors(anchors, session.completedWords(decoded))
+        assertTrue("No public folio observations", observed.isNotEmpty())
+        InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
+            putString("haafidh_v4_folio_anchors", observed.size.toString() + "/" + anchors.size)
+            putString("haafidh_v4_folio_last_word", if (anchors.last() in observed) "1" else "0")
+            putString("haafidh_v4_folio_audio_ms", (bytes / 32).toString())
+            putString("haafidh_v4_folio_runtime_ms", (android.os.SystemClock.elapsedRealtime() - started).toString())
+        })
+    }
+
+    private fun units(array: JSONArray) = IntArray(array.length()) { array.getInt(it) }
 
     private fun safeToken(value: Any?): String = value?.toString()?.takeIf {
         it.matches(Regex("[A-Za-z0-9_-]{1,80}"))

@@ -73,6 +73,7 @@ jobs:
           curl -fsSL --retry 3 'https://sdk.quranlab.ai/engine-vectors/747b7b4cff040efbd46b2ef709f9344c35771b109a4ca1bee1e52b65a5bd991c.json' -o "$RUNNER_TEMP/v4-engine-vectors.json"
           echo "b4a4f6b9b78cfd11d91009ef5f953de97adba03f8f4eae6c1860ba2d337199a2  $RUNNER_TEMP/v4-engine-vectors.json" | sha256sum -c -
           export HAAFIDH_V4_VECTOR_FILE="$RUNNER_TEMP/v4-engine-vectors.json"
+          cp "$HAAFIDH_V4_VECTOR_FILE" "$RUNNER_TEMP/haafidh-v4-probe/src/androidTest/assets/v4-engine-vectors.json"
           gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon --no-build-cache --no-configuration-cache assembleDebug assembleDebugAndroidTest testDebugUnitTest --tests '*TajweedCtcReferenceTest' --tests '*TajweedCorrectionSensitivityTest' --tests '*TajweedSettledWordsTest' --tests '*TajweedExactWordLocationTest' --tests '*TajweedCtcWindowTest' --tests '*TajweedVendorVectorTest'
           sudo chown "$(id -u):$(id -g)" /dev/kvm
       - name: Real Quran Lab SDK sample on x86_64 development device

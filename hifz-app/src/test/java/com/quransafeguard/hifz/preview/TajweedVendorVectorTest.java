@@ -44,21 +44,39 @@ public class TajweedVendorVectorTest {
         Object calibration=vector.get("calibration");
         Cal cal=new Cal(calibration instanceof JSONObject?(JSONObject)calibration:new JSONObject(calibration.toString()));
         JSONArray cases=vector.getJSONArray("cases");
-        int compared=0,skipped=0;
+        Map<String,JSONObject> byId=new LinkedHashMap<>();
         for(int i=0;i<cases.length();i++){
             JSONObject row=cases.getJSONObject(i);
-            // Base validated policy only: probes changing calibration or opting into
-            // experimental signals are deliberately outside this test's claim.
-            if(row.opt("calibration_changes")!=null&&!row.isNull("calibration_changes")
-                &&!row.opt("calibration_changes").toString().matches("\\[\\]|\\{\\}")){skipped++;continue;}
-            if(row.optJSONArray("opt_in")!=null&&row.optJSONArray("opt_in").length()>0){skipped++;continue;}
+            assertNull("Duplicate case",byId.put(row.getString("id"),row));
+        }
+        double tolerance=vector.getJSONObject("tolerance").getDouble("llr");
+        int compared=0,comparedTakes=0,reusedHeads=0,modifiedCalibration=0,optInCases=0;
+        Map<String,Integer> requiresLiveHeads=new LinkedHashMap<>();
+        for(JSONObject row:byId.values()){
+            String id=row.getString("id"),ctx=row.getString("context");
             JSONObject heads=row.optJSONObject("heads");
-            if(heads==null){skipped++;continue;}
+            if(heads==null&&!row.isNull("heads_from")){
+                JSONObject original=byId.get(row.getString("heads_from"));
+                assertNotNull(id+" head source",original);
+                assertEquals(id+" head source context",ctx,original.getString("context"));
+                heads=original.getJSONObject("heads");
+                reusedHeads++;
+            }
+            if(heads==null){
+                // The vendor's non-default contexts require live CPU inference.
+                assertNotEquals(id+" must supply frozen heads",cal.root.getString("default_context"),ctx);
+                requiresLiveHeads.merge(ctx,1,Integer::sum);
+                continue;
+            }
+            JSONObject changes=row.getJSONObject("calibration_changes");
+            Cal caseCalibration=changes.length()==0?cal:new Cal(patchedCalibration(cal.root,changes));
+            if(changes.length()>0)modifiedCalibration++;
+            if(row.getJSONArray("opt_in").length()>0)optInCases++;
             JSONObject a=heads.getJSONObject("log_probs"),b=heads.getJSONObject("inter1_log_probs");
-            String ctx=row.getString("context");
             List<TajweedOfficialSiteCheck.SiteResult> actual=TajweedOfficialSiteCheck.evaluate(
                 values(a),a.getInt("frames"),values(b),b.getInt("frames"),
-                ints(row.getJSONArray("path")),ints(row.getJSONArray("path_word")),cal,ctx);
+                ints(row.getJSONArray("path")),ints(row.getJSONArray("path_word")),caseCalibration,ctx);
+            comparedTakes++;
             JSONArray expected=row.getJSONArray("sites");
             assertEquals(expected.length(),actual.size());
             for(int j=0;j<expected.length();j++){
@@ -67,22 +85,56 @@ public class TajweedVendorVectorTest {
                 assertEquals(site.getInt("i"),found.index);
                 assertEquals(site.getInt("word"),found.word);
                 JSONObject classes=site.getJSONObject("classes");
+                assertEquals(id+" site "+j+" classes",classes.keySet(),found.classes.keySet());
                 for(String rule:found.classes.keySet()){
                     JSONObject e=classes.getJSONObject(rule);
                     TajweedOfficialSiteCheck.Evidence got=found.classes.get(rule);
-                    assertEquals(e.getDouble("fused"),got.fused,0.001);
-                    assertEquals(e.getDouble("llr_log_probs"),Math.max(-30,Math.min(30,got.llrA)),0.001);
-                    assertEquals(e.getDouble("llr_inter1"),Math.max(-30,Math.min(30,got.llrB)),0.001);
+                    String label=id+" site "+j+" "+rule;
+                    assertArrayEquals(label+" alternative",ints(e.getJSONArray("alternative")),got.alternative);
+                    assertEquals(label+" fused",e.getDouble("fused"),got.fused,tolerance);
+                    assertEquals(label+" main",e.getDouble("llr_log_probs"),Math.max(-30,Math.min(30,got.llrA)),tolerance);
+                    assertEquals(label+" inter1",e.getDouble("llr_inter1"),Math.max(-30,Math.min(30,got.llrB)),tolerance);
                 }
                 for(TajweedCorrectionSensitivity preset:TajweedCorrectionSensitivity.values()){
-                    TajweedOfficialSiteCheck.Evidence winner=found.winner(cal,ctx,preset);
+                    TajweedOfficialSiteCheck.Evidence winner=found.winner(caseCalibration,ctx,preset);
                     JSONObject flag=site.getJSONObject("flagged").getJSONObject(preset.vendorKey);
-                    assertEquals(flag.isNull("site_class")?null:flag.getString("site_class"),winner==null?null:winner.rule);
+                    // Haafidh enables only the validated entries of the official list.
+                    Set<String> flagged=new HashSet<>();
+                    JSONArray enabled=flag.getJSONArray("classes");
+                    for(int n=0;n<enabled.length();n++)flagged.add(enabled.getString(n));
+                    String expectedWinner=null;
+                    double largest=Double.NEGATIVE_INFINITY;
+                    for(String rule:caseCalibration.classes()){
+                        if(!classes.has(rule))continue;
+                        boolean validated="validated".equals(caseCalibration.status(ctx,rule));
+                        String label=id+" site "+j+" "+rule+" "+preset.vendorKey;
+                        if(validated)assertEquals(label,flagged.contains(rule),
+                            preset.evaluate(caseCalibration,ctx,rule,found.classes.get(rule).fused,true)
+                                ==TajweedCorrectionSensitivity.Result.ABOVE_THRESHOLD);
+                        if(!validated||!flagged.contains(rule))continue;
+                        double fused=classes.getJSONObject(rule).getDouble("fused");
+                        if(fused>largest){largest=fused;expectedWinner=rule;}
+                    }
+                    assertEquals(id+" site "+j+" "+preset.vendorKey,expectedWinner,winner==null?null:winner.rule);
                 }
                 compared++;
             }
         }
         assertTrue("No official sites compared",compared>0);
-        System.out.println("HAAFIDH_V4_OFFICIAL_SITE_PARITY sites="+compared+" casesNotCovered="+skipped);
+        assertTrue("No derived-vector coverage",reusedHeads>0&&modifiedCalibration>0&&optInCases>0);
+        System.out.println("HAAFIDH_V4_OFFICIAL_SITE_PARITY sites="+compared+" takes="+comparedTakes
+            +" reusedHeads="+reusedHeads+" modifiedCalibration="+modifiedCalibration
+            +" optInCases="+optInCases+" requiresLiveHeads="+requiresLiveHeads);
+    }
+
+    private static JSONObject patchedCalibration(JSONObject base,JSONObject changes)throws Exception{
+        JSONObject result=new JSONObject(base.toString());
+        for(String path:changes.keySet()){
+            String[] parts=path.split("\\.");
+            JSONObject target=result;
+            for(int i=0;i<parts.length-1;i++)target=target.getJSONObject(parts[i]);
+            target.put(parts[parts.length-1],changes.get(path));
+        }
+        return result;
     }
 }
