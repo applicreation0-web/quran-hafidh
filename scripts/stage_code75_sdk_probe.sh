@@ -49,3 +49,5 @@ EOF
 cp "$root/hifz-app/src/tajweedformerAndroidTest/kotlin/com/quransafeguard/hifz/preview/TajweedFormerSdkActivationTest.kt" "$out/src/androidTest/kotlin/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedCtcReference.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedCtcReferenceTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedCorrectionSensitivity.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedCorrectionSensitivityTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
