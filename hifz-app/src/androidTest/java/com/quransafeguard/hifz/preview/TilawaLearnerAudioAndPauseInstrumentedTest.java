@@ -746,12 +746,22 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     }
                     assertEquals("Counter, rail, highlights and hit targets use the same three diagnostic IDs","true",result.get());
                     HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("three-diagnostics-"+level.ordinal()+".png");
+                    scenario.onActivity(a->{
+                        try{assertPedagogyCoverage(a,events.get(2).word);}
+                        catch(Exception invalid){throw new AssertionError(invalid);}
+                    });
                     for(int index:new int[]{0,2,3}){
                         scenario.onActivity(a->{
                             VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
                             review.onVoiceMarkerTap(events.get(index).id);
                             assertEquals(events.get(index).id,((RecitationJournal.Event)field(review,"selected")).id);
+                            android.widget.TextView guide=(android.widget.TextView)field(review,"correctionExplanation");
+                            assertEquals(View.VISIBLE,guide.getVisibility());
+                            assertEquals(ConsonantPedagogy.explain(a,events.get(index)),guide.getText().toString());
+                            assertFalse(guide.getText().toString().trim().isEmpty());
                         });
+                        android.os.SystemClock.sleep(300);
+                        HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("three-diagnostics-guide-"+level.ordinal()+"-"+index+".png");
                     }
                 }
                 assertEquals("Filtering must not modify journal",stored,raw.getString(RecitationJournalStore.KEY,null));
@@ -762,6 +772,43 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             assertTrue(HaafidhActivity.setLanguage(app,oldLanguage));
             if(previous==null)raw.edit().remove(RecitationJournalStore.KEY).commit();
             else raw.edit().putString(RecitationJournalStore.KEY,previous).commit();
+        }
+    }
+
+    private static void assertPedagogyCoverage(Context context,RecitationJournal.Word word)throws Exception{
+        String letters=ConsonantPedagogy.LETTERS;
+        String[] guides=context.getResources().getStringArray(R.array.voice_consonant_guides);
+        assertEquals(28,letters.length());assertEquals(28,guides.length);
+        for(String guide:guides)assertFalse(guide.trim().isEmpty());
+        assertEquals(ConsonantPedagogy.index("ء"),ConsonantPedagogy.index("أ"));
+        assertEquals(-1,ConsonantPedagogy.index("ا"));
+        assertEquals(-1,ConsonantPedagogy.index("ـ"));
+        int pairCount=0;
+        for(int i=0;i<letters.length();i++)for(int j=0;j<letters.length();j++){
+            if(i==j)continue;
+            String x=letters.substring(i,i+1),y=letters.substring(j,j+1);
+            JSONObject d=dashboardUnits(dashboardDiagnostic(word,"normal",true).put("operation","replace"),
+                x,"ِ",false,y,"ِ",false);
+            d.put("liveVerdict",dashboardLive(d));
+            RecitationJournal.Event e=RecitationJournal.Event.voice("ped-"+i+"-"+j,"fixture","READING",
+                java.time.Instant.EPOCH,word,RecitationJournal.Category.NATIVE_PRONUNCIATION,false,false)
+                .withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice()
+                .withNativeDiagnostics(new JSONArray().put(d).toString(),0);
+            String explanation=ConsonantPedagogy.explain(context,e);
+            assertTrue("Missing expected/detected guide for "+x+"/"+y,explanation.contains(guides[i])&&explanation.contains(guides[j]));
+            pairCount++;
+        }
+        assertEquals(756,pairCount);
+        for(String x:new String[]{"َ","ِ","ُ"})for(String y:new String[]{"َ","ِ","ُ"}){
+            if(x.equals(y))continue;
+            JSONObject d=dashboardUnits(dashboardDiagnostic(word,"tashkeel",true).put("operation","replace"),
+                "ب",x,false,"ب",y,false);
+            d.put("liveVerdict",dashboardLive(d));
+            RecitationJournal.Event e=RecitationJournal.Event.voice("vowel-"+x+y,"fixture","READING",
+                java.time.Instant.EPOCH,word,RecitationJournal.Category.NATIVE_VOWEL,false,false)
+                .withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice()
+                .withNativeDiagnostics(new JSONArray().put(d).toString(),0);
+            assertFalse(ConsonantPedagogy.explain(context,e).isEmpty());
         }
     }
 
