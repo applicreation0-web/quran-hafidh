@@ -39,6 +39,7 @@ dependencies {
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("junit:junit:4.13.2")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 EOF
 printf '%s\n' 'android.useAndroidX=true' 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8' > "$out/gradle.properties"
@@ -61,3 +62,8 @@ cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedExactWor
 cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedExactWordLocationTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/tajweedformer/kotlin/com/quransafeguard/hifz/preview/TajweedCaptureBridge.kt" "$out/src/main/kotlin/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceInference.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedCtcWindow.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedOfficialSites.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedOfficialSiteCheck.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedCtcWindowTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedVendorVectorTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
