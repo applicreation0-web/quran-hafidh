@@ -1,0 +1,60 @@
+name: Haafidh code75 — app stabilization (no delivery)
+on:
+  push:
+    branches: [work/haafidh-210-code75-tajweedformer]
+    paths:
+      - '.github/workflows/haafidh-code75-app-stabilization.yml'
+      - 'hifz-app/src/main/**'
+      - 'hifz-app/src/test/**'
+      - 'hifz-app/build.gradle.kts'
+      - 'hifz-core/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: haafidh-code75-app-stabilization
+  cancel-in-progress: true
+jobs:
+  app-code-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+          cache-disabled: true
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Compile real application and run JVM regression
+        run: |
+          set -euo pipefail
+          # Actual repository app, public fixtures only; neither native voice runtime
+          # nor private corpus nor signing credentials are staged in this campaign.
+          gradle --no-daemon --no-build-cache --no-configuration-cache --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest
+      - name: Record test totals
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          files=list(Path("hifz-app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"))
+          totals={k:0 for k in ("tests","failures","errors","skipped")}
+          for file in files:
+              root=ET.parse(file).getroot()
+              for key in totals: totals[key]+=int(root.attrib.get(key,0))
+          print("HAAFIDH_APP_JVM",totals,"suites",len(files))
+          PY
+      - name: Clean generated APKs
+        if: always()
+        run: rm -rf hifz-app/build/outputs/apk
