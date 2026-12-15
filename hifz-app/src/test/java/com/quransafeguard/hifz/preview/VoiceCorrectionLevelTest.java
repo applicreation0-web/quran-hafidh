@@ -44,7 +44,8 @@ public final class VoiceCorrectionLevelTest {
         JSONObject consonant=replacement("normal",null,"ي","َ",false,"ت","َ",false);
         JSONObject vowel=replacement("tashkeel",null,"ب","َ",false,"ب","ِ",false);
         JSONObject shadda=replacement("tajweed","Shaddah","ن","َ",true,"ن","َ",false);
-        for(JSONObject d:new JSONObject[]{consonant,vowel,shadda}){
+        for(VoiceCorrectionLevel level:VoiceCorrectionLevel.values())assertFalse(level.includesDiagnostic(shadda));
+        for(JSONObject d:new JSONObject[]{consonant,vowel}){
             assertTrue(ESSENTIAL.includesDiagnostic(d));assertTrue(TAJWEED.includesDiagnostic(d));
             assertTrue(FULL.includesDiagnostic(d));
             for(String op:new String[]{"insert","delete","unknown"}){
@@ -102,33 +103,51 @@ public final class VoiceCorrectionLevelTest {
         }
         for(Category c:new Category[]{Category.WRONG_WORD,Category.ADDED_WORD}){
             assertFalse(ESSENTIAL.includes(event(c,false,d)));
-            assertTrue(FULL.includes(event(c,false,d)));
+            assertFalse(FULL.includes(event(c,false,d)));
         }
     }
     @Test public void namedRulesAreOptionalAndUnknownNeverInflatesEssential()throws Exception{
         for(String name:new String[]{"Madd","Ghunnah","Qalqalah","Ikhfaa"}){
             JSONObject d=diagnostic("tajweed","replace",name);
             assertFalse(ESSENTIAL.includesDiagnostic(d));
-            assertTrue(TAJWEED.includesDiagnostic(d));
-            assertTrue(FULL.includesDiagnostic(d));
+            assertFalse(TAJWEED.includesDiagnostic(d));
+            assertFalse(FULL.includesDiagnostic(d));
         }
         for(JSONObject d:new JSONObject[]{diagnostic("tajweed","delete",null),
                 diagnostic("tajweed","replace","Unspecified"),diagnostic("unknown","replace",null),
                 diagnostic("normal","unknown",null),diagnostic("normal","insert",null).put("isWordRepeat",true)}){
             assertFalse(ESSENTIAL.includesDiagnostic(d));
             assertFalse(TAJWEED.includesDiagnostic(d));
-            assertTrue(FULL.includesDiagnostic(d));
+            assertFalse(FULL.includesDiagnostic(d));
         }
     }
     @Test public void filteringIsReversibleAndNeverMutatesNativeEvidence()throws Exception{
         Event e=event(Category.NATIVE_TAJWEED,false,diagnostic("tajweed","replace","Madd"));
         String exact=e.nativeDiagnostics;
         assertFalse(ESSENTIAL.includes(e));
-        assertTrue(TAJWEED.includes(e));
-        assertTrue(FULL.includes(e));
+        assertFalse(TAJWEED.includes(e));
+        assertFalse(FULL.includes(e));
         assertEquals(exact,e.nativeDiagnostics);
         assertEquals(Verdict.SIGNALLED,e.verdict);
         assertFalse(ESSENTIAL.includes(event(Category.NATIVE_PRONUNCIATION,false,null)));
-        assertTrue(FULL.includes(event(Category.NATIVE_PRONUNCIATION,false,null)));
+        assertFalse(FULL.includes(event(Category.NATIVE_PRONUNCIATION,false,null)));
+    }
+    @Test public void onlyThreeCategoriesAndIdenticalEvidenceAcrossLegacyPreferences()throws Exception{
+        JSONObject consonant=replacement("normal",null,"ه","ِ",false,"ح","ِ",false);
+        JSONObject vowel=replacement("tashkeel",null,"ب","َ",false,"ب","ُ",false);
+        JSONObject sukun=replacement("tashkeel",null,"ب","َ",false,"ب","ْ",false);
+        JSONObject tanwin=replacement("tashkeel",null,"ب","َ",false,"ب","ً",false);
+        Event c=event(Category.NATIVE_PRONUNCIATION,false,consonant);
+        Event v=event(Category.NATIVE_VOWEL,false,vowel);
+        for(VoiceCorrectionLevel level:VoiceCorrectionLevel.values()){
+            assertTrue(level.includes(c));assertTrue(level.includes(v));
+            assertFalse(level.includes(event(Category.NATIVE_VOWEL,false,consonant)));
+            assertFalse(level.includes(event(Category.NATIVE_PRONUNCIATION,false,vowel)));
+            assertFalse(level.includesDiagnostic(sukun));assertFalse(level.includesDiagnostic(tanwin));
+            assertFalse(level.includes(event(Category.NATIVE_PRONUNCIATION,true,consonant)));
+            assertFalse(level.includes(event(Category.NATIVE_TAJWEED,false,consonant)));
+        }
+        assertEquals("⇄",NativeDiagnosticPedagogy.marker(VoiceCorrectionLevel.diagnosticFor(c)));
+        assertEquals("◌َ",NativeDiagnosticPedagogy.marker(VoiceCorrectionLevel.diagnosticFor(v)));
     }
 }
