@@ -107,6 +107,17 @@ final class ActiveVoicePassage {
             for(VerseRef v:eligible)exact.put(new JSONObject().put("surah",v.getSurah()).put("ayah",v.getAyah()));
             request.put("pageVerses",exact);
         }
+        if(BuildConfig.TAJWEEDFORMER_ENABLED){
+            JSONArray referenceVerses=new JSONArray();
+            for(VerseRef v:eligible){
+                int count=0;
+                for(RecitationJournal.Word w:scope.words())
+                    if(w.surah==v.getSurah()&&w.ayah==v.getAyah())count++;
+                referenceVerses.put(new JSONObject().put("surah",v.getSurah())
+                    .put("ayah",v.getAyah()).put("words",count));
+            }
+            request.put("v4ReferenceVerses",referenceVerses);
+        }
         return new ActiveVoicePassage(scope,request,index,end,reviewPage);
     }
 }
