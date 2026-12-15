@@ -8,7 +8,7 @@ test -f "$app" && test -f "$tests"
 adb install -r "$app"
 adb install -r "$tests"
 adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.TajweedFormerSdkActivationTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$report"
-grep -E '^INSTRUMENTATION_RESULT: haafidh_calibration_(sha256|context|recitation)=[A-Za-z0-9_,=-]+$' "$report" || true
+grep -E '^INSTRUMENTATION_RESULT: haafidh_calibration_(sha256|context|recitation|boundaries)=[A-Za-z0-9_,=-]+$' "$report" || true
 if ! grep -Eq '^OK \(1 test\)' "$report"; then
     echo "SDK sample test failed; sanitized SDK status only:"
     grep -Eo 'Quran Lab SDK failure: [a-z_]+ stage=[A-Za-z0-9_-]+ reason=[A-Za-z0-9_-]+ needs=[A-Za-z0-9_-]+ http=[A-Za-z0-9_-]+ error=[A-Za-z0-9_-]+' "$report" || true
