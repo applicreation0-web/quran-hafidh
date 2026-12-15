@@ -545,7 +545,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(correctionExplanation!=null){
             // Explain only the native diagnostic actually provided by Hikma.
             // Never manufacture a word or pronunciation for a missing signal.
-            String explanation=diagnostic==null||lexical?"":compactNativeExplanation(diagnostic);
+            String explanation=BuildConfig.AL_HEEKMA_ENABLED
+                ?ConsonantPedagogy.explain(activity,selected)
+                :diagnostic==null||lexical?"":compactNativeExplanation(diagnostic);
             correctionExplanation.setText(explanation.trim());
             correctionExplanation.setVisibility(explanation.trim().isEmpty()?View.GONE:View.VISIBLE);
         }
@@ -570,6 +572,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         }else for(int i=0;i<local.length();i++){
             JSONObject d=local.optJSONObject(i);
             lines.add(BuildConfig.AL_HEEKMA_ENABLED?pedagogicalText(d):pedagogicalText(d)+"\n"+diagnosticText(d));
+        }
+        if(BuildConfig.AL_HEEKMA_ENABLED){
+            String explanation=ConsonantPedagogy.explain(activity,selected);
+            if(!explanation.isEmpty())lines.add(explanation);
         }
         lines.add(activity.getString(R.string.voice_hikma_disclaimer));
         new android.app.AlertDialog.Builder(activity)
