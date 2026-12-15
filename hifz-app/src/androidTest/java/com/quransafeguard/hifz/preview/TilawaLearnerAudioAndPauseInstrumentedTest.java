@@ -704,6 +704,11 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Level masked reader");
                     scenario.onActivity(a->{
                         assertEquals(count,VoiceQuickReview.pending(a,events).size());
+                        for(int i=0;i<events.size();i++){
+                            boolean uncertain=VoiceQuickReview.displayUncertain(a,events.get(i),events.get(i).verdict);
+                            if(level==VoiceCorrectionLevel.FULL)
+                                assertEquals("Integral raw signal presentation at "+i,i==1||i==9,uncertain);
+                        }
                         assertEquals(count,VoiceQuickReview.combined(a,events,Collections.emptyList()).size());
                         assertTrue("No live report in any native dashboard mode",
                             VoiceQuickReview.combined(a,Collections.emptyList(),events).isEmpty());
@@ -1167,6 +1172,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         String[] rules={"Madd","Ghunnah","Qalqalah","Ikhfaa","Shadda"};
         String[] expected={"مد","غ","ق","خ","◌ّ","−","+","⇄","◌َ","↻","◌ِ","◌ُ","◌ْ","◌?"};
         assertTrue(separated.size()>=expected.length);
+        // These are intentionally incomplete raw fixtures, not confirmed acoustic faults.
+        String[] rawLabels=Arrays.stream(expected).map(symbol->symbol.endsWith("?")?symbol:symbol+"?").toArray(String[]::new);
         String[] languages={"fr","en","wo"};
         String[] madd={"Madd : prolongation du son","Madd: sound prolongation","Madd : guddal baad bi"};
         String session="reading|"+HifzClock.today()+"|"+page;
@@ -1218,7 +1225,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     });
                     String query="(function(){var r=document.querySelectorAll('#voice-anomaly-margin button');"
                         +"var labels=Array.from(r).map(function(b){return b.textContent;});"
-                        +"return labels.length==="+expected.length+"&&"+new JSONArray(Arrays.asList(expected))+".every(function(s){return labels.includes(s);})"
+                        +"return labels.length==="+expected.length+"&&"+new JSONArray(Arrays.asList(rawLabels))+".every(function(s){return labels.includes(s);})"
                         +"&&Array.from(r).every(function(b){var t=b.getBoundingClientRect();return t.width>0&&t.height>0&&getComputedStyle(b).visibility==='visible'&&b.scrollWidth<=b.clientWidth;})"
                         +"&&Array.from(r).filter(function(b){return /◌[َُِّْ]/.test(b.textContent);}).every(function(b){var g=b.querySelector('span');if(!g)return false;var a=b.getBoundingClientRect(),t=g.getBoundingClientRect();return parseFloat(getComputedStyle(g).fontSize)>=15&&t.height<=a.height&&t.top>=a.top-1&&t.bottom<=a.bottom+1;})"
                         +"&&Array.from(r).every(function(b,i){var a=b.getBoundingClientRect();return Array.from(r).slice(i+1).every(function(c){var t=c.getBoundingClientRect();return a.right<=t.left||a.left>=t.right||a.bottom<=t.top||a.top>=t.bottom;});});})()";
@@ -1255,7 +1262,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         if(k!=0){
                             java.util.concurrent.CountDownLatch clicked=new java.util.concurrent.CountDownLatch(1);
                             java.util.concurrent.atomic.AtomicReference<String> clickResult=new java.util.concurrent.atomic.AtomicReference<>();
-                            String click="(function(){var b=Array.from(document.querySelectorAll('#voice-anomaly-margin button')).find(function(x){return x.textContent==="+JSONObject.quote(expected[eventIndex])+";});if(!b)return false;b.click();return true;})()";
+                            String click="(function(){var b=Array.from(document.querySelectorAll('#voice-anomaly-margin button')).find(function(x){return x.textContent==="+JSONObject.quote(rawLabels[eventIndex])+";});if(!b)return false;b.click();return true;})()";
                             scenario.onActivity(a->{
                                 VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
                                 ((MushafView)field(review,"pageView")).evaluateJavascript(click,v->{clickResult.set(v);clicked.countDown();});
@@ -1272,6 +1279,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                                 TextView detail=(TextView)field(review,"nativeDetail");
                                 assertTrue(detail.isShown());
                                 assertTrue(detail.getText().toString().contains(a.getString(labels[index])));
+                                assertTrue("Raw diagnostic must be labelled uncertain",detail.getText().toString().contains(a.getString(R.string.voice_uncertain)));
                                 if(index!=0){
                                     TextView expectedView=(TextView)field(review,"expectedUnit"), detectedView=(TextView)field(review,"detectedUnit");
                                     assertTrue(expectedView.isShown());assertTrue(detectedView.isShown());
@@ -1315,6 +1323,13 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             java.time.Instant now=java.time.Instant.now().minusSeconds(1);
             RecitationJournal.Event one=RecitationJournal.Event.voice("direct-review-ui-1",session,"READING",now,
                 new RecitationJournal.Word(folio,b.surah,b.ayah,b.word),RecitationJournal.Category.OMITTED_WORD,false,false).sessionOnlyVoice();
+            if(BuildConfig.AL_HEEKMA_ENABLED){
+                JSONObject deletion=dashboardDiagnostic(one.word,"normal",false).put("operation","delete");
+                deletion.put("liveVerdict",new JSONObject().put("event","completed").put("covered",false)
+                    .put("location",deletion.getJSONObject("location")).put("kind","normal").put("operation","delete"));
+                one=one.withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).withNativeDiagnostics(new JSONArray().put(deletion).toString(),0);
+            }
+            final RecitationJournal.Event confirmed=one;
             RecitationJournal.Event two=RecitationJournal.Event.voice("direct-review-ui-2",session,"READING",now,
                 new RecitationJournal.Word(folio,c.surah,c.ayah,c.word),RecitationJournal.Category.WRONG_WORD,true,false).sessionOnlyVoice();
             assertTrue(journal.append(Arrays.asList(one,two)));
@@ -1326,7 +1341,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                 scenario.onActivity(reader->{
                     Button count=(Button)field(reader,"readingReport");
                     assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"2":"1! / 1?",count.getText().toString());
-                    if(BuildConfig.AL_HEEKMA_ENABLED)reader.onVoiceMarkerTap(one.id);
+                    if(BuildConfig.AL_HEEKMA_ENABLED)reader.onVoiceMarkerTap(confirmed.id);
                     else assertTrue(count.performClick());
                     VoiceQuickReview review=(VoiceQuickReview)field(reader,"readingQuickReview");
                     assertNotNull(review);assertTrue(review.open());
@@ -1481,7 +1496,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     assertTrue(ack.performClick());
                     assertEquals(BuildConfig.AL_HEEKMA_ENABLED?"1":"1?",((Button)field(reader,"readingReport")).getText().toString());
                     if(BuildConfig.AL_HEEKMA_ENABLED){
-                        assertEquals(RecitationJournal.Verdict.ACKNOWLEDGED,journal.snapshot(java.time.Instant.now()).verdicts.get(one.id));
+                        assertEquals(RecitationJournal.Verdict.ACKNOWLEDGED,journal.snapshot(java.time.Instant.now()).verdicts.get(confirmed.id));
                         assertEquals(RecitationJournal.Verdict.UNCERTAIN,journal.snapshot(java.time.Instant.now()).verdicts.get(two.id));
                         assertEquals(two.id,((RecitationJournal.Event)field(review,"selected")).id);
                     }
