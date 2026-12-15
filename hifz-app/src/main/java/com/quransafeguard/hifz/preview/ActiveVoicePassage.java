@@ -3,12 +3,11 @@ package com.quransafeguard.hifz.preview;
 import com.quransafeguard.hifz.core.VerseRef;
 import java.util.*;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import org.json.JSONException;
 
-/** A single native, contiguous same-surah passage; never fill route gaps.
- * The SDK 0.7.1 passage API accepts a surah with fromAyah/toAyah.
- * The next surah requires its own recognition segment without modifying the Hifz route.
- */
+/** Exact contiguous native passage. Legacy callers use one surah; active page review
+ * passes the official ordered verse list for the current physical folio. No route gap filling. */
 final class ActiveVoicePassage {
     final VoiceWordScope scope;
     final JSONObject request;
@@ -70,16 +69,21 @@ final class ActiveVoicePassage {
     }
     private static ActiveVoicePassage createRange(GeometryRepository geometry,WordGeometryRepository words,
             List<VerseRef> traversal,int index,int reviewPage)throws JSONException{
-        VoiceSegmentPlan segment=VoiceSegmentPlan.at(traversal,index);
+        VoiceSegmentPlan segment=reviewPage>0
+            ?VoiceSegmentPlan.atPage(traversal,index,reviewPage,geometry::pageForVerse)
+            :VoiceSegmentPlan.at(traversal,index);
         int end=segment.last;
-        if(reviewPage>0){
-            end=index;
-            while(end<segment.last&&geometry.pageForVerse(traversal.get(end+1))==reviewPage)end++;
-        }
         List<VerseRef> eligible=traversal.subList(index,end+1);
         int currentPage=geometry.pageForVerse(eligible.get(0));
         VerseRef first=eligible.get(0),last=eligible.get(eligible.size()-1);
         int lastPage=geometry.line(geometry.lastLineIndex(last)).page;
+        if(reviewPage>0){
+            // QCF v2's checked corpus has no cross-folio ayah. Fail explicitly if a
+            // different corpus ever breaks that invariant; do not invent phonemes.
+            for(VerseRef v:eligible)if(geometry.pageForVerse(v)!=reviewPage
+                    ||geometry.line(geometry.lastLineIndex(v)).page!=reviewPage)
+                throw new IllegalArgumentException("Verse crosses the active folio");
+        }
         Set<VerseRef> allowed=new HashSet<>(eligible);
         Map<Integer,List<WordGeometryRepository.WordBox>> pages=new TreeMap<>();
         List<String> keys=new ArrayList<>();
@@ -96,7 +100,13 @@ final class ActiveVoicePassage {
         if(!found.equals(allowed))throw new IllegalArgumentException("Incomplete verse geometry");
         VoiceWordScope scope=VoiceWordScope.freeze(pages,keys);
         JSONObject request=new JSONObject().put("surah",first.getSurah())
-            .put("fromAyah",first.getAyah()).put("toAyah",last.getAyah());
+            .put("fromAyah",first.getAyah())
+            .put("toAyah",reviewPage>0&&first.getSurah()!=last.getSurah()?first.getAyah():last.getAyah());
+        if(reviewPage>0){
+            JSONArray exact=new JSONArray();
+            for(VerseRef v:eligible)exact.put(new JSONObject().put("surah",v.getSurah()).put("ayah",v.getAyah()));
+            request.put("pageVerses",exact);
+        }
         return new ActiveVoicePassage(scope,request,index,end,reviewPage);
     }
 }

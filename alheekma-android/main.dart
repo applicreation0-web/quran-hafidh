@@ -36,6 +36,31 @@ bool nativeCompletionHasCoverage(
       mistake.wrongUnits > 0 && mistake.wrongUnits < unitCount;
 }
 
+/// Exact Quran verse coordinates supplied by Haafidh's verified page geometry.
+/// The ordered list is consumed unchanged by Hikma's existing page-range API.
+List<({int suraIdx, int ayaIdx})> nativePageVerseKeys(Object? raw) {
+  if (raw is! List || raw.isEmpty) throw PlatformException(code: 'invalid_page_reference');
+  final result = <({int suraIdx, int ayaIdx})>[];
+  for (final item in raw) {
+    if (item is! Map || item['surah'] is! int || item['ayah'] is! int) {
+      throw PlatformException(code: 'invalid_page_reference');
+    }
+    final s = item['surah'] as int, a = item['ayah'] as int;
+    if (s < 1 || s > 114 || a < 1 || a > 286) {
+      throw PlatformException(code: 'invalid_page_reference');
+    }
+    if (result.isNotEmpty) {
+      final prev = result.last;
+      if (!((s == prev.suraIdx && a == prev.ayaIdx + 1) ||
+            (s == prev.suraIdx + 1 && a == 1))) {
+        throw PlatformException(code: 'invalid_page_reference');
+      }
+    }
+    result.add((suraIdx: s, ayaIdx: a));
+  }
+  return result;
+}
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final voice = VoiceSession();
@@ -123,7 +148,7 @@ class VoiceSession {
     _nativeCapture = nativeCapture;
     _generation = args['generation'] as int?;
     final targets = passage['retryWords'];
-    _retryTargets = nativeCapture && first == last && targets is List
+    _retryTargets = nativeCapture && !passage.containsKey('pageVerses') && first == last && targets is List
         ? targets.whereType<int>().map((word) => word - 1).toList()
         : const [];
     _retryMinimum = switch (passage['retrySeverity']) {
@@ -138,10 +163,9 @@ class VoiceSession {
       _engine ??= SherpaZipformerEngine(modelPath: model);
       await _engine!.initialize();
     }
-    final verses = [
-      for (var ayah = first; ayah <= last; ayah++)
-        (suraIdx: surah, ayaIdx: ayah),
-    ];
+    final verses = passage.containsKey('pageVerses')
+        ? nativePageVerseKeys(passage['pageVerses'])
+        : [for (var ayah = first; ayah <= last; ayah++) (suraIdx: surah, ayaIdx: ayah)];
     final range = TasmeeReferenceStore.instance.buildRange(verses);
     if (range == null || range.verses.length != verses.length) {
       throw PlatformException(code: 'invalid_reference');

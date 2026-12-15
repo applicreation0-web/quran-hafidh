@@ -11,6 +11,23 @@ public final class VoiceSegmentPlanTest{
         VoiceSegmentPlan c=VoiceSegmentPlan.at(r,b.next(r));assertEquals(4,c.last);assertEquals(5,c.next(r));
         assertEquals(-1,VoiceSegmentPlan.at(r,5).next(r));
     }
+    @Test public void physicalPageRangeIncludesSurahTransitionsButNotOtherPagesOrGaps()throws Exception{
+        java.nio.file.Path p=java.nio.file.Path.of("app/src/main/assets/reader109/geometry.json");
+        if(!java.nio.file.Files.isRegularFile(p))p=java.nio.file.Path.of("..").resolve(p);
+        GeometryRepository geometry=GeometryRepository.fromJson(java.nio.file.Files.readString(p));
+        List<VerseRef> route=geometry.allVersesInOrder();
+        int multi=0,first=0;
+        for(int page=1;page<=604;page++){
+            VoiceSegmentPlan range=VoiceSegmentPlan.atPage(route,first,page,geometry::pageForVerse);
+            List<VerseRef> expected=ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(page));
+            assertEquals("Native physical page "+page,expected,range.verses);
+            if(range.verses.stream().map(VerseRef::getSurah).distinct().count()>1)multi++;
+            first=range.last+1;
+        }
+        assertEquals(6236,first);assertEquals(54,multi);
+        List<VerseRef> gap=Arrays.asList(new VerseRef(113,1),new VerseRef(113,3));
+        assertEquals(0,VoiceSegmentPlan.atPage(gap,0,604,geometry::pageForVerse).last);
+    }
     @Test public void circularRouteDoesNotReverseOrFillMissingVerses(){
         List<VerseRef> r=Arrays.asList(new VerseRef(114,5),new VerseRef(114,6),new VerseRef(49,1));
         VoiceSegmentPlan a=VoiceSegmentPlan.at(r,0);assertEquals(2,a.next(r));assertEquals(new VerseRef(49,1),VoiceSegmentPlan.at(r,2).verses.get(0));
@@ -34,7 +51,8 @@ public final class VoiceSegmentPlanTest{
         // Canonical QCF folios in this fixture end at verse boundaries. Do not
         // require invented cross-page verses. Real five-line lesson boundaries,
         // however, can cut a verse; exercise those separately.
-        assertTrue("Exercise complete verses across the corpus",complete>0);
+        assertEquals("Physical QCF page must never cut an ayah",0,partial);
+        assertEquals(6236,complete);
         int cut=0;
         for(int i=0;i<geometry.lineCount();i++){
             GeometryRepository.LineMeta line=geometry.line(i);
