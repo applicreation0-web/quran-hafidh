@@ -25,6 +25,9 @@ internal class TajweedPcmSession private constructor(private val session: Tajwee
         TajweedSettledWords.completed(decoded.tokens.map { it.id }.toIntArray(),
             decoded.settled, decoded.isFinal, wordBar)
 
+    fun observationEvent(decoded: TajweedDecoded, anchors: List<TajweedReferenceAnchors.Anchor>) =
+        TajweedReferenceAnchors.observedEvent(anchors, completedWords(decoded))
+
     suspend fun pushPcm16(bytes: ByteArray) {
         require(bytes.size % 2 == 0) { "Incomplete PCM16 sample" }
         if (bytes.isEmpty()) return
