@@ -29,6 +29,8 @@
 - Calibration fournisseur : `insertion=off` dans les 4 contextes distribués. Aucune alternative du calcul sites 1–9 ne corrige l'omission, l'ajout ou la substitution d'un mot entier comme catégorie lexicale. `cons_sub`/`cons_del` et les classes voyelles sont calibrées pour des unités et une référence applicables. Aucune projection de ces verdicts sur un mot omis ou une phrase remplacée. Le cas wa et le cas biḥamdi rabbika n'ont pas de preuve au niveau de l'application.
 - Le seuil de remise D12 bloque en amont du conditionnement. Étape suivante après le probe : déterminer une voie officielle de contrôle lexical et multi-verset applicable ou obtenir cette capacité du fournisseur, puis raccorder les seules évaluations prouvées au bilan commun. Aucune correction apprenant démontrée ni release V4 activée.
 
+- Campagne SDK 49674103607 avec décodeur installé : la préparation PCM a passé. Arrêt à la même compilation de `JSONObject.keySet()` avant instrumentation. Le remplacement par `keys()` est au commit `8d68780d`. Nouveau déclenchement SDK avec contrôle explicite du rapport XML de parité : nombre exact de sites et de cas, aucun test de parité ignoré silencieusement.
+
 | ID | Mode | Environnement | État | Contrôle | Preuve / limite |
 |---|---|---|---|---|---|
 | A01 | Lecture masquée | Candidat privé | NON TESTÉ | Activation et renouvellement autorisés, partage audio désactivé; aucun fallback | Réception à exécuter |

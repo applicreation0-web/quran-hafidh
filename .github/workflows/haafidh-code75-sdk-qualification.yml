@@ -79,6 +79,18 @@ jobs:
           export HAAFIDH_V4_VECTOR_FILE="$RUNNER_TEMP/v4-engine-vectors.json"
           cp "$HAAFIDH_V4_VECTOR_FILE" "$RUNNER_TEMP/haafidh-v4-probe/src/androidTest/assets/v4-engine-vectors.json"
           gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon --no-build-cache --no-configuration-cache assembleDebug assembleDebugAndroidTest testDebugUnitTest --tests '*TajweedCtcReferenceTest' --tests '*TajweedCorrectionSensitivityTest' --tests '*TajweedSettledWordsTest' --tests '*TajweedExactWordLocationTest' --tests '*TajweedCtcWindowTest' --tests '*TajweedVendorVectorTest'
+          python3 - "$RUNNER_TEMP/haafidh-v4-probe/build/test-results/testDebugUnitTest" <<'PY_REPORT'
+          from pathlib import Path
+          import re
+          import sys
+          import xml.etree.ElementTree as ET
+          report = Path(sys.argv[1]) / "TEST-com.quransafeguard.hifz.preview.TajweedVendorVectorTest.xml"
+          suite = ET.parse(report).getroot()
+          assert suite.get("tests") == "1" and suite.get("skipped") == "0"
+          message = (suite.findtext("system-out") or "").strip()
+          assert re.fullmatch(r"HAAFIDH_V4_OFFICIAL_SITE_PARITY sites=[1-9][0-9]* takes=[1-9][0-9]* reusedHeads=[1-9][0-9]* modifiedCalibration=[1-9][0-9]* optInCases=[1-9][0-9]* requiresLiveHeads=\{[a-z0-9_=, ]+\}", message)
+          print(message)
+          PY_REPORT
           sudo chown "$(id -u):$(id -g)" /dev/kvm
       - name: Real Quran Lab SDK sample on x86_64 development device
         uses: reactivecircus/android-emulator-runner@v2
