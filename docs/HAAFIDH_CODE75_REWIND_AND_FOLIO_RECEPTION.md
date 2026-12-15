@@ -10,7 +10,7 @@ Décision utilisateur du 15 décembre 2026. Contrat de réception, pas preuve de
 - https://github.com/Quran-Lab/tajweedformer-android : le SDK Android 4.1.2 documente explicitement x86_64 pour une clé de développement (CPU), en plus des ABI ARM. La campagne émulateur vérifie uniquement le SDK ; la réception BOOX réelle est distincte.
 
 ## Contrat fonctionnel
-Une erreur corrigée spontanément après retour de deux ou trois mots ne doit ni être comptée deux fois ni rester dans les fragilités si la correction est étayée. La répétition n'est pas une faute. Le tableau de bord reste silencieux pendant la lecture. Ne pas déduire une correction de la seule répétition, du texte attendu, d'un silence ou d'un saut de position. Aucun effacement de faute non résolue sur un autre mot. Si l'alignement ne permet pas une conclusion fiable, proposer uniquement une vérification neutre ou une relecture ciblée. Un mot non évalué n'est pas un mot déclaré correct.
+Une erreur corrigée spontanément après retour de deux ou trois mots ne doit ni être comptée deux fois ni rester dans la liste des défauts non résolus si la correction est étayée. La répétition n'est pas une faute. Le tableau de bord reste silencieux pendant la lecture. Ne pas déduire une correction de la seule répétition, du texte attendu, d'un silence ou d'un saut de position. Aucun effacement de faute non résolue sur un autre mot. Si l'alignement ne permet pas une conclusion fiable, proposer uniquement une vérification neutre ou une relecture ciblée. Un mot non évalué n'est pas un mot déclaré correct.
 
 Les niveaux du moteur proviennent uniquement des presets effectivement disponibles et des statuts de calibration du modèle chargé. Sélection des familles indépendante du preset. Par défaut strict et les trois familles historiques sous réserve de qualification V4 ; madd seulement après qualification. Aucune catégorie expérimentale/non validée activée pour ce candidat. Ne pas inventer de seuil ou entraîner un modèle. Conserver les signaux techniques (connexion, modèle, micro) séparés des signaux pédagogiques. Pas de nouvelle palette ou de pictogrammes permanents.
 
@@ -18,7 +18,7 @@ Les niveaux du moteur proviennent uniquement des presets effectivement disponibl
 | Cas | Résultat requis |
 |---|---|
 | Lecture correcte linéaire | Dévoilement sans anticipation ; aucun faux signal |
-| Mot faux, reprise deux mots avant, correction réussie | Reconnaissance de la reprise ; pas de doublon ; aucune fragilité résiduelle pour ce mot après preuve de correction |
+| Mot faux, reprise deux mots avant, correction réussie | Reconnaissance de la reprise ; pas de doublon ; aucun défaut résiduel pour ce mot après preuve de correction |
 | Même reprise, erreur répétée | Une seule faute si l'évidence calibrée est suffisante |
 | Retour de trois mots sans atteindre le mot fautif | Ne pas effacer l'erreur par simple retour |
 | Passage similaire ou répétition réelle du texte | Ne pas sauter de folio ; ancrage local ou vérification neutre |
@@ -31,3 +31,6 @@ Les niveaux du moteur proviennent uniquement des presets effectivement disponibl
 | Compteur / frise / encadré / explication | Même liste de fautes qualifiées, même filtre de familles, pas de signal redondant |
 
 Preuves attendues : vecteurs officiels du modèle chargé, récitations propres et erreurs réelles avec reprises, métriques par famille de faux positifs et détection, comparaison code 74 / code 75 sur mêmes entrées, vérification Android et réception physique BOOX. L'absence de signal n'est pas une preuve de correction si la prise n'a pas pu être évaluée. Aucun APK test 75 présenté comme opérationnel tant que le moteur et les contrats de base ne sont pas raccordés et démontrés.
+
+## Rectification prioritaire de l'utilisateur — 15 décembre 2026
+Le mécanisme de fragilités a été supprimé. Ne pas le réintroduire dans le 75, ni les deux rappels automatiques qui y étaient associés. Utiliser uniquement la liste des défauts et leur traitement pédagogique selon les règles actuelles, sans inventer de calendrier de rappels. Le bilan ne concerne que la prise courante; une autocorrection étayée retire le défaut résiduel concerné. Cette rectification prévaut sur les mentions historiques contradictoires, y compris les anciens documents de transfert du 74. L'absence de réactivation doit être vérifiée dans le code et sur le candidat réel; cette mise à jour documentaire ne prouve pas encore la conformité du binaire.
