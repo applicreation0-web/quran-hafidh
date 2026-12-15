@@ -757,6 +757,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                             assertEquals(events.get(index).id,((RecitationJournal.Event)field(review,"selected")).id);
                             android.widget.TextView guide=(android.widget.TextView)field(review,"correctionExplanation");
                             assertEquals(View.VISIBLE,guide.getVisibility());
+                            assertEquals(View.TEXT_DIRECTION_LTR,guide.getTextDirection());
                             assertEquals(ConsonantPedagogy.explain(a,events.get(index)),guide.getText().toString());
                             assertFalse(guide.getText().toString().trim().isEmpty());
                         });
