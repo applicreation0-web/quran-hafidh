@@ -434,6 +434,17 @@ val phoneticRepo = providers.environmentVariable("HAAFIDH_PHONETIC_REPO").orNull
 val phoneticEnabled = !phoneticRepo.isNullOrBlank()
 val heekmaEnabled = !providers.environmentVariable("HAAFIDH_HEEKMA_REPO").orNull.isNullOrBlank()
 val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
+// Isolated SDK qualification only; never silently substitutes for the learner engine.
+val v4SdkProbe = providers.environmentVariable("HAAFIDH_V4_SDK_PROBE").orNull == "1"
+val v4LocalProperties = java.util.Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+val v4Key = if (v4SdkProbe) (providers.environmentVariable("QURANLAB_KEY").orNull
+    ?: v4LocalProperties.getProperty("QURANLAB_KEY", "")) else ""
+if (v4SdkProbe) {
+    check(!heekmaEnabled && !phoneticEnabled && voiceAssets == null && !private114 && !translationReview && !privateReleaseUpgrade) { "V4 SDK qualification must be isolated." }
+    check(v4Key.matches(Regex("qlk_v1_[A-Za-z0-9_-]+"))) { "QURANLAB_KEY missing or invalid; provide git-ignored configuration." }
+}
 check(!heekmaEnabled || (!phoneticEnabled && voiceAssets == null)) {
     "An Al-Heekma test must contain one voice engine."
 }
@@ -455,6 +466,7 @@ android {
         manifestPlaceholders["haafidhAppName"] = "Quran Haafidh"
         manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
         buildConfigField("boolean", "AL_HEEKMA_ENABLED", heekmaEnabled.toString())
+        if (v4SdkProbe) buildConfigField("String", "QURANLAB_KEY", "\"$v4Key\"")
         manifestPlaceholders["haafidhTestLabel"] = if (heekmaEnabled)
             "Quran Haafidh · Al-Heekma Parité TEST" else "Quran Haafidh - Ibn Kathir TEST"
         buildConfigField("boolean", "PHONETIC_ENABLED", phoneticEnabled.toString())
@@ -488,6 +500,9 @@ android {
         sourceSets.getByName("main").java.srcDir("src/heekma/java")
         sourceSets.getByName("androidTest").java.srcDir("src/heekmaAndroidTest/java")
         sourceSets.getByName("main").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_HEEKMA_TRANSPORT")))
+    }
+    if (v4SdkProbe) {
+        sourceSets.getByName("androidTest").kotlin.srcDir("src/tajweedformerAndroidTest/kotlin")
     }
     // An isolated, verified runtime is staged by voice-runtime/prepare-assets.py and Vite.
     // Ordinary code-only tests still run without model bytes; never download on device.
@@ -563,12 +578,17 @@ android {
             // Isolated personal test install; never overwrites the official 1.17.1 package.
             applicationIdSuffix = if (private114) ".ayahthemes114private" else if (cp08BaqaraPilot) ".mawdudibaqara" else ".ibnkathirtest"
             if (heekmaEnabled) applicationIdSuffix = ".alheekmaparity"
+            if (v4SdkProbe) {
+                applicationIdSuffix = ".tajweedformer75"
+                manifestPlaceholders["haafidhAppName"] = "Haafidh · SDK qualification (not delivery)"
+                manifestPlaceholders["haafidhTestLabel"] = "Haafidh · SDK qualification (not delivery)"
+            }
             if (boox1175Preview) applicationIdSuffix = ".boox1175debug"
             if (translationReview) {
                 applicationIdSuffix = ".translationreview"
                 manifestPlaceholders["haafidhAppName"] = "Quran Haafidh · Revue FR-WO"
             }
-            versionNameSuffix = if (heekmaEnabled) "-AlHeekma-PARITY-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
+            versionNameSuffix = if (v4SdkProbe) "-V4-SDK-QUALIFICATION" else if (heekmaEnabled) "-AlHeekma-PARITY-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
         }
         getByName("release") {
             translationReviewHashes.keys.forEach { buildConfigField("String", it, "\"\"") }
@@ -587,7 +607,7 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (heekmaEnabled && !privateReleaseUpgrade) variant.enable = false
+        if (v4SdkProbe || (heekmaEnabled && !privateReleaseUpgrade)) variant.enable = false
     }
 }
 
@@ -681,6 +701,7 @@ tasks.named("preBuild").configure {
 
 dependencies {
     implementation(project(":hifz-core"))
+    if (v4SdkProbe) implementation("ai.quranlab:tajweedformer:4.1.2")
     if (heekmaEnabled) implementation("com.quransafeguard.haafidh_alheekma:flutter_release:1.0")
     if (phoneticEnabled) implementation("com.quransafeguard.haafidh_zipformer:flutter_release:1.0")
     implementation("org.brotli:dec:0.1.2")
