@@ -1106,9 +1106,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         try{
             if(v!=Verdict.SIGNALLED&&v!=Verdict.UNCERTAIN)return;
             List<Event> decisions=Collections.singletonList(Event.decision(UUID.randomUUID().toString(),e.session,e.mode,now,e.id,BuildConfig.AL_HEEKMA_ENABLED?Verdict.ACKNOWLEDGED:Verdict.RETAINED));
-            List<Event> confirmed=activePageReview&&VoiceCorrectionLevel.diagnosticFor(e)!=null
-                ?Collections.singletonList(e):Collections.emptyList();
-            if(!journal.appendWithNativeReviewSchedule(decisions,confirmed))
+            // Persist the defect decision only; no automatic fragility reminders.
+            if(!journal.append(decisions))
                 throw new IllegalStateException("Cannot persist acknowledgement");
             int i=rows.indexOf(e);
             boolean keepRail=inlineRail;closeInlineIndex();
@@ -1279,8 +1278,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         List<Event> decisions=new ArrayList<>();
         for(Event event:withdrawn)decisions.add(Event.decision(UUID.randomUUID().toString(),
             event.session,event.mode,now,event.id,Verdict.AUTOCORRECTED));
-        List<Event> confirmed=activePageReview?VoiceCorrectionLevel.displayed(activity,withdrawn):Collections.emptyList();
-        if(!new RecitationJournalStore(activity).appendWithNativeReviewSchedule(decisions,confirmed))
+        // Corrective validation only; no automatic fragility reminders.
+        if(!new RecitationJournalStore(activity).append(decisions))
             throw new IllegalStateException("Native correction could not be persisted");
         int previousIndex=rows.indexOf(selected);
         Set<String> withdrawnIds=new HashSet<>();
