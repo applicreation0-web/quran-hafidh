@@ -72,7 +72,11 @@ enum VoiceCorrectionLevel {
         String expected=detail.optString("expectedSymbol",""),actual=detail.optString("predictedSymbol","");
         if(x.isEmpty()||y.isEmpty()||expected.isEmpty()||actual.isEmpty()
                 ||"null".equals(expected)||"null".equals(actual)||expected.equals(actual))return false;
-        if("normal".equals(kind))return !x.equals(y);
+        if("normal".equals(kind)){
+            String cx=ConsonantPedagogy.canonical(x),cy=ConsonantPedagogy.canonical(y);
+            // Do not mistake orthographic variants or undecoded long-vowel units for consonants.
+            return !cx.isEmpty()&&!cy.isEmpty()&&!cx.equals(cy);
+        }
         String v=vowel(a),w=vowel(b);
         return x.equals(y)&&!v.isEmpty()&&!w.isEmpty()&&!v.equals(w)
                 &&a.optBoolean("shadda")==b.optBoolean("shadda");
