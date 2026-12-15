@@ -111,13 +111,20 @@ public final class HeekmaAcousticInstrumentedTest {
                 assertEquals("skipped_passage",signal.getString("errorClass"));
                 assertEquals(111,signal.getJSONObject("location").getInt("ayah"));
                 assertEquals(1,signal.getJSONObject("location").getInt("word"));
+                // The native checker labels this skip uncertain. Do not invent a
+                // critical fault or display spurious phonemes from the skipped passage.
+                assertEquals("No false Essential phonetic alerts around the controlled skip",
+                    0,skipped.getJSONArray("dashboardEssential").length());
                 JSONObject resumed=results.getJSONObject(3);
+                assertEquals("Correct recitation after three resumes",0,resumed.getJSONArray("dashboardEssential").length());
                 assertEquals("Every restart returned its Dart ACK",3,resumed.getJSONArray("resumeAcksMs").length());
                 assertTrue("Continuation before Stop after the last ACK",
                     resumed.getInt("liveVisibleWords")>resumed.getJSONArray("visibleBeforeResume").getInt(2));
                 assertTrue("Page 15 must not lose already observed words",
                     resumed.getInt("visibleWords")>=resumed.getInt("liveVisibleWords"));
                 JSONObject repeated=results.getJSONObject(4);
+                assertEquals("Voluntary repetition cannot create Essential false alerts",0,
+                    repeated.getJSONArray("dashboardEssential").length());
                 assertTrue("Continuation before Stop after repeated verse",repeated.getInt("liveVisibleWords")>29);
                 for(int i=0;i<repeated.getJSONArray("checker").length();i++)
                     assertNotEquals("Natural repetition is not an addition","added_word",
