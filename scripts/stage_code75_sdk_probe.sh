@@ -56,3 +56,5 @@ cp "$root/hifz-app/src/tajweedformer/kotlin/com/quransafeguard/hifz/preview/Tajw
 cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedSettledWords.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedSettledWordsTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/tajweedformer/kotlin/com/quransafeguard/hifz/preview/TajweedReferenceAnchors.kt" "$out/src/main/kotlin/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedExactWordLocation.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedExactWordLocationTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
