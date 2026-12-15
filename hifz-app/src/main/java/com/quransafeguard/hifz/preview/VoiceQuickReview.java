@@ -550,6 +550,8 @@ final class VoiceQuickReview implements MushafView.Listener {
             String explanation=BuildConfig.AL_HEEKMA_ENABLED
                 ?ConsonantPedagogy.explain(activity,selected)
                 :diagnostic==null||lexical?"":compactNativeExplanation(diagnostic);
+            if(BuildConfig.AL_HEEKMA_ENABLED&&selected==null&&partialTake&&!mainCaptureBusy.getAsBoolean())
+                explanation=activity.getString(R.string.voice_review_unrecognized);
             correctionExplanation.setText(explanation.trim());
             correctionExplanation.setVisibility(explanation.trim().isEmpty()?View.GONE:View.VISIBLE);
         }
@@ -1215,6 +1217,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         for(Event event:rawPending(activity,new RecitationJournalStore(activity).events())){
             if(!Objects.equals(session,event.session)||!event.word.equals(target))continue;
             switch(event.category){
+                case OMITTED_WORD:
+                    // A native accepted retry of this exact word resolves a single-word
+                    // omission, but cannot resolve an entire skipped passage.
                 case NATIVE_PRONUNCIATION: case NATIVE_VOWEL: case NATIVE_TAJWEED:
                     withdrawn.add(event);
                     break;
