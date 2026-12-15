@@ -185,6 +185,44 @@ public class NativeRecitationTest {
         assertTrue(take.finalReports(Collections.emptyList()).isEmpty());
     }
 
+    @Test public void nativeAutocorrectionAfterOneOrTwoWordsLeavesNoCriticalFault() throws Exception {
+        for(int restart:new int[]{1,2}){
+            NativeRecitation take=take();
+            take.accept(event("native_words").put("words",new JSONArray(Arrays.asList(
+                status(1,"correct",true).put("event","completed"),
+                status(2,"correct",true).put("event","completed"),
+                status(3,"normal",false).put("event","completed").put("operation","delete")))));
+            assertFalse(take.reviewComplete());
+            // These are protocol fixtures: the official engine, not Haafidh,
+            // must actually deliver the corrected recognition on a real take.
+            JSONArray repeated=new JSONArray();
+            for(int i=restart;i<=3;i++)
+                repeated.put(status(i,"correct",true).put("event","completed"));
+            take.accept(event("native_words").put("words",repeated));
+            take.accept(event("native_final").put("available",true));
+            take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
+                status(1,"correct",true).put("correct",true),
+                status(2,"correct",true).put("correct",true),
+                status(3,"correct",true).put("correct",true)))));
+            assertTrue(take.reviewComplete());
+            assertEquals(3,take.visible().size());
+            assertTrue(take.finalReports(Collections.emptyList()).isEmpty());
+        }
+    }
+
+    @Test public void uncoveredNativeWordCannotBecomeACompletedReview() throws Exception {
+        NativeRecitation take=take();
+        take.accept(event("native_final").put("available",true));
+        take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
+            status(1,"correct",true).put("correct",true),
+            status(2,"normal",false).put("correct",false),
+            status(3,"correct",true).put("correct",true)))));
+        assertFalse(take.reviewComplete());
+        assertEquals(2,take.visible().size());
+        // Uncovered is not by itself a fault: no fabricated diagnostic.
+        assertTrue(take.finalReports(Collections.emptyList()).isEmpty());
+    }
+
     private static JSONObject status(int index, String kind, boolean covered) throws Exception {
         return new JSONObject().put("kind", kind).put("covered", covered).put("location",
             new JSONObject().put("surah", 2).put("ayah", 20).put("word", index));
