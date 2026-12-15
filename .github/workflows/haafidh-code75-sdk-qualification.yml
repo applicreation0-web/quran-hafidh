@@ -2,7 +2,7 @@ name: Haafidh code75 — official V4 SDK qualification (not delivery)
 on:
   push:
     branches: [work/haafidh-210-code75-tajweedformer]
-    paths: ['.github/workflows/haafidh-code75-sdk-qualification.yml', 'hifz-app/src/tajweedformerAndroidTest/**', 'scripts/stage_code75_sdk_probe.sh', 'scripts/run_code75_sdk_probe.sh']
+    paths: ['.github/workflows/haafidh-code75-sdk-qualification.yml', 'hifz-app/src/tajweedformerAndroidTest/**', 'hifz-app/src/tajweedformer/**', 'scripts/stage_code75_sdk_probe.sh', 'scripts/run_code75_sdk_probe.sh']
   workflow_dispatch:
 permissions:
   contents: read
