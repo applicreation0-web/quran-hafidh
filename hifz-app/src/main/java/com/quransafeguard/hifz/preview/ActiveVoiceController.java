@@ -25,6 +25,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         default void previewChanged(List<Event> reports) {}
         void displayChanged(int nextPage);
         void reportAvailable(List<Event> reports);
+        default void evaluationUnavailable() {}
         void failure();
     }
     private final OfflineTilawa runtime;
@@ -152,7 +153,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private void saveObservedCheckpoint(){
         if(takeId==null||tracker==null||passage==null||coverage==null)return;
         try{
-            Word anchor=recoveryAnchor!=null&&coverage.contains(recoveryAnchor)?recoveryAnchor:restoredAnchor;
+            boolean anchorObserved=recoveryAnchor!=null&&(BuildConfig.TAJWEEDFORMER_ENABLED
+                ?tracker.visibleForRender().contains(recoveryAnchor):coverage.contains(recoveryAnchor));
+            Word anchor=anchorObserved?recoveryAnchor:restoredAnchor;
             Set<Word> visible=nativeRecitation==null?tracker.visible():nativeRecitation.visible();
             takeStore.savePauseCheckpoint(takeId,VoicePauseCheckpoint.captureResumed(passage.scope,visible,anchor,restoredDisplay));
         }catch(Exception failed){android.util.Log.w("HaafidhVoice","Observed checkpoint unavailable");}
@@ -294,7 +297,18 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             if(nativeRecitation!=null||tracker==null)return;
             long before=tracker.revision();
             tracker.acceptV4Snapshot(event);
+            Set<Word> observed=tracker.visibleForRender();
+            // The snapshot is canonical location only. Full observation can end
+            // capture but never grants a verdict or Hifz credit.
+            recoveryAnchor=null;
+            for(Word word:observed)recoveryAnchor=word;
+            if(recoveryAnchor!=null)restoredAnchor=null;
             if(tracker.revision()!=before)host.displayChanged(0);
+            if(passage.reviewPage>0&&!boundaryDelivered&&!runtime.capturePausedOrRequested()
+                    &&observed.size()==passage.scope.words().size()){
+                boundaryDelivered=true;
+                host.nativePageBoundary();
+            }
             return;
         }
         long nativePreviewBefore=nativeRecitation==null?0:nativeRecitation.previewRevision();
@@ -370,6 +384,18 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             if(coverage.complete())lastCompletedSegmentIndex=passage.lastRouteIndex;
             host.reportAvailable(reports);
         }catch(Exception invalid){failureCode="FINALIZE";takeStore.releaseFinalization(takeId);host.failure();}
+    }
+    @Override public void onFinishedWithoutEvaluation(){
+        deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;
+        PhoneticCapturePriority.PROCESS.captureEnded(this);
+        retainedNativeDisplay=tracker!=null&&!tracker.visibleForRender().isEmpty();
+        tracking=false;clearPreview();recordingChanged(false);
+        try{
+            Set<Integer> folios=new LinkedHashSet<>();
+            for(Word word:tracker.visibleForRender())folios.add(word.page);
+            takeStore.finalized(takeId,Collections.emptyList(),false,false,folios);
+            host.evaluationUnavailable();
+        }catch(Exception invalid){failureCode="FINALIZE";host.failure();}
     }
     @Override public void onFailure(){
         retainedNativeDisplay=false;

@@ -12,4 +12,5 @@
     <string name="voice_page_mic_unavailable">Microphone unavailable. Retry or acknowledge manually.</string>
     <string name="voice_page_no_match">No recitation could be evaluated. Retry the page or close without voice validation.</string>
     <string name="voice_page_pending_elsewhere">Corrections remain on page %1$d. Return to that page.</string>
+    <string name="voice_v4_page_unassessed">Page not evaluated.</string>
 </resources>

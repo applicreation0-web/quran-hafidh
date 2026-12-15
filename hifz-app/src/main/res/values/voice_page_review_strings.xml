@@ -12,4 +12,5 @@
     <string name="voice_page_mic_unavailable">Microphone indisponible. Tu peux réessayer ou valider manuellement.</string>
     <string name="voice_page_no_match">Aucune récitation n’a pu être évaluée. Reprends la page ou ferme le bilan sans validation vocale.</string>
     <string name="voice_page_pending_elsewhere">Corrections restantes page %1$d. Reviens à cette page.</string>
+    <string name="voice_v4_page_unassessed">Page non évaluée.</string>
 </resources>

@@ -36,6 +36,7 @@ final class OfflineTilawa {
         void onStarted();
         void onEvent(JSONObject event);
         void onFinished(JSONArray mistakes);
+        default void onFinishedWithoutEvaluation() { onFailure(); }
         void onFailure();
     }
 
@@ -317,6 +318,16 @@ final class OfflineTilawa {
             });
         }
         @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)&&inFlight){clearBridgeTimeout();acknowledgedBytes+=inFlightBytes;inFlightBytes=0;inFlight=false;main.post(pump);}});}
+        @Override public void finishedWithoutEvaluation(int id){
+            main.post(()->{
+                if(!current(id)||epoch!=webEpoch||!endSent||!BuildConfig.TAJWEEDFORMER_ENABLED)return;
+                clearBridgeTimeout();active=false;inFlight=false;main.removeCallbacks(pump);
+                String completedTake=takeId;
+                diagnostic("finished-unassessed");
+                try{listener.onFinishedWithoutEvaluation();}
+                finally{takeStore.releaseFinalization(completedTake);}
+            });
+        }
         @JavascriptInterface public void finished(int id,String json){
             main.post(()->{if(current(id)&&endSent){
                 clearBridgeTimeout();active=false;inFlight=false;main.removeCallbacks(pump);diagnostic("finished");

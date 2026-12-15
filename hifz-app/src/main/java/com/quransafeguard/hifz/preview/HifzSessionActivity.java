@@ -567,7 +567,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private boolean structuredVoiceMode(){
         // Official Hikma scope: active review and masked free reading only.
         // Keep historical experimental engines isolated; do not change Hifz receipts.
-        if(BuildConfig.AL_HEEKMA_ENABLED)return false;
+        if(BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)return false;
         return SABQI.equals(mode)||SABQI_TODAY_REVIEW.equals(mode)||ITQAN.equals(mode)
             ||RECENT_SABQI_REVIEW.equals(mode)||LEARNING_CONSOLIDATION.equals(mode)
             ||CONSOLIDATION_FINAL.equals(mode)||LEARNING_FINAL.equals(mode)||POST_FINAL_RECALL.equals(mode);
@@ -822,7 +822,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private final java.util.Set<RecitationJournal.Word> voicePageCovered=new java.util.LinkedHashSet<>();
 
     private boolean nativeActivePageReview(){
-        return BuildConfig.AL_HEEKMA_ENABLED&&MURAJAAH_ACTIVE.equals(mode)&&correctionState==null&&!sessionCompleted;
+        return (BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)&&MURAJAAH_ACTIVE.equals(mode)&&correctionState==null&&!sessionCompleted;
     }
 
     private boolean currentPageHasVoiceCorrections(){
@@ -855,7 +855,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(voicePageUnassessed){
             // No match is not a successful page. Offer retry or an explicit exit
             // from voice review, without treating silence as a corrected word.
-            new AlertDialog.Builder(this).setMessage(R.string.voice_page_no_match)
+            new AlertDialog.Builder(this).setMessage(BuildConfig.TAJWEEDFORMER_ENABLED?R.string.voice_v4_page_unassessed:R.string.voice_page_no_match)
                 .setPositiveButton(R.string.voice_new_take,(dialog,which)->{
                     if(voiceQuickReview!=null)voiceQuickReview.close();
                     voiceNextSegment=null;voiceManualBrowse=true;startActiveVoice(-1);
@@ -1022,7 +1022,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
      * Fast Tracker callbacks cannot skip the render handshake or reverse the Mushaf.
      */
     private void followActiveVoicePage(){
-        if(BuildConfig.AL_HEEKMA_ENABLED)return;
+        if(BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)return;
         if(!MURAJAAH_ACTIVE.equals(mode)||voiceController==null||!voiceController.tracking()
                 ||!sessionResumed||sessionCompleted||correctionState!=null||voiceManualBrowse
                 ||voiceDisplayedPage!=currentPage)return;
@@ -1202,6 +1202,17 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                             });
                     }
                 }
+                @Override public void evaluationUnavailable(){
+                    voicePageFinalizing=false;voiceBoundaryStop=false;
+                    voiceReviewedFolio=currentPage;voicePageUnassessed=true;
+                    voiceNextSegment=null;
+                    reviewAfterExplicitVoiceStop=false;voiceQuickPreferredId=null;
+                    if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()){
+                        voiceStatus.setText(R.string.voice_v4_page_unassessed);
+                        voiceStatus.setVisibility(View.VISIBLE);
+                    }
+                    updateQuickVoiceBar();
+                }
                 @Override public void failure(){
                     voicePageUnassessed=nativeActivePageReview()&&voicePageFinalizing;
                     voicePageFinalizing=false;voiceReviewedFolio=-1;voiceRestartOnPaint=false;voiceBoundaryStop=false;
@@ -1223,7 +1234,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             final int recoveryFolio=currentPage;
             int continuation=recovered>=0?recovered:voiceNextSegment==null?-1:route.indexOf(voiceNextSegment);
             ActiveVoicePassage passage;
-            if(BuildConfig.AL_HEEKMA_ENABLED){
+            if(nativeActivePageReview()){
                 // A stored segment must never implicitly turn the Mushaf page.
                 int start=-1;
                 if(continuation>=0&&!voiceManualBrowse&&geometry.pageForVerse(route.get(continuation))==currentPage)start=continuation;

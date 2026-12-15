@@ -9,10 +9,9 @@ import kotlinx.coroutines.flow.collect
 import org.json.JSONObject
 
 /**
- * SDK transport only. Android's existing recorder owns the microphone.
+ * Android's existing recorder owns the microphone.
  * All callbacks are serialized on Main; the recorder sends one frame at
  * a time and waits for its acknowledgement before sending the next one.
- * This bridge remains qualification-only until final scoring is connected.
  */
 internal class TajweedCaptureBridge(
     private val activity: Activity,
@@ -93,8 +92,9 @@ internal class TajweedCaptureBridge(
                 collector?.join()
                 take = null
                 generation = -1
-                // Do not turn missing final evaluation into a zero-fault report.
-                if (!closed) callbacks.failed("V4_REPORT_NOT_READY")
+                // A drained take can retain its observations even when no
+                // calibrated analysis is applicable to its reference.
+                if (!closed) callbacks.finishedWithoutEvaluation(id)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { fail(e) }
         }

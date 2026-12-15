@@ -6,7 +6,9 @@
 - Preuves réutilisées : 49650729132 (compilation/JVM), 49650699931 (probe SDK), 49652216748 (compilation du calcul), 49659370752 (probe SDK, 28 frontières de calibration contrôlées). Cette dernière campagne ne fournit pas de nombre vérifié de sites comparés dans les artefacts disponibles.
 - Phase 0 : ingestion du mandat et vérification de l'applicabilité. La documentation publique décrit un calcul CTC sur la prise entière et la référence d'un verset. La page vitrine décrit un contrôle serveur par verset. La méthode et la calibration d'une prise de plusieurs versets restent à établir.
 - Première divergence : `TajweedCaptureBridge.end()` termine la capture puis produit `V4_REPORT_NOT_READY`. Configuration de livraison privée séparée à établir.
-- Campagnes nouvelles : aucune. APK candidat privé non construit.
+- Lot 1 : la fin de prise V4 passe désormais par un événement dédié de capture terminée sans évaluation. Les deux modes bornent la prise au folio et affichent son état sans remise de crédit Hifz. L'observation intégrale autorise une demande d'arrêt automatique, distincte d'un verdict. Aucun scoring de page ni familial n'est encore raccordé.
+- Vérification attendue : workflows app stabilisation et SDK déclenchés sur le commit du lot. APK candidat privé non construit.
+- Dépendances locales : pas de SDK Android, Gradle ou `local.properties` dans le checkout. Corpus privé non stagé. Le dépôt public permet les probes de compilation et SDK sans publication de binaire.
 - Reprise : récupérer le HEAD distant, vérifier le diff puis examiner `TajweedCaptureBridge.end()`, `VoiceInference.Callbacks` et leurs consommateurs. Vérifier la portée des vecteurs et les mécanismes de staging existants.
 
 | ID | Mode | Environnement | État | Contrôle | Preuve / limite |
