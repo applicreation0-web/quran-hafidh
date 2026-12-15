@@ -26,11 +26,13 @@ interface VoiceInference {
 
     static VoiceInference open(Activity activity, Callbacks callbacks) {
         try {
-            return (VoiceInference) Class.forName("com.quransafeguard.hifz.preview.HeekmaInference")
+            return (VoiceInference) Class.forName(BuildConfig.TAJWEEDFORMER_ENABLED
+                ? "com.quransafeguard.hifz.preview.TajweedCaptureBridge"
+                : "com.quransafeguard.hifz.preview.HeekmaInference")
                 .getDeclaredConstructor(Activity.class, Callbacks.class)
                 .newInstance(activity, callbacks);
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Al-Heekma runtime unavailable", e);
+            throw new IllegalStateException("Selected voice runtime unavailable", e);
         }
     }
 }
