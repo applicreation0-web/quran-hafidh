@@ -1,10 +1,10 @@
-name: Haafidh code 72 qualified private assembly exact APK metadata signing ONLY
+name: Haafidh code 73 qualified private assembly exact APK metadata signing ONLY
 on:
   push:
     branches:
-      - signing/haafidh-210-v101-code72-final
+      - signing/haafidh-210-v101-code73-final
     paths:
-      - signing-input/signed_data_210V101Code72.b64
+      - signing-input/signed_data_210V101Code73.b64
 permissions:
   contents: read
 jobs:
@@ -29,12 +29,12 @@ jobs:
           test -n "${HIFZ_KEYSTORE_PASSWORD:-}"
           test -n "${HIFZ_KEY_ALIAS:-}"
           test -n "${HIFZ_KEY_PASSWORD:-}"
-          cat > "$RUNNER_TEMP/SignHaafidh210V101Code72.java" <<'JAVA'
+          cat > "$RUNNER_TEMP/SignHaafidh210V101Code73.java" <<'JAVA'
           import java.nio.file.*;
           import java.security.*;
           import java.security.cert.Certificate;
           import java.util.Base64;
-          public class SignHaafidh210V101Code72 {
+          public class SignHaafidh210V101Code73 {
             static String hex(byte[] v) {
               StringBuilder b=new StringBuilder();
               for(byte q:v)b.append(String.format("%02x",q&255));
@@ -42,8 +42,8 @@ jobs:
             }
             public static void main(String[] args) throws Exception {
               final String CERT="66adc4f0dcf70d716a8050fd4b0195266307576aa2f9bd54c9cbf2851a330e14";
-              final String SIGNED_DATA="c5326a0e2e194d62f9d9ae08f44e255e0ec622951a475e4d8fec135457925a47";
-              byte[] data=Base64.getMimeDecoder().decode(Files.readString(Path.of("signing-input/signed_data_210V101Code72.b64")));
+              final String SIGNED_DATA="8c868edeee41995b286cb0a3920b48b2f4dac7a4f779e0ef57f99a51a2daf683";
+              byte[] data=Base64.getMimeDecoder().decode(Files.readString(Path.of("signing-input/signed_data_210V101Code73.b64")));
               if(data.length!=1449 || !hex(MessageDigest.getInstance("SHA-256").digest(data)).equals(SIGNED_DATA))
                 throw new SecurityException("Refusing unapproved APK metadata input");
               Path keyfile=Path.of(args[0],"official-signing-key.jks");
@@ -60,7 +60,7 @@ jobs:
                 verify.initVerify(cert);verify.update(data);
                 if(signature.length!=512 || !verify.verify(signature))
                   throw new SecurityException("RSA-4096 output invalid");
-                Files.writeString(Path.of(args[0],"signature_210V101Code72.b64"),Base64.getEncoder().encodeToString(signature)+"\n");
+                Files.writeString(Path.of(args[0],"signature_210V101Code73.b64"),Base64.getEncoder().encodeToString(signature)+"\n");
                 Files.writeString(Path.of(args[0],"attestation.txt"),
                   "CERT_SHA256="+CERT+"\nSIGNED_DATA_SHA256="+SIGNED_DATA+"\n"+
                   "SIGNATURE_SHA256="+hex(MessageDigest.getInstance("SHA-256").digest(signature))+"\n");
@@ -71,12 +71,12 @@ jobs:
             }
           }
           JAVA
-          java "$RUNNER_TEMP/SignHaafidh210V101Code72.java" "$RUNNER_TEMP"
+          java "$RUNNER_TEMP/SignHaafidh210V101Code73.java" "$RUNNER_TEMP"
       - uses: actions/upload-artifact@v4
         with:
-          name: haafidh-210V101Code72-official-v2-signature-only-no-apk-no-assets
+          name: haafidh-210V101Code73-official-v2-signature-only-no-apk-no-assets
           path: |
-            ${{ runner.temp }}/signature_210V101Code72.b64
+            ${{ runner.temp }}/signature_210V101Code73.b64
             ${{ runner.temp }}/attestation.txt
           if-no-files-found: error
           retention-days: 1
