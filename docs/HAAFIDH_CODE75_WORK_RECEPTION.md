@@ -38,6 +38,9 @@
 - Dernier lot app compilé avec V4 : `eaaf6147ea55c825d14cdfce2f288cecb1538ea1`, campagne 49675179333 réussie. La campagne SDK 49675179617 sur le même commit confirme 299 sites/29 cas et 28 frontières sur l'émulateur ; l'instrumentation du nouveau contrôle s'arrête ensuite avant les mesures. Isoler l'observation du folio continu du contrôle des vecteurs vivants, identifier leur premier écart dans le rapport expurgé et conserver la campagne rouge si l'un échoue.
 - Patrick Hand côté source : Ŋ/ŋ, Ë/ë et Ñ/ñ sont présents. Les caractères de translittération ḥ, ṭ, ṣ, Ṣ et ẓ utilisés dans les ressources WO nécessitent la validation visuelle du rendu de secours sur le candidat.
 
+- Campagne SDK 49676199681 sur `93eac193` : parité 299 sites/29 prises, frontières 28. Contrôle public page 1 : la prise PCM finit avec des heads, mais le projecteur n'ancre aucun des 29 mots. Le contrôle par verset échoue au rapprochement modèle/index avant toute estimation de sites vivants. Le prochain lot mesure séparément les unités reconnues, les ancrages, l'identité exacte et compare le transport PCM au transport officiel `listen(from=FloatArray)` sur le même audio public. Les assertions bloquent toujours la qualification en cas de divergence.
+- Portée publiée : l'évaluation est ajustée au verset récité du début à l'arrêt ; la documentation limite le cas multi-versets aux frontières où l'apprenant s'arrête et exclut le dernier mot en liaison. Aucune segmentation arbitraire n'a été appliquée. L'index public plus récent du modèle 4.1.5 a aussi `insertion=off` dans ses cinq contextes ; aucun changement de modèle ni de calibration du produit.
+
 ### Signaux du SDK épinglé à 4.1.2
 
 | Sortie | Consommation établie | Portée |

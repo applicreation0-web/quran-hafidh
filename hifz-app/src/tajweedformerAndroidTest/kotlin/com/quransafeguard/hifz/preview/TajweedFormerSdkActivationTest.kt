@@ -199,11 +199,18 @@ class TajweedFormerSdkActivationTest {
     private suspend fun checkLiveSites(model: TajweedModel, vectors: JSONObject, cal: JSONObject) {
         report("live_phase", "model_identity")
         val key = vectors.getJSONObject("model")
-        assertEquals(key.getString("calibration_sha256"), model.calibration?.sha256)
-        assertEquals(key.getString("version"), model.version)
-        assertTrue("Unexpected model build", key.getJSONArray("builds").let { builds ->
+        report("live_model", safeToken(model.id))
+        report("live_version", safeToken(model.version))
+        report("live_build", safeToken(model.build))
+        assertEquals("Calibration hash compared with the official index",
+            key.getString("calibration_sha256"), model.calibration?.sha256)
+        val indexedBuild = key.getJSONArray("builds").let { builds ->
             (0 until builds.length()).any { builds.getString(it) == model.build }
-        })
+        }
+        val indexedVersion = key.getString("version") == model.version
+        report("live_index_match", if (indexedBuild && indexedVersion) "1" else "0")
+        // Diagnose identical-calibration builds with explicit live comparisons.
+        // An unindexed model identity still fails this qualification below.
         val context = key.getString("default_context")
         val classes = cal.getJSONArray("classes")
         val calibration = object : TajweedOfficialSiteCheck.Calibration {
@@ -277,9 +284,8 @@ class TajweedFormerSdkActivationTest {
                 compared++
             }
         }
-        InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
-            putString("haafidh_v4_live_sites", compared.toString())
-        })
+        report("live_sites", compared.toString())
+        assertTrue("Unexpected model build", indexedBuild && indexedVersion)
     }
 
     /** Continuous public audio and exact application folio coordinates. No
@@ -294,15 +300,17 @@ class TajweedFormerSdkActivationTest {
         report("folio_phase", "pcm")
         val session = TajweedPcmSession.open(model, 16000)
         val started = android.os.SystemClock.elapsedRealtime()
-        var bytes = 0L
+        val recording = pcm.readBytes()
+        assertTrue("Invalid continuous audio fixture length", recording.size > 0 && recording.size % 2 == 0)
         val decoded = try {
             coroutineScope {
                 val collector = async { session.chunks.collect {} }
-                while (true) {
-                    val frame = pcm.readNBytes(16000 * 2 * 80 / 1000)
-                    if (frame.isEmpty()) break
-                    session.pushPcm16(frame)
-                    bytes += frame.size
+                var offset = 0
+                val frameBytes = 16000 * 2 * 80 / 1000
+                while (offset < recording.size) {
+                    val end = minOf(recording.size, offset + frameBytes)
+                    session.pushPcm16(recording.copyOfRange(offset, end))
+                    offset = end
                 }
                 val finalHeads = session.finish()
                 collector.await()
@@ -311,14 +319,33 @@ class TajweedFormerSdkActivationTest {
             }
         } finally { session.cancel() }
         report("folio_phase", "projection")
-        val observed = TajweedReferenceAnchors.observedAnchors(anchors, session.completedWords(decoded))
+        val words = session.completedWords(decoded)
+        val observed = TajweedReferenceAnchors.observedAnchors(anchors, words)
+        report("folio_anchors", observed.size.toString() + "/" + anchors.size)
+        report("folio_sdk_words", words.size.toString())
+        report("folio_sdk_tokens", decoded.tokens.size.toString())
+        report("folio_last_word", if (anchors.last() in observed) "1" else "0")
+        report("folio_audio_ms", (recording.size / 32).toString())
+        report("folio_runtime_ms", (android.os.SystemClock.elapsedRealtime() - started).toString())
+        if (observed.isEmpty()) {
+            // Different documented transport for the exact same public samples:
+            // distinguish a push issue from model decoding or anchor mismatch.
+            report("folio_phase", "compare_listen_transport")
+            val shorts = java.nio.ByteBuffer.wrap(recording).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            val samples = FloatArray(shorts.remaining()) { shorts.get() / 32768f }
+            val take = model.listen(from = samples, sampleRate = 16000, options = TajweedSessionOptions(
+                heads = listOf("log_probs"), backend = TajweedSessionOptions.Backend.CPU,
+                pace = TajweedSessionOptions.Pace.FAST
+            ))
+            val secondary = try {
+                take.chunks.collect {}
+                take.finish().decoded()
+            } finally { take.cancel() }
+            val comparison = TajweedReferenceAnchors.observedAnchors(anchors, session.completedWords(secondary))
+            report("folio_listen_anchors", comparison.size.toString() + "/" + anchors.size)
+            report("folio_listen_tokens", secondary.tokens.size.toString())
+        }
         assertTrue("No public folio observations", observed.isNotEmpty())
-        InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
-            putString("haafidh_v4_folio_anchors", observed.size.toString() + "/" + anchors.size)
-            putString("haafidh_v4_folio_last_word", if (anchors.last() in observed) "1" else "0")
-            putString("haafidh_v4_folio_audio_ms", (bytes / 32).toString())
-            putString("haafidh_v4_folio_runtime_ms", (android.os.SystemClock.elapsedRealtime() - started).toString())
-        })
     }
 
     private fun units(array: JSONArray) = IntArray(array.length()) { array.getInt(it) }
