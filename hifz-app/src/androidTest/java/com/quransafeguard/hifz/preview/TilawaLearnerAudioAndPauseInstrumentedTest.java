@@ -681,10 +681,20 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     if(n==3)dashboardUnits(d,"ب","َ",false,"ب","ِ",false);
                     if(n==4)dashboardUnits(d,"ن","َ",true,"ن","َ",false);
                     if(n>=5)dashboardUnits(d,"ن","َ",true,"ن","َ",false);
-                    if(n!=0)d.put("liveVerdict",dashboardLive(d));
-                    else d.put("liveVerdict",new JSONObject().put("event","completed")
-                        .put("location",d.getJSONObject("location")).put("covered",false)
-                        .put("kind","normal").put("operation","delete"));
+                    if(n==0){
+                        // Confirmed bounded deletion from the final engine, even
+                        // if the direct tracker had a different deleted unit.
+                        d.put("liveVerdict",new JSONObject().put("event","completed")
+                            .put("location",d.getJSONObject("location")).put("covered",false)
+                            .put("kind","tajweed").put("operation","delete"));
+                    }else if(n==3){
+                        // Final reconciliation recovers a word not completed live.
+                        d.getJSONObject("nativeVerdict").put("kind","tashkeel");
+                    }else{
+                        JSONObject live=dashboardLive(d);
+                        if(n==2)live.put("predictedSymbol","ثَ");
+                        d.put("liveVerdict",live);
+                    }
                     e=e.withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice()
                         .withNativeDiagnostics(new JSONArray().put(d).toString(),0);
                 }
