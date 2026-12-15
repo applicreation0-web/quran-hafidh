@@ -116,6 +116,24 @@ class TajweedFormerSdkActivationTest {
                     } finally {
                         take.cancel()
                     }
+                    // Exercise the same official push/finish transport intended for the
+                    // app's microphone. Silence is a transport fixture, not recitation.
+                    val pcm = TajweedPcmSession.open(model, 16000)
+                    try {
+                        pcm.pushPcm16(ByteArray(16000 * 2))
+                        val finalHeads = pcm.finish()
+                        val head = requireNotNull(finalHeads["log_probs"])
+                        assertTrue("No PCM transport output", head.frames > 0)
+                        assertEquals(head.frames * head.classes, head.values.size)
+                        var closed = false
+                        pcm.chunks.collect { chunk -> if (chunk.decoded.isFinal) closed = true }
+                        assertTrue("PCM transport did not drain", closed)
+                        InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
+                            putString("haafidh_pcm_transport", "drained")
+                        })
+                    } finally {
+                        pcm.cancel()
+                    }
                 } finally {
                     model.close()
                 }
