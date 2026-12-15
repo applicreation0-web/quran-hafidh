@@ -136,9 +136,11 @@ class TajweedFormerSdkActivationTest {
                     }
                     val assets = InstrumentationRegistry.getInstrumentation().context.assets
                     val vectors = assets.open("v4-engine-vectors.json").bufferedReader().use { JSONObject(it.readText()) }
-                    checkLiveSites(model, vectors, calJson)
-                    val page = assets.open("folio-1.json").bufferedReader().use { JSONArray(it.readText()) }
-                    assets.open("folio-1.pcm").use { testContinuousFolio(model, page, it) }
+                    val folioOk = measureControl("folio") {
+                        val page = assets.open("folio-1.json").bufferedReader().use { JSONArray(it.readText()) }
+                        assets.open("folio-1.pcm").use { testContinuousFolio(model, page, it) }
+                    }
+                    val liveOk = measureControl("live") { checkLiveSites(model, vectors, calJson) }
                     // Exercise the same official push/finish transport intended for the
                     // app's microphone. Silence is a transport fixture, not recitation.
                     val pcm = TajweedPcmSession.open(model, 16000)
@@ -157,6 +159,7 @@ class TajweedFormerSdkActivationTest {
                     } finally {
                         pcm.cancel()
                     }
+                    assertTrue("Independent public controls failed", folioOk && liveOk)
                 } finally {
                     model.close()
                 }
@@ -174,8 +177,27 @@ class TajweedFormerSdkActivationTest {
         Unit
     }
 
+    private suspend fun measureControl(name: String, run: suspend () -> Unit): Boolean {
+        val status = try {
+            run()
+            "pass"
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: TajweedError) { "sdk_" + safeToken(e.code) }
+        catch (e: AssertionError) { "assertion" }
+        catch (e: Exception) { safeToken(e.javaClass.simpleName) }
+        report(name + "_status", status)
+        return status == "pass"
+    }
+
+    private fun report(metric: String, value: String) {
+        InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
+            putString("haafidh_v4_" + metric, value)
+        })
+    }
+
     /** CPU inference against two whole official ayah clips and their independent vectors. */
     private suspend fun checkLiveSites(model: TajweedModel, vectors: JSONObject, cal: JSONObject) {
+        report("live_phase", "model_identity")
         val key = vectors.getJSONObject("model")
         assertEquals(key.getString("calibration_sha256"), model.calibration?.sha256)
         assertEquals(key.getString("version"), model.version)
@@ -204,10 +226,12 @@ class TajweedFormerSdkActivationTest {
         val reference = requireNotNull(model.reference)
         var compared = 0
         for (name in listOf("Husary_001001", "Husary_112001_vsub2")) {
+            report("live_phase", name + "_fixture")
             val row = (0 until cases.length()).map { cases.getJSONObject(it) }
                 .single { it.getString("id") == "$context/$name" }
             val clip = model.sampleClips.singleOrNull { it.name == name }
                 ?: throw AssertionError("Required official live vector clip is unavailable")
+            report("live_phase", name + "_reference")
             val ayah = row.getJSONArray("ayah")
             val canonical = reference.units(ayah.getInt(0), ayah.getInt(1))
             assertArrayEquals("Reference units differ from indexed fixture",
@@ -218,6 +242,7 @@ class TajweedFormerSdkActivationTest {
             val words = ArrayList<Int>()
             for (unit in canonical) if (unit == model.tokens.wordBar) word++ else words.add(word)
             assertArrayEquals(units(row.getJSONArray("path_word")), words.toIntArray())
+            report("live_phase", name + "_cpu")
             val take = model.listen(from = clip, options = TajweedSessionOptions(
                 context = context, heads = listOf("log_probs", "inter1_log_probs"),
                 backend = TajweedSessionOptions.Backend.CPU, pace = TajweedSessionOptions.Pace.FAST
@@ -231,17 +256,20 @@ class TajweedFormerSdkActivationTest {
             val actual = TajweedOfficialSiteCheck.evaluate(main.values, main.frames, inter.values, inter.frames,
                 path, words.toIntArray(), calibration, context)
             val expected = row.getJSONArray("sites")
+            report("live_phase", name + "_sites")
             assertEquals(expected.length(), actual.size)
             actual.forEachIndexed { index, result ->
                 val site = expected.getJSONObject(index)
                 assertEquals(site.getInt("word"), result.word)
                 assertEquals(site.getInt("i"), result.index)
                 for ((rule, evidence) in result.classes) {
+                    report("live_phase", name + "_site_" + index + "_" + rule)
                     val wanted = site.getJSONObject("classes").getJSONObject(rule)
                     assertArrayEquals(units(wanted.getJSONArray("alternative")), evidence.alternative)
                     assertEquals(wanted.getDouble("fused"), evidence.fused, tolerance)
                 }
                 for (preset in TajweedCorrectionSensitivity.values()) {
+                    report("live_phase", name + "_site_" + index + "_" + preset.vendorKey)
                     val flag = site.getJSONObject("flagged").getJSONObject(preset.vendorKey)
                     val wanted = if (flag.isNull("site_class")) null else flag.getString("site_class")
                     assertEquals(wanted, result.winner(calibration, context, preset)?.rule)
@@ -261,7 +289,9 @@ class TajweedFormerSdkActivationTest {
             val verse = page.getJSONObject(index)
             TajweedReferenceAnchors.Verse(verse.getInt("surah"), verse.getInt("ayah"), verse.getInt("words"))
         }
+        report("folio_phase", "reference")
         val anchors = TajweedReferenceAnchors.load(model, verses)
+        report("folio_phase", "pcm")
         val session = TajweedPcmSession.open(model, 16000)
         val started = android.os.SystemClock.elapsedRealtime()
         var bytes = 0L
@@ -280,6 +310,7 @@ class TajweedFormerSdkActivationTest {
                 finalHeads.decoded()
             }
         } finally { session.cancel() }
+        report("folio_phase", "projection")
         val observed = TajweedReferenceAnchors.observedAnchors(anchors, session.completedWords(decoded))
         assertTrue("No public folio observations", observed.isNotEmpty())
         InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {

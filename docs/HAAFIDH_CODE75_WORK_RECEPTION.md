@@ -35,6 +35,9 @@
 - Lot confidentialité et état : alerte connectivité basée sur les champs `lease` et `refreshAfter` du diagnostic local SDK, sans date de renouvellement estimée. Erreurs de connexion et refus d'activation localisés aux deux points d'entrée. Nécessite vérification d'appareil et de bail ; aucune mesure de renouvellement déclarée.
 - Intégrité visuelle côté source : les 23 fichiers contractuels et leurs affectations ont passé le contrôle, ainsi que 21 silhouettes de référence. Deux dessins historiques nécessitent les références visuelles et l'APK installé. Aucune capture apprenant de cette branche.
 
+- Dernier lot app compilé avec V4 : `eaaf6147ea55c825d14cdfce2f288cecb1538ea1`, campagne 49675179333 réussie. La campagne SDK 49675179617 sur le même commit confirme 299 sites/29 cas et 28 frontières sur l'émulateur ; l'instrumentation du nouveau contrôle s'arrête ensuite avant les mesures. Isoler l'observation du folio continu du contrôle des vecteurs vivants, identifier leur premier écart dans le rapport expurgé et conserver la campagne rouge si l'un échoue.
+- Patrick Hand côté source : Ŋ/ŋ, Ë/ë et Ñ/ñ sont présents. Les caractères de translittération ḥ, ṭ, ṣ, Ṣ et ẓ utilisés dans les ressources WO nécessitent la validation visuelle du rendu de secours sur le candidat.
+
 ### Signaux du SDK épinglé à 4.1.2
 
 | Sortie | Consommation établie | Portée |
