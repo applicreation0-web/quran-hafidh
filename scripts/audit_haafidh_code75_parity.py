@@ -12,7 +12,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-BASE = "cb1386f2fee846046abc53b2ac220cd2b2a8ec8d"
+BASE = "2dd2bb824d3ca44d69d7a66bb07aa62c3ebbfe25"
 APP = "hifz-app/"
 JAVA = APP + "src/main/java/com/quransafeguard/hifz/preview/"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
@@ -59,9 +59,9 @@ def main():
     print("Offline source guard:", "present" if offline_guard else "MISSING")
     print("Network permissions in main manifest:", sorted(network))
     print("TajweedFormer dependency mentioned in app Gradle:", sdk)
-    print("BLOCKER: V4 requires vendor activation/network and mandatory analytics; unchanged offline policy cannot authorize it.")
+    print("V4 connectivity exception approved for code 75 only; official key, dependency/merged manifest review and runtime qualification remain required.")
     print("This preflight does not inspect a merged APK manifest or prove behavior.")
-    return 2 if frozen or network or not offline_guard or sdk else 0
+    return 2 if frozen or network or not offline_guard or sdk else 0  # baseline-only check; new SDK/permissions require explicit review
 
 if __name__ == "__main__":
     sys.exit(main())
