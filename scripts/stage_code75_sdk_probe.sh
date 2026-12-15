@@ -53,3 +53,5 @@ cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedCorrecti
 cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedCorrectionSensitivityTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
 mkdir -p "$out/src/main/kotlin/com/quransafeguard/hifz/preview"
 cp "$root/hifz-app/src/tajweedformer/kotlin/com/quransafeguard/hifz/preview/TajweedPcmSession.kt" "$out/src/main/kotlin/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedSettledWords.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedSettledWordsTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
