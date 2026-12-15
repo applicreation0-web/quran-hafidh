@@ -32,7 +32,7 @@
         <item>Yékkati diggu làmmiñ wi ci kaw gémmiñ gi te bul tëj yoon wi, ngir araf ي.</item>
     </string-array>
     <string name="voice_guide_omission">Hikma gisul pàcc bi ci diggante ñaari pàcc yu mu xam. Déglu aaya biwaat.</string>
-    <string name="voice_guide_pair">%1$s : %2$s\n%3$s : %4$s</string>
+    <string name="voice_guide_pair">Ci %1$s : %2$s\nCi %3$s : %4$s</string>
     <string name="voice_guide_fatha">Fatha : ubbi gémmiñ gi tuuti.</string>
     <string name="voice_guide_kasra">Kasra : yékkati kanamu làmmiñ wi.</string>
     <string name="voice_guide_damma">Damma : wërël tuñ yi.</string>
