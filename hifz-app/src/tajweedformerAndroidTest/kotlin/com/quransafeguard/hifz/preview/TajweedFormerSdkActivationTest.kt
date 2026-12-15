@@ -84,6 +84,18 @@ class TajweedFormerSdkActivationTest {
                     val reference = requireNotNull(model.reference) { "Reference unavailable" }
                     reference.fetch()
                     assertTrue("Reference empty", reference.units(1, 1).isNotEmpty())
+                    // Fatiha 1:1: four canonical QCF words, 1-based anchors.
+                    val anchors = TajweedReferenceAnchors.load(model,
+                        listOf(TajweedReferenceAnchors.Verse(1, 1, 4)))
+                    assertEquals(listOf(1, 2, 3, 4), anchors.map { it.word })
+                    assertTrue(anchors.all { it.surah == 1 && it.ayah == 1 && it.units.isNotEmpty() })
+                    try {
+                        TajweedReferenceAnchors.load(model,
+                            listOf(TajweedReferenceAnchors.Verse(1, 1, 3)))
+                        fail("Invalid geometry must not produce shifted anchors")
+                    } catch (expected: IllegalStateException) {
+                        assertEquals("Reference/QCF word count mismatch", expected.message)
+                    }
                     val clip = model.sampleClips.first()
                     val take = model.listen(from = clip, options = TajweedSessionOptions(
                         heads = listOf("log_probs", "inter1_log_probs", "timing_log_probs", "attr_qalqalah", "gem"),
