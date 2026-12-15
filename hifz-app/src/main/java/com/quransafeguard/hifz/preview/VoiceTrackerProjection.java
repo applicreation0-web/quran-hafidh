@@ -61,6 +61,25 @@ final class VoiceTrackerProjection {
         previous=key;current=key;return key;
     }
 
+    /** V4 display snapshot: only exact, observed canonical locations.
+     * This is neither a correctness verdict nor evidence of evaluation.
+     * Reject a mismatched scope instead of partially applying it.
+     */
+    boolean acceptV4Snapshot(JSONObject event) {
+        if(!"v4_observed".equals(event.optString("type")))return false;
+        JSONArray locations=event.optJSONArray("words");
+        if(locations==null)throw new IllegalArgumentException("V4 locations missing");
+        Set<Word> next=new LinkedHashSet<>();
+        for(int i=0;i<locations.length();i++){
+            Word at=word(locations.optJSONObject(i));
+            if(at==null)throw new IllegalArgumentException("V4 anchor outside scope");
+            next.add(at);
+        }
+        if(!visible.equals(next)){visible.clear();visible.addAll(next);revision++;}
+        previous=null;current=null;
+        return true;
+    }
+
     Set<Word> visible(){return Collections.unmodifiableSet(new LinkedHashSet<>(visible));}
     // Main-thread-only view for immediate rendering; callers must not retain it as a snapshot.
     Set<Word> visibleForRender(){return visibleView;}
