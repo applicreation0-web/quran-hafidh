@@ -28,6 +28,7 @@ android {
         versionCode = 74
         versionName = "2.1.0-SDK-PROBE-NOT-DELIVERY"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "TAJWEEDFORMER_ENABLED", "true")
         buildConfigField("String", "QURANLAB_KEY", "\"$key\"")
     }
     buildFeatures { buildConfig = true }
@@ -58,3 +59,5 @@ cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedSettledW
 cp "$root/hifz-app/src/tajweedformer/kotlin/com/quransafeguard/hifz/preview/TajweedReferenceAnchors.kt" "$out/src/main/kotlin/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedExactWordLocation.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedExactWordLocationTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/tajweedformer/kotlin/com/quransafeguard/hifz/preview/TajweedCaptureBridge.kt" "$out/src/main/kotlin/com/quransafeguard/hifz/preview/"
+cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/VoiceInference.java" "$out/src/main/java/com/quransafeguard/hifz/preview/"
