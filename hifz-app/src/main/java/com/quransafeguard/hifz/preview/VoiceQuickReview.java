@@ -300,6 +300,8 @@ final class VoiceQuickReview implements MushafView.Listener {
             audioScope.setGravity(Gravity.CENTER);
             correctionBody.addView(audioScope,new LinearLayout.LayoutParams(-1,-2));
             correctionExplanation=Ui.text(activity,"",14f,false);
+            correctionExplanation.setTextDirection(View.TEXT_DIRECTION_LTR);
+            correctionExplanation.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
             correctionExplanation.setVisibility(View.GONE);
             correctionExplanation.setTextIsSelectable(true);
             correctionBody.addView(correctionExplanation,new LinearLayout.LayoutParams(-1,-2));
