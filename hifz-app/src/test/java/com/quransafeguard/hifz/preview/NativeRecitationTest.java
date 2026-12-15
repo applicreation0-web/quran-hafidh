@@ -25,20 +25,28 @@ public class NativeRecitationTest {
         assertTrue(take.preview().isEmpty());
     }
 
-    @Test public void finalIncorrectAlignmentCannotReverseExplicitLiveCoverage() throws Exception {
+    @Test public void finalIncorrectAlignmentPreservesCorrectCompletionAndBoundedSkipDisplay() throws Exception {
         NativeRecitation take=take();
         take.accept(event("native_words").put("words",new JSONArray(Arrays.asList(
-            status(1,"normal",false).put("event","completed").put("operation","delete"),
-            status(2,"correct",true).put("event","completed"),
-            status(3,"normal",false).put("event","completed").put("operation","insert")))));
-        assertEquals(Collections.singleton(new Word(5,2,20,2)),take.visible());
+            status(1,"correct",true).put("event","completed"),
+            status(2,"normal",false).put("event","completed").put("operation","delete"),
+            status(3,"correct",true).put("event","completed")))));
+        assertEquals(new java.util.HashSet<>(Arrays.asList(new Word(5,2,20,1),new Word(5,2,20,3))),take.visible());
         take.accept(event("native_final").put("available",true));
         take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
-            status(1,"normal",true).put("correct",false),
-            status(2,"normal",false).put("correct",false),
+            status(1,"normal",false).put("correct",false),
+            status(2,"normal",true).put("correct",false),
             status(3,"correct",true).put("correct",true)))));
-        assertEquals(new java.util.HashSet<>(Arrays.asList(new Word(5,2,20,2),new Word(5,2,20,3))),take.visible());
-        take.accept(event("native_diagnostic").put("diagnostic",status(1,"normal",true).put("operation","replace")));
+        // A final covered isolated word may be genuine after repetition.
+        assertEquals(3,take.visible().size());
+        JSONObject skip=event("checker").put("errorClass","skipped_passage").put("state","uncertain")
+            .put("before",status(1,"correct",true).getJSONObject("location"))
+            .put("after",status(3,"correct",true).getJSONObject("location"))
+            .put("location",status(2,"normal",false).getJSONObject("location"));
+        // The controller must also receive the raw checker report.
+        assertFalse(take.accept(skip));
+        assertEquals(new java.util.HashSet<>(Arrays.asList(new Word(5,2,20,1),new Word(5,2,20,3))),take.visible());
+        take.accept(event("native_diagnostic").put("diagnostic",status(2,"normal",true).put("operation","replace")));
         JSONObject raw=new JSONArray(take.finalReports(Collections.emptyList()).get(0).nativeDiagnostics).getJSONObject(0);
         assertTrue(raw.getBoolean("covered"));
         assertFalse(raw.getJSONObject("liveVerdict").getBoolean("covered"));
