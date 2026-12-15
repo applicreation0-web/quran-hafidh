@@ -88,10 +88,10 @@
     <string name="voice_hikma_provisional">Provisoire</string>
     <string name="voice_hikma_sound_delete">Lettre ou son manquant</string>
     <string name="voice_hikma_sound_insert">Lettre ou sons supplémentaires</string>
-    <string name="voice_hikma_sound_replace">Substitution de lettre ou de son</string>
+    <string name="voice_hikma_sound_replace">Substitution de consonne</string>
     <string name="voice_hikma_vowel_delete">Voyelle manquante</string>
     <string name="voice_hikma_vowel_insert">Voyelle supplémentaire</string>
-    <string name="voice_hikma_vowel_replace">Voyelle incorrecte</string>
+    <string name="voice_hikma_vowel_replace">Voyelle courte incorrecte</string>
     <string name="voice_hikma_reread_finished">Relecture terminée</string>
     <string name="voice_hikma_tajweed_unspecified">Tajwid non précisé</string>
     <string name="voice_hikma_disclaimer">La correction automatique peut se tromper. Elle ne remplace pas un enseignant qualifié. Elle est moins précise chez les enfants de moins de 12 ans.</string>
