@@ -205,6 +205,22 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
         if(BuildConfig.AL_HEEKMA_ENABLED){
             revision.addView(Ui.divider(this));
+            revision.addView(Ui.settingRow(this,getString(R.string.voice_correction_level),
+                getString(R.string.voice_profile_count,Integer.bitCount(VoiceFaultProfile.read(this))),view->{
+                    VoiceFaultProfile.Family[] families=VoiceFaultProfile.Family.values();
+                    CharSequence[] labels=new CharSequence[families.length];
+                    boolean[] checked=new boolean[families.length];
+                    int[] mask={VoiceFaultProfile.read(this)};
+                    for(int i=0;i<families.length;i++){labels[i]=getText(families[i].label);checked[i]=(mask[0]&families[i].bit)!=0;}
+                    new AlertDialog.Builder(this).setTitle(R.string.voice_correction_level)
+                        .setMultiChoiceItems(labels,checked,(dialog,i,on)->{
+                            if(on)mask[0]|=families[i].bit;else mask[0]&=~families[i].bit;
+                        }).setPositiveButton(android.R.string.ok,(dialog,which)->{
+                            if(VoiceFaultProfile.save(this,mask[0]))Ui.settingValue((LinearLayout)view)
+                                .setText(getString(R.string.voice_profile_count,Integer.bitCount(mask[0])));
+                        }).setNegativeButton(android.R.string.cancel,null).show();
+                }));
+            revision.addView(Ui.divider(this));
             revision.addView(Ui.settingRow(this,getString(R.string.voice_retry_severity),
                 getString(VoiceRetrySettings.read(this).label),view->new AlertDialog.Builder(this)
                     .setTitle(R.string.voice_retry_severity)

@@ -175,8 +175,8 @@ final class ActiveReviewCorrectionStore {
         if(!isCurrent(state)||!"RECALL".equals(state.stage)||state.assisted)return false;
         int next=state.pageIndex+1;
         return next<state.pages.size()
-            ?save(state.move(next,"READ",false))
-            :save(state.move(state.pageIndex,"DONE",false));
+            ?save(state.move(next,"READ",false),state.page())
+            :save(state.move(state.pageIndex,"DONE",false),state.page());
     }
 
     boolean deferPage(State state){
@@ -198,7 +198,8 @@ final class ActiveReviewCorrectionStore {
             &&state.stage.equals(saved.stage)&&state.assisted==saved.assisted&&state.deferred.equals(saved.deferred);
     }
 
-    private boolean save(State state){
+    private boolean save(State state){return save(state,null);}
+    private boolean save(State state,Integer recalledPage){
         try{
             JSONObject doc=new JSONObject();
             doc.put("date",state.date);doc.put("start",state.start.toString());
@@ -213,7 +214,9 @@ final class ActiveReviewCorrectionStore {
             JSONArray array=new JSONArray();
             for(Integer page:state.pages)array.put(page);
             doc.put("pages",array);
-            return prefs.edit().putString(stateKey,doc.toString()).commit();
+            SharedPreferences.Editor editor=prefs.edit().putString(stateKey,doc.toString());
+            if(recalledPage!=null&&BuildConfig.AL_HEEKMA_ENABLED)NativeFragilitySchedule.stageRecall(prefs,editor,recalledPage);
+            return editor.commit();
         }catch(Exception invalid){return false;}
     }
 
@@ -283,8 +286,10 @@ final class ActiveReviewCorrectionStore {
             state.originPage,state.pageIndex,state.stage,state.assisted,elapsedMs,state.deferred));
     }
 
+    private List<Integer> storedQueue(){return decodeQueue(prefs.getString(KEY_QUEUE,"[]"));}
     List<Integer> queuedPages() {
-        return decodeQueue(prefs.getString(KEY_QUEUE,"[]"));
+        List<Integer> queued=storedQueue();
+        return BuildConfig.AL_HEEKMA_ENABLED?FragilityQueuePolicy.merge(queued,NativeFragilitySchedule.duePages(prefs)):queued;
     }
 
     static List<Integer> decodeQueue(String encoded){
@@ -309,6 +314,7 @@ final class ActiveReviewCorrectionStore {
         List<Integer> remaining=FragilityQueuePolicy.remaining(queuedPages(),state.pages,
             state.pageIndex,"DONE".equals(state.stage));
         remaining=FragilityQueuePolicy.merge(remaining,state.deferred);
+        retainLegacyReasons(remaining,state);
         JSONArray values=new JSONArray();
         for(Integer page:remaining)values.put(page);
         return editor.putString(KEY_QUEUE,values.toString());
@@ -316,10 +322,21 @@ final class ActiveReviewCorrectionStore {
 
     /** Save every page before closing active recall; correction has a separate receipt. */
     SharedPreferences.Editor enqueue(SharedPreferences.Editor editor,State state){
-        List<Integer> pages=FragilityQueuePolicy.merge(queuedPages(),state.pages);
+        List<Integer> pages=FragilityQueuePolicy.merge(storedQueue(),state.pages);
+        retainLegacyReasons(pages,state);
         JSONArray values=new JSONArray();
         for(Integer page:pages)values.put(page);
         return editor.putString(KEY_QUEUE,values.toString());
+    }
+
+    /** Native due items are projected from their own two-session ledger, not copied
+     * into the ordinary queue forever. Keep independently revealed or already queued pages. */
+    private void retainLegacyReasons(List<Integer> pages,State state){
+        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        Set<Integer> nativePages=NativeFragilitySchedule.decode(prefs.getString(NativeFragilitySchedule.KEY,"[]")).keySet();
+        Set<Integer> independentlyQueued=new LinkedHashSet<>(storedQueue());
+        independentlyQueued.addAll(revealed(state.date,state.start));
+        pages.removeIf(page->nativePages.contains(page)&&!independentlyQueued.contains(page));
     }
 
     boolean finishIndependent(State state){

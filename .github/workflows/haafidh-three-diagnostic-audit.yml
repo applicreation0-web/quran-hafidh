@@ -2,7 +2,8 @@ name: Haafidh code74 — native evidence, three fault families and learner coher
 on:
   push:
     branches: [fix/haafidh-210-code74-native-coherence]
-    paths: ['.github/workflows/haafidh-three-diagnostic-audit.yml']
+    paths: ['.github/workflows/haafidh-three-diagnostic-audit.yml', 'hifz-app/src/**', 'alheekma-android/main.dart']
+  workflow_dispatch:
 concurrency:
   group: haafidh-code74-native-coherence
   cancel-in-progress: true

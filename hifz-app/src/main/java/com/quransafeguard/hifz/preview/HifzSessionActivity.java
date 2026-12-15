@@ -360,6 +360,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceAidEnabled=state.getBoolean("voiceAidEnabled");
             voiceManualBrowse=state.getBoolean("voiceManualBrowse");
             voiceNextSegment=readAtlasVerse(state,"voiceNextSegment");
+            voiceReviewedFolio=state.getInt("voiceReviewedFolio",-1);
+            voicePageUnassessed=state.getBoolean("voicePageUnassessed");
+            int[] coveredWords=state.getIntArray("voicePageCovered");
+            if(coveredWords!=null&&coveredWords.length%4==0)for(int i=0;i<coveredWords.length;i+=4)
+                voicePageCovered.add(new RecitationJournal.Word(coveredWords[i],coveredWords[i+1],coveredWords[i+2],coveredWords[i+3]));
         }
         buildUi();
         renderMode();
@@ -596,6 +601,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         if(!MURAJAAH_ACTIVE.equals(mode)||mushaf==null||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
         try{
             List<RecitationJournal.Event> pending=VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,voiceReports),voicePreview);
+            if(nativeActivePageReview())pending.removeIf(e->e.word.page!=currentPage);
             VoiceQuickReview.counter(voiceReportButton,pending,voiceExerciseStarted||voiceController!=null&&voiceController.busy()
                 ||BuildConfig.AL_HEEKMA_ENABLED&&(!voiceReports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(voiceSessionId())!=null));
             if(BuildConfig.AL_HEEKMA_ENABLED&&voiceQuickReview!=null&&voiceQuickReview.open()){
@@ -627,6 +633,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 nativeReviewRestore=null;
             }
             voiceQuickReview.setActivePageReview(nativeActivePageReview());
+            voiceQuickReview.setActivePageUnassessed(voicePageUnassessed||nativeActivePageReview()
+                &&voiceReviewedFolio!=currentPage&&!currentPageHasVoiceCorrections());
             boolean side=VoiceQuickReview.sidePanel(this);
             boolean shown=BuildConfig.AL_HEEKMA_ENABLED
                 ?voiceQuickReview.showContextual(voiceReports,currentPage,id,voicePreview,voiceSessionId(),
@@ -656,6 +664,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     private void finishQuickVoice(){
         if(voiceController==null||!voiceController.busy())return;
+        if(nativeActivePageReview()){finalizeVoicePage(false);return;}
         // An explicit stop remains available, independently of page advancement.
         // Explicit stop opens finalized pending reports, not a paused preview.
         reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;
@@ -763,6 +772,16 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 org.json.JSONArray box=b.boxJson();if(seen.add(box.toString()))out.put(box);
             }
         }
+        if(nativeActivePageReview()){
+            java.util.Set<RecitationJournal.Word> reveal=new java.util.HashSet<>(voicePageCovered);
+            if(voiceController==null||!voiceController.busy())for(RecitationJournal.Event e:voiceReports)
+                if(e.word.page==page&&(VoiceCorrectionLevel.neutral(e)||
+                        VoiceCorrectionLevel.diagnosticFor(e)!=null&&!VoiceFaultProfile.allows(VoiceFaultProfile.read(this),e)))reveal.add(e.word);
+            for(WordGeometryRepository.WordBox b:WordGeometryRepository.shared(this).wordsForPage(page))
+                if(reveal.contains(new RecitationJournal.Word(page,b.surah,b.ayah,b.word))){
+                    org.json.JSONArray box=b.boxJson();if(seen.add(box.toString()))out.put(box);
+                }
+        }
         if(voiceController!=null){
             org.json.JSONArray observed=voiceController.visibleBoxes(page);
             for(int i=0;i<observed.length();i++){
@@ -776,7 +795,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void updateVoiceBoxes(){
         if(!MURAJAAH_ACTIVE.equals(mode)||activeSlot==null||!activeAyahThemesReady
                 ||voiceDisplayedPage!=currentPage||sessionCompleted||correctionState!=null
-                ||mushaf==null||(!voiceAidEnabled&&voiceController==null))return;
+                ||mushaf==null||(!voiceAidEnabled&&voiceController==null&&!nativeActivePageReview()))return;
         try{
             org.json.JSONArray boxes=combinedVoiceBoxes(currentPage,voicePaintedAid);
             String encoded=boxes.toString();
@@ -797,6 +816,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private boolean voicePageFinalizing;
     private int voiceReviewedFolio=-1;
     private boolean voiceRestartOnPaint;
+    private boolean voiceBoundaryStop;
+    private boolean voiceRequestedPageEnd;
+    private boolean voicePageUnassessed;
+    private final java.util.Set<RecitationJournal.Word> voicePageCovered=new java.util.LinkedHashSet<>();
 
     private boolean nativeActivePageReview(){
         return BuildConfig.AL_HEEKMA_ENABLED&&MURAJAAH_ACTIVE.equals(mode)&&correctionState==null&&!sessionCompleted;
@@ -808,12 +831,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         return false;
     }
 
-    private void finalizeVoicePage(){
+    private void finalizeVoicePage(boolean requestedPageEnd){
         if(voicePageFinalizing||voiceController==null||!voiceController.busy())return;
         voicePageFinalizing=true;
+        voiceRequestedPageEnd=requestedPageEnd;
         voiceReviewedFolio=currentPage;
         voiceStatus.setText(R.string.voice_state_finishing);
-        voiceController.stop();
+        voiceController.finishPage(requestedPageEnd);
         if(!voiceController.busy())voicePageFinalizing=false;
     }
 
@@ -821,15 +845,29 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private boolean allowVoicePageTurn(){
         if(!nativeActivePageReview())return true;
         if(voicePageFinalizing)return false;
-        if(voiceController!=null&&voiceController.busy()){finalizeVoicePage();return false;}
+        if(voiceController!=null&&voiceController.busy()){finalizeVoicePage(true);return false;}
         try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();return false;}
         if(currentPageHasVoiceCorrections()){
             if(voiceQuickReview==null||!voiceQuickReview.open())openQuickVoiceReview(null);
             android.widget.Toast.makeText(this,R.string.voice_page_corrections_required,android.widget.Toast.LENGTH_SHORT).show();
             return false;
         }
+        if(voicePageUnassessed){
+            // No match is not a successful page. Offer retry or an explicit exit
+            // from voice review, without treating silence as a corrected word.
+            new AlertDialog.Builder(this).setMessage(R.string.voice_page_no_match)
+                .setPositiveButton(R.string.voice_new_take,(dialog,which)->{
+                    if(voiceQuickReview!=null)voiceQuickReview.close();
+                    voiceNextSegment=null;voiceManualBrowse=true;startActiveVoice(-1);
+                }).setNegativeButton(R.string.ui_close,(dialog,which)->{
+                    voicePageUnassessed=false;voiceReviewedFolio=-1;
+                    if(voiceQuickReview!=null)voiceQuickReview.close();
+                }).show();
+            return false;
+        }
         voiceRestartOnPaint=voiceReviewedFolio==currentPage;
         voiceReviewedFolio=-1;
+        voicePageCovered.clear();
         voiceManualBrowse=true;
         voiceNextSegment=null;
         return true;
@@ -1096,13 +1134,36 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     updateVoiceBoxes();
                     followActiveVoicePage();
                 }
+                @Override public void nativePageBoundary(){
+                    if(!nativeActivePageReview()||voiceHost==null)return;
+                    final int folio=currentPage;
+                    voiceHost.post(()->{if(sessionResumed&&currentPage==folio&&voiceController!=null&&voiceController.tracking()){
+                        voiceBoundaryStop=true;finalizeVoicePage(true);
+                    }});
+                }
                 @Override public void reportAvailable(java.util.List<RecitationJournal.Event> reports){
                     boolean pageFinalized=voicePageFinalizing;
                     voicePageFinalizing=false;
-                    if(pageFinalized&&voiceHost!=null)voiceHost.post(()->{
-                        if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()&&currentPage==voiceReviewedFolio)
-                            openQuickVoiceReview(null);
-                    });
+                    boolean boundary=voiceBoundaryStop;voiceBoundaryStop=false;
+                    if(pageFinalized&&nativeActivePageReview()){
+                        voicePageUnassessed=!voiceController.nativeMatched()
+                            ||!voiceRequestedPageEnd&&!voiceController.nativeRangeComplete();
+                        for(RecitationJournal.Word word:voiceController.nativeVisibleWords())if(word.page==currentPage)voicePageCovered.add(word);
+                        try{reloadVoiceReports();updateVoiceBoxes();}catch(RuntimeException invalid){voiceNotice();}
+                        final int folio=currentPage;
+                        int next=voiceController.pageSegmentEnd()+1;
+                        if(boundary&&voiceController.nativeMatched()&&murajaahPlan!=null&&next>0
+                                &&next<murajaahPlan.traversalVerses.size()
+                                &&geometry.pageForVerse(murajaahPlan.traversalVerses.get(next))==folio){
+                            voiceNextSegment=murajaahPlan.traversalVerses.get(next);voiceManualBrowse=false;
+                            voiceHost.post(()->{if(sessionResumed&&currentPage==folio&&nativeActivePageReview())startActiveVoice(-1);});
+                            return;
+                        }
+                        if(voiceHost!=null)voiceHost.post(()->{
+                            if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()&&currentPage==folio)
+                                openQuickVoiceReview(null);
+                        });
+                    }
                     int last=voiceController.completedRouteIndex();
                     if(last>=0&&murajaahPlan!=null&&!voiceManualBrowse){
                         voiceNextSegment=last+1<murajaahPlan.traversalVerses.size()
@@ -1142,7 +1203,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     }
                 }
                 @Override public void failure(){
-                    voicePageFinalizing=false;voiceReviewedFolio=-1;voiceRestartOnPaint=false;
+                    voicePageUnassessed=nativeActivePageReview()&&voicePageFinalizing;
+                    voicePageFinalizing=false;voiceReviewedFolio=-1;voiceRestartOnPaint=false;voiceBoundaryStop=false;
                     reviewAfterExplicitVoiceStop=false;
                     try{reloadVoiceReports();}catch(RuntimeException ignored){}
                     voiceNotice(voiceController.failureCode());
@@ -1163,9 +1225,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             ActiveVoicePassage passage;
             if(BuildConfig.AL_HEEKMA_ENABLED){
                 // A stored segment must never implicitly turn the Mushaf page.
-                if(continuation>=0&&!voiceManualBrowse&&geometry.pageForVerse(route.get(continuation))==currentPage)
-                    passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,continuation);
-                else passage=ActiveVoicePassage.create(geometry,WordGeometryRepository.shared(this),route,currentPage);
+                int start=-1;
+                if(continuation>=0&&!voiceManualBrowse&&geometry.pageForVerse(route.get(continuation))==currentPage)start=continuation;
+                else for(int i=0;i<route.size();i++)if(geometry.pageForVerse(route.get(i))==currentPage){start=i;break;}
+                if(start<0)throw new IllegalArgumentException("No eligible verse on page");
+                passage=ActiveVoicePassage.createPageAt(geometry,WordGeometryRepository.shared(this),route,start,currentPage);
             }else if(continuation>=0&&!voiceManualBrowse){
                 passage=ActiveVoicePassage.createAt(geometry,WordGeometryRepository.shared(this),route,continuation);
                 int nextPage=passage.scope.words().get(0).page;
@@ -1183,6 +1247,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
             VoicePauseCheckpoint saved=recovered>=0?new VoiceTakeStore(this).recoveryCheckpoint(voiceSessionId(),recoveryFolio,route,WordGeometryRepository.shared(this)):null;
             if(recovered>=0&&(saved==null||saved.resumeIndex(route,recoveryFolio)!=recovered)){voiceNotice("RECOVERY_CHANGED");return;}
+            voicePageUnassessed=false;
             voiceExerciseStarted=true;updateQuickVoiceBar();
             voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot),"ACTIVE_REVIEW",saved==null?null:saved.beforeResume(route,recovered));
         }catch(Exception invalid){voiceNotice("PASSAGE_START");}
@@ -1386,6 +1451,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             state.putString("voiceUiSession",ActiveAidSession.session(sessionDate,activeSlot));
             state.putBoolean("voiceAidEnabled",voiceAidEnabled);
             state.putBoolean("voiceManualBrowse",voiceManualBrowse);
+            state.putInt("voiceReviewedFolio",voiceReviewedFolio);
+            state.putBoolean("voicePageUnassessed",voicePageUnassessed||voicePageFinalizing);
+            int[] coveredWords=new int[voicePageCovered.size()*4];int coveredIndex=0;
+            for(RecitationJournal.Word word:voicePageCovered){coveredWords[coveredIndex++]=word.page;coveredWords[coveredIndex++]=word.surah;coveredWords[coveredIndex++]=word.ayah;coveredWords[coveredIndex++]=word.index;}
+            state.putIntArray("voicePageCovered",coveredWords);
             if(voiceNextSegment!=null)state.putString("voiceNextSegment",voiceNextSegment.toString());
         }
         if (universalSession && ITQAN.equals(mode)) {
@@ -3340,6 +3410,18 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
 
     private void finishMurajaah(){
+        if(nativeActivePageReview()){
+            if(voicePageFinalizing)return;
+            if(voiceController!=null&&voiceController.busy()){finalizeVoicePage(false);return;}
+            try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();return;}
+            if(currentPageHasVoiceCorrections()){openQuickVoiceReview(null);return;}
+            List<RecitationJournal.Event> pending=VoiceQuickReview.pending(this,voiceReports);
+            if(!pending.isEmpty()){
+                Toast.makeText(this,getString(R.string.voice_page_pending_elsewhere,pending.get(0).word.page),Toast.LENGTH_LONG).show();
+                return;
+            }
+            if(voicePageUnassessed){allowVoicePageTurn();return;}
+        }
         if (activeSlot != null && (!carryActiveOverMidnight()
                 || clock.elapsedMs() < activeTargetMs())) return;
         if (!StructuredSessionPolicy.murajaahCanValidate(murajaahActualEnd != null
@@ -3915,7 +3997,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             // No old-page geometry redraw and no unmasked first frame on BOOX:
             // exact 100% SVG mask plus Quran-word holes precede the reveal.
             if(activeAyahThemesReady&&!sessionCompleted&&activeSlot!=null
-                    &&(voiceAidEnabled||(voiceController!=null&&voiceController.tracking()))){
+                    &&(voiceAidEnabled||(voiceController!=null&&voiceController.tracking())
+                        ||nativeActivePageReview()&&(voiceReviewedFolio==currentPage||currentPageHasVoiceCorrections()))){
                 try{
                     voicePaintedAid=eligibleAidWords(currentPage);
                     org.json.JSONArray landmarks=combinedVoiceBoxes(currentPage,voicePaintedAid);

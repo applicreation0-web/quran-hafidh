@@ -47,7 +47,10 @@ final class RecitationJournalStore {
     }
 
     /** All or nothing. Replayed IDs must have exactly the same contents. */
-    boolean append(List<Event> batch) {
+    boolean append(List<Event> batch) {return appendWithNativeReviewSchedule(batch,Collections.emptyList());}
+
+    /** The correction decision and its subsequent revision schedule commit together. */
+    boolean appendWithNativeReviewSchedule(List<Event> batch,Collection<Event> confirmed) {
         synchronized(LOCK){
             List<Event> prior=events();
             Map<String,Event> ids=new LinkedHashMap<>();
@@ -61,7 +64,9 @@ final class RecitationJournalStore {
             }
             List<Event> next=new ArrayList<>(ids.values());
             RecitationJournal.project(next,Instant.MAX);
-            return prefs.edit().putString(KEY,encode(next)).commit();
+            SharedPreferences.Editor editor=prefs.edit().putString(KEY,encode(next));
+            NativeFragilitySchedule.stageFaults(prefs,editor,confirmed);
+            return editor.commit();
         }
     }
 

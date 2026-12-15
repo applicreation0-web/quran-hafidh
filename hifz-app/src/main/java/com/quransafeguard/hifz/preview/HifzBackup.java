@@ -187,6 +187,14 @@ final class HifzBackup {
                     throw new JSONException("Invalid recitation journal");
                 }
             }
+            if(values.has(NativeFragilitySchedule.KEY)){
+                try{NativeFragilitySchedule.decode((String)typedUniversalValue(values,NativeFragilitySchedule.KEY,"s",String.class,"[]"));}
+                catch(RuntimeException invalid){throw new JSONException("Invalid native fragility schedule");}
+            }
+            if(values.has(VoiceFaultProfile.KEY)){
+                int mask=(Integer)typedUniversalValue(values,VoiceFaultProfile.KEY,"i",Integer.class,VoiceFaultProfile.DEFAULT);
+                if(mask<0||(mask&~VoiceFaultProfile.supportedMask())!=0)throw new JSONException("Invalid voice fault family mask");
+            }
             try{
                 java.util.Iterator<String> keys=values.keys();
                 java.util.function.Predicate<RecitationJournal.Word> validator=null;

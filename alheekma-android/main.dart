@@ -392,6 +392,12 @@ class VoiceSession {
         'phase': 'final',
         'generation': _generation,
         'available': result.hasMatch,
+        // Forward only the presence of a decoded non-silence native unit; never
+        // persist predicted phonemes or audio, and do not invent an acoustic threshold.
+        'hasSpeechEvidence': (result.predictedPhonemes ?? '').split(RegExp(r'\s+')).any((symbol) {
+          final unit = TasmeeReferenceStore.instance.lexicon?.bySymbol[symbol];
+          return unit != null && !unit.isSilence;
+        }),
         if (result.hasMatch && _retryTargets.isNotEmpty)
           'retryAccepted': _retryTargets.every((word) =>
               nativeCovered.contains((verseIdx: 0, wordIdx: word)) &&

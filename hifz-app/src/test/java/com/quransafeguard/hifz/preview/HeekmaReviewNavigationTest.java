@@ -60,6 +60,7 @@ public final class HeekmaReviewNavigationTest {
         String s=source("VoiceQuickReview");
         assertTrue(s.contains(".put(\"omission\",e.category==Category.OMITTED_WORD||e.category==Category.SKIPPED_PASSAGE)"));
         assertTrue(s.contains("var style=omission?'omission':memory?'memory':confirmed.length?'phonetic':'uncertain'"));
+        assertTrue(s.contains("if(style==='uncertain'&&rs.every(function(r){return r.neutral;}))style='neutral'"));
         assertTrue(s.contains("fill:'var(--sheet)'"));
         assertTrue(s.contains("var h=10,mid="));
         assertTrue(s.contains("selected?'.18':'.14'"));
