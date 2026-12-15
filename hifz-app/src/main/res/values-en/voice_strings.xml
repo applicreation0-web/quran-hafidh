@@ -105,4 +105,5 @@
         <item quantity="one">%d report</item>
         <item quantity="other">%d reports</item>
     </plurals>
+    <string name="voice_review_unrecognized">Close the report and reread the masked words. An unrecognized word is not a confirmed fault.</string>
 </resources>
