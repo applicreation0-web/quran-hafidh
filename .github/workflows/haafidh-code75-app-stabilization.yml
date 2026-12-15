@@ -41,6 +41,25 @@ jobs:
           set -euo pipefail
           # Actual repository app, public fixtures only; neither native voice runtime
           # nor private corpus nor signing credentials are staged in this campaign.
+          # Resolve only Haafidh and its Kotlin core in this public CI checkout.
+          # The sibling Safeguard app uses Compose; Haafidh does not.
+          # Keep product sources unchanged and record this build-only isolation.
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("build.gradle.kts")
+          text=root.read_text()
+          compose='    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21" apply false\n'
+          assert text.count(compose)==1, "Root plugin layout changed; review isolation"
+          root.write_text(text.replace(compose,""))
+          settings=Path("settings.gradle.kts")
+          text=settings.read_text()
+          for module in (":app",":migration-fixture",":safeguard-core"):
+              line=f'include("{module}")\n'
+              assert text.count(line)==1, "Settings module layout changed; review isolation"
+              text=text.replace(line,"")
+          settings.write_text(text)
+          print("HAAFIDH_ONLY_BUILD: unrelated Compose app excluded; product source unchanged")
+          PY
           gradle --no-daemon --no-build-cache --no-configuration-cache --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest
       - name: Record test totals
         if: always()
