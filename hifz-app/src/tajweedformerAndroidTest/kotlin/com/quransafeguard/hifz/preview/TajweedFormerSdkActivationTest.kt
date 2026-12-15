@@ -47,6 +47,40 @@ class TajweedFormerSdkActivationTest {
                         putString("haafidh_calibration_context", safeToken(contextName))
                         putString("haafidh_calibration_recitation", signalStatus)
                     })
+                    // Check each preset against the actual signed calibration, not guessed scores.
+                    // Boundary checks only: this does NOT yet score the audio sample.
+                    val calJson = JSONObject(calibration.json.toString())
+                    val adapter = object : TajweedCorrectionSensitivity.Calibration {
+                        override fun status(c: String, m: String): String =
+                            calibration.status(c, m).toString()
+                        override fun threshold(c: String, m: String, p: String): Double? {
+                            val value = calJson.optJSONObject("contexts")?.optJSONObject(c)
+                                ?.optJSONObject("sites")?.optJSONObject(m)
+                                ?.optJSONObject("thresholds")?.optDouble(p, Double.NaN)
+                            return value?.takeIf { it.isFinite() }
+                        }
+                    }
+                    var verifiedBoundaries = 0
+                    for (name in listOf("vowel_sub", "vowel_del", "vowel_ins", "short_to_long",
+                            "long_to_short", "cons_sub", "cons_del", "insertion")) {
+                        if (adapter.status(contextName, name) != "validated") continue
+                        for (preset in TajweedCorrectionSensitivity.values()) {
+                            val threshold = requireNotNull(adapter.threshold(contextName, name, preset.vendorKey)) {
+                                "Validated calibration threshold unavailable"
+                            }
+                            assertEquals(TajweedCorrectionSensitivity.Result.BELOW_OR_AT_THRESHOLD,
+                                preset.evaluate(adapter, contextName, name, threshold, true))
+                            assertEquals(TajweedCorrectionSensitivity.Result.ABOVE_THRESHOLD,
+                                preset.evaluate(adapter, contextName, name, Math.nextUp(threshold), true))
+                            assertEquals(TajweedCorrectionSensitivity.Result.NOT_EVALUATED,
+                                preset.evaluate(adapter, contextName, name, Math.nextUp(threshold), false))
+                            verifiedBoundaries++
+                        }
+                    }
+                    assertTrue("No official preset boundaries tested", verifiedBoundaries > 0)
+                    InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
+                        putString("haafidh_calibration_boundaries", verifiedBoundaries.toString())
+                    })
                     val reference = requireNotNull(model.reference) { "Reference unavailable" }
                     reference.fetch()
                     assertTrue("Reference empty", reference.units(1, 1).isNotEmpty())
