@@ -34,32 +34,29 @@ enum VoiceCorrectionLevel {
         return labels;
     }
 
-    boolean includes(Event event){
-        if(event==null||event.type!=Type.REPORT||event.origin!=Origin.VOICE)return false;
-        if(event.verdict!=Verdict.SIGNALLED)return false;
+    boolean includes(Event event){ return diagnosticFor(event)!=null; }
+
+    /** The same qualifying evidence drives the counter, rail, highlight and detail. */
+    static JSONObject diagnosticFor(Event event){
+        if(event==null||event.type!=Type.REPORT||event.origin!=Origin.VOICE
+                ||event.verdict!=Verdict.SIGNALLED||event.nativeDiagnostics==null
+                ||!HEEKMA_ENGINE.equals(event.engine))return null;
         switch(event.category){
-            // A whole-word substitution/addition currently has no confirmed
-            // native lexical evidence. Never promote a phoneme into a word.
-            case WRONG_WORD: case ADDED_WORD:
-                return false;
             case OMITTED_WORD: case SKIPPED_PASSAGE:
-                // NativeRecitation attaches constituents only to a signalled
-                // omission with verified observations on both sides.
-                return hasLocatedOmission(event);
+                return locatedOmission(event);
             case NATIVE_PRONUNCIATION: case NATIVE_VOWEL: break;
-            default: return false;
+            default: return null;
         }
-        if(event.nativeDiagnostics==null)return false;
         try{
             JSONArray details=new JSONArray(event.nativeDiagnostics);
             for(int i=0;i<details.length();i++){
                 JSONObject d=details.optJSONObject(i);
-                if(d!=null&&atEventWord(d,event)&&includesDiagnostic(d)
+                if(d!=null&&atEventWord(d,event)&&ESSENTIAL.includesDiagnostic(d)
                         &&(event.category==Category.NATIVE_PRONUNCIATION&&"normal".equals(d.optString("kind"))
-                        ||event.category==Category.NATIVE_VOWEL&&"tashkeel".equals(d.optString("kind"))))return true;
+                        ||event.category==Category.NATIVE_VOWEL&&"tashkeel".equals(d.optString("kind"))))return d;
             }
-        }catch(JSONException malformed){return false;}
-        return false;
+        }catch(JSONException malformed){return null;}
+        return null;
     }
 
     boolean includesDiagnostic(JSONObject detail){
@@ -125,18 +122,17 @@ enum VoiceCorrectionLevel {
         return loc!=null&&event.word!=null&&loc.optInt("surah")==event.word.surah&&
             loc.optInt("ayah")==event.word.ayah&&loc.optInt("word")==event.word.index;
     }
-    private static boolean hasLocatedOmission(Event event){
-        if(event.nativeDiagnostics==null||!HEEKMA_ENGINE.equals(event.engine))return false;
+    private static JSONObject locatedOmission(Event event){
         try{
             JSONArray details=new JSONArray(event.nativeDiagnostics);
             for(int i=0;i<details.length();i++){
                 JSONObject d=details.optJSONObject(i);
-                if(d!=null&&!d.optBoolean("isWordRepeat")&&"delete".equals(d.optString("operation"))&&
-                    finalLocated(d,false)&&liveCoverage(d,false)&&atEventWord(d,event)&&
-                    "delete".equals(d.optJSONObject("liveVerdict").optString("operation")))return true;
+                if(d!=null&&!d.optBoolean("isWordRepeat")&&"normal".equals(d.optString("kind"))
+                    &&"delete".equals(d.optString("operation"))&&finalLocated(d,false)&&liveCoverage(d,false)
+                    &&atEventWord(d,event)&&"delete".equals(d.optJSONObject("liveVerdict").optString("operation")))return d;
             }
-        }catch(JSONException malformed){return false;}
-        return false;
+        }catch(JSONException malformed){return null;}
+        return null;
     }
     static List<Event> displayed(Context context,List<Event> reports){
         if(!BuildConfig.AL_HEEKMA_ENABLED)return reports;
