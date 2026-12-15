@@ -100,17 +100,21 @@ enum VoiceCorrectionLevel {
     }
     private static boolean sameLiveSignal(JSONObject detail){
         JSONObject live=detail.optJSONObject("liveVerdict");
-        if(live==null||!"completed".equals(live.optString("event"))||
-                !Boolean.TRUE.equals(live.opt("covered")))return false;
-        JSONObject loc=detail.optJSONObject("location"),anchor=live.optJSONObject("location");
-        if(loc==null||anchor==null||loc.optInt("surah")!=anchor.optInt("surah")||
-                loc.optInt("ayah")!=anchor.optInt("ayah")||loc.optInt("word")!=anchor.optInt("word"))return false;
+        if(!liveCoverage(detail,true))return false;
         // Exact native category, operation and symbols; no score, acoustic reanalysis or Waqf rules.
         for(String key:new String[]{"kind","operation","expectedSymbol","predictedSymbol"}){
             String expected=detail.optString(key,"");
             if(expected.isEmpty()||"null".equals(expected)||!expected.equals(live.optString(key,"")))return false;
         }
         return true;
+    }
+    private static boolean liveCoverage(JSONObject detail,boolean covered){
+        JSONObject live=detail.optJSONObject("liveVerdict");
+        if(live==null||!"completed".equals(live.optString("event"))||
+                !Boolean.valueOf(covered).equals(live.opt("covered")))return false;
+        JSONObject loc=detail.optJSONObject("location"),anchor=live.optJSONObject("location");
+        return loc!=null&&anchor!=null&&loc.optInt("surah")==anchor.optInt("surah")&&
+            loc.optInt("ayah")==anchor.optInt("ayah")&&loc.optInt("word")==anchor.optInt("word");
     }
     private static String letter(JSONObject unit){
         String value=unit.optString("letter","");
@@ -146,7 +150,8 @@ enum VoiceCorrectionLevel {
             for(int i=0;i<details.length();i++){
                 JSONObject d=details.optJSONObject(i);
                 if(d!=null&&!d.optBoolean("isWordRepeat")&&"delete".equals(d.optString("operation"))&&
-                    finalLocated(d,false)&&atEventWord(d,event))return true;
+                    finalLocated(d,false)&&liveCoverage(d,false)&&atEventWord(d,event)&&
+                    "delete".equals(d.optJSONObject("liveVerdict").optString("operation")))return true;
             }
         }catch(JSONException malformed){return false;}
         return false;
