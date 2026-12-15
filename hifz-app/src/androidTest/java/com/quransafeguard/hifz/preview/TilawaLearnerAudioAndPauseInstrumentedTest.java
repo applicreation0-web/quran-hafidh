@@ -681,6 +681,9 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     if(n==4)dashboardUnits(d,"ن","َ",true,"ن","َ",false);
                     if(n>=5)dashboardUnits(d,"ن","َ",true,"ن","َ",false);
                     if(n!=0)d.put("liveVerdict",dashboardLive(d));
+                    else d.put("liveVerdict",new JSONObject().put("event","completed")
+                        .put("location",d.getJSONObject("location")).put("covered",false)
+                        .put("kind","normal").put("operation","delete"));
                     e=e.withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice()
                         .withNativeDiagnostics(new JSONArray().put(d).toString(),0);
                 }
@@ -701,7 +704,9 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Level masked reader");
                     scenario.onActivity(a->{
                         assertEquals(count,VoiceQuickReview.pending(a,events).size());
-                        assertEquals(count,VoiceQuickReview.combined(a,Collections.emptyList(),events).size());
+                        assertEquals(count,VoiceQuickReview.combined(a,events,Collections.emptyList()).size());
+                        assertTrue("No live report in any native dashboard mode",
+                            VoiceQuickReview.combined(a,Collections.emptyList(),events).isEmpty());
                         assertEquals(Integer.toString(count),((Button)field(a,"readingReport")).getText().toString());
                         a.onVoiceMarkerTap(events.get(0).id);
                         VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
