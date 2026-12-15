@@ -7,7 +7,8 @@ plugins {
 }
 
 // Separate intermediates prevent private/public incremental asset contamination.
-val private114 = System.getenv("AYAH_THEMES_PRIVATE_114") == "1"
+val v4PrivateTest = providers.environmentVariable("HAAFIDH_V4_PRIVATE_TEST").orNull == "1"
+val private114 = v4PrivateTest || System.getenv("AYAH_THEMES_PRIVATE_114") == "1"
 // Only the user-approved 1.17.5 isolated BOOX test build uses this opt-in.
 val boox1175Preview = private114 && System.getenv("HAAFIDH_1175_PRIVATE_DEBUG") == "1"
 // Explicit opt-in: private corpus belongs in an official in-place RELEASE only on a
@@ -16,7 +17,8 @@ val privateReleaseUpgrade = private114 && System.getenv("HIFZ_PRIVATE_RELEASE_UP
 // STAGING BRANCH ONLY: compile an UNSIGNED public-asset skeleton on CI.
 // Private assets are never uploaded. A separate LOCAL v2 signing step
 // inserts the nine audited private assets and uses historical GitHub signer.
-if (private114) layout.buildDirectory.set(file("build-private114"))
+if (v4PrivateTest) layout.buildDirectory.set(file("build-private-v4-test"))
+else if (private114) layout.buildDirectory.set(file("build-private114"))
 val translationReviewDirectory = providers.environmentVariable("HAAFIDH_TRANSLATION_REVIEW_DIR").orNull?.let { file(it) }
 val translationReviewStage = System.getenv("HAAFIDH_TRANSLATION_REVIEW_STAGE") == "1"
 val translationReview = translationReviewDirectory != null || translationReviewStage
@@ -435,17 +437,34 @@ val phoneticRepo = providers.environmentVariable("HAAFIDH_PHONETIC_REPO").orNull
 val phoneticEnabled = !phoneticRepo.isNullOrBlank()
 val heekmaEnabled = !providers.environmentVariable("HAAFIDH_HEEKMA_REPO").orNull.isNullOrBlank()
 val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
-// Isolated SDK qualification only; never silently substitutes for the learner engine.
+// The public SDK probe and the personal test build are intentionally distinct.
 val v4SdkProbe = providers.environmentVariable("HAAFIDH_V4_SDK_PROBE").orNull == "1"
+val v4Enabled = v4SdkProbe || v4PrivateTest
 val v4LocalProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
-val v4Key = if (v4SdkProbe) (providers.environmentVariable("QURANLAB_KEY").orNull
+val v4Key = if (v4Enabled) (providers.environmentVariable("QURANLAB_KEY").orNull
     ?: v4LocalProperties.getProperty("QURANLAB_KEY", "")) else ""
 if (v4SdkProbe) {
     check(!heekmaEnabled && !phoneticEnabled && voiceAssets == null && !private114 && !translationReview && !privateReleaseUpgrade) { "V4 SDK qualification must be isolated." }
+}
+if (v4Enabled) {
     check(v4Key.matches(Regex("qlk_v1_[A-Za-z0-9_-]+"))) { "QURANLAB_KEY missing or invalid; provide git-ignored configuration." }
 }
+val v4PrivateAudioRoot = if (v4PrivateTest) {
+    check(!v4SdkProbe && !privateReleaseUpgrade && !hasReleaseSigning && !translationReview
+        && !boox1175Preview && !cp08BaqaraPilot && !heekmaEnabled && !phoneticEnabled && voiceAssets == null) {
+        "Code 75 private test requires exclusive V4, its test identity and no release signer."
+    }
+    check(!System.getenv("GITHUB_ACTIONS").equals("true", ignoreCase = true)
+        && !System.getenv("CI").equals("true", ignoreCase = true)) {
+        "Code 75 private assets must be assembled in the personal workspace."
+    }
+    val root = file(providers.environmentVariable("HAAFIDH_V4_PRIVATE_AUDIO_ROOT").orNull
+        ?: error("Missing private Husary assets root."))
+    check(root.resolve("audio/husary-muallim/source.json").isFile) { "Missing embedded Husary source manifest." }
+    root
+} else null
 check(!heekmaEnabled || (!phoneticEnabled && voiceAssets == null)) {
     "An Al-Heekma test must contain one voice engine."
 }
@@ -462,13 +481,13 @@ android {
         applicationId = "com.quransafeguard.hifz"
         minSdk = 26
         targetSdk = 36
-        versionCode = 74
+        versionCode = if (v4PrivateTest) 75 else 74
         versionName = "2.1.0"
         manifestPlaceholders["haafidhAppName"] = "Quran Haafidh"
         manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
         buildConfigField("boolean", "AL_HEEKMA_ENABLED", heekmaEnabled.toString())
-        buildConfigField("boolean", "TAJWEEDFORMER_ENABLED", v4SdkProbe.toString())
-        if (v4SdkProbe) buildConfigField("String", "QURANLAB_KEY", "\"$v4Key\"")
+        buildConfigField("boolean", "TAJWEEDFORMER_ENABLED", v4Enabled.toString())
+        if (v4Enabled) buildConfigField("String", "QURANLAB_KEY", "\"$v4Key\"")
         manifestPlaceholders["haafidhTestLabel"] = if (heekmaEnabled)
             "Quran Haafidh · Al-Heekma Parité TEST" else "Quran Haafidh - Ibn Kathir TEST"
         buildConfigField("boolean", "PHONETIC_ENABLED", phoneticEnabled.toString())
@@ -503,7 +522,7 @@ android {
         sourceSets.getByName("androidTest").java.srcDir("src/heekmaAndroidTest/java")
         sourceSets.getByName("main").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_HEEKMA_TRANSPORT")))
     }
-    if (v4SdkProbe) {
+    if (v4Enabled) {
         sourceSets.getByName("main").kotlin.srcDir("src/tajweedformer/kotlin")
         sourceSets.getByName("androidTest").kotlin.srcDir("src/tajweedformerAndroidTest/kotlin")
     }
@@ -542,6 +561,7 @@ android {
             sourceSets.getByName("debug").assets.srcDir(embeddedAssets)
         }
     }
+    if (v4PrivateAudioRoot != null) sourceSets.getByName("debug").assets.srcDir(v4PrivateAudioRoot)
     if (translationReviewDirectory != null) sourceSets.getByName("debug").assets.srcDir(translationReviewDirectory)
     if (private114) {
         // Isolated debug stays unchanged for parallel BOOX tests.
@@ -581,17 +601,18 @@ android {
             // Isolated personal test install; never overwrites the official 1.17.1 package.
             applicationIdSuffix = if (private114) ".ayahthemes114private" else if (cp08BaqaraPilot) ".mawdudibaqara" else ".ibnkathirtest"
             if (heekmaEnabled) applicationIdSuffix = ".alheekmaparity"
-            if (v4SdkProbe) {
+            if (v4Enabled) {
                 applicationIdSuffix = ".tajweedformer75"
-                manifestPlaceholders["haafidhAppName"] = "Haafidh · SDK qualification (not delivery)"
-                manifestPlaceholders["haafidhTestLabel"] = "Haafidh · SDK qualification (not delivery)"
+                val label = if (v4PrivateTest) "Quran Haafidh · Test 75" else "Haafidh · SDK qualification (not delivery)"
+                manifestPlaceholders["haafidhAppName"] = label
+                manifestPlaceholders["haafidhTestLabel"] = label
             }
             if (boox1175Preview) applicationIdSuffix = ".boox1175debug"
             if (translationReview) {
                 applicationIdSuffix = ".translationreview"
                 manifestPlaceholders["haafidhAppName"] = "Quran Haafidh · Revue FR-WO"
             }
-            versionNameSuffix = if (v4SdkProbe) "-V4-SDK-QUALIFICATION" else if (heekmaEnabled) "-AlHeekma-PARITY-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
+            versionNameSuffix = if (v4PrivateTest) "-test75" else if (v4SdkProbe) "-V4-SDK-QUALIFICATION" else if (heekmaEnabled) "-AlHeekma-PARITY-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
         }
         getByName("release") {
             translationReviewHashes.keys.forEach { buildConfigField("String", it, "\"\"") }
@@ -610,7 +631,7 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (v4SdkProbe || (heekmaEnabled && !privateReleaseUpgrade)) variant.enable = false
+        if (v4Enabled || (heekmaEnabled && !privateReleaseUpgrade)) variant.enable = false
     }
 }
 
@@ -691,6 +712,16 @@ val verifyPrivateReleaseInputs by tasks.registering {
         println("PASS: all private Atlas and translation assets match audited SHA-256; official release keystore path configured")
     }
 }
+if (v4PrivateAudioRoot != null) {
+    val verifyV4PrivateTestInputs by tasks.registering(Exec::class) {
+        workingDir(rootProject.projectDir)
+        commandLine("python3", rootProject.file("scripts/verify_code75_private_test.py"),
+            file("src/private114/assets"), v4PrivateAudioRoot)
+    }
+    tasks.matching { it.name == "mergeDebugAssets" || it.name == "packageDebug" }.configureEach {
+        dependsOn(verifyV4PrivateTestInputs)
+    }
+}
 tasks.matching { it.name == "packageRelease" }.configureEach {
     dependsOn(verifyPrivateReleaseInputs)
 }
@@ -704,7 +735,7 @@ tasks.named("preBuild").configure {
 
 dependencies {
     implementation(project(":hifz-core"))
-    if (v4SdkProbe) implementation("ai.quranlab:tajweedformer:4.1.2")
+    if (v4Enabled) implementation("ai.quranlab:tajweedformer:4.1.2")
     if (heekmaEnabled) implementation("com.quransafeguard.haafidh_alheekma:flutter_release:1.0")
     if (phoneticEnabled) implementation("com.quransafeguard.haafidh_zipformer:flutter_release:1.0")
     implementation("org.brotli:dec:0.1.2")

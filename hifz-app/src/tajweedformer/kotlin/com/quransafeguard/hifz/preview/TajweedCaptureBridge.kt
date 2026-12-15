@@ -21,6 +21,7 @@ internal class TajweedCaptureBridge(
     private var model: TajweedModel? = null
     private var take: TajweedPcmSession? = null
     private var collector: Job? = null
+    private var anchors = emptyList<TajweedReferenceAnchors.Anchor>()
     private var generation = -1
     private var closed = false
 
@@ -29,7 +30,7 @@ internal class TajweedCaptureBridge(
             try {
                 val opened = withContext(Dispatchers.IO) {
                     val client = ClientHolder.get(activity)
-                    client.sharing.setOn(false)
+                    sharingOff(client)
                     client.model()
                 }
                 if (closed) opened.close()
@@ -50,7 +51,11 @@ internal class TajweedCaptureBridge(
                     val v = verses.getJSONObject(i)
                     TajweedReferenceAnchors.Verse(v.getInt("surah"), v.getInt("ayah"), v.getInt("words"))
                 }
-                val anchors = withContext(Dispatchers.IO) { TajweedReferenceAnchors.load(current, expected) }
+                val loadedAnchors = withContext(Dispatchers.IO) {
+                    sharingOff(ClientHolder.get(activity))
+                    TajweedReferenceAnchors.load(current, expected)
+                }
+                anchors = loadedAnchors
                 val session = TajweedPcmSession.open(current, 16000)
                 take = session
                 callbacks.started(id)
@@ -58,7 +63,7 @@ internal class TajweedCaptureBridge(
                     try {
                         session.chunks.collect { chunk ->
                             if (!closed && generation == id)
-                                callbacks.event(id, session.observationEvent(chunk.decoded, anchors).toString())
+                                callbacks.event(id, session.observationEvent(chunk.decoded, loadedAnchors).toString())
                         }
                     } catch (e: CancellationException) { throw e }
                     catch (e: Exception) { fail(e) }
@@ -88,9 +93,16 @@ internal class TajweedCaptureBridge(
         if (closed || id != generation) return
         scope.launch {
             try {
-                requireNotNull(take).finish()
+                val session = requireNotNull(take)
+                val finalHeads = session.finish()
                 collector?.join()
+                if (closed || generation != id) return@launch
+                // The SDK returns an authoritative final snapshot even if a chunk
+                // notification was dropped while draining.
+                callbacks.event(id, session.observationEvent(finalHeads.decoded(), anchors).toString())
                 take = null
+                collector = null
+                anchors = emptyList()
                 generation = -1
                 // A drained take can retain its observations even when no
                 // calibrated analysis is applicable to its reference.
@@ -98,6 +110,11 @@ internal class TajweedCaptureBridge(
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { fail(e) }
         }
+    }
+
+    private fun sharingOff(client: TajweedClient) {
+        client.sharing.setOn(false)
+        check(!client.sharing.isOn) { "Audio sharing remains enabled" }
     }
 
     private fun fail(e: Exception) {

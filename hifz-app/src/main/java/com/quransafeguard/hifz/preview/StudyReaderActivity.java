@@ -695,12 +695,17 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void stopReadingVoice(){if(readingVoice!=null&&readingVoice.busy())readingVoice.stop();}
     private void openReadingVoiceReport(){
-        if((BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)&&!freeActiveMask)return;
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
+        if(BuildConfig.TAJWEEDFORMER_ENABLED&&!freeActiveMask)return;
         if(readingVoiceReview==null)return;
         if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null&&readingQuickReview.open()){
             readingQuickReview.openIndex();return;
         }
         if(nativeReadingPageReview()&&readingVoice!=null&&readingVoice.busy()){finalizeReadingPage(true);return;}
+        if(BuildConfig.TAJWEEDFORMER_ENABLED){
+            if(readingPageUnassessed)Toast.makeText(this,R.string.voice_v4_page_unassessed,Toast.LENGTH_SHORT).show();
+            return;
+        }
         if(readingVoice!=null&&readingVoice.busy()&&!BuildConfig.PHONETIC_ENABLED){pauseReadingForBilan(null,BuildConfig.AL_HEEKMA_ENABLED);return;}
         if(readingVoice!=null&&readingVoice.busy()){finishReadingQuickVoice(true);return;}
         openReadingQuickReview(null,BuildConfig.AL_HEEKMA_ENABLED);
@@ -726,7 +731,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void openReadingQuickReview(String id){openReadingQuickReview(id,false);}
     private void openReadingQuickReview(String id,boolean index){
         if(index&&readingQuickReview!=null&&readingQuickReview.open()){readingQuickReview.openIndex();return;}
-        if((BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)&&!freeActiveMask)return;
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
+        if(BuildConfig.TAJWEEDFORMER_ENABLED&&!freeActiveMask)return;
         try{
             String session=currentReadingReportSession();
             if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,()->{
@@ -769,7 +775,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
     }
     @Override public void onVoiceMarkerTap(String id){
-        if((BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)&&!freeActiveMask)return;
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
+        if(BuildConfig.TAJWEEDFORMER_ENABLED&&!freeActiveMask)return;
         if(readingVoiceReview==null||BuildConfig.PHONETIC_ENABLED)return;
         if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null&&readingQuickReview.open()){
             readingQuickReview.onVoiceMarkerTap(id);return;
@@ -817,7 +824,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         readingVoiceBoxes="";updateReadingVoiceDisplay();
     }
     private void toggleReadingVoice(){
-        if((BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)&&!freeActiveMask)return;
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
+        if(BuildConfig.TAJWEEDFORMER_ENABLED&&!freeActiveMask)return;
         if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null&&readingQuickReview.open()){
             if(readingVoice==null||!readingVoice.busy())return;
             readingQuickReview.close();
@@ -887,7 +895,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         return WordGeometryRepository.shared(this).pageLandmarkBoxes(page);
     }
     private void startReadingVoice(List<VerseRef> route,int index,int folio,boolean recover){
-        if((BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)&&!freeActiveMask)return;
+        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;
+        if(BuildConfig.TAJWEEDFORMER_ENABLED&&!freeActiveMask)return;
         try{
             if(readingVoice!=null&&readingVoice.busy())return;
             ActiveVoicePassage passage=nativeReadingPageReview()
