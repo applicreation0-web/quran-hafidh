@@ -1,0 +1,39 @@
+# Haafidh 2.1.0 code 75 — TajweedFormer V4 transition
+
+Status: isolated engineering branch; NOT a replacement engine, APK or release.
+Base: cb1386f2fee846046abc53b2ac220cd2b2a8ec8d (versionCode 74, fix/haafidh-210-code74-native-coherence).
+Code 74 remains unchanged and may continue receiving corrections independently. Reconcile its newest verified commits before qualifying 75; do not overwrite them. The code 74 acceptance contract in docs/HAAFIDH_CODE74_PAGE_REVIEW.md is binding.
+
+## Frozen behavior
+- Same dashboard, correction levels/families, FR/EN/WO, Patrick Hand, cream/black, historical icons, Mushaf geometry, FR/WO corpus, Hifz scheduling, progress, backup, signature and audio scope. No new UI except already requested code 74 corrections.
+- Personal default: verified omissions, consonant substitutions and short-vowel substitutions. User-extensible registry of qualified families; other families off by default. No new default sensitivity, no acoustic threshold invented.
+- Distinguish correct, self-corrected, selected confirmed fault, unselected confirmed fault, neutral unrecognized/unqualified. Accent is not a fault without sufficient evidence. Identical event selection for counter, rail, highlighting, correction and journal. Do not equate missing recognition with an omission.
+- Correction at page end, only in masked reading/active review/corrective reread; preserve manual page navigation and page gate across lifecycle/process recreation. No automatic page jump. Retry validates only target; manual acknowledgement secondary after effective attempt or technical failure, not silence. Husary scoped playback, two extra scheduled reviews for confirmed faults only, no extra Hifz credit.
+
+## Actual code seams inspected
+- hifz-app/build.gradle.kts: minSdk 26, versionCode 74, AL_HEEKMA_ENABLED, explicit offline verification and model.onnx asset check.
+- VoiceInference.java: callback interface; open() reflects HeekmaInference. Capture is currently owned by native provider.
+- OfflineTilawa.java: asset presence, warmup, native lifecycle, generation fencing, pause/resume, drain and finalization.
+- VoiceCorrectionLevel.java: hardcoded HEEKMA_ENGINE and native final diagnostic structure, current selection is ESSENTIAL irrespective of stored level. Registry is therefore not fully implemented yet.
+- VoiceQuickReview.java, VoiceTakeStore.java, HifzSessionActivity.java: consume native reports, retry, page review and journal. Preserve semantics, do not manufacture Hikma-labelled evidence from V4. Retain old journal records and backup compatibility.
+- Android SDK V4 is not an ONNX drop-in. Introduce a versioned backend adapter behind VoiceInference, retain single microphone owner and generation checks; adapt structured final evidence with truthful engine ID. Use SDK's settled tokens for reveal, not speculative text; validate missing terminal word separately. Explicitly qualify pause/resume, background, silence, multipage and corrective retry before replacing runtime.
+
+## Verified vendor constraints — 2026-12-15
+https://sdk.quranlab.ai/docs/quickstart/android
+https://sdk.quranlab.ai/docs/concepts
+https://sdk.quranlab.ai/docs/upgrade
+https://sdk.quranlab.ai/docs/feedback
+https://sdk.quranlab.ai/docs/engine
+
+Android AAR, minSdk 26, ARM ABIs, key plus initial network activation/download (~55.5 MB); model protected and not an interchangeable ONNX asset. The SDK may need connectivity later and can revoke access. SDK 4.x analytics are mandatory; vendor-controlled optional recording-sharing prompt exists. Do not add a credential to Git, upload private assets, enable recording sharing or bypass licence/attestation.
+The app currently forbids INTERNET and network-capable APIs. V4 cannot meet the existing unconditional offline/privacy contract. Do not remove the guard, add a network permission, integrate a dependency that adds one through manifest merge, or make an experimental network build without explicit acceptance of this changed constraint. A vendor-supported fully offline/private option would also resolve this blocker if obtained.
+
+V4 provides decoded tokens, acoustic heads, calibrated thresholds and reference units; it provides no finished fault scorer. Implement only documented reference computation and vendor test vectors, never bespoke acoustic rules or fake Hikma evidence. Only validated classes may be actionable after qualification. No claims of Ghunnah/Qalqalah accuracy from raw heads. Keep technical sensitivity distinct from user-visible families; use version-specific official calibration rather than hardcoded values. Do not silently switch to another motor if V4 is unavailable.
+
+## Qualification / release gates
+1. Freeze actual newest code 74 commit and confirm all outstanding page-review obligations (including neutral word state, page lock, checkbox/retry and family registry).
+2. Resolve privacy/network/activation decision and obtain legitimate development key; pin exact supported SDK and actual model version, keep keys outside Git; verify BOOX attestation and offline behavior. No audio retained or sent by Haafidh.
+3. Build adapter against official SDK and official calibration/reference vectors; preserve app-level lifecycle and existing user experience.
+4. Same recordings against 74 and 75: clean Husary, native/non-native clean speakers, omission/short vowel/consonant deliberate mistakes, final word, self-correction, repeated and similar words, noise, silence, interruptions, actual device latency. Distinguish simulated and real audio; declare benchmark to vendor when required.
+5. Audit all FR/EN/WO display/profile combinations, dashboard and journal/retry parity, Hifz schedule/Joker, restore/migration, no private assets in public Git or CI, verify merged manifest, no historical signing until qualification.
+6. Only after these gates: bump versionCode to 75 (2.1.0), assemble test and final artifacts separately; preserve code 74 release path. Current branch still reports 74 deliberately: no mislabeled release.
