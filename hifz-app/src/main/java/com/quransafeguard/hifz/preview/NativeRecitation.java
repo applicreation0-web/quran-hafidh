@@ -91,10 +91,25 @@ final class NativeRecitation {
                 JSONObject prior = live.put(word, status);
                 if (isSignal(status) || prior != null && isSignal(prior)) previewRevision++;
             }
-            boolean changed = status.optBoolean("covered") ? visible.add(word) : visible.remove(word);
+            boolean covered=finalizing?displayCoverage(status,live.get(word)):status.optBoolean("covered");
+            boolean changed = covered ? visible.add(word) : visible.remove(word);
             if (changed) visibleRevision++;
         }
         return true;
+    }
+
+    // Display only: a final incorrect verdict must not reverse an explicit
+    // earlier correct completion or an explicit uncovered deletion.
+    // A final correct verdict still completes/reconciles the native coverage.
+    // Preserve both original callbacks for reports; never change the engine.
+    private static boolean displayCoverage(JSONObject end,JSONObject before){
+        boolean covered=end.optBoolean("covered");
+        if(before==null||!Boolean.FALSE.equals(end.opt("correct")))return covered;
+        if(!covered&&Boolean.TRUE.equals(before.opt("covered"))&&
+                "correct".equals(before.optString("kind")))return true;
+        if(covered&&Boolean.FALSE.equals(before.opt("covered"))&&
+                "delete".equals(before.optString("operation")))return false;
+        return covered;
     }
 
     private Word resolve(JSONObject detail) {
