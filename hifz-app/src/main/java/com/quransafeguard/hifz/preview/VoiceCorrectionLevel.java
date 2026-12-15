@@ -3,13 +3,12 @@ package com.quransafeguard.hifz.preview;
 import android.content.Context;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONException;
 import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 
-/** Presentation only: never changes native inference, journal, masking or Hifz credit. */
+/** Single presentation policy: confirmed omission, consonant substitution, short vowel substitution. Never changes native inference, journal, masking or Hifz credit. Legacy level keys are retained only for source/backup compatibility. */
 enum VoiceCorrectionLevel {
     ESSENTIAL("essential", R.string.voice_correction_essential),
     TAJWEED("tajweed", R.string.voice_correction_tajweed),
@@ -37,7 +36,6 @@ enum VoiceCorrectionLevel {
 
     boolean includes(Event event){
         if(event==null||event.type!=Type.REPORT||event.origin!=Origin.VOICE)return false;
-        if(FULL==this)return true;
         if(event.verdict!=Verdict.SIGNALLED)return false;
         switch(event.category){
             // A whole-word substitution/addition currently has no confirmed
@@ -48,14 +46,17 @@ enum VoiceCorrectionLevel {
                 // NativeRecitation attaches constituents only to a signalled
                 // omission with verified observations on both sides.
                 return hasLocatedOmission(event);
-            default: break;
+            case NATIVE_PRONUNCIATION: case NATIVE_VOWEL: break;
+            default: return false;
         }
         if(event.nativeDiagnostics==null)return false;
         try{
             JSONArray details=new JSONArray(event.nativeDiagnostics);
             for(int i=0;i<details.length();i++){
                 JSONObject d=details.optJSONObject(i);
-                if(d!=null&&atEventWord(d,event)&&includesDiagnostic(d))return true;
+                if(d!=null&&atEventWord(d,event)&&includesDiagnostic(d)
+                        &&(event.category==Category.NATIVE_PRONUNCIATION&&"normal".equals(d.optString("kind"))
+                        ||event.category==Category.NATIVE_VOWEL&&"tashkeel".equals(d.optString("kind"))))return true;
             }
         }catch(JSONException malformed){return false;}
         return false;
@@ -63,40 +64,21 @@ enum VoiceCorrectionLevel {
 
     boolean includesDiagnostic(JSONObject detail){
         if(detail==null)return false;
-        if(FULL==this)return true;
-        // Dashboard only: keep identical, located live and final native signals.
-        // No confidence score, acoustic threshold or reconstructed verdict.
+        // Use the existing native evidence gate. Never infer additional fault types.
         if(detail.optBoolean("isWordRepeat")||!finalLocated(detail,true)||!sameLiveSignal(detail))return false;
         String kind=detail.optString("kind");
-        String op=detail.optString("operation");
-        boolean explicit="insert".equals(op)||"delete".equals(op)||"replace".equals(op);
-        if(!explicit)return false;
-        Set<String> rules=NativeDiagnosticPedagogy.rules(detail);
-        if("normal".equals(kind)||"tashkeel".equals(kind)||
-                ("tajweed".equals(kind)&&rules.contains("Shadda"))){
-            // Insertions can be repetitions (upstream may lose that flag);
-            // isolated deletions may be recognition/stop-boundary artifacts.
-            // Keep only an explicit, decodable replacement in Essentials.
-            if(!"replace".equals(op)||!NativeDiagnosticPedagogy.wordSupportsExpected(detail))return false;
-            JSONObject a=detail.optJSONObject("expectedUnit"),b=detail.optJSONObject("detectedUnit");
-            if(a==null||b==null||a.optBoolean("harakaOnly")||b.optBoolean("harakaOnly"))return false;
-            String x=letter(a),y=letter(b);
-            String expected=detail.optString("expectedSymbol",""),actual=detail.optString("predictedSymbol","");
-            if(x.isEmpty()||y.isEmpty()||expected.isEmpty()||actual.isEmpty()||
-                    "null".equals(expected)||"null".equals(actual)||expected.equals(actual))return false;
-            if("normal".equals(kind))return !x.equals(y);
-            if(!x.equals(y))return false;
-            if("tashkeel".equals(kind)){
-                String v=vowel(a),w=vowel(b);
-                return !v.isEmpty()&&!w.isEmpty()&&!v.equals(w)&&
-                    a.optBoolean("shadda")==b.optBoolean("shadda");
-            }
-            return rules.size()==1&&a.has("shadda")&&b.has("shadda")&&
-                a.optBoolean("shadda")!=b.optBoolean("shadda")&&vowel(a).equals(vowel(b));
-        }
-        return this==TAJWEED&&"tajweed".equals(kind)&&rules.size()==1&&
-            (rules.contains("Madd")||rules.contains("Ghunnah")||
-             rules.contains("Qalqalah")||rules.contains("Ikhfāʾ"));
+        if(!"normal".equals(kind)&&!"tashkeel".equals(kind))return false;
+        if(!"replace".equals(detail.optString("operation"))||!NativeDiagnosticPedagogy.wordSupportsExpected(detail))return false;
+        JSONObject a=detail.optJSONObject("expectedUnit"),b=detail.optJSONObject("detectedUnit");
+        if(a==null||b==null||a.optBoolean("harakaOnly")||b.optBoolean("harakaOnly"))return false;
+        String x=letter(a),y=letter(b);
+        String expected=detail.optString("expectedSymbol",""),actual=detail.optString("predictedSymbol","");
+        if(x.isEmpty()||y.isEmpty()||expected.isEmpty()||actual.isEmpty()
+                ||"null".equals(expected)||"null".equals(actual)||expected.equals(actual))return false;
+        if("normal".equals(kind))return !x.equals(y);
+        String v=vowel(a),w=vowel(b);
+        return x.equals(y)&&!v.isEmpty()&&!w.isEmpty()&&!v.equals(w)
+                &&a.optBoolean("shadda")==b.optBoolean("shadda");
     }
     private static boolean sameLiveSignal(JSONObject detail){
         JSONObject live=detail.optJSONObject("liveVerdict");
@@ -124,7 +106,7 @@ enum VoiceCorrectionLevel {
     }
     private static String vowel(JSONObject unit){
         String v=unit.optString("haraka","");
-        return v.length()==1&&"ًٌٍَُِْ".contains(v)?v:"";
+        return v.length()==1&&"َُِ".contains(v)?v:"";
     }
     private static boolean finalLocated(JSONObject d,boolean covered){
         if(!"final".equals(d.optString("phase"))||
@@ -158,12 +140,11 @@ enum VoiceCorrectionLevel {
     }
     static List<Event> displayed(Context context,List<Event> reports){
         if(!BuildConfig.AL_HEEKMA_ENABLED)return reports;
-        VoiceCorrectionLevel level=read(context);
         List<Event> visible=new ArrayList<>();
-        for(Event e:reports)if(level.includes(e))visible.add(e);
+        for(Event e:reports)if(ESSENTIAL.includes(e))visible.add(e);
         return visible;
     }
     static boolean showUnlocated(Context context){
-        return !BuildConfig.AL_HEEKMA_ENABLED||read(context)==FULL;
+        return !BuildConfig.AL_HEEKMA_ENABLED;
     }
 }
