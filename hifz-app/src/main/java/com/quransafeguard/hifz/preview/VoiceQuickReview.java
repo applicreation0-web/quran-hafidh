@@ -182,6 +182,17 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
     }
 
+    // Integral retains raw signals. Reuse the prudent filter to distinguish
+    // them visually; never upgrade or rewrite the persisted native report.
+    static boolean displayUncertain(android.content.Context context,Event event,Verdict verdict){
+        return verdict==Verdict.UNCERTAIN||(BuildConfig.AL_HEEKMA_ENABLED
+            &&VoiceCorrectionLevel.read(context)==VoiceCorrectionLevel.FULL
+            &&!VoiceCorrectionLevel.TAJWEED.includes(event));
+    }
+    private static String displayMarker(Event event,boolean uncertain){
+        String symbol=marker(event);
+        return uncertain&&!symbol.endsWith("?")?symbol+"?":symbol;
+    }
     private int reportTitle() {
         return BuildConfig.AL_HEEKMA_ENABLED ? R.string.voice_hikma_reports : R.string.voice_report;
     }
@@ -516,6 +527,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(selected!=null){
             String categoryLabel=diagnostic==null||lexical?activity.getString(category(selected)):diagnosticKind(diagnostic);
             detail=categoryLabel+" · "+selected.word.surah+":"+selected.word.ayah;
+            if(displayUncertain(activity,selected,selected.verdict))
+                detail+=" · "+activity.getString(R.string.voice_uncertain);
         }
         nativeDetail.setText(detail);
         nativeDetail.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
@@ -772,7 +785,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         int checked=-1;
         for(int i=0;i<entries.size();i++){
             Event e=entries.get(i);
-            labels[i]=(e.verdict==Verdict.UNCERTAIN?"? ":"! ")
+            labels[i]=(displayUncertain(activity,e,e.verdict)?"? ":"! ")
                 +activity.getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index)
                 +" · "+activity.getString(category(e));
             if(selected==e)checked=i;
@@ -810,7 +823,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             @Override public View getView(int position,View recycled,ViewGroup parent){
                 Event e=items.get(position);
                 TextView row=recycled instanceof TextView?(TextView)recycled:Ui.text(activity,"",14f,false);
-                String signal=marker(e);
+                String signal=displayMarker(e,displayUncertain(activity,e,e.verdict));
                 row.setTextDirection(View.TEXT_DIRECTION_LTR);
                 String full=signal+" "+activity.getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index)
                     +" · "+activity.getString(category(e));
@@ -1299,12 +1312,13 @@ final class VoiceQuickReview implements MushafView.Listener {
         for(Event e:events){
             if(e.word.page!=page)continue;
             for(WordGeometryRepository.WordBox b:boxes)if(b.surah==e.word.surah&&b.ayah==e.word.ayah&&b.word==e.word.index){
+                boolean uncertain=displayUncertain(view.getContext(),e,verdicts.getOrDefault(e.id,e.verdict));
                 try{rows.put(new JSONObject().put("id",e.id).put("b",b.boxJson())
-                    .put("uncertain",verdicts.getOrDefault(e.id,e.verdict)==Verdict.UNCERTAIN)
-                    .put("symbol",BuildConfig.AL_HEEKMA_ENABLED?marker(e):"·")
+                    .put("uncertain",uncertain)
+                    .put("symbol",BuildConfig.AL_HEEKMA_ENABLED?displayMarker(e,uncertain):"·")
                     .put("word",showWords&&markWord(e)&&(!BuildConfig.AL_HEEKMA_ENABLED||e.category!=Category.ADDED_WORD))
                     .put("selected",e.id.equals(selected))
-                    .put("phonetic",(BuildConfig.AL_HEEKMA_ENABLED?phoneticHighlight(e):e.origin==Origin.PHONETIC)&&verdicts.getOrDefault(e.id,e.verdict)==Verdict.SIGNALLED)
+                    .put("phonetic",(BuildConfig.AL_HEEKMA_ENABLED?phoneticHighlight(e):e.origin==Origin.PHONETIC)&&!uncertain&&verdicts.getOrDefault(e.id,e.verdict)==Verdict.SIGNALLED)
                     .put("addition",e.category==Category.ADDED_WORD)
                     .put("omission",e.category==Category.OMITTED_WORD||e.category==Category.SKIPPED_PASSAGE));}catch(JSONException bad){/* reject malformed coordinates */}
                 break;
