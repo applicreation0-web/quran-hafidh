@@ -1,10 +1,10 @@
-name: Haafidh — three diagnostics and local pedagogy (test only)
+name: Haafidh code74 — native evidence, three fault families and learner coherence
 on:
   push:
-    branches: [fix/haafidh-210-three-diagnostics]
+    branches: [fix/haafidh-210-code74-native-coherence]
     paths: ['.github/workflows/haafidh-three-diagnostic-audit.yml']
 concurrency:
-  group: haafidh-three-diagnostic-audit
+  group: haafidh-code74-native-coherence
   cancel-in-progress: true
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: haafidh-three-diagnostics-full-jvm
+          name: haafidh-code74-native-coherence-jvm
           path: hifz-app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: error
       - name: Three diagnostics and restored navigation on Android
@@ -105,6 +105,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: haafidh-three-diagnostics-android-proof
+          name: haafidh-code74-native-coherence-android-proof
           path: three-diagnostics/
           retention-days: 7
