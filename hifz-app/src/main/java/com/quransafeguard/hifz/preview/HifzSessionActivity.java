@@ -684,9 +684,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             View child=actions.getChildAt(i);if(child==activeVoiceActions)continue;
             if(child instanceof LinearLayout&&((LinearLayout)child).getChildCount()==1){
                 View b=((LinearLayout)child).getChildAt(0);
-                boolean jump=getString(R.string.review_next_corpus_passage).contentEquals(b.getContentDescription()==null?"":b.getContentDescription())
-                    ||getString(R.string.review_previous_corpus_passage).contentEquals(b.getContentDescription()==null?"":b.getContentDescription());
-                child.setVisibility(busy||reviewOpen||jump||b==revealButton?View.GONE:View.VISIBLE);
+                 // Corpus navigation must remain directly accessible when capture and correction are closed.
+                child.setVisibility(busy||reviewOpen||b==revealButton?View.GONE:View.VISIBLE);
             }
         }
         if(generalAudioButton!=null)generalAudioButton.setVisibility(busy||reviewOpen?View.GONE:View.VISIBLE);
