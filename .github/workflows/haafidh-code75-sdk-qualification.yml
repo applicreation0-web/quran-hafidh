@@ -2,7 +2,7 @@ name: Haafidh code75 — official V4 SDK qualification (not delivery)
 on:
   push:
     branches: [work/haafidh-210-code75-tajweedformer]
-    paths: ['.github/workflows/haafidh-code75-sdk-qualification.yml', 'hifz-app/src/tajweedformerAndroidTest/**', 'hifz-app/build.gradle.kts']
+    paths: ['.github/workflows/haafidh-code75-sdk-qualification.yml', 'hifz-app/src/tajweedformerAndroidTest/**', 'scripts/stage_code75_sdk_probe.sh']
   workflow_dispatch:
 permissions:
   contents: read
@@ -67,7 +67,8 @@ jobs:
           set -euo pipefail
           test -n "$QURANLAB_KEY" || { echo "QURANLAB_KEY missing"; exit 1; }
           echo "QURANLAB_KEY present (value not displayed)"
-          gradle --no-daemon --no-build-cache --no-configuration-cache --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest --tests '*TajweedCtcReferenceTest'
+          bash scripts/stage_code75_sdk_probe.sh "$RUNNER_TEMP/haafidh-v4-probe"
+          gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon --no-build-cache --no-configuration-cache assembleDebug assembleDebugAndroidTest testDebugUnitTest --tests '*TajweedCtcReferenceTest'
           sudo chown "$(id -u):$(id -g)" /dev/kvm
       - name: Real Quran Lab SDK sample on x86_64 development device
         uses: reactivecircus/android-emulator-runner@v2
@@ -79,8 +80,9 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: |
             set -euo pipefail
-            adb install -r hifz-app/build/outputs/apk/debug/hifz-app-debug.apk
-            adb install -r hifz-app/build/outputs/apk/androidTest/debug/hifz-app-debug-androidTest.apk
+            probe="$RUNNER_TEMP/haafidh-v4-probe/build/outputs/apk"
+            adb install -r "$(find "$probe/debug" -maxdepth 1 -name '*.apk' -print -quit)"
+            adb install -r "$(find "$probe/androidTest/debug" -maxdepth 1 -name '*.apk' -print -quit)"
             adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.TajweedFormerSdkActivationTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/v4-instrumentation.txt"
             if ! grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/v4-instrumentation.txt"; then
               echo "SDK sample test failed; sanitized SDK status only:"
@@ -92,5 +94,5 @@ jobs:
       - name: Remove all key-bearing APKs and generated files (never upload)
         if: always()
         run: |
-          rm -rf hifz-app/build "$RUNNER_TEMP/v4-instrumentation.txt"
+          rm -rf "$RUNNER_TEMP/haafidh-v4-probe" "$RUNNER_TEMP/v4-instrumentation.txt"
           echo "No APK, secret or raw diagnostic uploaded. This is not a delivery."
