@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voice_page_corrections_required">Termine les corrections avant de tourner la page.</string>
+    <string name="voice_page_verify_count">%1$d mot(s) à vérifier</string>
+    <string name="voice_page_verify_label">Mot à vérifier</string>
+    <string name="voice_page_verify_word">La reconnaissance ne permet pas de confirmer une faute. Relis le passage.</string>
+    <string name="voice_page_corrections_complete">Page traitée. Tu peux tourner la page.</string>
 </resources>

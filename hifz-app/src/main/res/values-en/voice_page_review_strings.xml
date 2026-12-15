@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voice_page_corrections_required">Finish the corrections before turning the page.</string>
+    <string name="voice_page_verify_count">%1$d word(s) to check</string>
+    <string name="voice_page_verify_label">Word to check</string>
+    <string name="voice_page_verify_word">Recognition could not confirm a mistake. Recite the passage again.</string>
+    <string name="voice_page_corrections_complete">Page reviewed. You can turn the page.</string>
 </resources>

@@ -153,6 +153,37 @@ final class NativeRecitation {
     /** Review completeness follows the actual native Mushaf projection, not the
      * compatibility position stream. Unrecognized words do not become faults. */
     boolean reviewComplete(){return matched&&visible.containsAll(scope.words());}
+    boolean reachedNativeEnd(){
+        return !finalizing&&liveCovered(scope.words().get(scope.words().size()-1));
+    }
+    /** Page-local coverage gap, not an acoustic verdict. No manufactured phoneme. */
+    List<Event> pageVerifications(int page,List<Event> reports){
+        if(!finalizing||!matched||generation<0)return Collections.emptyList();
+        Set<Word> faults=new LinkedHashSet<>();
+        for(Event e:reports)if(VoiceCorrectionLevel.diagnosticFor(e)!=null)faults.add(e.word);
+        List<Event> result=new ArrayList<>();
+        for(Word w:scope.wordsOnPage(page)){
+            if(faults.contains(w))continue;
+            JSONObject v=verdicts.get(w);
+            boolean unresolved=!visible.contains(w);
+            if(v!=null&&Boolean.FALSE.equals(v.opt("correct"))){
+                String kind=v.optString("kind");
+                if("normal".equals(kind)||"tashkeel".equals(kind)){
+                    // A final signal that is contradicted by a covered live correct
+                    // completion is not a new phonetic fault or a missing word.
+                    JSONObject before=live.get(w);
+                    unresolved|=before==null||!Boolean.TRUE.equals(before.opt("covered"))||!"correct".equals(before.optString("kind"));
+                }
+            }
+            if(!unresolved)continue;
+            try{
+                JSONObject state=new JSONObject().put("reviewState","unverified_recognition")
+                    .put("location",new JSONObject().put("surah",w.surah).put("ayah",w.ayah).put("word",w.index));
+                result.add(report(w,Category.NATIVE_PRONUNCIATION,true,new JSONArray().put(state),":verification"));
+            }catch(org.json.JSONException impossible){throw new IllegalStateException(impossible);}
+        }
+        return result;
+    }
     JSONArray unlocated() { return unlocated; }
     Boolean retryAccepted() { return retryAccepted; }
     boolean hasMatch() { return matched; }

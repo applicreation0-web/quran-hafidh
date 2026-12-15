@@ -152,6 +152,19 @@ enum VoiceCorrectionLevel {
         }catch(JSONException malformed){return null;}
         return null;
     }
+    /** A neutral verification is a located display state, never a native fault. */
+    static boolean neutral(Event e){
+        if(e==null||e.type!=Type.REPORT||e.origin!=Origin.VOICE||e.verdict!=Verdict.UNCERTAIN
+                ||!e.sessionOnly||!HEEKMA_ENGINE.equals(e.engine)||e.nativeDiagnostics==null)return false;
+        try{JSONObject d=new JSONArray(e.nativeDiagnostics).optJSONObject(0);
+            return d!=null&&"unverified_recognition".equals(d.optString("reviewState"))&&atEventWord(d,e);
+        }catch(JSONException malformed){return false;}
+    }
+    static List<Event> actionable(Context context,List<Event> reports){
+        List<Event> result=new ArrayList<>(displayed(context,reports));
+        if(BuildConfig.AL_HEEKMA_ENABLED)for(Event e:reports)if(neutral(e))result.add(e);
+        return result;
+    }
     static List<Event> displayed(Context context,List<Event> reports){
         if(!BuildConfig.AL_HEEKMA_ENABLED)return reports;
         List<Event> visible=new ArrayList<>();

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voice_page_corrections_required">Tëggal jubbanti yi bala ngay wëlbati xët wi.</string>
+    <string name="voice_page_verify_count">%1$d baat yu war a seet</string>
+    <string name="voice_page_verify_label">Baat bu war a seet</string>
+    <string name="voice_page_verify_word">Hikma mënu la dëggal ne am na njuumte. Jàngaat wax ji.</string>
+    <string name="voice_page_corrections_complete">Xët wi jeex na. Mën nga wëlbati xët wi.</string>
 </resources>

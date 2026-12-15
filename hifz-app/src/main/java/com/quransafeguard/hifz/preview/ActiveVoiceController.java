@@ -21,6 +21,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         void recordingChanged(boolean recording);
         default void captureStarted() {}
         default void lifecyclePaused() {}
+        default void nativePageBoundary() {}
         default void previewChanged(List<Event> reports) {}
         void displayChanged(int nextPage);
         void reportAvailable(List<Event> reports);
@@ -44,6 +45,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     // Native final coverage remains renderable after the microphone stops.
     // It is scoped to this controller's take, not a Hifz acquisition or a new recording.
     private boolean retainedNativeDisplay;
+    private boolean boundaryDelivered;
     private final android.os.Handler previewHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean previewPending;
     private String previewSignature="";
@@ -123,6 +125,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     boolean busy(){return runtime.busy();}
     boolean tracking(){return tracking;}
     int completedRouteIndex(){return lastCompletedSegmentIndex;}
+    int pageSegmentEnd(){return passage==null?-1:passage.lastRouteIndex;}
+    boolean nativeMatched(){return nativeRecitation!=null&&nativeRecitation.hasMatch();}
+    Set<Word> nativeVisibleWords(){return nativeRecitation==null?Collections.emptySet():new LinkedHashSet<>(nativeRecitation.visible());}
     /** Only the exact finished take, after its metadata is committed. */
     String completedTakeId(){return !busy()&&lastCompletedSegmentIndex>=0&&coverage!=null&&coverage.complete()?takeId:null;}
     /** Microphone release alone is not evidence that the official checker drained. */
@@ -234,6 +239,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         deferredLifecycleResume=null;
         lifecycleSuspended=false;lifecycleSettled=false;pauseSettled=false;
         this.passage=passage;
+        boundaryDelivered=false;
         failureCode="";
         tracker=new VoiceTrackerProjection(passage.scope);
         coverage=new VoiceObservationWindow(passage.scope);
@@ -287,6 +293,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
                 host.previewChanged(visiblePreview);
             }
             if(nativeVisibleBefore!=nativeRecitation.visibleRevision())host.displayChanged(0);
+            if(passage.reviewPage>0&&!boundaryDelivered&&nativeRecitation.reachedNativeEnd()){
+                boundaryDelivered=true;host.nativePageBoundary();
+            }
             return;
         }
         if("checker".equals(event.optString("type"))){
@@ -330,6 +339,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             if(nativeRecitation!=null){
                 reports=nativeRecitation.finalReports(reports,adapter.confirmedOmissionBounds(reports,coverage));
                 takeStore.saveUnlocatedDiagnostics(takeId,nativeRecitation.unlocated());
+                if(passage.reviewPage>0){
+                    reports.removeIf(e->e.word.page!=passage.reviewPage);
+                    reports.addAll(nativeRecitation.pageVerifications(passage.reviewPage,reports));
+                }
             }
             if(!reports.isEmpty()&&!journal.append(reports))throw new IllegalStateException("Journal write");
             // A silence/partial take cannot become a zero-error completed evaluation.
