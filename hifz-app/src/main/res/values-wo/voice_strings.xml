@@ -105,4 +105,5 @@
         <item quantity="one">%d nettali</item>
         <item quantity="other">%d nettali</item>
     </plurals>
+    <string name="voice_review_unrecognized">Tëj bilan bi te jàngaat baat yi des ci nëb. Baat bu Hikma xamul du faute bu ñu dëggal.</string>
 </resources>
