@@ -679,6 +679,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     if(n==2)dashboardUnits(d,"ي","َ",false,"ت","َ",false);
                     if(n==3)dashboardUnits(d,"ب","َ",false,"ب","ِ",false);
                     if(n==4)dashboardUnits(d,"ن","َ",true,"ن","َ",false);
+                    if(n>=5)dashboardUnits(d,"ن","َ",true,"ن","َ",false);
+                    if(n!=0)d.put("liveVerdict",dashboardLive(d));
                     e=e.withVoiceEngine(RecitationJournal.HEEKMA_ENGINE).sessionOnlyVoice()
                         .withNativeDiagnostics(new JSONArray().put(d).toString(),0);
                 }
@@ -732,6 +734,12 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             .put("detectedUnit",new JSONObject().put("letter",b).put("haraka",bv).put("shadda",bs).put("harakaOnly",false));
     }
 
+    private static JSONObject dashboardLive(JSONObject d)throws Exception{
+        return new JSONObject().put("event","completed").put("covered",true)
+            .put("location",d.getJSONObject("location")).put("kind",d.getString("kind"))
+            .put("operation",d.getString("operation")).put("expectedSymbol",d.getString("expectedSymbol"))
+            .put("predictedSymbol",d.getString("predictedSymbol"));
+    }
     private static void applyContextualAuditProfile(Context app){
         String requested=InstrumentationRegistry.getArguments().getString("haafidhAuditProfile");
         if(requested!=null&&!requested.isEmpty())
@@ -867,7 +875,8 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         setField(controller,"tracking",true);
                         JSONObject one=coverageFixture(first,true,"correct");
                         JSONObject skip=coverageFixture(omitted,false,"normal");
-                        JSONObject three=coverageFixture(third,true,"tashkeel");
+                        JSONObject three=coverageFixture(third,true,"tashkeel").put("operation","replace")
+                            .put("expectedSymbol","بَ").put("predictedSymbol","بِ");
                         JSONArray statuses=new JSONArray().put(one).put(skip).put(three);
                         controller.onEvent(new JSONObject().put("type","native_words").put("generation",0).put("words",statuses));
                         String expected=passage.scope.visibleBoxes(page,new HashSet<>(Arrays.asList(first,third))).toString();
