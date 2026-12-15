@@ -105,4 +105,5 @@
         <item quantity="one">%d signalement</item>
         <item quantity="other">%d signalements</item>
     </plurals>
+    <string name="voice_review_unrecognized">Ferme le bilan et reprends les mots restés masqués. Un mot non reconnu ne compte pas comme une faute confirmée.</string>
 </resources>
