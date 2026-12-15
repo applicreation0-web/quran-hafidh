@@ -64,9 +64,9 @@ enum VoiceCorrectionLevel {
     boolean includesDiagnostic(JSONObject detail){
         if(detail==null)return false;
         if(FULL==this)return true;
-        // Dashboard only: the final native verdict is authoritative.
+        // Dashboard only: keep identical, located live and final native signals.
         // No confidence score, acoustic threshold or reconstructed verdict.
-        if(detail.optBoolean("isWordRepeat")||!finalLocated(detail,true))return false;
+        if(detail.optBoolean("isWordRepeat")||!finalLocated(detail,true)||!sameLiveSignal(detail))return false;
         String kind=detail.optString("kind");
         String op=detail.optString("operation");
         boolean explicit="insert".equals(op)||"delete".equals(op)||"replace".equals(op);
@@ -97,6 +97,20 @@ enum VoiceCorrectionLevel {
         return this==TAJWEED&&"tajweed".equals(kind)&&rules.size()==1&&
             (rules.contains("Madd")||rules.contains("Ghunnah")||
              rules.contains("Qalqalah")||rules.contains("Ikhfāʾ"));
+    }
+    private static boolean sameLiveSignal(JSONObject detail){
+        JSONObject live=detail.optJSONObject("liveVerdict");
+        if(live==null||!"completed".equals(live.optString("event"))||
+                !Boolean.TRUE.equals(live.opt("covered")))return false;
+        JSONObject loc=detail.optJSONObject("location"),anchor=live.optJSONObject("location");
+        if(loc==null||anchor==null||loc.optInt("surah")!=anchor.optInt("surah")||
+                loc.optInt("ayah")!=anchor.optInt("ayah")||loc.optInt("word")!=anchor.optInt("word"))return false;
+        // Exact native category, operation and symbols; no score, acoustic reanalysis or Waqf rules.
+        for(String key:new String[]{"kind","operation","expectedSymbol","predictedSymbol"}){
+            String expected=detail.optString(key,"");
+            if(expected.isEmpty()||"null".equals(expected)||!expected.equals(live.optString(key,"")))return false;
+        }
+        return true;
     }
     private static String letter(JSONObject unit){
         String value=unit.optString("letter","");
