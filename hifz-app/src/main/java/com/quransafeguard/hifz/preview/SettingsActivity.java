@@ -205,17 +205,6 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
 
         if(BuildConfig.AL_HEEKMA_ENABLED){
             revision.addView(Ui.divider(this));
-            revision.addView(Ui.settingRow(this,getString(R.string.voice_correction_level),
-                getString(VoiceCorrectionLevel.read(this).label),view->new AlertDialog.Builder(this)
-                    .setTitle(R.string.voice_correction_level)
-                    .setSingleChoiceItems(VoiceCorrectionLevel.labels(this),VoiceCorrectionLevel.read(this).ordinal(),
-                        (dialog,choice)->{
-                            VoiceCorrectionLevel level=VoiceCorrectionLevel.values()[choice];
-                            if(level.save(this))Ui.settingValue((LinearLayout)view).setText(level.label);
-                            dialog.dismiss();
-                        })
-                    .setNegativeButton(android.R.string.cancel,null).show()));
-            revision.addView(Ui.divider(this));
             revision.addView(Ui.settingRow(this,getString(R.string.voice_retry_severity),
                 getString(VoiceRetrySettings.read(this).label),view->new AlertDialog.Builder(this)
                     .setTitle(R.string.voice_retry_severity)
