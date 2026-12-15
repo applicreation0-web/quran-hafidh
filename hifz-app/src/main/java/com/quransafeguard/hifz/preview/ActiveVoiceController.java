@@ -292,6 +292,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         if("checker".equals(event.optString("type"))){
             String id=event.optString("id","");
             if(!id.isEmpty()){checker.put(id+":"+event.optInt("occurrence",1),event);if(nativeRecitation==null)queuePreview();}
+            if(nativeRecitation!=null&&nativeVisibleBefore!=nativeRecitation.visibleRevision())host.displayChanged(0);
         }
         if(!"position".equals(event.optString("type")))return;
         coverage.accept(event);
