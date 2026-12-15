@@ -648,6 +648,7 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
         Context app=ApplicationProvider.getApplicationContext();
         applyContextualAuditProfile(app);
         VoiceCorrectionLevel oldLevel=VoiceCorrectionLevel.read(app);
+        int oldLanguage=HaafidhActivity.languageIndex(app);
         android.content.SharedPreferences raw=app.getSharedPreferences("quran_hifz_preview_v1",0);
         new HifzPrefs(app);
         int acquired=new HifzPrefs(app).acquiredLineCountV6();
@@ -692,10 +693,11 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
             RecitationJournalStore journal=new RecitationJournalStore(app);
             assertTrue(journal.append(events));
             String stored=raw.getString(RecitationJournalStore.KEY,null);
-            int[] counts={4,8,10};
+            int[] counts={3,3,3};
             for(VoiceCorrectionLevel level:VoiceCorrectionLevel.values()){
                 assertTrue(level.save(app));
                 assertEquals(level,VoiceCorrectionLevel.read(app));
+                assertTrue(HaafidhActivity.setLanguage(app,level.ordinal()));
                 int count=counts[level.ordinal()];
                 try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
                     new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
@@ -704,11 +706,11 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(scenario,"mushaf","Level masked reader");
                     scenario.onActivity(a->{
                         assertEquals(count,VoiceQuickReview.pending(a,events).size());
-                        for(int i=0;i<events.size();i++){
-                            boolean uncertain=VoiceQuickReview.displayUncertain(a,events.get(i),events.get(i).verdict);
-                            if(level==VoiceCorrectionLevel.FULL)
-                                assertEquals("Integral raw signal presentation at "+i,i==1||i==9,uncertain);
-                        }
+                        List<RecitationJournal.Event> visible=VoiceQuickReview.pending(a,events);
+                        assertEquals(Arrays.asList("filter-0","filter-2","filter-3"),
+                            visible.stream().map(e->e.id).collect(java.util.stream.Collectors.toList()));
+                        for(RecitationJournal.Event e:visible)
+                            assertFalse(VoiceQuickReview.displayUncertain(a,e,e.verdict));
                         assertEquals(count,VoiceQuickReview.combined(a,events,Collections.emptyList()).size());
                         assertTrue("No live report in any native dashboard mode",
                             VoiceQuickReview.combined(a,Collections.emptyList(),events).isEmpty());
@@ -719,13 +721,45 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                         assertEquals(count,((List<?>)field(review,"rows")).size());
                         assertEquals(100,field(field(a,"mushaf"),"lastMask"));
                     });
-                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("correction-level-"+level.key+".png");
+                    String query="(function(){var rail=Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-voice-ids]'));"
+                        +"var marks=Array.from(document.querySelectorAll('#voice-anomaly-highlights g[data-voice-ids]'));"
+                        +"var hits=Array.from(document.querySelectorAll('#voice-word-hit-targets rect[data-voice-ids]'));"
+                        +"var ids=function(nodes){return nodes.flatMap(function(n){return n.getAttribute('data-voice-ids').split(' ');}).sort().join(',');};"
+                        +"var expected='filter-0,filter-2,filter-3';"
+                        +"var text=rail.map(function(n){return n.textContent;}).join(' ');"
+                        +"return ids(rail)===expected&&ids(marks)===expected&&ids(hits)===expected"
+                        +"&&text.includes('−')&&text.includes('⇄')&&text.includes('◌َ')"
+                        +"&&Array.from(marks).filter(function(n){return n.getAttribute('data-voice-style')==='omission';}).length===1"
+                        +"&&!/[?]/.test(text);})()";
+                    java.util.concurrent.atomic.AtomicReference<String> result=new java.util.concurrent.atomic.AtomicReference<>();
+                    for(int attempt=0;attempt<50;attempt++){
+                        java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+                        scenario.onActivity(a->{
+                            VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                            MushafView view=(MushafView)field(review,"pageView");
+                            if(view==null){latch.countDown();return;}
+                            view.evaluateJavascript(query,value->{result.set(value);latch.countDown();});
+                        });
+                        assertTrue(latch.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                        if("true".equals(result.get()))break;
+                        android.os.SystemClock.sleep(150);
+                    }
+                    assertEquals("Counter, rail, highlights and hit targets use the same three diagnostic IDs","true",result.get());
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("three-diagnostics-"+level.ordinal()+".png");
+                    for(int index:new int[]{0,2,3}){
+                        scenario.onActivity(a->{
+                            VoiceQuickReview review=(VoiceQuickReview)field(a,"readingQuickReview");
+                            review.onVoiceMarkerTap(events.get(index).id);
+                            assertEquals(events.get(index).id,((RecitationJournal.Event)field(review,"selected")).id);
+                        });
+                    }
                 }
                 assertEquals("Filtering must not modify journal",stored,raw.getString(RecitationJournalStore.KEY,null));
                 assertEquals("Filtering must not credit Hifz",acquired,new HifzPrefs(app).acquiredLineCountV6());
             }
         }finally{
             assertTrue(oldLevel.save(app));
+            assertTrue(HaafidhActivity.setLanguage(app,oldLanguage));
             if(previous==null)raw.edit().remove(RecitationJournalStore.KEY).commit();
             else raw.edit().putString(RecitationJournalStore.KEY,previous).commit();
         }
