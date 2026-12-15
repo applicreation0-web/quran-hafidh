@@ -23,6 +23,9 @@ final class VoiceQuickReview implements MushafView.Listener {
     private final List<Event> rows=new ArrayList<>();
     private boolean hadFinalReport;
     private boolean partialTake;
+    private boolean activePageReview;
+    private final Set<String> failedNativeRetries=new HashSet<>();
+    void setActivePageReview(boolean enabled){activePageReview=enabled;}
     private String rememberedSession,rememberedId;
     private int rememberedPage=-1;
     private TextView unlocatedDetail;
@@ -77,7 +80,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     private int bodyHeight() {
-        float fraction=HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE?.22f:.26f;
+        float fraction=HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE?(activePageReview?.30f:.22f):(activePageReview?.34f:.26f);
         return Ui.dp(activity,Math.max(64,Math.min(280,Math.round(Ui.windowHeightDp(activity)*fraction))));
     }
 
@@ -228,6 +231,11 @@ final class VoiceQuickReview implements MushafView.Listener {
             unlocated=VoiceCorrectionLevel.showUnlocated(activity)?store.unlocatedDiagnostics(session):Collections.emptyList();
         }
         if(session!=null)rows.removeIf(e->!session.equals(e.session));
+        if(activePageReview){
+            rows.removeIf(e->e.word.page!=preferredPage);
+            selected=rows.isEmpty()?null:rows.get(0);
+            if(preferredId!=null)for(Event e:rows)if(e.id.equals(preferredId)){selected=e;break;}
+        }
         boolean contextual=contextualHost!=null;
         FrameLayout root=activity.findViewById(android.R.id.content);
         if(root==null)return false;
@@ -248,12 +256,12 @@ final class VoiceQuickReview implements MushafView.Listener {
             };
             if(contextual)title.setOnClickListener(v->toggleIndex.run());
             else header.addView(Ui.iconButton(activity,R.drawable.ic_ui_voice_report,activity.getString(reportTitle()),v->toggleIndex.run()));
-            title.setMaxLines(2);
+            title.setMaxLines(activePageReview?4:2);
             title.setTypeface(Ui.typeface(activity,android.graphics.Typeface.BOLD));
             title.setOnLongClickListener(v->{showNativeDetails();return true;});
         }
         header.addView(title,new LinearLayout.LayoutParams(0,contextual?-2:Ui.dp(activity,48),1f));
-        if(contextual){title.setTextSize(13f);title.setIncludeFontPadding(false);title.setEllipsize(android.text.TextUtils.TruncateAt.END);}
+        if(contextual){title.setTextSize(activePageReview?16f:13f);title.setIncludeFontPadding(false);title.setEllipsize(android.text.TextUtils.TruncateAt.END);}
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
         // Use the existing Haafidh consultation convention: a fixed action strip,
         // with independently scrollable content. Portrait keeps the full page width.
@@ -505,7 +513,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(partialTake&&!provisional)heading+=" · "+activity.getString(R.string.voice_review_partial);
         String number=activity.getResources().getQuantityString(R.plurals.voice_hikma_report_count,
             rows.size(),rows.size());
-        return heading+"\n"+number+(word==null?"":" · "+word.surah+":"+word.ayah);
+        return heading+"\n"+number+(word==null?"":" · "+word.surah+":"+word.ayah)
+            +(activePageReview&&!provisional&&!rows.isEmpty()?"\n"+activity.getString(R.string.voice_page_corrections_required):"");
     }
 
     private TextView addComparisonColumn(int label){
@@ -976,7 +985,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         Verdict verdict=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts.get(selected.id);
         // A live preview is view-only until Tilawa has finalized the take.
         boolean finalized=verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN;
-        ack.setEnabled(finalized&&reread==null&&!captureBusy);
+        ack.setEnabled(finalized&&reread==null&&!captureBusy
+            &&(!activePageReview||failedNativeRetries.contains(selected.id)));
         boolean eligible=!BuildConfig.AL_HEEKMA_ENABLED||priority(selected)==NativeDiagnosticPedagogy.Priority.MAJOR;
         rereadButton.setEnabled(reread!=null||eligible&&finalized&&!mainCaptureBusy.getAsBoolean());
     }
@@ -1145,6 +1155,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             activity.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},OfflineTilawa.PERMISSION);return;
         }
         closeAudio();
+        final String attemptedId=selected.id;
         try{
             List<VerseRef> verses=correctionVerses(selected,rows);
             HifzAudioPack pack=new HifzAudioPack(activity);
@@ -1187,6 +1198,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                             result=activity.getString(R.string.voice_hikma_reread_finished)
                                 +" · "+activity.getString(reportTitle())+" · "+displayedCount;
                             if(Boolean.TRUE.equals(retryAccepted))applyNativeRetry(targetWord);
+                            else if(activePageReview)failedNativeRetries.add(attemptedId);
                         }else if(nativeReview==null&&coverage.complete()){
                             result=signals.isEmpty()?activity.getString(R.string.voice_no_reports)
                                 :activity.getString(R.string.voice_report)+" · "+countLabel(signals);
@@ -1194,7 +1206,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                         finishReread(result);
                     }catch(Exception invalid){finishReread(activity.getString(R.string.voice_error));}
                 }
-                public void onFailure(){finishReread(activity.getString(R.string.voice_error));}
+                public void onFailure(){if(activePageReview)failedNativeRetries.add(attemptedId);finishReread(activity.getString(R.string.voice_error));}
             },true);
             rereadScreenReceiver=new android.content.BroadcastReceiver(){
                 public void onReceive(android.content.Context context,android.content.Intent intent){
@@ -1208,7 +1220,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             Ui.setButtonIcon(rereadButton,R.drawable.ic_ui_stop);
             Ui.setIconDescription(rereadButton,activity.getString(R.string.voice_finish));
             reread.start(passage.request,session,attempt);
-        }catch(Exception invalid){finishReread(activity.getString(R.string.voice_error));}
+        }catch(Exception invalid){if(activePageReview)failedNativeRetries.add(attemptedId);finishReread(activity.getString(R.string.voice_error));}
     }
     private void applyNativeRetry(Word target){
         List<Event> withdrawn=new ArrayList<>();
@@ -1299,6 +1311,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     @Override public void onPageSwipe(int delta){
         if(BuildConfig.AL_HEEKMA_ENABLED){
+            if(activePageReview)return;
             int page=requestedPage+delta;
             if(!open()||page<1||page>604||delta==0)return;
             for(Event e:rows)if(e.word.page==page){select(e);return;}
