@@ -1,0 +1,96 @@
+name: Haafidh code75 — official V4 SDK qualification (not delivery)
+on:
+  push:
+    branches: [work/haafidh-210-code75-tajweedformer]
+    paths: ['.github/workflows/haafidh-code75-sdk-qualification.yml', 'hifz-app/src/tajweedformerAndroidTest/**', 'hifz-app/build.gradle.kts']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: haafidh-code75-sdk-qualification
+  cancel-in-progress: true
+jobs:
+  qualify-sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      HAAFIDH_V4_SDK_PROBE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+          cache-disabled: true
+      - name: Check official Android SDK dependency and install Android SDK
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
+          curl -fsSL --retry 2 https://api.quranlab.ai/v1/sdk/latest -o "$RUNNER_TEMP/quranlab-sdk-latest.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          data=json.loads((Path(os.environ["RUNNER_TEMP"])/"quranlab-sdk-latest.json").read_text())
+          def find(x):
+              if isinstance(x,dict):
+                  for k,v in x.items():
+                      if k.lower()=="android" and isinstance(v,dict) and isinstance(v.get("version"),str):
+                          return v["version"]
+                  if x.get("platform")=="android" and isinstance(x.get("version"),str):
+                      return x["version"]
+                  for v in x.values():
+                      r=find(v)
+                      if r: return r
+              elif isinstance(x,list):
+                  for v in x:
+                      r=find(v)
+                      if r: return r
+          version=find(data)
+          if version is None:
+              print("Latest SDK response shape requires review; using official quickstart pin 4.1.2 for this probe only.")
+          elif version!="4.1.2":
+              raise SystemExit("Official Android SDK differs from probe pin: "+version)
+          else:
+              print("Official Android SDK pin confirmed: "+version)
+          PY
+      - name: Compile isolated Android app and test, and run CTC reference tests
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$QURANLAB_KEY" || { echo "QURANLAB_KEY missing"; exit 1; }
+          echo "QURANLAB_KEY present (value not displayed)"
+          gradle --no-daemon --no-build-cache --no-configuration-cache --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest --tests '*TajweedCtcReferenceTest'
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+      - name: Real Quran Lab SDK sample on x86_64 development device
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            set -euo pipefail
+            adb install -r hifz-app/build/outputs/apk/debug/hifz-app-debug.apk
+            adb install -r hifz-app/build/outputs/apk/androidTest/debug/hifz-app-debug-androidTest.apk
+            adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.TajweedFormerSdkActivationTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/v4-instrumentation.txt"
+            if ! grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/v4-instrumentation.txt"; then
+              echo "SDK sample test failed; sanitized SDK status only:"
+              grep -Eo 'Quran Lab SDK failure: [a-z_]+' "$RUNNER_TEMP/v4-instrumentation.txt" || true
+              exit 1
+            fi
+            echo "Real V4 SDK sample test passed (one instrumented test)."
+            grep -Eo 'HAAFIDH_V4_SAMPLE_OK model=[a-zA-Z0-9._-]+ build=[a-f0-9]+ calibration=[a-f0-9]+' "$RUNNER_TEMP/v4-instrumentation.txt" || true
+      - name: Remove all key-bearing APKs and generated files (never upload)
+        if: always()
+        run: |
+          rm -rf hifz-app/build "$RUNNER_TEMP/v4-instrumentation.txt"
+          echo "No APK, secret or raw diagnostic uploaded. This is not a delivery."
