@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ordered by ConsonantPedagogy.LETTERS; 28 consonants, not 756 pair-specific entries. -->
+    <string-array name="voice_consonant_guides">
+        <item>Briefly close the vocal folds.</item>
+        <item>Close both lips, then release them.</item>
+        <item>Touch the upper front tooth roots with the tongue tip, without emphasis.</item>
+        <item>Put the tongue tip at the edge of the upper incisors and let air flow.</item>
+        <item>Raise the middle of the tongue to the palate, close then release with friction.</item>
+        <item>Narrow the middle of the throat and let unvoiced air flow.</item>
+        <item>Let unvoiced air flow through a narrowing in the upper throat.</item>
+        <item>Touch the upper front tooth roots with the tongue tip; release with voice, without emphasis.</item>
+        <item>Put the tongue tip at the upper incisor edge and use voice.</item>
+        <item>Tap the tongue tip briefly near the upper gums.</item>
+        <item>Make a hiss with the tongue tip near the lower teeth, with voice.</item>
+        <item>Make a hiss near the lower teeth, without voice or emphasis.</item>
+        <item>Raise the middle of the tongue toward the palate; let unvoiced air flow.</item>
+        <item>Make a hiss while raising the back of the tongue for emphasis.</item>
+        <item>Press a side of the tongue against the upper molars and raise its back.</item>
+        <item>Touch the upper front tooth roots with the tongue tip and raise its back.</item>
+        <item>Put the tongue tip at the upper incisor edge, with voice and emphasis.</item>
+        <item>Narrow the middle of the throat while keeping the voice on.</item>
+        <item>Use voice through a narrowing in the upper throat.</item>
+        <item>Touch the lower lip to the edge of the upper incisors and blow.</item>
+        <item>Close and release the very back of the tongue against the rear palate.</item>
+        <item>Close and release the back of the tongue against the palate, slightly forward of ق.</item>
+        <item>Touch the front tongue edge near the upper gums; let air pass along the sides.</item>
+        <item>Touch the tongue tip near the upper gums and let sound resonate through the nose.</item>
+        <item>Close the lips and let sound resonate through the nose.</item>
+        <item>Let a light breath pass at the glottis, without narrowing the middle of the throat.</item>
+        <item>Round the lips without closing them, for consonantal و.</item>
+        <item>Raise the middle of the tongue toward the palate without closing the passage, for consonantal ي.</item>
+    </string-array>
+    <string name="voice_guide_omission">Hikma flagged an unrecognized passage between recognized passages. Listen to the verse again.</string>
+    <string name="voice_guide_pair">%1$s: %2$s\n%3$s: %4$s</string>
+    <string name="voice_guide_fatha">Fatha: open your mouth slightly.</string>
+    <string name="voice_guide_kasra">Kasra: raise the front of the tongue.</string>
+    <string name="voice_guide_damma">Damma: round the lips.</string>
+</resources>
