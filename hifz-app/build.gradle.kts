@@ -467,6 +467,7 @@ android {
         manifestPlaceholders["haafidhAppName"] = "Quran Haafidh"
         manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
         buildConfigField("boolean", "AL_HEEKMA_ENABLED", heekmaEnabled.toString())
+        buildConfigField("boolean", "TAJWEEDFORMER_ENABLED", v4SdkProbe.toString())
         if (v4SdkProbe) buildConfigField("String", "QURANLAB_KEY", "\"$v4Key\"")
         manifestPlaceholders["haafidhTestLabel"] = if (heekmaEnabled)
             "Quran Haafidh · Al-Heekma Parité TEST" else "Quran Haafidh - Ibn Kathir TEST"
@@ -503,6 +504,7 @@ android {
         sourceSets.getByName("main").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_HEEKMA_TRANSPORT")))
     }
     if (v4SdkProbe) {
+        sourceSets.getByName("main").kotlin.srcDir("src/tajweedformer/kotlin")
         sourceSets.getByName("androidTest").kotlin.srcDir("src/tajweedformerAndroidTest/kotlin")
     }
     // An isolated, verified runtime is staged by voice-runtime/prepare-assets.py and Vite.
