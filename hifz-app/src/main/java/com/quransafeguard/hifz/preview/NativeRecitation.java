@@ -58,6 +58,8 @@ final class NativeRecitation {
                         try {
                             detail.put("covered", verdict.optBoolean("covered"));
                             detail.put("nativeVerdict", verdict);
+                            // Retain the already delivered native callback for dashboard comparison only.
+                            detail.put("liveVerdict", live.get(word));
                         } catch (org.json.JSONException invalid) {
                             throw new IllegalArgumentException("Invalid native verdict", invalid);
                         }
@@ -74,7 +76,8 @@ final class NativeRecitation {
             if (!visible.isEmpty()) visibleRevision++;
             if (live.values().stream().anyMatch(NativeRecitation::isSignal)) previewRevision++;
             visible.clear();
-            live.clear();
+            // Keep the existing per-take live map for final dashboard comparison.
+            // No change to native coverage or the displayed Mushaf.
         }
         JSONArray words = event.optJSONArray("words");
         if (words == null || finalizing == "native_words".equals(type) || finalizing && !matched) return true;
@@ -108,6 +111,7 @@ final class NativeRecitation {
     boolean hasMatch() { return matched; }
 
     List<Event> preview() {
+        if (finalizing) return Collections.emptyList();
         List<Event> reports = new ArrayList<>();
         for (Map.Entry<Word, JSONObject> entry : live.entrySet()) {
             JSONObject status = entry.getValue();
@@ -187,6 +191,7 @@ final class NativeRecitation {
         detail.keys().forEachRemaining(keys::add);
         keys.remove("covered");
         keys.remove("nativeVerdict");
+        keys.remove("liveVerdict");
         // Presentation enrichment cannot change the identity of the original signal.
         keys.remove("expectedUnit");
         keys.remove("detectedUnit");
