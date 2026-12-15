@@ -454,7 +454,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             voiceReportButton.setVisibility(View.GONE);
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();}
             voiceActions.addView(voiceReportButton);
-            voiceReportButton.setOnLongClickListener(v->{if(BuildConfig.AL_HEEKMA_ENABLED)openActiveVoiceIndex();else voiceReviewDialog.show(voiceReports,voiceSessionId());return true;});
+            if(!BuildConfig.TAJWEEDFORMER_ENABLED)
+                voiceReportButton.setOnLongClickListener(v->{if(BuildConfig.AL_HEEKMA_ENABLED)openActiveVoiceIndex();else voiceReviewDialog.show(voiceReports,voiceSessionId());return true;});
             if(voiceMicButton!=null){
                 voiceStopButton=Ui.iconButton(this,R.drawable.ic_ui_stop,getString(R.string.voice_finish),v->finishQuickVoice());
                 voiceStopButton.setVisibility(View.GONE);voiceActions.addView(voiceStopButton,voiceActions.indexOfChild(voiceReportButton));
@@ -588,6 +589,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private void reloadVoiceReports(){
         String session=voiceSessionId();
         if(session==null)return;
+        if(BuildConfig.TAJWEEDFORMER_ENABLED){
+            // Until a final V4 result exists, no older voice journal can drive
+            // markers or the navigation lock for this engine's current take.
+            voiceReports=Collections.emptyList();
+            refreshQuickVoiceMarkers();
+            return;
+        }
         java.util.ArrayList<RecitationJournal.Event> reports=new java.util.ArrayList<>();
         for(RecitationJournal.Event e:new RecitationJournalStore(this).events())
             if(e.type==RecitationJournal.Type.REPORT&&e.session.equals(session)&&e.origin==RecitationJournal.Origin.VOICE)
@@ -605,6 +613,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private void refreshQuickVoiceMarkers(){
         if(!MURAJAAH_ACTIVE.equals(mode)||mushaf==null||correctionState!=null||BuildConfig.PHONETIC_ENABLED)return;
+        if(BuildConfig.TAJWEEDFORMER_ENABLED){
+            VoiceQuickReview.unassessedAction(voiceReportButton,voiceController!=null&&voiceController.busy(),
+                voicePageUnassessed&&voiceReviewedFolio==currentPage);
+            return;
+        }
         try{
             List<RecitationJournal.Event> pending=VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,voiceReports),voicePreview);
             if(nativeActivePageReview())pending.removeIf(e->e.word.page!=currentPage);

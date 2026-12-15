@@ -159,6 +159,18 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(lp!=null){lp.width=Ui.dp(b.getContext(),label.length()>9?132:label.length()>3?108:68);b.setLayoutParams(lp);}
         Ui.setIconDescription(b,b.getContext().getString(R.string.voice_report)+(visible?" "+label:""));
     }
+    /** An unassessed V4 take only offers the report action. Zero belongs
+     * to a finalized, applicable evaluation with no remaining faults. */
+    static void unassessedAction(Button button,boolean captureBusy,boolean finalized){
+        if(button==null)return;
+        boolean visible=captureBusy||finalized;
+        button.setVisibility(visible?View.VISIBLE:View.GONE);
+        button.setEnabled(visible);
+        button.setText("");
+        Ui.setIconDescription(button,button.getContext().getString(
+            captureBusy?R.string.voice_report:R.string.voice_v4_page_unassessed));
+    }
+
     private static final Comparator<Event> CORRECTION_ORDER=Comparator
         .comparingInt((Event e)->e.word.page).thenComparingInt(e->e.word.surah)
         .thenComparingInt(e->e.word.ayah).thenComparingInt(e->e.word.index);

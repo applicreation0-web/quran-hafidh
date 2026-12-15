@@ -670,6 +670,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if((BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED)&&!freeActiveMask){
             readingReport.setVisibility(View.GONE);return;
         }
+        if(BuildConfig.TAJWEEDFORMER_ENABLED){
+            VoiceQuickReview.unassessedAction(readingReport,readingVoice!=null&&readingVoice.busy(),
+                readingVoiceSession!=null&&readingPageUnassessed);
+            return;
+        }
         try{
             String session=currentReadingReportSession();
             if(!BuildConfig.PHONETIC_ENABLED){

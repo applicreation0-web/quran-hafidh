@@ -25,6 +25,10 @@
 - Campagne SDK 49673687139 sur `4245d5b8` : la préparation a vérifié la source audio puis s'est arrêtée avant compilation du probe, FFmpeg absent du runner. Correction : installer le décodeur explicitement dans le job de qualification, puis relancer sur le nouveau SHA. La préparation locale a construit les 56,8 secondes de PCM et les 7 références du folio 1.
 - Correctif indépendant : pendant une prise et lorsqu'aucune analyse n'est applicable, le bouton bilan des deux modes conserve son action et n'affiche aucun compteur à zéro. Révision active V4 ignore les anciens rapports dans le chemin encore non évalué. Le compteur qualifié et la correction restant à intégrer, ce lot ne rend pas le parcours apprenant recevable.
 
+- Campagne application 49673687097 sur `4245d5b8` : échec à la compilation du nouveau test sur le stub Android. Remplacement de `JSONObject.keySet()` par `keys()`, API commune. Aucun test de cette campagne n'a été exécuté. JVM autonome après correction : 20 tests réussis, 299 sites/29 prises.
+- Calibration fournisseur : `insertion=off` dans les 4 contextes distribués. Aucune alternative du calcul sites 1–9 ne corrige l'omission, l'ajout ou la substitution d'un mot entier comme catégorie lexicale. `cons_sub`/`cons_del` et les classes voyelles sont calibrées pour des unités et une référence applicables. Aucune projection de ces verdicts sur un mot omis ou une phrase remplacée. Le cas wa et le cas biḥamdi rabbika n'ont pas de preuve au niveau de l'application.
+- Le seuil de remise D12 bloque en amont du conditionnement. Étape suivante après le probe : déterminer une voie officielle de contrôle lexical et multi-verset applicable ou obtenir cette capacité du fournisseur, puis raccorder les seules évaluations prouvées au bilan commun. Aucune correction apprenant démontrée ni release V4 activée.
+
 | ID | Mode | Environnement | État | Contrôle | Preuve / limite |
 |---|---|---|---|---|---|
 | A01 | Lecture masquée | Candidat privé | NON TESTÉ | Activation et renouvellement autorisés, partage audio désactivé; aucun fallback | Réception à exécuter |

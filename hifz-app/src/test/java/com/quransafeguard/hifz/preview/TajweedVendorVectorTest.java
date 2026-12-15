@@ -85,7 +85,7 @@ public class TajweedVendorVectorTest {
                 assertEquals(site.getInt("i"),found.index);
                 assertEquals(site.getInt("word"),found.word);
                 JSONObject classes=site.getJSONObject("classes");
-                assertEquals(id+" site "+j+" classes",classes.keySet(),found.classes.keySet());
+                assertEquals(id+" site "+j+" classes",keys(classes),found.classes.keySet());
                 for(String rule:found.classes.keySet()){
                     JSONObject e=classes.getJSONObject(rule);
                     TajweedOfficialSiteCheck.Evidence got=found.classes.get(rule);
@@ -127,9 +127,16 @@ public class TajweedVendorVectorTest {
             +" optInCases="+optInCases+" requiresLiveHeads="+requiresLiveHeads);
     }
 
+    private static Set<String> keys(JSONObject object){
+        Set<String> result=new LinkedHashSet<>();
+        Iterator<?> it=object.keys();
+        while(it.hasNext())result.add((String)it.next());
+        return result;
+    }
+
     private static JSONObject patchedCalibration(JSONObject base,JSONObject changes)throws Exception{
         JSONObject result=new JSONObject(base.toString());
-        for(String path:changes.keySet()){
+        for(String path:keys(changes)){
             String[] parts=path.split("\\.");
             JSONObject target=result;
             for(int i=0;i<parts.length-1;i++)target=target.getJSONObject(parts[i]);
