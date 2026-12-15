@@ -52,7 +52,7 @@ public final class VoiceCorrectionLevelTest {
                 JSONObject bad=new JSONObject(d.toString()).put("operation",op);
                 assertFalse(ESSENTIAL.includesDiagnostic(bad));
             }
-            for(String key:new String[]{"phase","covered","location","nativeVerdict","expectedUnit","detectedUnit","referenceEvidence","expectedSymbol","predictedSymbol","liveVerdict"}){
+            for(String key:new String[]{"phase","covered","location","nativeVerdict","expectedUnit","detectedUnit","referenceEvidence","expectedSymbol","predictedSymbol"}){
                 JSONObject bad=new JSONObject(d.toString());bad.remove(key);
                 assertFalse("Missing "+key,ESSENTIAL.includesDiagnostic(bad));
             }
@@ -64,11 +64,24 @@ public final class VoiceCorrectionLevelTest {
             JSONObject wrongLocation=new JSONObject(d.toString());
             wrongLocation.getJSONObject("nativeVerdict").getJSONObject("location").put("word",2);
             assertFalse(ESSENTIAL.includesDiagnostic(wrongLocation));
-            for(String key:new String[]{"kind","operation","expectedSymbol","predictedSymbol"}){
+            for(String key:new String[]{"kind","operation"}){
                 JSONObject disagrees=new JSONObject(d.toString());
                 disagrees.getJSONObject("liveVerdict").put(key,"different");
                 assertFalse("Different live "+key,ESSENTIAL.includesDiagnostic(disagrees));
             }
+            // Native live state is a word-level verdict: it does not have to
+            // select the same phoneme as the full final analysis.
+            for(String key:new String[]{"expectedSymbol","predictedSymbol"}){
+                JSONObject otherUnit=new JSONObject(d.toString());
+                otherUnit.getJSONObject("liveVerdict").put(key,"different");
+                assertTrue("Different live unit "+key,ESSENTIAL.includesDiagnostic(otherUnit));
+            }
+            JSONObject finalOnly=new JSONObject(d.toString());
+            finalOnly.remove("liveVerdict");
+            finalOnly.getJSONObject("nativeVerdict").put("kind",d.getString("kind"));
+            assertTrue(ESSENTIAL.includesDiagnostic(finalOnly));
+            finalOnly.getJSONObject("nativeVerdict").put("kind","tajweed");
+            assertFalse(ESSENTIAL.includesDiagnostic(finalOnly));
             JSONObject liveCorrect=new JSONObject(d.toString());
             liveCorrect.getJSONObject("liveVerdict").put("kind","correct");
             assertFalse(ESSENTIAL.includesDiagnostic(liveCorrect));
@@ -82,6 +95,9 @@ public final class VoiceCorrectionLevelTest {
             assertFalse(ESSENTIAL.includesDiagnostic(repeat));
             assertFalse(ESSENTIAL.includes(event(Category.NATIVE_PRONUNCIATION,true,d)));
         }
+        JSONObject longVowel=replacement("tashkeel",null,"ي","َ",false,"ي","ِ",false);
+        longVowel.getJSONObject("detectedUnit").put("madd",true);
+        assertFalse(ESSENTIAL.includesDiagnostic(longVowel));
         assertFalse(ESSENTIAL.includesDiagnostic(replacement("normal",null,"ب","َ",false,"ب","ِ",false)));
         assertFalse(ESSENTIAL.includesDiagnostic(replacement("tashkeel",null,"ب","َ",false,"ت","ِ",false)));
         assertFalse(ESSENTIAL.includesDiagnostic(replacement("tashkeel",null,"ب","َ",false,"ب","",false)));
@@ -99,6 +115,15 @@ public final class VoiceCorrectionLevelTest {
             JSONObject contradict=new JSONObject(d.toString());
             contradict.getJSONObject("liveVerdict").put("covered",true);
             assertFalse(ESSENTIAL.includes(event(c,false,contradict)));
+            JSONObject finalOnly=new JSONObject(d.toString());
+            finalOnly.remove("liveVerdict");
+            assertTrue(ESSENTIAL.includes(event(c,false,finalOnly)));
+            JSONObject otherUnit=new JSONObject(d.toString());
+            otherUnit.getJSONObject("liveVerdict").put("kind","tajweed").put("operation","replace");
+            assertTrue(ESSENTIAL.includes(event(c,false,otherUnit)));
+            JSONObject corrected=new JSONObject(d.toString());
+            corrected.getJSONObject("nativeVerdict").put("correct",true).put("covered",true);
+            assertFalse(ESSENTIAL.includes(event(c,false,corrected)));
             assertFalse(ESSENTIAL.includes(event(c,false,diagnostic("normal","delete",null))));
         }
         for(Category c:new Category[]{Category.WRONG_WORD,Category.ADDED_WORD}){
