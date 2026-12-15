@@ -7,6 +7,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.delay
+import android.os.Bundle
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -24,10 +26,25 @@ class TajweedFormerSdkActivationTest {
             assertEquals("com.quransafeguard.hifz.tajweedformer75", context.packageName)
             val client = TajweedClient(context, BuildConfig.QURANLAB_KEY)
             try {
-                client.prefetch()
-                val model = client.model()
+                // Opening the model is the documented download/lease path. Retry only a
+                // transient connection failure, on the same client and installation.
+                val model = try {
+                    client.model()
+                } catch (first: TajweedError) {
+                    if (first.code != "needs_connection") throw first
+                    delay(5_000L)
+                    client.model()
+                }
                 try {
-                    assertNotNull("Calibration unavailable", model.calibration)
+                    val calibration = requireNotNull(model.calibration) { "Calibration unavailable" }
+                    val signalStatus = listOf("vowel_sub", "vowel_del", "vowel_ins", "short_to_long", "long_to_short", "cons_sub", "cons_del", "insertion").joinToString(",") { name ->
+                        val status = calibration.status("recitation", name).toString()
+                        name + "=" + safeToken(status)
+                    }
+                    InstrumentationRegistry.getInstrumentation().addResults(Bundle().apply {
+                        putString("haafidh_calibration_sha256", safeToken(calibration.sha256))
+                        putString("haafidh_calibration_recitation", signalStatus)
+                    })
                     val reference = requireNotNull(model.reference) { "Reference unavailable" }
                     reference.fetch()
                     assertTrue("Reference empty", reference.units(1, 1).isNotEmpty())
@@ -68,11 +85,19 @@ class TajweedFormerSdkActivationTest {
                 }
             } catch (failure: TajweedError) {
                 // No vendor error body or credential-bearing diagnostic in public CI.
-                throw AssertionError("Quran Lab SDK failure: " + failure.code)
+                val cause = failure.errorCause
+                throw AssertionError("Quran Lab SDK failure: " + safeToken(failure.code) +
+                    " stage=" + safeToken(cause?.stage) + " reason=" + safeToken(cause?.reason) +
+                    " needs=" + safeToken(cause?.needs) + " http=" + safeToken(cause?.httpStatus) +
+                    " error=" + safeToken(cause?.errorCode))
             } finally {
                 client.close()
             }
         }
         Unit
     }
+
+    private fun safeToken(value: Any?): String = value?.toString()?.takeIf {
+        it.matches(Regex("[A-Za-z0-9_-]{1,80}"))
+    } ?: "unavailable"
 }
