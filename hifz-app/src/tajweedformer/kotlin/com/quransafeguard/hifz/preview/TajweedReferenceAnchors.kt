@@ -11,6 +11,12 @@ internal object TajweedReferenceAnchors {
     data class Verse(val surah: Int, val ayah: Int, val geometryWordCount: Int)
     data class Anchor(val surah: Int, val ayah: Int, val word: Int, val units: IntArray)
 
+    /** Existing Mushaf coordinates only; this list is not a correction report. */
+    fun observedAnchors(anchors: List<Anchor>, observed: List<IntArray>): List<Anchor> {
+        val visible = TajweedExactWordLocation.visible(anchors.map { it.units }, observed)
+        return anchors.filterIndexed { index, _ -> visible.get(index) }
+    }
+
     suspend fun load(model: TajweedModel, verses: List<Verse>): List<Anchor> {
         require(verses.isNotEmpty())
         require(verses.distinctBy { it.surah to it.ayah }.size == verses.size)
