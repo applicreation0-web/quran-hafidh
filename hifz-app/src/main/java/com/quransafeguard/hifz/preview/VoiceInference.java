@@ -12,6 +12,7 @@ interface VoiceInference {
         void frameDone(int generation);
         default void paused(int generation) {}
         default void resumed(int generation) {}
+        default void renewalDue(int generation) {}
         void finished(int generation, String json);
         default void finishedWithoutEvaluation(int generation) { failed("EVALUATION_UNAVAILABLE"); }
         void failed(String code);

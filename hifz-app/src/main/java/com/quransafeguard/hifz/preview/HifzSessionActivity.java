@@ -567,7 +567,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     }
     private void voiceNotice(String code){
         if(code==null||code.isEmpty()){voiceNotice();return;}
-        Toast.makeText(this,getString(R.string.voice_error)+" ["+code+"]",Toast.LENGTH_LONG).show();
+        Toast.makeText(this,OfflineTilawa.errorMessage(this,code),Toast.LENGTH_LONG).show();
     }
 
     private boolean structuredVoiceMode(){

@@ -31,6 +31,30 @@
 
 - Campagne SDK 49674103607 avec décodeur installé : la préparation PCM a passé. Arrêt à la même compilation de `JSONObject.keySet()` avant instrumentation. Le remplacement par `keys()` est au commit `8d68780d`. Nouveau déclenchement SDK avec contrôle explicite du rapport XML de parité : nombre exact de sites et de cas, aucun test de parité ignoré silencieusement.
 
+- Campagne SDK 49674685537 : après préparation audio, Maven Central a renvoyé HTTP 429 sur les dépendances AGP. Aucun test de cette campagne exécuté. Job suivant : reprise avec temporisation unique uniquement pour HTTP 429, décodeur et assertions corrigés.
+- Lot confidentialité et état : alerte connectivité basée sur les champs `lease` et `refreshAfter` du diagnostic local SDK, sans date de renouvellement estimée. Erreurs de connexion et refus d'activation localisés aux deux points d'entrée. Nécessite vérification d'appareil et de bail ; aucune mesure de renouvellement déclarée.
+- Intégrité visuelle côté source : les 23 fichiers contractuels et leurs affectations ont passé le contrôle, ainsi que 21 silhouettes de référence. Deux dessins historiques nécessitent les références visuelles et l'APK installé. Aucune capture apprenant de cette branche.
+
+### Signaux du SDK épinglé à 4.1.2
+
+| Sortie | Consommation établie | Portée |
+|---|---|---|
+| `log_probs` | Décodage SDK, observation et vraisemblance CTC | Le décodage ne fournit aucun verdict. |
+| `inter1_log_probs` | Deuxième tête CTC, fusion officielle | Vecteurs du contrôle par site. |
+| `timing_log_probs` | Demandée, contrôlée au transport | Sources de durée et d'alignement, pas de diagnostic livré. |
+| `attr_qalqalah`, `gem` | Demandées, contrôlées au transport | `experimental` et `off` dans le contexte c16_l64 vérifié. |
+| `inter4_log_probs`, `id_log_probs` | Non demandées par Haafidh | Pas de pondération ni de seuil ajouté. |
+| `attr_tafkheem`, `attr_ghunna`, `attr_face` | Non demandées par Haafidh | Aucun diagnostic activé. |
+| `boundary`, `conf` | Non exploitées directement par Haafidh | Aucune confiance d'affichage utilisée comme seuil. |
+
+Le bloc officiel `word` évalue les variantes phonétiques d'un mot connu et exclut une variante qui le vide. Il ne valide ni une omission lexicale, ni une insertion, ni la transcription d'un autre mot. Source technique : https://sdk.quranlab.ai/docs/engine (étape 14). Les compteurs et rapports techniques du SDK sont distincts du partage audio ; l'application n'envoie pas de rapport de jugement facultatif.
+
+### Reprise du conditionnement privé
+
+Réutiliser les actifs contrôlés du code 64, copier exclusivement les 10 fichiers attendus dans `hifz-app/src/private114/assets`, préparer le corpus Husary autorisé avec `scripts/prepare_husary_muallim_audio.py --delivery embedded-in-personal-apk` sous `audio/husary-muallim` dans la racine audio privée. Vérifier les deux racines avec `python3 scripts/verify_code75_private_test.py <assets-corpus> <racine-audio>`. En environnement privé déjà provisionné (SDK, clé développement et identité de signature de test autorisée), le mode `HAAFIDH_V4_PRIVATE_TEST=1` et `HAAFIDH_V4_PRIVATE_AUDIO_ROOT` activent `:hifz-app:assembleDebug` (sans `HAAFIDH_V4_SDK_PROBE`). Vérifier package/version avec aapt puis le certificat avec apksigner. Garder la release V4 désactivée. Ne déclencher l'assemblage candidat qu'après traitement du verrou D12.
+
+### Grille du candidat V3
+
 | ID | Mode | Environnement | État | Contrôle | Preuve / limite |
 |---|---|---|---|---|---|
 | A01 | Lecture masquée | Candidat privé | NON TESTÉ | Activation et renouvellement autorisés, partage audio désactivé; aucun fallback | Réception à exécuter |

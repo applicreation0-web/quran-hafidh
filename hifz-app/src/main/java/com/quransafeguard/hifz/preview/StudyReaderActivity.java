@@ -696,7 +696,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private void readingVoiceError(){Toast.makeText(this,R.string.voice_error,Toast.LENGTH_SHORT).show();}
     private void readingVoiceError(String code){
         if(code==null||code.isEmpty()){readingVoiceError();return;}
-        Toast.makeText(this,getString(R.string.voice_error)+" ["+code+"]",Toast.LENGTH_LONG).show();
+        Toast.makeText(this,OfflineTilawa.errorMessage(this,code),Toast.LENGTH_LONG).show();
     }
     private void stopReadingVoice(){if(readingVoice!=null&&readingVoice.busy())readingVoice.stop();}
     private void openReadingVoiceReport(){

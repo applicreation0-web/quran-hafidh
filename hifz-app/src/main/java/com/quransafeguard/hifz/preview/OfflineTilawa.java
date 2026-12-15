@@ -90,6 +90,22 @@ final class OfflineTilawa {
         this.takeStore=new VoiceTakeStore(activity);this.ephemeralCorrection=ephemeralCorrection;
     }
 
+    static String errorMessage(Activity activity,String code){
+        if(BuildConfig.TAJWEEDFORMER_ENABLED&&code!=null){
+            switch(code){
+                case "V4_needs_connection":
+                case "V4_download_failed":
+                    return activity.getString(R.string.voice_v4_connect_retry);
+                case "V4_invalid_key":
+                case "V4_server_rejected":
+                    return activity.getString(R.string.voice_v4_activation_refused);
+                default: break;
+            }
+        }
+        String generic=activity.getString(R.string.voice_error);
+        return code==null||code.isEmpty()?generic:generic+" ["+code+"]";
+    }
+
     static boolean assetsAvailable(Activity activity){
         if(BuildConfig.TAJWEEDFORMER_ENABLED)return true; // SDK manages its own protected model.
         try(java.io.InputStream ignored=activity.getAssets().open(BuildConfig.AL_HEEKMA_ENABLED ? "alheekma/model.onnx" : "voice/index.html")){
@@ -318,6 +334,12 @@ final class OfflineTilawa {
             });
         }
         @JavascriptInterface public void frameDone(int id){main.post(()->{if(current(id)&&inFlight){clearBridgeTimeout();acknowledgedBytes+=inFlightBytes;inFlightBytes=0;inFlight=false;main.post(pump);}});}
+        @Override public void renewalDue(int id){
+            main.post(()->{
+                if(current(id)&&epoch==webEpoch&&!pauseRequested&&activity.hasWindowFocus())
+                    android.widget.Toast.makeText(activity,R.string.voice_v4_renewal_due,android.widget.Toast.LENGTH_LONG).show();
+            });
+        }
         @Override public void finishedWithoutEvaluation(int id){
             main.post(()->{
                 if(!current(id)||epoch!=webEpoch||!endSent||!BuildConfig.TAJWEEDFORMER_ENABLED)return;

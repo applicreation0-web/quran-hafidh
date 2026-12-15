@@ -51,11 +51,15 @@ internal class TajweedCaptureBridge(
                     val v = verses.getJSONObject(i)
                     TajweedReferenceAnchors.Verse(v.getInt("surah"), v.getInt("ayah"), v.getInt("words"))
                 }
+                val client = ClientHolder.get(activity)
                 val loadedAnchors = withContext(Dispatchers.IO) {
-                    sharingOff(ClientHolder.get(activity))
+                    sharingOff(client)
                     TajweedReferenceAnchors.load(current, expected)
                 }
                 anchors = loadedAnchors
+                val refreshAfter = dueRefresh(client)
+                if (refreshAfter != null && ClientHolder.newRenewalNotice(refreshAfter))
+                    callbacks.renewalDue(id)
                 val session = TajweedPcmSession.open(current, 16000)
                 take = session
                 callbacks.started(id)
@@ -112,6 +116,19 @@ internal class TajweedCaptureBridge(
         }
     }
 
+    private suspend fun dueRefresh(client: TajweedClient): Long? {
+        val diagnosis = try { client.diagnose() }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { return null }
+        val lease = diagnosis.protectedModel ?: return null
+        val refreshAfter = (lease["refreshAfter"] as? Number)?.toLong()?.takeIf { it > 0 } ?: return null
+        if (lease["lease"] == "grace") return refreshAfter
+        return refreshAfter.takeIf {
+            lease["lease"] == "valid" && diagnosis.connection == "none"
+                && java.time.Instant.now().epochSecond >= refreshAfter
+        }
+    }
+
     private fun sharingOff(client: TajweedClient) {
         client.sharing.setOn(false)
         check(!client.sharing.isOn) { "Audio sharing remains enabled" }
@@ -136,6 +153,12 @@ internal class TajweedCaptureBridge(
 
     private object ClientHolder {
         private var client: TajweedClient? = null
+        private var noticedRefresh: Long? = null
+        @Synchronized fun newRenewalNotice(refreshAfter: Long): Boolean {
+            if (noticedRefresh == refreshAfter) return false
+            noticedRefresh = refreshAfter
+            return true
+        }
         @Synchronized fun get(activity: Activity): TajweedClient =
             client ?: TajweedClient(activity.applicationContext, BuildConfig.QURANLAB_KEY).also { client = it }
     }

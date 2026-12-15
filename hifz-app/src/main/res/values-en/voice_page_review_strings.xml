@@ -13,4 +13,7 @@
     <string name="voice_page_no_match">No recitation could be evaluated. Retry the page or close without voice validation.</string>
     <string name="voice_page_pending_elsewhere">Corrections remain on page %1$d. Return to that page.</string>
     <string name="voice_v4_page_unassessed">Page not evaluated.</string>
+    <string name="voice_v4_renewal_due">Connect to the internet to renew voice access.</string>
+    <string name="voice_v4_connect_retry">Connect to the internet, then restart the microphone.</string>
+    <string name="voice_v4_activation_refused">Quran Lab refused voice activation.</string>
 </resources>

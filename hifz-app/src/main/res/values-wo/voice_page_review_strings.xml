@@ -13,4 +13,7 @@
     <string name="voice_page_no_match">Hikma mënu la seet sa jàng. Jàngaat xët wi walla tëj bilan bi.</string>
     <string name="voice_page_pending_elsewhere">Jubbanti yi des ci xët %1$d. Dellul ci xët woowu.</string>
     <string name="voice_v4_page_unassessed">Seetluwunu xët wi.</string>
+    <string name="voice_v4_renewal_due">Lëkkaloo ci internet ngir yeesal dugg ci jumtukaayu baat bi.</string>
+    <string name="voice_v4_connect_retry">Lëkkaloo ci internet, nga doora tàmbaliwaat mikro bi.</string>
+    <string name="voice_v4_activation_refused">Quran Lab nanguwul dugg ci jumtukaayu baat bi.</string>
 </resources>

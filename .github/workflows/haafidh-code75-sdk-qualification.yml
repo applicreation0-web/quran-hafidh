@@ -78,7 +78,20 @@ jobs:
           echo "b4a4f6b9b78cfd11d91009ef5f953de97adba03f8f4eae6c1860ba2d337199a2  $RUNNER_TEMP/v4-engine-vectors.json" | sha256sum -c -
           export HAAFIDH_V4_VECTOR_FILE="$RUNNER_TEMP/v4-engine-vectors.json"
           cp "$HAAFIDH_V4_VECTOR_FILE" "$RUNNER_TEMP/haafidh-v4-probe/src/androidTest/assets/v4-engine-vectors.json"
-          gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon --no-build-cache --no-configuration-cache assembleDebug assembleDebugAndroidTest testDebugUnitTest --tests '*TajweedCtcReferenceTest' --tests '*TajweedCorrectionSensitivityTest' --tests '*TajweedSettledWordsTest' --tests '*TajweedExactWordLocationTest' --tests '*TajweedCtcWindowTest' --tests '*TajweedVendorVectorTest'
+          gradle_log="$RUNNER_TEMP/haafidh-v4-gradle.txt"
+          trap 'rm -f "$gradle_log"' EXIT
+          for attempt in 1 2; do
+            if gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon --no-build-cache --no-configuration-cache assembleDebug assembleDebugAndroidTest testDebugUnitTest --tests '*TajweedCtcReferenceTest' --tests '*TajweedCorrectionSensitivityTest' --tests '*TajweedSettledWordsTest' --tests '*TajweedExactWordLocationTest' --tests '*TajweedCtcWindowTest' --tests '*TajweedVendorVectorTest' > "$gradle_log" 2>&1; then
+              cat "$gradle_log"
+              break
+            fi
+            cat "$gradle_log"
+            if [[ "$attempt" -eq 2 ]] || ! grep -Fq 'Received status code 429' "$gradle_log"; then
+              exit 1
+            fi
+            echo "Maven Central rate limited this runner; retry after 60 seconds."
+            sleep 60
+          done
           python3 - "$RUNNER_TEMP/haafidh-v4-probe/build/test-results/testDebugUnitTest" <<'PY_REPORT'
           from pathlib import Path
           import re
