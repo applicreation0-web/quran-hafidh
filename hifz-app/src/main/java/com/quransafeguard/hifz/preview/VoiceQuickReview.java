@@ -125,7 +125,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         return new ArrayList<>(unique.values());
     }
     static List<Event> combined(android.content.Context context,List<Event> finalPending,List<Event> preview){
-        return VoiceCorrectionLevel.displayed(context,combined(finalPending,preview));
+        // Heekma's dashboard is a final-report view, including in Integral.
+        // Live native callbacks still drive the independent word reveal.
+        return VoiceCorrectionLevel.displayed(context,BuildConfig.AL_HEEKMA_ENABLED
+            ?finalPending:combined(finalPending,preview));
     }
     static String countLabel(List<Event> reports){
         if(BuildConfig.AL_HEEKMA_ENABLED)return Integer.toString(reports.size());
