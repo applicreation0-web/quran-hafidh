@@ -88,10 +88,10 @@
     <string name="voice_hikma_provisional">Bu jëkk</string>
     <string name="voice_hikma_sound_delete">Araf walla baat bu ñàkk</string>
     <string name="voice_hikma_sound_insert">Araf walla baat bu yokku</string>
-    <string name="voice_hikma_sound_replace">Araf walla baat bu soppi</string>
+    <string name="voice_hikma_sound_replace">Araf bu soppi</string>
     <string name="voice_hikma_vowel_delete">Voyel bu ñàkk</string>
     <string name="voice_hikma_vowel_insert">Voyel bu yokku</string>
-    <string name="voice_hikma_vowel_replace">Voyel bu jubul</string>
+    <string name="voice_hikma_vowel_replace">Voyel bu gàtt bu jubul</string>
     <string name="voice_hikma_reread_finished">Jàngaat bi jeex na</string>
     <string name="voice_hikma_tajweed_unspecified">Tajwid bu ñu leeralul</string>
     <string name="voice_hikma_disclaimer">Seetlu otomatik bi mën na juum. Du wuutu jàngalekat bu am sañ-sañ. Gën a néew la ci xale yu amul 12 at.</string>
