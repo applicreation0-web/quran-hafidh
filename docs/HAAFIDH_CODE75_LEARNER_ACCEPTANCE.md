@@ -34,3 +34,12 @@ Pour chaque cas acoustique consigner vérité attendue, sortie moteur et couvert
 
 ## Statut au moment de ce contrat
 Aucune des nouvelles familles lexicales n'est déclarée qualifiée. Le fonctionnement commun des deux modes reste à implémenter et vérifier; le test V4 isolé n'est pas une réception de Haafidh. L'acquis de géométrie du 74 a été importé en tant que source de référence, pas comme validation du parcours complet. Aucun seuil ou modèle acoustique modifié.
+
+## Pictogrammes contractuels validés par l'utilisateur, capture du 15 décembre 2026
+Les cinq nouveaux symboles de diagnostic ne modifient pas les 23 pictogrammes historiques. Ressources Android ajoutées dans ce chantier :
+- Omission : ic_voice75_omission (Lucide circle-minus).
+- Ajout : ic_voice75_addition (Lucide circle-plus).
+- Substitution : ic_voice75_substitution (Lucide replace).
+- Consonne : ic_voice75_consonant (Lucide audio-lines).
+- Voyelle courte : voice75_icon_short_vowel (les trois diacritiques arabes, pas d'emoji).
+Les quatre géométries proviennent des SVG Lucide tag 0.456.0. Les rendre en noir sur crème, avec inversion de contraste seulement si nécessaire pour la sélection. Aucun ajout permanent à la barre de navigation. Les utiliser dans le sélecteur des familles, la frise et le bilan des deux modes. Les marques phonétiques précises du détail restent des diacritiques ou lettres natives correctement localisées; ne pas confondre une famille avec une preuve acoustique. Ne jamais afficher un pictogramme de faute si celle-ci n'est pas confirmée. Qualification visuelle obligatoire sur BOOX et smartphone, y compris lisibilité des diacritiques détachés et absence de chevauchement. À ce stade les ressources sont créées; le raccordement des trois surfaces et leur réception ne sont pas encore réalisés.
