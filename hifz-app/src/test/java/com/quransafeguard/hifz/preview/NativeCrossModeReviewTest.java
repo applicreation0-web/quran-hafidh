@@ -20,8 +20,7 @@ public final class NativeCrossModeReviewTest {
         assertTrue(r.contains("readingStopForReview=true;"));
         assertTrue(r.contains("readingVoice.finishPage(requestedPageEnd);"));
         assertTrue(r.contains("if((review||nativeReadingPageReview())&&(BuildConfig.AL_HEEKMA_ENABLED||!reports.isEmpty()))"));
-        assertTrue(r.contains("&& (BuildConfig.AL_HEEKMA_ENABLED||") ||
-            r.contains("&&(BuildConfig.AL_HEEKMA_ENABLED||!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty()))openReadingQuickReview(preferred);"));
+        assertTrue(r.contains("&&(BuildConfig.AL_HEEKMA_ENABLED||!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty()))openReadingQuickReview(preferred);"));
         assertTrue(r.contains("readingPageUnassessed=!readingVoice.nativeMatched()"));
     }
     @Test public void zeroReportsDependOnEvaluatedNativeMetadataAndNotAudio()throws Exception{
