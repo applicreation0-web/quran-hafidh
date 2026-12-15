@@ -67,8 +67,9 @@ jobs:
           set -euo pipefail
           test -n "$QURANLAB_KEY" || { echo "QURANLAB_KEY missing"; exit 1; }
           echo "QURANLAB_KEY present (value not displayed)"
+          bash -n scripts/stage_code75_sdk_probe.sh scripts/run_code75_sdk_probe.sh
           bash scripts/stage_code75_sdk_probe.sh "$RUNNER_TEMP/haafidh-v4-probe"
-          gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon --no-build-cache --no-configuration-cache assembleDebug assembleDebugAndroidTest testDebugUnitTest --tests '*TajweedCtcReferenceTest'
+          gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon --no-build-cache --no-configuration-cache assembleDebug assembleDebugAndroidTest testDebugUnitTest --tests '*TajweedCtcReferenceTest' --tests '*TajweedCorrectionSensitivityTest'
           sudo chown "$(id -u):$(id -g)" /dev/kvm
       - name: Real Quran Lab SDK sample on x86_64 development device
         uses: reactivecircus/android-emulator-runner@v2
