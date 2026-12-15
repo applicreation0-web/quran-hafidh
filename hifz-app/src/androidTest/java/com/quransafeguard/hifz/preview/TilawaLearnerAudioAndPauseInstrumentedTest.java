@@ -970,8 +970,31 @@ public final class TilawaLearnerAudioAndPauseInstrumentedTest {
                     if("\"OK\"".equals(result.get()))break;
                     android.os.SystemClock.sleep(150);
                 }
-                HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("mixed-rail-page-"+page+".png");
                 assertEquals("Type-specific counts, accessible overflow, no overlap, unchanged mask","\"OK\"",result.get());
+                // Capture after the same stable DOM check, not during the initial page repaint.
+                // Reinstall the synthetic fixture if the reader's ordinary refresh cleared it.
+                boolean captured=false;
+                for(int attempt=0;attempt<5&&!captured;attempt++){
+                    java.util.concurrent.CountDownLatch reapplied=new java.util.concurrent.CountDownLatch(1);
+                    scenario.onActivity(a->{
+                        MushafView v=(MushafView)field(a,"mushaf");
+                        String script=VoiceQuickReview.heekmaMarkerScript(new JSONArray(),page,v.voiceMarkerGeneration(),true,"Voice")
+                            .replace("})([],","})(window.__mixedRailFixture,");
+                        v.evaluateJavascript(prep+script,ignored->reapplied.countDown());
+                    });
+                    assertTrue(reapplied.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                    android.os.SystemClock.sleep(250);
+                    java.util.concurrent.CountDownLatch before=new java.util.concurrent.CountDownLatch(1);
+                    scenario.onActivity(a->((MushafView)field(a,"mushaf")).evaluateJavascript(query,value->{result.set(value);before.countDown();}));
+                    assertTrue(before.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                    if(!"\"OK\"".equals(result.get()))continue;
+                    HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("mixed-rail-page-"+page+".png");
+                    java.util.concurrent.CountDownLatch after=new java.util.concurrent.CountDownLatch(1);
+                    scenario.onActivity(a->((MushafView)field(a,"mushaf")).evaluateJavascript(query,value->{result.set(value);after.countDown();}));
+                    assertTrue(after.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                    captured="\"OK\"".equals(result.get());
+                }
+                assertTrue("Screenshot must bracket an intact visible rail",captured);
             }
         }
     }
