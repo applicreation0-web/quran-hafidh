@@ -630,7 +630,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 nativeReviewRestore=null;
             }
             voiceQuickReview.setActivePageReview(nativeActivePageReview());
-            voiceQuickReview.setActivePageUnassessed(voicePageUnassessed);
+            voiceQuickReview.setActivePageUnassessed(voicePageUnassessed||nativeActivePageReview()
+                &&voiceReviewedFolio!=currentPage&&!currentPageHasVoiceCorrections());
             boolean side=VoiceQuickReview.sidePanel(this);
             boolean shown=BuildConfig.AL_HEEKMA_ENABLED
                 ?voiceQuickReview.showContextual(voiceReports,currentPage,id,voicePreview,voiceSessionId(),
@@ -3405,6 +3406,11 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(voiceController!=null&&voiceController.busy()){finalizeVoicePage();return;}
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();return;}
             if(currentPageHasVoiceCorrections()){openQuickVoiceReview(null);return;}
+            List<RecitationJournal.Event> pending=VoiceQuickReview.pending(this,voiceReports);
+            if(!pending.isEmpty()){
+                Toast.makeText(this,getString(R.string.voice_page_pending_elsewhere,pending.get(0).word.page),Toast.LENGTH_LONG).show();
+                return;
+            }
             if(voicePageUnassessed){allowVoicePageTurn();return;}
         }
         if (activeSlot != null && (!carryActiveOverMidnight()

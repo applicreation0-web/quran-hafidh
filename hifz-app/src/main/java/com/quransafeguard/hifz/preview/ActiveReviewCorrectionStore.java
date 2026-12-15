@@ -175,8 +175,8 @@ final class ActiveReviewCorrectionStore {
         if(!isCurrent(state)||!"RECALL".equals(state.stage)||state.assisted)return false;
         int next=state.pageIndex+1;
         return next<state.pages.size()
-            ?save(state.move(next,"READ",false))
-            :save(state.move(state.pageIndex,"DONE",false));
+            ?save(state.move(next,"READ",false),state.page())
+            :save(state.move(state.pageIndex,"DONE",false),state.page());
     }
 
     boolean deferPage(State state){
@@ -198,7 +198,8 @@ final class ActiveReviewCorrectionStore {
             &&state.stage.equals(saved.stage)&&state.assisted==saved.assisted&&state.deferred.equals(saved.deferred);
     }
 
-    private boolean save(State state){
+    private boolean save(State state){return save(state,null);}
+    private boolean save(State state,Integer recalledPage){
         try{
             JSONObject doc=new JSONObject();
             doc.put("date",state.date);doc.put("start",state.start.toString());
@@ -213,7 +214,9 @@ final class ActiveReviewCorrectionStore {
             JSONArray array=new JSONArray();
             for(Integer page:state.pages)array.put(page);
             doc.put("pages",array);
-            return prefs.edit().putString(stateKey,doc.toString()).commit();
+            SharedPreferences.Editor editor=prefs.edit().putString(stateKey,doc.toString());
+            if(recalledPage!=null&&BuildConfig.AL_HEEKMA_ENABLED)NativeFragilitySchedule.stageRecall(prefs,editor,recalledPage);
+            return editor.commit();
         }catch(Exception invalid){return false;}
     }
 
@@ -284,7 +287,8 @@ final class ActiveReviewCorrectionStore {
     }
 
     List<Integer> queuedPages() {
-        return decodeQueue(prefs.getString(KEY_QUEUE,"[]"));
+        List<Integer> queued=decodeQueue(prefs.getString(KEY_QUEUE,"[]"));
+        return BuildConfig.AL_HEEKMA_ENABLED?FragilityQueuePolicy.merge(queued,NativeFragilitySchedule.duePages(prefs)):queued;
     }
 
     static List<Integer> decodeQueue(String encoded){

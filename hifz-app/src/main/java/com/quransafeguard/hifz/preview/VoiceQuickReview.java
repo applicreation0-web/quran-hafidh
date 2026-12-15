@@ -1105,7 +1105,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         Instant now=Instant.now();Verdict v=journal.snapshot(now).verdicts.get(e.id);
         try{
             if(v!=Verdict.SIGNALLED&&v!=Verdict.UNCERTAIN)return;
-            if(!journal.append(Collections.singletonList(Event.decision(UUID.randomUUID().toString(),e.session,e.mode,now,e.id,BuildConfig.AL_HEEKMA_ENABLED?Verdict.ACKNOWLEDGED:Verdict.RETAINED))))
+            List<Event> decisions=Collections.singletonList(Event.decision(UUID.randomUUID().toString(),e.session,e.mode,now,e.id,BuildConfig.AL_HEEKMA_ENABLED?Verdict.ACKNOWLEDGED:Verdict.RETAINED));
+            List<Event> confirmed=activePageReview&&VoiceCorrectionLevel.diagnosticFor(e)!=null
+                ?Collections.singletonList(e):Collections.emptyList();
+            if(!journal.appendWithNativeReviewSchedule(decisions,confirmed))
                 throw new IllegalStateException("Cannot persist acknowledgement");
             int i=rows.indexOf(e);
             boolean keepRail=inlineRail;closeInlineIndex();
@@ -1222,7 +1225,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                                 // A single accepted word cannot silently resolve a multiword report.
                                 if(activePageReview&&rows.stream().anyMatch(e->e.id.equals(attemptedId)))failedNativeRetries.add(attemptedId);
                             }else if(activePageReview)failedNativeRetries.add(attemptedId);
-                        }else if(nativeReview!=null&&activePageReview&&nativeReview.hasLiveEvidence()){
+                        }else if(nativeReview!=null&&activePageReview&&(nativeReview.hasLiveEvidence()||nativeReview.hasSpeechEvidence())){
                             failedNativeRetries.add(attemptedId);
                         }else if(nativeReview==null&&coverage.complete()){
                             result=signals.isEmpty()?activity.getString(R.string.voice_no_reports)
@@ -1272,7 +1275,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         List<Event> decisions=new ArrayList<>();
         for(Event event:withdrawn)decisions.add(Event.decision(UUID.randomUUID().toString(),
             event.session,event.mode,now,event.id,Verdict.AUTOCORRECTED));
-        if(!new RecitationJournalStore(activity).append(decisions))
+        List<Event> confirmed=activePageReview?VoiceCorrectionLevel.displayed(activity,withdrawn):Collections.emptyList();
+        if(!new RecitationJournalStore(activity).appendWithNativeReviewSchedule(decisions,confirmed))
             throw new IllegalStateException("Native correction could not be persisted");
         int previousIndex=rows.indexOf(selected);
         Set<String> withdrawnIds=new HashSet<>();

@@ -27,7 +27,7 @@ final class NativeRecitation {
     private final Set<Word> visible = new LinkedHashSet<>();
     private final Set<Word> view = Collections.unmodifiableSet(visible);
     private int generation = -1;
-    private boolean finalizing, matched;
+    private boolean finalizing, matched, speechEvidence;
     private final Set<String> unlocatedIdentities = new LinkedHashSet<>();
     private long previewRevision, visibleRevision;
     private Boolean retryAccepted;
@@ -73,6 +73,7 @@ final class NativeRecitation {
         if ("native_final".equals(type) && event.has("available")) {
             finalizing = true;
             matched = event.optBoolean("available");
+            speechEvidence=event.optBoolean("hasSpeechEvidence");
             if(event.has("retryAccepted"))retryAccepted=event.optBoolean("retryAccepted");
             if (!visible.isEmpty()) visibleRevision++;
             if (live.values().stream().anyMatch(NativeRecitation::isSignal)) previewRevision++;
@@ -154,8 +155,35 @@ final class NativeRecitation {
      * compatibility position stream. Unrecognized words do not become faults. */
     boolean reviewComplete(){return matched&&visible.containsAll(scope.words());}
     boolean hasLiveEvidence(){return !live.isEmpty();}
+    boolean hasSpeechEvidence(){return speechEvidence;}
     boolean reachedNativeEnd(){
         return !finalizing&&liveCovered(scope.words().get(scope.words().size()-1));
+    }
+    /** The native bridge confirms a fully deleted bounded run before emitting SKIPPED_PASSAGE.
+     * Keep each qualified exact word separately actionable in page review; do not infer missing
+     * constituents or let a retry of the anchor clear a whole run. */
+    List<Event> pageReports(int page,List<Event> reports){
+        List<Event> result=new ArrayList<>();
+        for(Event e:reports){
+            if(e.category==Category.SKIPPED_PASSAGE&&e.verdict==Verdict.SIGNALLED&&e.nativeDiagnostics!=null){
+                try{
+                    Map<Word,JSONArray> byWord=new LinkedHashMap<>();
+                    JSONArray details=new JSONArray(e.nativeDiagnostics);
+                    for(int i=0;i<details.length();i++){
+                        JSONObject d=details.optJSONObject(i);
+                        Word w=d==null?null:resolve(d);
+                        if(w!=null&&w.page==page)byWord.computeIfAbsent(w,k->new JSONArray()).put(d);
+                    }
+                    for(Map.Entry<Word,JSONArray> row:byWord.entrySet()){
+                        Event exact=report(row.getKey(),Category.OMITTED_WORD,false,row.getValue(),":page-omission");
+                        if(VoiceCorrectionLevel.diagnosticFor(exact)!=null)result.add(exact);
+                    }
+                    continue;
+                }catch(org.json.JSONException malformed){/* preserve old report if it cannot be projected */}
+            }
+            if(e.word.page==page)result.add(e);
+        }
+        return result;
     }
     /** Page-local coverage gap, not an acoustic verdict. No manufactured phoneme. */
     List<Event> pageVerifications(int page,List<Event> reports){

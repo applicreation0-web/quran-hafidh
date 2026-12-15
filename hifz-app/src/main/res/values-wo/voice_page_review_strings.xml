@@ -11,4 +11,5 @@
     <string name="voice_profile_count">%1$d xeeti njuumte yu ñu tànn</string>
     <string name="voice_page_mic_unavailable">Mikro bi doxul. Jéemaat walla dëggal ak sa loxo.</string>
     <string name="voice_page_no_match">Hikma mënu la seet sa jàng. Jàngaat xët wi walla tëj bilan bi.</string>
+    <string name="voice_page_pending_elsewhere">Jubbanti yi des ci xët %1$d. Dellul ci xët woowu.</string>
 </resources>

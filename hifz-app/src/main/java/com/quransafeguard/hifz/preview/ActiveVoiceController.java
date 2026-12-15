@@ -340,7 +340,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
                 reports=nativeRecitation.finalReports(reports,adapter.confirmedOmissionBounds(reports,coverage));
                 takeStore.saveUnlocatedDiagnostics(takeId,nativeRecitation.unlocated());
                 if(passage.reviewPage>0){
-                    reports.removeIf(e->e.word.page!=passage.reviewPage);
+                    reports=nativeRecitation.pageReports(passage.reviewPage,reports);
                     reports.addAll(nativeRecitation.pageVerifications(passage.reviewPage,reports));
                 }
             }
