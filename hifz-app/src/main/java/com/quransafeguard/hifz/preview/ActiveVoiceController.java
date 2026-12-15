@@ -288,6 +288,15 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     @Override public void onEvent(JSONObject event){
         if(!tracking)return;
+        // V4 observations are a display-only channel, not legacy checker
+        // events, native verdicts, acquisition credit or final fault reports.
+        if("v4_observed".equals(event.optString("type"))){
+            if(nativeRecitation!=null||tracker==null)return;
+            long before=tracker.revision();
+            tracker.acceptV4Snapshot(event);
+            if(tracker.revision()!=before)host.displayChanged(0);
+            return;
+        }
         long nativePreviewBefore=nativeRecitation==null?0:nativeRecitation.previewRevision();
         long nativeVisibleBefore=nativeRecitation==null?0:nativeRecitation.visibleRevision();
         if(nativeRecitation!=null&&nativeRecitation.accept(event)){
