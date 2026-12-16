@@ -42,6 +42,18 @@ public final class HeekmaReviewNavigationTest {
         assertTrue(review.contains("sessionMicrophone.setEnabled(mainCaptureBusy.getAsBoolean())"));
         assertTrue(review.contains("if(!open()||!ack.isEnabled()||selected==null"));
     }
+    @Test public void maskedReaderUsesPageScopedNativeReviewAndBlocksNavigation()throws Exception{
+        String reading=source("StudyReaderActivity"),active=source("HifzSessionActivity");
+        assertTrue(reading.contains("if(nativeReadingPageReview()&&!allowReadingPageTurn())return;"));
+        assertTrue(reading.contains("readingVoice.finishPage(requestedPageEnd)"));
+        assertTrue(reading.contains("if(readingPageHasCorrections()){"));
+        assertTrue(reading.contains("readingQuickReview.setActivePageReview(nativeReadingPageReview())"));
+        assertTrue(reading.contains("ActiveVoicePassage.createPageAt(geometry,WordGeometryRepository.shared(this),route,index,folio)"));
+        assertTrue(reading.contains("if(nativeReadingPageReview())return;"));
+        assertTrue(reading.contains("readingVoiceSession=readingSession(folio)+"));
+        assertTrue(reading.contains("VoicePageReviewPolicy.pageUnassessed("));
+        assertTrue(active.contains("VoicePageReviewPolicy.pageUnassessed("));
+    }
     @Test public void lineMarkersUsePhysicalBandsAndDoNotOpenGlobalIndex()throws Exception{
         String s=source("VoiceQuickReview");
         String js=s.substring(s.indexOf("static String heekmaMarkerScript("));
