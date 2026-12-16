@@ -11,7 +11,7 @@ class CarryoverPort {
     _events = scorer.carryoverEvents.listen((event) {
       if (event is WordMatchedEvent) _nativeWords.add(event);
       if (event is IsolateErrorEvent) {
-        _recordFailure(event.error, event.stackTrace);
+        _recordFailure(event.error, event.stackTrace ?? StackTrace.current);
       }
       if (event is CarryoverDrainedEvent && event.id == _drainId) {
         final pending = _drain;
