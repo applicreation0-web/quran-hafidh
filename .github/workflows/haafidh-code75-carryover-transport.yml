@@ -1,8 +1,8 @@
-name: Code 75 — parcours correctif Android
+name: Code 75 — transfert privé vers Codespace
 on:
   push:
     branches:
-      - work/haafidh-code75-8-quran-tarteel-carryover
+      - delivery/haafidh-code75-private-recovery
     paths:
       - 'integration/code75-carryover/**'
       - '.github/workflows/haafidh-code75-carryover-transport.yml'
@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: haafidh-code75-functional-${{ github.ref }}
+  group: haafidh-code75-delivery-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   android-carryover-assembly:
@@ -64,25 +64,6 @@ jobs:
               sources = sources.replace(f'include("{module}")\n', "")
           settings.write_text(sources)
           PY
-      - name: Build the Android functional variant
-        if: ${{ !contains(github.event.head_commit.message, '[staging-only]') }}
-        id: internal
-        env:
-          HAAFIDH_V4_SDK_PROBE: '1'
-          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
-        run: |
-          test -n "$QURANLAB_KEY" || { echo "QURANLAB_KEY missing"; exit 1; }
-          export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
-          export HAAFIDH_CARRYOVER_TEST_ASSETS="$RUNNER_TEMP/carryover-test-assets"
-          mkdir -p "$HAAFIDH_CARRYOVER_TEST_ASSETS/functional"
-          curl -fsSL --retry 2 https://everyayah.com/data/Husary_Muallim_128kbps/002017.mp3 \
-            -o "$HAAFIDH_CARRYOVER_TEST_ASSETS/functional/002017.mp3"
-          printf '%s  %s\n' d90f7a07d2911e91ad516f71bbc581e3c25db50111d4f07cecc2c2e83361a642 \
-            "$HAAFIDH_CARRYOVER_TEST_ASSETS/functional/002017.mp3" | sha256sum -c -
-          gradle --no-daemon --no-build-cache --no-configuration-cache \
-            --init-script scripts/synthetic_reading.init.gradle \
-            :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest
-          sudo chown "$(id -u):$(id -g)" /dev/kvm
       - name: Préparer le transfert chiffré sans clé SDK ni ressources privées
         env:
           AYAH_THEMES_PRIVATE_114: '1'
@@ -100,31 +81,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
-      - name: Contrôler le tableau de bord partagé sur Android
-        if: ${{ !cancelled() && steps.internal.outcome == 'success' }}
-        id: learner
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          profile: pixel_6
-          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
-            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
-            adb shell am instrument -w -e class com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/carryover-functional.txt"
-            grep -Fx 'OK (2 tests)' "$RUNNER_TEMP/carryover-functional.txt" || { sed -n '/There was 1 failure:/,$p' "$RUNNER_TEMP/carryover-functional.txt" | head -40; exit 1; }
-            mkdir -p "$RUNNER_TEMP/carryover-captures"
-            adb pull /sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/lecture-masquee.png "$RUNNER_TEMP/carryover-captures/"
-            adb pull /sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/revision-active.png "$RUNNER_TEMP/carryover-captures/"
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.learner.outcome == 'success' }}
-        with:
-          name: haafidh75-ecrans-fonctionnels
-          path: ${{ runner.temp }}/carryover-captures/*.png
-          if-no-files-found: error
-          retention-days: 7
       - name: Remove temporary key-bearing APKs
         if: always()
         run: rm -rf hifz-app/build/outputs/apk hifz-app/build-private114/outputs/apk "$RUNNER_TEMP/carryover75-offline" "$RUNNER_TEMP/carryover-functional.txt"
