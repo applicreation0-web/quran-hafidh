@@ -1,0 +1,122 @@
+// Probe only: actual MIT-licensed upstream files are fetched at a pinned
+// commit by the audit workflow. No V3 acoustic model and no new scoring rule.
+import 'dart:convert';
+import 'dart:io';
+import 'quran_units.dart';
+import 'quran_reference.dart';
+import 'phoneme_aligner.dart';
+import 'range_tracker.dart';
+import 'error_detector.dart';
+import 'final_reconciliation.dart';
+import 'tasmee_error_kind.dart';
+
+QuranUnit unit(int id) => QuranUnit(symbol: '$id', id: id, letter: '$id', coreRepeat: 1);
+List<QuranUnit> units(dynamic seq) => (seq as List).cast<int>().map(unit).toList();
+QuranReferenceRange rangeOf(List<dynamic> anchors) {
+  final groups = <String,List<dynamic>>{};
+  for (final a in anchors) {
+    final key = "${a['surah']}:${a['ayah']}";
+    groups.putIfAbsent(key, () => []).add(a);
+  }
+  final verses = groups.entries.map((entry) {
+    final words = entry.value;
+    final us = <QuranUnit>[];
+    final idx = <int>[];
+    for (var w=0; w<words.length; w++) {
+      if (words[w]['word'] != w+1) throw StateError('Noncanonical word index');
+      final part = units(words[w]['units']);
+      us.addAll(part);
+      idx.addAll(List.filled(part.length,w));
+    }
+    final labels = List.generate(words.length,(w)=>"${entry.key}:${w+1}");
+    return QuranReferenceVerse(verseKey: entry.key, uthmani: labels.join(' '),
+      phonemeString: '', phonemeWords: labels, uthmaniWords: labels,
+      units: us, unitWordIdx: idx);
+  }).toList();
+  return QuranReferenceRange.fromVerses(verses)!;
+}
+String key(int v,int w) => '$v:$w';
+
+Map<String,dynamic> evaluate(QuranReferenceRange r,List<QuranUnit> pred) {
+  final raw = alignUnits(r.units,pred);
+  final ops = dropLeadingDeletes(dropTrailingUnmatched(dropLeadingInserts(raw)));
+  final stats = computeUnitStats(ops);
+  final matches = <int>{for(final op in ops) if(op.type=='match') op.refIdx};
+  final exact = r.wordSpans.where((s)=>List.generate(s.endUnit-s.startUnit+1,
+      (i)=>s.startUnit+i).every(matches.contains)).length;
+  final covered = matchedSpansFromOps(ops,r);
+  final candidates = buildErrorsFromUnitAlignment(ops:ops,refUnits:r.units,
+      predUnits:pred,wordAt:r.wordAt,spanOfUnit:r.spanOfUnit);
+  final missing = r.wordSpans.where((s)=>!List.generate(s.endUnit-s.startUnit+1,
+      (i)=>s.startUnit+i).any(matches.contains)).map((s)=>key(s.verseIdx,s.wordIdx)).toList();
+  return {'matches':stats.matches,'insertions':stats.insertions,'deletions':stats.deletions,
+    'replacements':stats.replacements,'covered':covered.length,'full_exact':exact,
+    'last_covered':covered.any((s)=>s.verseIdx==r.wordSpans.last.verseIdx&&s.wordIdx==r.wordSpans.last.wordIdx),
+    'no_exact_match_words':missing,'raw_heekma_candidates':candidates.length,
+    'repeat_candidates':candidates.where((e)=>e.isWordRepeat==true).length};
+}
+
+Map<String,dynamic> live(QuranReferenceRange r,List<dynamic> snapshots,{bool canonicalPrefixes=false}) {
+  final completed = <String,String>{};
+  final endIndices = {for(final s in r.wordSpans) key(s.verseIdx,s.wordIdx):s.endUnit};
+  var prefixLength=0, premature=0, revisions=0;
+  List<int> previous=[];
+  final tracker = RangeLiveTracker(range:r,onWordDone:(v,w,kind,mistake){
+    final k=key(v,w);
+    completed[k]=kind.name;
+    if(canonicalPrefixes && endIndices[k]!>=prefixLength) premature++;
+  });
+  for(final snapshot in snapshots) {
+    final ids=(snapshot as List).cast<int>();
+    prefixLength=ids.length;
+    if(ids.length<previous.length ||
+      List.generate(previous.length,(i)=>i).any((i)=>i>=ids.length||ids[i]!=previous[i])) {
+      revisions++;
+      // The unmodified upstream tracker accepts append-only observations.
+      // Do not feed an incompatible revision as if it were append-only.
+      break;
+    }
+    tracker.onUnits(ids.map(unit).toList());
+    previous=ids;
+  }
+  return {'callbacks':completed.length,'correct_labels':completed.values.where((v)=>v=='correct').length,
+    'last_callback':completed.containsKey(key(r.wordSpans.last.verseIdx,r.wordSpans.last.wordIdx)),
+    'stable_prefix_revisions':revisions,'premature_callbacks':premature};
+}
+
+void main(List<String> args) {
+  final data=jsonDecode(File(args.single).readAsStringSync()) as Map<String,dynamic>;
+  print(jsonEncode({'model':data['model'],'build':data['build'],'calibration':data['calibration']}));
+  for(final c in data['cases']) {
+    final r=rangeOf(c['anchors']);
+    final obs=units(c['final']);
+    print(jsonEncode({'real_public_audio':c['name'],'words':r.wordCount,
+      'reference_units':r.units.length,'observed_units':obs.length,
+      'final_alignment':evaluate(r,obs),'live_tracker':live(r,c['snapshots'])}));
+    if(c['name']!='fatiha_public_continuous') continue;
+    final ids=r.units.map((u)=>u.id).toList();
+    final prefix=List.generate(ids.length+1,(i)=>ids.sublist(0,i));
+    final target=r.wordSpans[10];
+    final before=r.wordSpans[8];
+    final after=r.wordSpans[9];
+    final extra=ids.sublist(before.startUnit,after.endUnit+1);
+    final omitted=List<int>.of(ids)..removeRange(target.startUnit,target.endUnit+1);
+    final repeated=List<int>.of(ids)..insertAll(target.startUnit,extra);
+    final partial=ids.sublist(0,target.startUnit);
+    final replacement=List<int>.of(ids)..replaceRange(target.startUnit,target.endUnit+1,extra);
+    for(final e in {'clean':ids,'silence':<int>[],'partial':partial,'omit_word':omitted,
+        'repeat_two_words':repeated,'replace_word':replacement}.entries) {
+      final s=List.generate(e.value.length+1,(i)=>e.value.sublist(0,i));
+      print(jsonEncode({'reference_token_fixture':e.key,'target':key(target.verseIdx,target.wordIdx),
+        'final_alignment':evaluate(r,e.value.map(unit).toList()),
+        'live_tracker':live(r,s,canonicalPrefixes:e.key=='clean'||e.key=='partial')})); 
+    }
+    final check=live(r,prefix,canonicalPrefixes:true);
+    final clean=evaluate(r,r.units);
+    if(clean['full_exact']!=r.wordCount) throw StateError('Identity alignment failed');
+    if(check['stable_prefix_revisions']!=0) throw StateError('Identity prefix failed');
+    // Known upstream tail tolerance / lexical heuristics are not acceptance
+    // criteria for a learner verdict. Metrics above expose them, not hide them.
+    print('HAAFIDH_HEEKMA_PORTABILITY_REPLAY_COMPLETE_NOT_LEARNER_ACCEPTANCE');
+  }
+}
