@@ -99,19 +99,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
-            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
-            if [ "${{ contains(github.event.head_commit.message, '[veille-only]') }}" = true ]; then
-              adb shell am instrument -w -e class 'com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest#mainRecitationContinuesThroughScreenOffAndWake' com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/carryover-functional.txt"
-              grep -Fx 'OK (1 test)' "$RUNNER_TEMP/carryover-functional.txt" || { sed -n '/There was 1 failure:/,$p' "$RUNNER_TEMP/carryover-functional.txt" | head -40; exit 1; }
-            else
-              adb shell am instrument -w -e class com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/carryover-functional.txt"
-              grep -Fx 'OK (3 tests)' "$RUNNER_TEMP/carryover-functional.txt" || { sed -n '/There was 1 failure:/,$p' "$RUNNER_TEMP/carryover-functional.txt" | head -40; exit 1; }
-              mkdir -p "$RUNNER_TEMP/carryover-captures"
-              adb pull /sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/lecture-masquee.png "$RUNNER_TEMP/carryover-captures/"
-              adb pull /sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/revision-active.png "$RUNNER_TEMP/carryover-captures/"
-            fi
+          script: bash integration/code75-carryover/run_functional_android.sh "${{ contains(github.event.head_commit.message, '[veille-only]') }}"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.learner.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') }}
         with:

@@ -124,7 +124,7 @@ def main():
                 target.writestr(ACTIVATION, key)
             output(align, "-P", "16", "-f", "4", unaligned, aligned)
             output(align, "-P", "16", "-c", "4", aligned)
-            aligned.rename(args.output)
+            os.link(aligned, args.output)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         # Never echo execution output or data read from the activation file.
         parser.exit(1, f"Assemblage privé interrompu ({type(error).__name__}).\n")
