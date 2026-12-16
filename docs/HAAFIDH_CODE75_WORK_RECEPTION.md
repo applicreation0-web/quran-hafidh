@@ -246,3 +246,16 @@ NO-GO pour l'APK test 75 quasi final. La compilation et le registre de la varian
 Haafidh expose Facile et Normal, avec Normal comme valeur par défaut et comme valeur effective après lecture d'une ancienne préférence Difficile. La qualification de l'application porte exclusivement sur ces deux réglages. La ligne Difficile du tableau précédent est une mesure historique. Le profil de familles conserve sa commande indépendante.
 
 Le transport change de sourate après le dernier mot reconnu de la sourate active et soumet au même calculateur les tokens déjà décodés qui suivent cette position. Les métadonnées acoustiques du SDK et les coordonnées restent associées à ces tokens. Le lot final attend aussi les transitions déclenchées pendant le vidage. En fin de prise, un seul réancrage arrière de deux ou trois mots est proposé par la recherche native, à condition d'obtenir une correspondance unique dans le passage. Le calculateur conserve la décision de reconnaissance et les diagnostics. Une coordonnée déjà reconnue reste dévoilée. La nouvelle campagne cible la Fatiha et la page 604 sur les deux réglages. Les contrôles apprenant sur le candidat privé, les trois cas d'erreurs volontaires et la livraison restent à recevoir.
+
+La [campagne ciblée 49810692170](https://github.com/applicreation0-web/quran-hafidh/actions/runs/49810692170/job/153467789183) au commit `cacfc01af4fd963a5b10bc83323c0b8988d4d21c` a compilé la variante interne et terminé les quatre prises sur Pixel 6 émulé, Android 35. L'analyse et les tests Dart passent. Le job fournisseur conserve son échec amont préexistant.
+
+| Folio | Tolérance | Dévoilés | Dernier mot | Sauts natifs neutres | Arrêt → accusé |
+|---|---|---:|---|---|---:|
+| Fatiha | Facile | 27/29 | Oui | 2 | 68 ms |
+| Fatiha | Normal | 27/29 | Oui | 2 | 385 ms |
+| 604 | Facile | 57/58 | Oui | 1 | 131 ms |
+| 604 | Normal | 57/58 | Oui | 1 | 134 ms |
+
+Les deux conditions de la page 604 ont chacune 58 événements natifs et couvrent les trois sourates de la page. `114:3:2` est le seul mot sauté par l'alignement dans les deux conditions. Les deux sauts de la Fatiha restent `1:3:1` et `1:3:2`. Les données sont des récitations Husary de référence transmises par PCM au SDK officiel. La Fatiha est continue. La page 604 utilise les pistes d'origine par verset dans leur ordre. Le test vérifie les coordonnées natives contre le dévoilement, les neutres et le registre partagé des deux modes. Zéro remplacement consonantique ou vocalique détecté dans ces quatre prises de référence. Ces effectifs ne mesurent pas la détection sur erreurs volontaires.
+
+Le franchissement multisourate est PASS au niveau du transport et du registre sur cette page, aux deux tolérances. Les reprises orales de deux ou trois mots, les trois cas volontaires annotés, la correction bloquante actionnée à l'écran et la concordance frise/Mushaf/bilan restent NON TESTÉS sur un candidat privé dans les deux modes. Le moteur laisse les sauts ambigus en vérification neutre. L'assemblage privé reste bloqué dans cet environnement en l'absence de chaîne Android locale et de clé SDK privée autorisée. L'APK de la variante interne a servi à la campagne et ne constitue pas un candidat privé. BOOX physique NON TESTÉ, avec réserve non bloquante. Aucun APK test 75 quasi final remis.
