@@ -10,13 +10,13 @@ apk="$(find hifz-app/build-private114/outputs/apk/release -maxdepth 1 -name '*.a
 test -s "$apk"
 "$sdk_tools/aapt" dump badging "$apk" > "$out/badging.txt"
 grep -Fq "package: name='com.quransafeguard.hifz' versionCode='75' versionName='2.1.0'" "$out/badging.txt"
-! grep -q '^application-debuggable' "$out/badging.txt"
+if grep -q '^application-debuggable' "$out/badging.txt"; then exit 1; fi
 "$sdk_tools/aapt" dump permissions "$apk" > "$out/permissions.txt"
 grep -Fq android.permission.RECORD_AUDIO "$out/permissions.txt"
 grep -Fq android.permission.INTERNET "$out/permissions.txt"
 grep -Fq android.permission.ACCESS_NETWORK_STATE "$out/permissions.txt"
-! grep -Fq android.permission.QUERY_ALL_PACKAGES "$out/permissions.txt"
-! "$sdk_tools/apksigner" verify "$apk" >/dev/null 2>&1
+if grep -Fq android.permission.QUERY_ALL_PACKAGES "$out/permissions.txt"; then exit 1; fi
+if "$sdk_tools/apksigner" verify "$apk" >/dev/null 2>&1; then exit 1; fi
 python3 - "$apk" <<'PYCODE'
 import sys
 import zipfile

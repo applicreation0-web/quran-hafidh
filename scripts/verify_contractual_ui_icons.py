@@ -78,7 +78,7 @@ roles={
     ),
     "VoiceQuickReview.java": (
         r'ic_ui_jump_next,activity.getString\(R.string.fragility_next\),v->next\(',
-        r'ic_ui_validate,activity.getString\(BuildConfig.AL_HEEKMA_ENABLED\?R.string.voice_correction_acknowledge',
+        r'ic_ui_validate,activity.getString\(VoiceCorrectionLevel.nativeDashboard\(\)\?R.string.voice_correction_acknowledge',
         r'ic_ui_voice_report,activity.getString\(reportTitle\(\)\)',
     ),
 }

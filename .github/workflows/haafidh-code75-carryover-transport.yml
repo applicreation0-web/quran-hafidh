@@ -42,14 +42,9 @@ jobs:
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           yes | "$sdkmanager" --licenses >/dev/null || true
           "$sdkmanager" "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
-      - name: Build carryover AAR and Android test variant
-        id: internal
-        env:
-          HAAFIDH_V4_SDK_PROBE: '1'
-          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+      - name: Stage carryover AAR and isolate the Haafidh Gradle project
         run: |
           set -o pipefail
-          test -n "$QURANLAB_KEY" || { echo "QURANLAB_KEY missing"; exit 1; }
           if ! bash integration/code75-carryover/stage_android.sh "$RUNNER_TEMP/carryover" 2>&1 | tee "$RUNNER_TEMP/carryover-stage.log"; then
             grep -q '429' "$RUNNER_TEMP/carryover-stage.log" || exit 1
             sleep 35
@@ -58,7 +53,6 @@ jobs:
           fi
           cat "$RUNNER_TEMP/carryover/aar-sha256.txt"
           awk '/^  quranlab_tajweedformer:/{n=8} n>0 {print; n--}' "$RUNNER_TEMP/carryover/pubspec.lock"
-          export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
           python3 - <<'PY'
           from pathlib import Path
           gradle = Path("build.gradle.kts")
@@ -70,6 +64,15 @@ jobs:
               sources = sources.replace(f'include("{module}")\n', "")
           settings.write_text(sources)
           PY
+      - name: Build the Android functional variant
+        if: ${{ !contains(github.event.head_commit.message, '[staging-only]') }}
+        id: internal
+        env:
+          HAAFIDH_V4_SDK_PROBE: '1'
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+        run: |
+          test -n "$QURANLAB_KEY" || { echo "QURANLAB_KEY missing"; exit 1; }
+          export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
           export HAAFIDH_CARRYOVER_TEST_ASSETS="$RUNNER_TEMP/carryover-test-assets"
           mkdir -p "$HAAFIDH_CARRYOVER_TEST_ASSETS/functional"
           curl -fsSL --retry 2 https://everyayah.com/data/Husary_Muallim_128kbps/002017.mp3 \

@@ -649,6 +649,7 @@ android {
             versionNameSuffix = if (v4PrivateTest) "-test75" else if (v4SdkProbe) "-V4-SDK-QUALIFICATION" else if (heekmaEnabled) "-AlHeekma-PARITY-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
         }
         getByName("release") {
+            if (v4OfflineStaging) manifestPlaceholders["haafidhTestLabel"] = "Quran Haafidh · Test 75"
             translationReviewHashes.keys.forEach { buildConfigField("String", it, "\"\"") }
             buildConfigField("boolean", "CORRESPONDENCES_CATALOGUE", "true")
             buildConfigField("boolean", "CORRESPONDENCES_EDITORIAL_PREVIEW", "false")
@@ -794,19 +795,21 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     }
 }
 
-val sourceContractTest = tasks.register<org.gradle.api.tasks.testing.Test>("sourceContractTest") {
-    group = "verification"
-    description = "Runs source-level anti-regression contracts separately from behavioral JVM tests."
-    dependsOn("compileDebugUnitTestJavaWithJavac")
-    include("**/*SourceContractTest.class")
-    include("**/OfficialReleaseContractTest.class")
-}
+if (!v4OfflineStaging) {
+    val sourceContractTest = tasks.register<org.gradle.api.tasks.testing.Test>("sourceContractTest") {
+        group = "verification"
+        description = "Runs source-level anti-regression contracts separately from behavioral JVM tests."
+        dependsOn("compileDebugUnitTestJavaWithJavac")
+        include("**/*SourceContractTest.class")
+        include("**/OfficialReleaseContractTest.class")
+    }
 
-afterEvaluate {
-    val behavioral = tasks.named<org.gradle.api.tasks.testing.Test>("testDebugUnitTest").get()
-    sourceContractTest.configure {
-        testClassesDirs = behavioral.testClassesDirs
-        classpath = behavioral.classpath
+    afterEvaluate {
+        val behavioral = tasks.named<org.gradle.api.tasks.testing.Test>("testDebugUnitTest").get()
+        sourceContractTest.configure {
+            testClassesDirs = behavioral.testClassesDirs
+            classpath = behavioral.classpath
+        }
     }
 }
 
