@@ -626,7 +626,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ||sideVoiceCorrection==null))return;
         try{
             reloadVoiceReports();
-            if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();updateQuickVoiceBar();},()->voiceController!=null&&voiceController.busy());
+            if(voiceQuickReview==null)voiceQuickReview=new VoiceQuickReview(this,()->{reloadVoiceReports();updateVoiceBoxes();updateQuickVoiceBar();},()->voiceController!=null&&voiceController.busy());
             if(nativeReviewRestore!=null){
                 if(java.util.Objects.equals(voiceSessionId(),nativeReviewRestore.getString("nativeReviewSession")))
                     voiceQuickReview.restorePosition(nativeReviewRestore);
@@ -774,9 +774,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if(nativeActivePageReview()){
             java.util.Set<RecitationJournal.Word> reveal=new java.util.HashSet<>(voicePageCovered);
-            if(voiceController==null||!voiceController.busy())for(RecitationJournal.Event e:voiceReports)
-                if(e.word.page==page&&(VoiceCorrectionLevel.neutral(e)||
-                        VoiceCorrectionLevel.diagnosticFor(e)!=null&&!VoiceFaultProfile.allows(VoiceFaultProfile.read(this),e)))reveal.add(e.word);
+            if(voiceController==null||!voiceController.busy())reveal.addAll(
+                VoiceQuickReview.resolvedWords(this,voiceReports,page));
             for(WordGeometryRepository.WordBox b:WordGeometryRepository.shared(this).wordsForPage(page))
                 if(reveal.contains(new RecitationJournal.Word(page,b.surah,b.ayah,b.word))){
                     org.json.JSONArray box=b.boxJson();if(seen.add(box.toString()))out.put(box);
