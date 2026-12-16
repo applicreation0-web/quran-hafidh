@@ -49,7 +49,8 @@ jobs:
             grep -q '429' "$RUNNER_TEMP/carryover-stage.log" || exit 1
             sleep 35
             rm -rf "$RUNNER_TEMP/carryover/module"
-            bash integration/code75-carryover/stage_android.sh "$RUNNER_TEMP/carryover"
+            HAAFIDH_CARRYOVER_CENTRAL_ALTERNATE=1 \
+              bash integration/code75-carryover/stage_android.sh "$RUNNER_TEMP/carryover"
           fi
           cat "$RUNNER_TEMP/carryover/aar-sha256.txt"
           awk '/^  quranlab_tajweedformer:/{n=8} n>0 {print; n--}' "$RUNNER_TEMP/carryover/pubspec.lock"

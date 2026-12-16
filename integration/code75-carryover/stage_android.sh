@@ -37,6 +37,15 @@ mkdir -p "$carryover_init_dir"
 carryover_init="$(mktemp "$carryover_init_dir/haafidh-carryover-XXXXXXXX.gradle")"
 trap 'rm -f -- "$carryover_init"' EXIT
 cat > "$carryover_init" <<'GROOVY'
+if (System.getenv('HAAFIDH_CARRYOVER_CENTRAL_ALTERNATE') == '1') {
+    gradle.beforeSettings { settings ->
+        settings.pluginManagement.repositories.maven {
+            name = 'MavenCentralKotlinFallback'
+            url = 'https://repo1.maven.org/maven2'
+            content { includeGroupByRegex('org[.]jetbrains[.]kotlin([.].*)?') }
+        }
+    }
+}
 gradle.beforeProject { project ->
     def module = System.getenv('HAAFIDH_CARRYOVER_AAR_ROOT')
     if (module != null &&
