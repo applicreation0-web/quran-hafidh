@@ -44,7 +44,8 @@ public final class VoiceCorrectionLevelTest {
         JSONObject consonant=replacement("normal",null,"ي","َ",false,"ت","َ",false);
         JSONObject vowel=replacement("tashkeel",null,"ب","َ",false,"ب","ِ",false);
         JSONObject shadda=replacement("tajweed","Shaddah","ن","َ",true,"ن","َ",false);
-        for(VoiceCorrectionLevel level:VoiceCorrectionLevel.values())assertFalse(level.includesDiagnostic(shadda));
+        assertFalse(ESSENTIAL.includesDiagnostic(shadda));
+        assertTrue(TAJWEED.includesDiagnostic(shadda));assertTrue(FULL.includesDiagnostic(shadda));
         for(JSONObject d:new JSONObject[]{consonant,vowel}){
             assertTrue(ESSENTIAL.includesDiagnostic(d));assertTrue(TAJWEED.includesDiagnostic(d));
             assertTrue(FULL.includesDiagnostic(d));
@@ -138,15 +139,14 @@ public final class VoiceCorrectionLevelTest {
             assertFalse(FULL.includes(event(c,false,d)));
         }
     }
-    @Test public void namedRulesAreOptionalAndUnknownNeverInflatesEssential()throws Exception{
+    @Test public void nativeTajweedIsOptionalAndUnknownNeverInflatesEssential()throws Exception{
         for(String name:new String[]{"Madd","Ghunnah","Qalqalah","Ikhfaa"}){
             JSONObject d=diagnostic("tajweed","replace",name);
             assertFalse(ESSENTIAL.includesDiagnostic(d));
-            assertFalse(TAJWEED.includesDiagnostic(d));
-            assertFalse(FULL.includesDiagnostic(d));
+            assertTrue(TAJWEED.includesDiagnostic(d));
+            assertTrue(FULL.includesDiagnostic(d));
         }
-        for(JSONObject d:new JSONObject[]{diagnostic("tajweed","delete",null),
-                diagnostic("tajweed","replace","Unspecified"),diagnostic("unknown","replace",null),
+        for(JSONObject d:new JSONObject[]{diagnostic("unknown","replace",null),
                 diagnostic("normal","unknown",null),diagnostic("normal","insert",null).put("isWordRepeat",true)}){
             assertFalse(ESSENTIAL.includesDiagnostic(d));
             assertFalse(TAJWEED.includesDiagnostic(d));
@@ -157,8 +157,10 @@ public final class VoiceCorrectionLevelTest {
         Event e=event(Category.NATIVE_TAJWEED,false,diagnostic("tajweed","replace","Madd"));
         String exact=e.nativeDiagnostics;
         assertFalse(ESSENTIAL.includes(e));
-        assertFalse(TAJWEED.includes(e));
-        assertFalse(FULL.includes(e));
+        assertTrue(TAJWEED.includes(e));
+        assertTrue(FULL.includes(e));
+        assertFalse(VoiceFaultProfile.allows(VoiceFaultProfile.DEFAULT,e));
+        assertTrue(VoiceFaultProfile.allows(VoiceFaultProfile.supportedMask(),e));
         assertEquals(exact,e.nativeDiagnostics);
         assertEquals(Verdict.SIGNALLED,e.verdict);
         assertFalse(ESSENTIAL.includes(event(Category.NATIVE_PRONUNCIATION,false,null)));
