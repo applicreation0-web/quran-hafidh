@@ -57,6 +57,6 @@ public final class HeekmaFinalReviewContractTest {
         String audio=java("HifzAudioDialog");
         assertTrue(audio.contains("correctionControl?VoiceQuickReview.pauseIcon():R.drawable.ic_ui_pause"));
         assertTrue(audio.contains("playing ? pauseIcon : R.drawable.ic_ui_audio"));
-        assertTrue(java("VoiceQuickReview").contains("BuildConfig.AL_HEEKMA_ENABLED?R.drawable.ic_ui_voice_pause:R.drawable.ic_ui_pause"));
+        assertTrue(java("VoiceQuickReview").contains("VoiceCorrectionLevel.nativeDashboard()?R.drawable.ic_ui_voice_pause:R.drawable.ic_ui_pause"));
     }
 }

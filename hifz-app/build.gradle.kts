@@ -441,8 +441,11 @@ val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
 val v4SdkProbe = providers.environmentVariable("HAAFIDH_V4_SDK_PROBE").orNull == "1"
 val v4Enabled = v4SdkProbe || v4PrivateTest
 val carryoverEnabled = !providers.environmentVariable("HAAFIDH_CARRYOVER_REPO").orNull.isNullOrBlank()
-check(!carryoverEnabled || v4SdkProbe && !v4PrivateTest) {
-    "Carryover transport is available only in the isolated SDK qualification variant."
+check(!carryoverEnabled || v4Enabled) {
+    "Carryover transport requires either the SDK qualification or the personal V4 test variant."
+}
+check(!v4PrivateTest || carryoverEnabled) {
+    "The personal Code 75 test requires the staged Quran Tarteel carryover AAR."
 }
 val v4LocalProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
@@ -579,7 +582,7 @@ android {
     if (private114) {
         // Isolated debug stays unchanged for parallel BOOX tests.
         sourceSets.getByName("debug").assets.srcDir("src/private114/assets")
-        sourceSets.getByName("debug").manifest.srcFile("src/private114/AndroidManifest.xml")
+        if (!carryoverEnabled) sourceSets.getByName("debug").manifest.srcFile("src/private114/AndroidManifest.xml")
         // An official upgrade must be a RELEASE, keeping defaultConfig.applicationId
         // without a suffix. Private assets are staged OFFLINE before packaging.
         // Do not overlay the private debug manifest/launcher label on release.

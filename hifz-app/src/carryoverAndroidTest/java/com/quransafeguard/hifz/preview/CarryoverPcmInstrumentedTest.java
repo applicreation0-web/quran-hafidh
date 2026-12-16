@@ -8,6 +8,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -117,10 +122,50 @@ public final class CarryoverPcmInstrumentedTest {
                     }
                 }
                 assertTrue("Last word absent before the end acknowledgement", lastObserved);
+                verifyLedger(batch.get(), visible, expectedWords);
             } finally {
                 if (engine.get() != null) activity.onActivity(a -> engine.get().close());
             }
         }
+    }
+
+    private static void verifyLedger(JSONObject batch, JSONArray visible, int expectedWords) throws Exception {
+        List<WordGeometryRepository.WordBox> boxes = WordGeometryRepository.shared(
+            InstrumentationRegistry.getInstrumentation().getTargetContext()).wordsForPage(1);
+        List<String> keys = new ArrayList<>();
+        for (WordGeometryRepository.WordBox box : boxes) keys.add(box.key);
+        VoiceWordScope scope = VoiceWordScope.freeze(Collections.singletonMap(1, boxes), keys);
+        assertEquals(expectedWords, scope.words().size());
+        Set<RecitationJournal.Word> observed = new HashSet<>();
+        for (int i = 0; i < visible.length(); i++) {
+            JSONObject location = visible.getJSONObject(i);
+            RecitationJournal.Word word = scope.resolve(location.getInt("surah"), location.getInt("ayah"),
+                location.getInt("word"));
+            assertNotNull(word);
+            assertTrue(observed.add(word));
+        }
+        // Both readers use this projection from the same real drain.
+        for (String mode : new String[]{"MASKED_READING", "ACTIVE_REVIEW"}) {
+            CarryoverReview review = new CarryoverReview(scope, batch, observed,
+                "instrumentation", mode, mode, true);
+            assertEquals(observed, review.recognized);
+            Set<RecitationJournal.Word> neutral = new HashSet<>();
+            for (RecitationJournal.Event event : review.reports) {
+                assertTrue(scope.indexOf(event.word) >= 0);
+                assertEquals(RecitationJournal.CARRYOVER_ENGINE, event.engine);
+                if (VoiceCorrectionLevel.neutral(event)) neutral.add(event.word);
+                else assertNotNull(VoiceCorrectionLevel.diagnosticFor(event));
+            }
+            assertEquals(expectedWords - observed.size(), neutral.size());
+            assertTrue(Collections.disjoint(neutral, observed));
+            List<RecitationJournal.Event> restored = RecitationJournalStore.decode(
+                RecitationJournalStore.encode(review.reports));
+            assertEquals(review.reports.size(), restored.size());
+            for(int i=0;i<restored.size();i++)assertTrue(restored.get(i).same(review.reports.get(i)));
+        }
+        Bundle result = new Bundle();
+        result.putInt("haafidh_carryover_neutral_words", expectedWords - observed.size());
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, result);
     }
 
     private static void await(LinkedBlockingQueue<String> acks, String expected) throws InterruptedException {

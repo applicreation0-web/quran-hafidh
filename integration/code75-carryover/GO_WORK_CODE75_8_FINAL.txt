@@ -1,0 +1,51 @@
+GO FINAL — QURAN HAAFIDH CODE 75-8
+MANDAT DE REPRISE — CARRYOVER STRICT
+
+1. REPRISE ET CONTINUITÉ
+Reprendre le dernier état réel sauvegardé sur GitHub :
+Dépôt : applicreation0-web/quran-hafidh
+Branche : work/haafidh-code75-8-quran-tarteel-carryover
+Dernier jalon vérifié : 67a6f0aa.
+Conserver intégralement le mandat initial et ses exigences non contradictoires. Le présent texte constitue son actualisation prioritaire. Ne recommencer aucun chantier validé.
+Prendre en compte l'audit complémentaire Quran Tarteel : branche audit/code75-8-upstream-integration-check, commit f54449ad.
+
+2. ARCHITECTURE GELÉE
+Un seul bloc de reconnaissance et de traitement : TajweedFormer SDK officiel + calculateur Quran Tarteel 1.2.0 existant, source épinglée f69cbb47544cb5b7527a42dbbfcaf97a1a8022d2. Conserver références, algorithmes, paramètres et diagnostics natifs.
+Haafidh assure uniquement la sélection des défauts, leur localisation, leur présentation et le parcours correctif. Aucun double moteur, aucune R&D acoustique, aucune réinterprétation des diagnostics, aucun nouveau seuil acoustique. Exploiter les fonctions existantes identifiées dans l'audit, sans réinventer leur fonctionnement. Respecter licence, confidentialité, clé privée et partage SDK désactivé.
+
+3. DERNIER RÉSULTAT FATIHA
+Essai Android : 29 événements natifs, 27 mots dévoilés sur 29, délai de fin de traitement de 856 ms sur un essai. Identifier les deux mots non dévoilés et comparer leurs événements natifs à leur projection Haafidh. Corriger les défauts de raccordement ; documenter les limitations natives et poursuivre. Une couverture inférieure à 100 % ne doit pas à elle seule arrêter le chantier. Aucun mot ignoré silencieusement.
+
+4. DEUX RÉGLAGES INDÉPENDANTS
+Tolérance native : Facile, Normal (défaut), Difficile.
+Sélection Haafidh : profil essentiel obligatoire (omission de mots, substitution de consonnes, erreur de voyelle courte) ; profil intégral optionnel (autres diagnostics natifs disponibles).
+Conserver catégories et priorités natives sans les transformer en niveaux de certitude artificiels.
+
+5. PARCOURS APPRENANT
+Mêmes règles en Lecture masquée et Révision active. Dévoilement progressif, respect du passage et de la page, gestion des pauses et reprises de deux ou trois mots, passages similaires, versets courts et longs, pages multi-sourates. Aucune interruption corrective pendant la récitation.
+En fin de page, attendre la fin effective du traitement natif, ouvrir automatiquement le bilan, distinguer défauts confirmés et mots non reconnus, interdire le passage à la page suivante tant que les éléments à traiter ne sont pas résolus. Ne jamais assimiler automatiquement une absence de reconnaissance à une omission confirmée.
+
+6. TABLEAU DE BORD ET SURLIGNAGE
+Reprendre les acquis et conventions visuelles du code 74, notamment commit 123e8f6071bb5e265f01f6e5164091206e20d7b6.
+Source unique pour frise verticale à droite, encadrements et surlignages Mushaf, compteur, bilan et actions correctives. Correspondance exacte entre diagnostic sélectionné, localisation QCF v2 et affichage. Aucun défaut au bilan sans localisation correspondante sur Mushaf et frise, et inversement. Marquage neutre distinct des mots non reconnus. Actualisation simultanée après correction. Préserver symboles historiques, conventions graphiques et lisibilité BOOX.
+
+7. CORRECTION EN FIN DE PAGE
+Accès immédiat au mot, écoute Husary cinq mots avant et cinq mots après, relecture ciblée par microphone, évaluation par le même moteur, nouvelle tentative si nécessaire, coche manuelle uniquement en secours. Aucun enregistrement utilisateur conservé. Une fois tous les éléments traités, autoriser le changement manuel de page. Réinjecter les défauts confirmés dans deux séances de révision supplémentaires puis les retirer du programme de renforcement spécifique. Vérifier continuité multipage, navigation, veille Android, absence de conflit microphone/Husary.
+
+8. PRÉSERVATION INTÉGRALE DE HAAFIDH
+Aucune régression : Mushaf Médine QCF v2 (604 pages), Patrick Hand, crème et noir, 23 pictogrammes historiques, barre d'état visible, profils BOOX/smartphone/tablette, interfaces FR/EN/WO, moteurs Hifz, Sabqi, Itqān, consolidation et renforcement, calendrier, sauvegardes/restauration, audio Husary, Tafsir, traductions, Atlas, Amorces et Mutashābihāt. Aucune refonte graphique ou fonctionnelle non demandée.
+
+9. CONTRÔLES OBLIGATOIRES EN SORTIE
+A — Intégrité technique : un moteur et un propriétaire du microphone ; versions et sources exactes ; aucun changement acoustique natif ; compilation et installation ; tests fournisseur et raccordement exécutés.
+B — Qualification acoustique : Fatiha, extraits Baqarah et Nissa, pages complètes, versets courts/longs, passages similaires, page 604. Tester les trois familles essentielles avec récitations correctes et erreurs volontaires réelles lorsque les données nécessaires sont disponibles. Présenter par famille et niveau de tolérance : défauts détectés, manqués, fausses alertes, mots non reconnus. Distinguer limites natives et défauts de raccordement. Aucune R&D pour améliorer les performances natives.
+C — Concordance : diagnostic natif → sélection Haafidh → localisation → frise → surlignage → compteur → bilan → correction. Zéro perte, zéro diagnostic inventé, zéro divergence de raccordement.
+D — Parcours apprenant : tester réellement les deux modes, bilan automatique, blocage page, Husary, relecture, coche de secours, déblocage, page suivante, deux révisions supplémentaires. Contrôler veille, reprises, interruptions et navigation.
+E — Contrôles visuels : captures réelles des deux réglages, dévoilement progressif, trois familles essentielles, mot non reconnu, défauts simultanés, concordance frise/Mushaf/bilan, parcours correctif, pictogrammes historiques, profils d'affichage disponibles. Distinguer émulateur et appareil physique.
+F — Performances : mesurer délais de dévoilement, fin de traitement, ouverture bilan et relecture corrective ; présenter conditions et résultats réels, sans inventer de performances.
+
+10. LIVRAISON ET AUTONOMIE
+Poursuivre jusqu'à livraison de l'APK test 75 quasi final. Optimiser crédit Work, regrouper modifications et contrôles, réutiliser preuves applicables, sauvegarder régulièrement sur GitHub, aucune validation intermédiaire inutile.
+Livrables : APK installable et lien de téléchargement ; version, commit et SHA-256 ; rapport de réception ; captures réelles ; matrice PASS/FAIL/NON TESTÉ ; limitations natives ; écarts résiduels ; statuts distincts de qualification technique, acoustique, ergonomique et BOOX physique.
+Ne jamais présenter une simulation comme preuve réelle ni un prototype incomplet comme APK quasi final qualifié. En cas de blocage réel empêchant la livraison conforme, sauvegarder les acquis et documenter précisément le blocage.
+
+PRINCIPE DIRECTEUR : récupérer l'existant, raccorder, contrôler et livrer. Ne rien réinventer.

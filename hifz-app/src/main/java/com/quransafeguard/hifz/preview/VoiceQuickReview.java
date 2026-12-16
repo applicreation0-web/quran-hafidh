@@ -219,6 +219,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     private static int reviewRank(Event event) {
+        if(CARRYOVER_ENGINE.equals(event.engine)){
+            JSONObject diagnostic=VoiceCorrectionLevel.diagnosticFor(event);
+            return diagnostic==null?Integer.MAX_VALUE:diagnostic.optInt("priority",Integer.MAX_VALUE);
+        }
         return VoiceCorrectionLevel.neutral(event)?3:priority(event).ordinal();
     }
 

@@ -35,9 +35,9 @@ public final class HeekmaReviewNavigationTest {
     }
     @Test public void officialScopeAndFinalReviewGateTheMainMicrophone()throws Exception{
         String reading=source("StudyReaderActivity"), active=source("HifzSessionActivity");
-        assertTrue(reading.contains("private void toggleReadingVoice(){\n        if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;"));
+        assertTrue(reading.contains("private void toggleReadingVoice(){\n        if(VoiceCorrectionLevel.nativeDashboard()&&!freeActiveMask)return;"));
         assertTrue(active.contains("private void toggleVoiceMicrophone(){\n        if(!MURAJAAH_ACTIVE.equals(mode))return;"));
-        assertTrue(active.contains("if(BuildConfig.AL_HEEKMA_ENABLED)return false;\n        return SABQI.equals(mode)"));
+        assertTrue(active.contains("if(VoiceCorrectionLevel.nativeDashboard())return false;\n        return SABQI.equals(mode)"));
         String review=source("VoiceQuickReview");
         assertTrue(review.contains("sessionMicrophone.setEnabled(mainCaptureBusy.getAsBoolean())"));
         assertTrue(review.contains("if(!open()||!ack.isEnabled()||selected==null"));

@@ -12,15 +12,15 @@ public final class NativeCrossModeReviewTest {
     @Test public void explicitStopOpensNativeReportInReadingAndActiveReviewEvenWithoutIssues()throws Exception{
         String h=source("HifzSessionActivity"),r=source("StudyReaderActivity");
         assertTrue(h.contains("reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;"));
-        assertTrue(h.contains("if(BuildConfig.AL_HEEKMA_ENABLED||!VoiceQuickReview.pending(HifzSessionActivity.this,voiceReports).isEmpty())"));
+        assertTrue(h.contains("if(VoiceCorrectionLevel.nativeDashboard()||!VoiceQuickReview.pending(HifzSessionActivity.this,voiceReports).isEmpty())"));
         assertTrue(r.contains("readingStopForReview=review||!BuildConfig.PHONETIC_ENABLED;"));
         // The masked reader now finalizes the folio explicitly; zero defects
         // must not suppress a final native report in either entry path.
         assertTrue(r.contains("if(nativeReadingPageReview()){finalizeReadingPage(false);return;}"));
         assertTrue(r.contains("readingStopForReview=true;"));
         assertTrue(r.contains("readingVoice.finishPage(requestedPageEnd);"));
-        assertTrue(r.contains("if((review||nativeReadingPageReview())&&(BuildConfig.AL_HEEKMA_ENABLED||!reports.isEmpty()))"));
-        assertTrue(r.contains("&&(BuildConfig.AL_HEEKMA_ENABLED||!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty()))openReadingQuickReview(preferred);"));
+        assertTrue(r.contains("if((review||nativeReadingPageReview())&&(VoiceCorrectionLevel.nativeDashboard()||!reports.isEmpty()))"));
+        assertTrue(r.contains("&&(VoiceCorrectionLevel.nativeDashboard()||!VoiceQuickReview.pending(StudyReaderActivity.this,reports).isEmpty()))openReadingQuickReview(preferred);"));
         assertTrue(r.contains("readingPageUnassessed=!readingVoice.nativeMatched()"));
     }
     @Test public void zeroReportsDependOnEvaluatedNativeMetadataAndNotAudio()throws Exception{
