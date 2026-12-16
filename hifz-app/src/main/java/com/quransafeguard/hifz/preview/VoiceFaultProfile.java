@@ -24,11 +24,11 @@ final class VoiceFaultProfile {
     }
     static int read(Context context){
         return context.getSharedPreferences("quran_hifz_preview_v1",Context.MODE_PRIVATE)
-            .getInt(KEY,DEFAULT)&supportedMask();
+            .getInt(KEY,DEFAULT)&supportedMask()|DEFAULT;
     }
     static boolean save(Context context,int mask){
         return context.getSharedPreferences("quran_hifz_preview_v1",Context.MODE_PRIVATE)
-            .edit().putInt(KEY,mask&supportedMask()).commit();
+            .edit().putInt(KEY,(mask&supportedMask())|DEFAULT).commit();
     }
     static Family family(Event event){
         if(event==null||event.category==null)return null;
