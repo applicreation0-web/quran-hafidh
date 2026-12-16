@@ -37,8 +37,30 @@ QuranReferenceRange rangeOf(List<dynamic> anchors) {
 }
 String key(int v,int w) => '$v:$w';
 
-Map<String,dynamic> evaluate(QuranReferenceRange r,List<QuranUnit> pred) {
+Map<String,dynamic> evaluate(QuranReferenceRange r,List<QuranUnit> pred,{List<int> basmala=const []}) {
   final raw = alignUnits(r.units,pred);
+  // Inspect actual inserted runs before upstream trimming. A match with the
+  // canonical basmala is an explanatory observation, not a deletion policy.
+  final insertionRuns=<List<int>>[];
+  var run=<int>[];
+  for(final op in raw) {
+    if(op.type=='insert') {
+      run.add(pred[op.predIdx].id);
+    } else if(run.isNotEmpty) {
+      insertionRuns.add(run);run=<int>[];
+    }
+  }
+  if(run.isNotEmpty) insertionRuns.add(run);
+  var exactBasmalaOccurrences=0;
+  if(basmala.isNotEmpty) {
+    for(final seq in insertionRuns) {
+      for(var i=0;i+basmala.length<=seq.length;i++) {
+        if(List.generate(basmala.length,(j)=>seq[i+j]==basmala[j]).every((x)=>x)) {
+          exactBasmalaOccurrences++;i+=basmala.length-1;
+        }
+      }
+    }
+  }
   final ops = dropLeadingDeletes(dropTrailingUnmatched(dropLeadingInserts(raw)));
   final stats = computeUnitStats(ops);
   final matches = <int>{for(final op in ops) if(op.type=='match') op.refIdx};
@@ -56,6 +78,8 @@ Map<String,dynamic> evaluate(QuranReferenceRange r,List<QuranUnit> pred) {
     'not_full_exact_words':r.wordSpans.where((s)=>!List.generate(s.endUnit-s.startUnit+1,(i)=>s.startUnit+i).every(matches.contains)).map((s)=>key(s.verseIdx,s.wordIdx)).toList(),
     'repeat_candidates':candidates.where((e)=>e.isWordRepeat==true).length,
     'raw_insertions_before_trimming':raw.where((o)=>o.type=='insert').length,
+    'exact_basmala_occurrences_in_insert_runs':exactBasmalaOccurrences,
+    'insert_run_lengths':insertionRuns.map((s)=>s.length).toList(),
     'raw_deletions_before_trimming':raw.where((o)=>o.type=='delete').length,
     'nonmatching_units':ops.where((o)=>o.type!='match').map((o)=>{
         'kind':o.type,
@@ -102,7 +126,7 @@ void main(List<String> args) {
     final origin=c['origin']??'real_public_audio';
     print(jsonEncode({'origin':origin,'case':c['name'],'kind':c['kind'],'words':r.wordCount,
       'reference_units':r.units.length,'observed_units':obs.length,'audio_ms':c['audio_ms'],'geometry':c['geometry'],
-      'final_alignment':evaluate(r,obs),'live_tracker':origin=='published_acoustic_heads'?null:live(r,c['snapshots'])}));
+      'final_alignment':evaluate(r,obs,basmala:(data['basmalaUnits'] as List? ?? []).cast<int>()),'live_tracker':origin=='published_acoustic_heads'?null:live(r,c['snapshots'])}));
     if(origin=='published_acoustic_heads'||r.wordCount<12) continue;
     final ids=r.units.map((u)=>u.id).toList();
     final prefix=List.generate(ids.length+1,(i)=>ids.sublist(0,i));

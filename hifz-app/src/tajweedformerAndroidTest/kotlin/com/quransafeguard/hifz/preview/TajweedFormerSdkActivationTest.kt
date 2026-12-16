@@ -31,19 +31,25 @@ class TajweedFormerSdkActivationTest {
                     val failures = JSONArray()
                     val referenceAudit = JSONObject()
                     val resultFile = inst.targetContext.filesDir.resolve("heekma-portability.json")
+                    val basmalaUnits = JSONArray()
                     fun checkpoint() {
                         resultFile.writeText(JSONObject().put("model", model.version).put("build", model.build)
                             .put("calibration", model.calibration?.sha256 ?: "unavailable")
-                            .put("cases", cases).put("failures", failures).put("referenceAudit",referenceAudit).toString())
+                            .put("cases", cases).put("failures", failures).put("referenceAudit",referenceAudit).put("basmalaUnits",basmalaUnits).toString())
                     }
                     val reference = requireNotNull(model.reference)
                     reference.fetch()
+                    reference.units(1,1).filter { it!=model.tokens.wordBar && it!=0 }.forEach { basmalaUnits.put(it) }
                     val qcf = assets.open("all-qcf-counts.json").bufferedReader().use { JSONObject(it.readText()) }
                     val groupCounts = assets.open("qcf-r011-opening-groups.json").bufferedReader().use { JSONObject(it.readText()).getJSONObject("groups") }
                     fun anchorsFor(v: TajweedReferenceAnchors.Verse): List<TajweedReferenceAnchors.Anchor> {
                         val units = reference.units(v.surah,v.ayah)
                         val groups = TajweedSettledWords.completed(units,units.size,true,model.tokens.wordBar)
-                        val opening = groupCounts.optInt("${v.surah}:${v.ayah}",1)
+                        val key = "${v.surah}:${v.ayah}"
+                        // Quran Lab's pinned Tanzil/KFGQPC texts differ here:
+                        // 15:7 Tanzil "لَّوْ مَا", KFGQPC "لَّوۡمَا".
+                        // Map the two spoken groups to one written coordinate.
+                        val opening = if(key=="15:7") 2 else groupCounts.optInt(key,1)
                         check(groups.size==v.geometryWordCount+opening-1) {
                             "Reference/QCF mismatch ${v.surah}_${v.ayah}_qcf_${v.geometryWordCount}_sdk_${groups.size}_opening_${opening}"
                         }
@@ -54,7 +60,7 @@ class TajweedFormerSdkActivationTest {
                         return written.mapIndexed { w,u -> TajweedReferenceAnchors.Anchor(v.surah,v.ayah,w+1,u.copyOf()) }
                     }
                     val issues=JSONArray()
-                    var checked=0; var writtenWords=0; var expanded=0
+                    var checked=0; var writtenWords=0; var expanded=0; var orthographicMerged=0
                     val keys=qcf.keys()
                     while(keys.hasNext()) {
                         val key=keys.next()
@@ -65,12 +71,13 @@ class TajweedFormerSdkActivationTest {
                             checked++
                             writtenWords+=anchored.size
                             if(groupCounts.optInt(key,1)>1) expanded++
+                            if(key=="15:7") orthographicMerged++
                         } catch(failure:IllegalStateException) {
                             issues.put(failure.message ?: key)
                         }
                     }
                     referenceAudit.put("checked",checked).put("words",writtenWords)
-                        .put("r011_expanded",expanded).put("issues",issues)
+                        .put("r011_expanded",expanded).put("orthographic_merged",orthographicMerged).put("issues",issues)
                     checkpoint()
                     for (i in 0 until manifest.length()) {
                         val item = manifest.getJSONObject(i)

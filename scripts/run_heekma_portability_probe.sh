@@ -19,7 +19,7 @@ d=json.load(open(sys.argv[1]))
 failures=d.get("failures",[])
 audit=d.get("referenceAudit",{})
 print("REFERENCE_AUDIT",json.dumps(audit,sort_keys=True))
-reference_ok=(audit.get("checked")==6236 and audit.get("words")==77432 and audit.get("r011_expanded")==27 and not audit.get("issues"))
+reference_ok=(audit.get("checked")==6236 and audit.get("words")==77432 and audit.get("r011_expanded")==27 and audit.get("orthographic_merged")==1 and not audit.get("issues"))
 print("GEOMETRY_EXTRACTION",len(d["cases"]),"completed",len(failures),"failed")
 for failure in failures:
     print("GEOMETRY_FAILURE",json.dumps(failure,sort_keys=True))

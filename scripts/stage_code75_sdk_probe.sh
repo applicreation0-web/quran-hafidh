@@ -115,10 +115,11 @@ def full_page(page):
 # Reuse existing Fatiha (7 lines), Baqara 282 and Nissa cases in the other
 # campaign; this job concentrates on complementary geometry and boundaries.
 cases=[
- ("baqara_page2",full_page(2),"joined_real_ayah_audio",None),
- ("maryam_opening",[(19,1),(19,2)],"joined_real_ayah_audio",None),
- ("shura_openings",[(42,1),(42,2),(42,3)],"joined_real_ayah_audio",None),
+ ("hijr_15_6_8",[(15,6),(15,7),(15,8)],"joined_real_ayah_audio",None),
  ("last_page604",full_page(604),"joined_natural_surah_audio",[112,113,114]),
+ ("last_page604_ayah_clips",full_page(604),"joined_real_ayah_audio",None),
+ ("nas_full_surah",[(114,a) for a in range(1,7)],"natural_full_surah_audio",[114]),
+ ("nas_3_isolated",[(114,3)],"real_single_ayah_audio",None),
 ]
 manifest=[]
 for name,vs,origin,whole_surahs in cases:
