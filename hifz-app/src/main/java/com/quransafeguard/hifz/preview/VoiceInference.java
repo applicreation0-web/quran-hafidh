@@ -28,9 +28,9 @@ interface VoiceInference {
 
     static VoiceInference open(Activity activity, Callbacks callbacks) {
         try {
-            return (VoiceInference) Class.forName(BuildConfig.TAJWEEDFORMER_ENABLED
-                ? "com.quransafeguard.hifz.preview.TajweedCaptureBridge"
-                : "com.quransafeguard.hifz.preview.HeekmaInference")
+            String bridge = BuildConfig.TAJWEEDFORMER_CARRYOVER ? "CarryoverInference"
+                : BuildConfig.TAJWEEDFORMER_ENABLED ? "TajweedCaptureBridge" : "HeekmaInference";
+            return (VoiceInference) Class.forName("com.quransafeguard.hifz.preview." + bridge)
                 .getDeclaredConstructor(Activity.class, Callbacks.class)
                 .newInstance(activity, callbacks);
         } catch (ReflectiveOperationException e) {

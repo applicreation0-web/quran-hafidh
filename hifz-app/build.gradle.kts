@@ -440,6 +440,10 @@ val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
 // The public SDK probe and the personal test build are intentionally distinct.
 val v4SdkProbe = providers.environmentVariable("HAAFIDH_V4_SDK_PROBE").orNull == "1"
 val v4Enabled = v4SdkProbe || v4PrivateTest
+val carryoverEnabled = !providers.environmentVariable("HAAFIDH_CARRYOVER_REPO").orNull.isNullOrBlank()
+check(!carryoverEnabled || v4SdkProbe && !v4PrivateTest) {
+    "Carryover transport is available only in the isolated SDK qualification variant."
+}
 val v4LocalProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
@@ -487,6 +491,7 @@ android {
         manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
         buildConfigField("boolean", "AL_HEEKMA_ENABLED", heekmaEnabled.toString())
         buildConfigField("boolean", "TAJWEEDFORMER_ENABLED", v4Enabled.toString())
+        buildConfigField("boolean", "TAJWEEDFORMER_CARRYOVER", carryoverEnabled.toString())
         if (v4Enabled) buildConfigField("String", "QURANLAB_KEY", "\"$v4Key\"")
         manifestPlaceholders["haafidhTestLabel"] = if (heekmaEnabled)
             "Quran Haafidh · Al-Heekma Parité TEST" else "Quran Haafidh - Ibn Kathir TEST"
@@ -521,6 +526,9 @@ android {
         sourceSets.getByName("main").java.srcDir("src/heekma/java")
         sourceSets.getByName("androidTest").java.srcDir("src/heekmaAndroidTest/java")
         sourceSets.getByName("main").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_HEEKMA_TRANSPORT")))
+    }
+    if (carryoverEnabled) {
+        sourceSets.getByName("main").java.srcDir("src/carryover/java")
     }
     if (v4Enabled) {
         sourceSets.getByName("main").kotlin.srcDir("src/tajweedformer/kotlin")
@@ -736,6 +744,7 @@ tasks.named("preBuild").configure {
 dependencies {
     implementation(project(":hifz-core"))
     if (v4Enabled) implementation("ai.quranlab:tajweedformer:4.1.2")
+    if (carryoverEnabled) implementation("com.quransafeguard.haafidh_code75_carryover:flutter_release:1.0")
     if (heekmaEnabled) implementation("com.quransafeguard.haafidh_alheekma:flutter_release:1.0")
     if (phoneticEnabled) implementation("com.quransafeguard.haafidh_zipformer:flutter_release:1.0")
     implementation("org.brotli:dec:0.1.2")

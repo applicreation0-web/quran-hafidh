@@ -26,3 +26,50 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze lib test
       - run: flutter test
+  android-carryover-assembly:
+    needs: transport
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+      - name: Install Android SDK
+        run: |
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Build carryover AAR and the Android qualification variant
+        env:
+          HAAFIDH_V4_SDK_PROBE: '1'
+          QURANLAB_KEY: qlk_v1_assembly_only_placeholder
+        run: |
+          bash integration/code75-carryover/stage_android.sh "$RUNNER_TEMP/carryover"
+          cat "$RUNNER_TEMP/carryover/aar-sha256.txt"
+          awk '/^  quranlab_tajweedformer:/{n=8} n>0 {print; n--}' "$RUNNER_TEMP/carryover/pubspec.lock"
+          export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("build.gradle.kts")
+          compose = '    id("org.jetbrains.kotlin.plugin.compose") version "2.3.21" apply false\n'
+          gradle.write_text(gradle.read_text().replace(compose, ""))
+          settings = Path("settings.gradle.kts")
+          sources = settings.read_text()
+          for module in (":app", ":migration-fixture", ":safeguard-core"):
+              sources = sources.replace(f'include("{module}")\n', "")
+          settings.write_text(sources)
+          PY
+          gradle --no-daemon --no-build-cache --no-configuration-cache \
+            --init-script scripts/synthetic_reading.init.gradle \
+            :hifz-app:assembleDebug :hifz-app:testDebugUnitTest
