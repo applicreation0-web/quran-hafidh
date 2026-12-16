@@ -735,7 +735,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             String session=currentReadingReportSession();
             if(readingQuickReview==null)readingQuickReview=new VoiceQuickReview(this,()->{
-                refreshReadingVoiceReport();updateContextualActions();
+                updateReadingVoiceDisplay();refreshReadingVoiceReport();updateContextualActions();
                 scheduleAutoHide();
             },()->readingVoice!=null&&readingVoice.busy());
             if(nativeReviewRestore!=null){
@@ -1001,6 +1001,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(!freeActiveMask||!freeActiveMaskPageReady||!mushaf.isPaintedFolio(page))return;
         try{
             org.json.JSONArray boxes=readingVoice.visibleBoxes(page);
+            if(nativeReadingPageReview()&&!readingVoice.busy()){
+                java.util.Set<RecitationJournal.Word> resolved=VoiceQuickReview.resolvedWords(this,readingReports(currentReadingReportSession()),page);
+                for(WordGeometryRepository.WordBox b:WordGeometryRepository.shared(this).wordsForPage(page))
+                    if(resolved.contains(new RecitationJournal.Word(page,b.surah,b.ayah,b.word)))boxes.put(b.boxJson());
+            }
             String encoded=boxes.toString();
             if(!encoded.equals(readingVoiceBoxes)){readingVoiceBoxes=encoded;mushaf.setVoiceWordBoxes(page,boxes);}
         }catch(Exception invalid){readingVoiceError();}
