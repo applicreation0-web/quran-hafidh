@@ -95,9 +95,20 @@ public final class HeekmaAcousticInstrumentedTest {
                         NativeRecitation take=new NativeRecitation(passage.scope,"audit-page-"+page,"audit-"+omitted,"READING");
                         VoiceObservationWindow coverage=new VoiceObservationWindow(passage.scope);
                         JSONArray checker=new JSONArray();
+                        Set<RecitationJournal.Word> nativeVerdicts=new HashSet<>(),nativeAligned=new HashSet<>();
                         for(int i=0;i<events.length();i++){
                             JSONObject e=events.getJSONObject(i);take.accept(e);coverage.accept(e);
                             if("checker".equals(e.optString("type")))checker.put(e);
+                            if("native_final".equals(e.optString("type"))&&e.has("words")){
+                                JSONArray batch=e.getJSONArray("words");
+                                for(int j=0;j<batch.length();j++){
+                                    JSONObject verdict=batch.getJSONObject(j),loc=verdict.getJSONObject("location");
+                                    RecitationJournal.Word w=passage.scope.resolve(loc.getInt("surah"),loc.getInt("ayah"),loc.getInt("word"));
+                                    assertNotNull("Native coordinates must resolve in QCF",w);
+                                    nativeVerdicts.add(w);
+                                    if(verdict.optBoolean("covered"))nativeAligned.add(w);
+                                }
+                            }
                         }
                         TilawaEvidenceAdapter adapter=new TilawaEvidenceAdapter("audit-page-"+page,"audit-"+omitted,"READING",
                             java.time.Instant.EPOCH,passage.scope.words(),Collections.emptyList());
@@ -112,11 +123,21 @@ public final class HeekmaAcousticInstrumentedTest {
                             JSONObject d=VoiceCorrectionLevel.diagnosticFor(e);
                             if(d==null)continue;
                             JSONObject row=new JSONObject().put("category",e.category.name()).put("ayah",e.word.ayah).put("word",e.word.index).put("native",d);
-                            if(VoiceFaultProfile.allows(VoiceFaultProfile.DEFAULT,e))essential.put(row);
-                            if(VoiceFaultProfile.allows(VoiceFaultProfile.supportedMask(),e))advanced.put(row);
+                            if(VoiceCorrectionLevel.ESSENTIAL.includes(e))essential.put(row);
+                            if(VoiceCorrectionLevel.FULL.includes(e))advanced.put(row);
                         }
-                        for(RecitationJournal.Event e:take.pageVerifications(page,rows,true))
+                        Set<RecitationJournal.Word> reviewable=new HashSet<>();
+                        for(RecitationJournal.Event e:rows)if(VoiceCorrectionLevel.ESSENTIAL.includes(e))reviewable.add(e.word);
+                        for(RecitationJournal.Event e:take.pageVerifications(page,rows,true)){
                             neutral.put(new JSONObject().put("ayah",e.word.ayah).put("word",e.word.index));
+                            reviewable.add(e.word);
+                        }
+                        Set<RecitationJournal.Word> unexplained=new HashSet<>(passage.scope.wordsOnPage(page));
+                        unexplained.removeAll(take.visible());unexplained.removeAll(reviewable);
+                        result.put("pageNativeVerdicts",nativeVerdicts.size())
+                            .put("pageNativeAlignmentCovered",nativeAligned.size())
+                            .put("pageUnexplainedHoles",unexplained.size())
+                            .put("pageExactNativeDisplayParity",nativeVerdicts.equals(take.visible()));
                         result.put("pageEssential",essential).put("pageAdvanced",advanced).put("pageVerification",neutral)
                             .put("pageCovered",take.visible().size()).put("pageComplete",take.reviewComplete());
                         results.put(result);
@@ -126,6 +147,8 @@ public final class HeekmaAcousticInstrumentedTest {
                                 out.write(results.toString(2).getBytes(StandardCharsets.UTF_8));
                             }catch(Exception e){throw new AssertionError(e);}
                         });
+                        assertEquals("Native verdict projection",nativeVerdicts,take.visible());
+                        assertTrue("No unexplained masked word",unexplained.isEmpty());
                     }
                 }
             }finally{scenario.onActivity(activity->capture.runtime.close());}
