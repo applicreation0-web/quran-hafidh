@@ -968,8 +968,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 @Override public void reportAvailable(List<RecitationJournal.Event> reports){
                     if(nativeReadingPageReview()&&readingVoicePage==page){
                         readingPageFinalizing=false;readingReviewedFolio=page;
-                        readingPageUnassessed=!readingVoice.nativeMatched()
-                            ||!readingRequestedPageEnd&&!readingVoice.nativeRangeComplete();
+                        readingPageUnassessed=VoicePageReviewPolicy.pageUnassessed(readingVoice.nativeMatched(),
+                            readingRequestedPageEnd,readingVoice.nativeRangeComplete());
                         refreshReadingVoiceReport();
                         final int folio=page;
                         mushaf.post(()->{if(readingResumed&&!isFinishing()&&!isDestroyed()&&page==folio&&!readingVoice.busy())openReadingQuickReview(null);});
