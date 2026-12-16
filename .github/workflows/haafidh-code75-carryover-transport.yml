@@ -1,0 +1,27 @@
+name: Code 75-8 carryover transport
+on:
+  push:
+    branches:
+      - work/haafidh-code75-8-quran-tarteel-carryover
+    paths:
+      - 'integration/code75-carryover/**'
+      - '.github/workflows/haafidh-code75-carryover-transport.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: integration/code75-carryover
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze lib test
+      - run: flutter test
