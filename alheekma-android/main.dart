@@ -166,10 +166,16 @@ class VoiceSession {
     final verses = passage.containsKey('pageVerses')
         ? nativePageVerseKeys(passage['pageVerses'])
         : [for (var ayah = first; ayah <= last; ayah++) (suraIdx: surah, ayaIdx: ayah)];
-    final range = TasmeeReferenceStore.instance.buildRange(verses);
-    if (range == null || range.verses.length != verses.length) {
+    final fullRange = TasmeeReferenceStore.instance.buildRange(verses);
+    if (fullRange == null || fullRange.verses.length != verses.length) {
       throw PlatformException(code: 'invalid_reference');
     }
+    if (_retryTargets.isNotEmpty && _retryTargets.length != 1) {
+      throw PlatformException(code: 'invalid_retry_reference');
+    }
+    final range = _retryTargets.isEmpty ? fullRange :
+        QuranReferenceRange.fromWordWithContext(fullRange.verses.single, _retryTargets.single);
+    if (range == null) throw PlatformException(code: 'invalid_retry_reference');
     _range = range;
     final unitCounts = {
       for (final span in range.wordSpans)
@@ -233,7 +239,13 @@ class VoiceSession {
         }
         if (nativeCapture) _deliverNativeEvents();
     }
-    if (nativeCapture) {
+    if (nativeCapture && _retryTargets.isNotEmpty) {
+      await _native.startRetry(range: range, onReady: () {
+        channel.invokeMethod<void>('events', jsonEncode([{
+          'type': 'native_retry_ready', 'generation': _generation,
+        }]));
+      });
+    } else if (nativeCapture) {
       await _native.start(range: range, onWordDone: completed,
         onRangeWord: current, onRangeComplete: () {}, onEndpoint: () {});
     } else {
@@ -424,7 +436,6 @@ class VoiceSession {
         }),
         if (result.hasMatch && _retryTargets.isNotEmpty)
           'retryAccepted': _retryTargets.every((word) =>
-              nativeCovered.contains((verseIdx: 0, wordIdx: word)) &&
               isContextWordRetryAcceptable(
                 result,
                 targetWordIdx: word,
