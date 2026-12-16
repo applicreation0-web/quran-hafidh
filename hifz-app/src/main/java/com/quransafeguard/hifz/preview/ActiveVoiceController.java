@@ -83,10 +83,19 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private VoicePauseCheckpoint restoredDisplay;
     private Word restoredAnchor;
     private boolean screenReceiverRegistered;
+    private final Runnable stopFromNotification=this::stop;
+    private final android.os.Handler screenHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable checkScreenReturn;
+
     private final BroadcastReceiver screenReceiver=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
-            if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())&&runtime.captureRequested())
+            if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())&&runtime.captureRequested()){
+                screenHandler.removeCallbacks(checkScreenReturn);
                 suspendForLifecycle(host::lifecyclePaused);
+            }else if(Intent.ACTION_SCREEN_ON.equals(intent.getAction())
+                    &&RecitationForegroundService.isForeground(stopFromNotification)){
+                screenHandler.postDelayed(checkScreenReturn,1000L);
+            }
         }
     };
 
@@ -96,7 +105,12 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         journal=new RecitationJournalStore(activity);
         takeStore=new VoiceTakeStore(activity);
         runtime=new OfflineTilawa(activity,viewHost,this);
+        checkScreenReturn=()->{
+            if(!activity.hasWindowFocus()&&runtime.captureRequested())
+                suspendForLifecycle(host::lifecyclePaused);
+        };
         IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
         try{
             if(android.os.Build.VERSION.SDK_INT>=33)activity.registerReceiver(screenReceiver,filter,Context.RECEIVER_NOT_EXPORTED);
             else activity.registerReceiver(screenReceiver,filter);
@@ -104,9 +118,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         }catch(RuntimeException unavailable){android.util.Log.w("HaafidhVoice","Screen-off receiver unavailable; Activity pause still protects the take");}
     }
 
-    /** Keep a foreground recitation from triggering Android's inactivity timeout.
-     * No background microphone or wake lock: explicit sleep still follows the
-     * existing checkpoint/pause/resume path. Restore only the flag we own. */
+    /** Prevent inactivity timeout during recitation. Turning the screen off
+     * deliberately preserves only a Carryover capture already in foreground. */
     private void keepScreenAwake(boolean keep){
         android.view.Window window=activity.getWindow();
         int flag=android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
@@ -119,7 +132,20 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         }
     }
     private void recordingChanged(boolean recording){
+        if(!recording)releaseForeground();
         keepScreenAwake(recording);host.recordingChanged(recording);
+    }
+
+    private void releaseForeground(){
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER)
+            RecitationForegroundService.release(activity,stopFromNotification);
+    }
+
+    private boolean recordingWithScreenOff(){
+        android.os.PowerManager power=activity.getSystemService(android.os.PowerManager.class);
+        return BuildConfig.TAJWEEDFORMER_CARRYOVER&&runtime.microphoneAcknowledged()
+            &&power!=null&&!power.isInteractive()
+            &&RecitationForegroundService.isForeground(stopFromNotification);
     }
 
     private String failureCode="";
@@ -163,6 +189,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     void resumeAfterReview(){
         if(!paused()||!runtime.resumeAfterReview())return;
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER)
+            RecitationForegroundService.request(activity,stopFromNotification);
         lifecycleSuspended=false;lifecycleSettled=false;
         // Keep the settled checkpoint until the microphone actually opens.
         if(!BuildConfig.AL_HEEKMA_ENABLED)pauseSettled=false;
@@ -173,6 +201,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
      */
     boolean suspendForLifecycle(Runnable settled){
         if(!runtime.busy())return false;
+        if(recordingWithScreenOff())return true;
+        releaseForeground();
         deferredLifecycleResume=null; // Never reopen the microphone after a second background transition.
         if(lifecycleSuspended)return true; // A second background transition cannot discard the paused take.
         lifecycleSuspended=true;lifecycleSettled=false;
@@ -270,8 +300,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     void permissionResult(int[] grants){runtime.permissionResult(grants);if(!runtime.busy())PhoneticCapturePriority.PROCESS.captureEnded(this);recordingChanged(runtime.captureRequested());}
     void finishPage(boolean pageEndRequested){requestedPageEnd=pageEndRequested;stop();}
-    void stop(){deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();recordingChanged(false);}}
+    void stop(){releaseForeground();deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;runtime.stop();if(!runtime.busy()){PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;clearPreview();recordingChanged(false);}}
     void close(){
+        releaseForeground();
+        screenHandler.removeCallbacks(checkScreenReturn);
         deferredLifecycleResume=null;if(runtime.captureRequested())saveObservedCheckpoint();lifecycleSuspended=false;pauseSettled=false;
         if(screenReceiverRegistered){screenReceiverRegistered=false;try{activity.unregisterReceiver(screenReceiver);}catch(IllegalArgumentException ignored){}}
         try{runtime.close();}finally{keepScreenAwake(false);PhoneticCapturePriority.PROCESS.captureEnded(this);tracking=false;retainedNativeDisplay=false;clearPreview();}
@@ -290,6 +322,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         tracking=true;
         if(lifecycleSuspended||runtime.capturePausedOrRequested())return;
         pauseSettled=false;
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER)
+            RecitationForegroundService.request(activity,stopFromNotification);
         recordingChanged(true);host.captureStarted();
     }
     @Override public void onEvent(JSONObject event){

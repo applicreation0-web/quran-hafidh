@@ -40,7 +40,7 @@ PYCODE
 certificate="integration/code75-carryover/private-transfer-recipient.pem"
 openssl x509 -checkend 0 -noout -in "$certificate"
 openssl x509 -in "$certificate" -noout -fingerprint -sha256 |
-  grep -Fq '68:43:75:10:77:A6:F2:6F:1B:99:64:8D:1B:17:B6:EB:1C:57:7F:D6:7E:E5:55:73:F2:7B:32:6C:60:E7:52:B8'
+  grep -Fq '7C:62:54:DB:6A:5F:F4:DF:EB:00:E0:19:30:D1:50:22:C5:DF:4A:7B:05:37:DD:CA:80:96:A4:FB:E4:6E:2F:40'
 install -m 0644 "$apk" "$staged/Haafidh75-UNSIGNED-INPUT.apk"
 cp "$sdk_tools/zipalign" "$sdk_tools/aapt" "$staged/build-tools/"
 cp "$sdk_tools/lib/apksigner.jar" "$staged/build-tools/lib/"

@@ -20,4 +20,5 @@
     <string name="voice_v4_easy">Easy</string>
     <string name="voice_v4_normal">Normal</string>
     <string name="voice_v4_skipped_word">Skipped during alignment. Reread this word to check.</string>
+    <string name="voice_screen_recitation">Recitation in progress. You can stop the microphone here.</string>
 </resources>

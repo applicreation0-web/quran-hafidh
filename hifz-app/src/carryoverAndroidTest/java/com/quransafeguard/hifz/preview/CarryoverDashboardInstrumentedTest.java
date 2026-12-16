@@ -102,6 +102,76 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    @Test public void mainRecitationContinuesThroughScreenOffAndWake() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.getUiAutomation().grantRuntimePermission(
+            app.getPackageName(), android.Manifest.permission.RECORD_AUDIO);
+        var controller = new AtomicReference<ActiveVoiceController>();
+        var recorder = new AtomicReference<OfflineTilawa>();
+        try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
+                new Intent(app, StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 4))) {
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                assertTrue(((android.view.View) field(activity, "freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                assertTrue(((android.view.View) field(activity, "readingMic")).performClick());
+                ActiveVoiceController active = (ActiveVoiceController) field(activity, "readingVoice");
+                assertNotNull(active);
+                controller.set(active);
+                recorder.set((OfflineTilawa) field(active, "runtime"));
+            });
+            Runnable stop = (Runnable) field(controller.get(), "stopFromNotification");
+            long[] bytes = {0};
+            boolean[] ready = {false};
+            for (int attempt = 0; attempt < 120 && !ready[0]; attempt++) {
+                instrumentation.runOnMainSync(() -> {
+                    bytes[0] = (Long) field(recorder.get(), "acknowledgedBytes");
+                    ready[0] = recorder.get().microphoneAcknowledged()
+                        && RecitationForegroundService.isForeground(stop) && bytes[0] > 0;
+                });
+                if (!ready[0]) android.os.SystemClock.sleep(300);
+            }
+            assertTrue("Microphone and foreground service before standby", ready[0]);
+            int generation = (Integer) field(recorder.get(), "generation");
+            var power = app.getSystemService(android.os.PowerManager.class);
+            try {
+                shell("input keyevent KEYCODE_SLEEP");
+                long deadline = android.os.SystemClock.elapsedRealtime() + 4000;
+                while (power.isInteractive() && android.os.SystemClock.elapsedRealtime() < deadline)
+                    android.os.SystemClock.sleep(100);
+                assertFalse("Android screen is off", power.isInteractive());
+                instrumentation.runOnMainSync(() ->
+                    bytes[0] = (Long) field(recorder.get(), "acknowledgedBytes"));
+                android.os.SystemClock.sleep(1800);
+                assertFalse("Android screen remains off during capture", power.isInteractive());
+                instrumentation.runOnMainSync(() -> {
+                    assertTrue("Same recorder stays active with screen off", recorder.get().microphoneAcknowledged());
+                    assertTrue(RecitationForegroundService.isForeground(stop));
+                    assertFalse(controller.get().suspendedForLifecycle());
+                    assertEquals(generation, field(recorder.get(), "generation"));
+                    assertTrue("Native SDK acknowledges new PCM after screen off",
+                        (Long) field(recorder.get(), "acknowledgedBytes") > bytes[0]);
+                });
+            } finally {
+                shell("input keyevent KEYCODE_WAKEUP");
+                shell("wm dismiss-keyguard");
+            }
+            screen.onActivity(activity -> {
+                assertSame(controller.get(), field(activity, "readingVoice"));
+                assertTrue(recorder.get().microphoneAcknowledged());
+                assertEquals(generation, field(recorder.get(), "generation"));
+                stop.run();
+                assertFalse("Stopping releases the microphone service",
+                    RecitationForegroundService.isForeground(stop));
+            });
+        }
+    }
+
     private static <T extends Activity> void verifyScreen(ActivityScenario<T> screen, String mode,
             String pageField, String reviewField, String screenshot) throws Exception {
         AtomicReference<Event> fault = new AtomicReference<>();
