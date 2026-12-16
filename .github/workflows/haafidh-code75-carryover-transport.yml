@@ -22,6 +22,7 @@ jobs:
         with:
           flutter-version: '3.44.0'
           channel: stable
+      - run: python3 stage_transport.py
       - run: flutter pub get
       - run: flutter analyze lib test
       - run: flutter test
