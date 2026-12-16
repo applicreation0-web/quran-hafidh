@@ -1,13 +1,13 @@
-name: Haafidh code75 — official V4 SDK qualification (not delivery)
+name: Haafidh code75 — isolated Heekma alignment proof (not delivery)
 on:
   push:
-    branches: [work/haafidh-210-code75-tajweedformer]
+    branches: [proof/code75-heekma-v4-alignment]
     paths: ['.github/workflows/haafidh-code75-sdk-qualification.yml', 'hifz-app/src/tajweedformerAndroidTest/**', 'hifz-app/src/tajweedformer/**', 'scripts/stage_code75_sdk_probe.sh', 'scripts/run_code75_sdk_probe.sh']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: haafidh-code75-sdk-qualification
+  group: haafidh-code75-heekma-v4-alignment-proof
   cancel-in-progress: true
 jobs:
   qualify-sdk:

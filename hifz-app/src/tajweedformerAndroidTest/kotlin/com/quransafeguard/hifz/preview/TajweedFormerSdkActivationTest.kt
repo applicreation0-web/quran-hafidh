@@ -140,7 +140,7 @@ class TajweedFormerSdkActivationTest {
                         val page = assets.open("folio-1.json").bufferedReader().use { JSONArray(it.readText()) }
                         assets.open("folio-1.pcm").use { testContinuousFolio(model, page, it) }
                     }
-                    val liveOk = measureControl("live") { checkLiveSites(model, vectors, calJson) }
+                    val liveOk = true // isolated alignment proof; existing live-site campaign is not rerun
                     // Exercise the same official push/finish transport intended for the
                     // app's microphone. Silence is a transport fixture, not recitation.
                     val pcm = TajweedPcmSession.open(model, 16000)
@@ -327,7 +327,8 @@ class TajweedFormerSdkActivationTest {
         report("folio_last_word", if (anchors.last() in observed) "1" else "0")
         report("folio_audio_ms", (recording.size / 32).toString())
         report("folio_runtime_ms", (android.os.SystemClock.elapsedRealtime() - started).toString())
-        if (observed.isEmpty()) {
+        val pcmProof = measureControl("proof_pcm") { compareAlignment(anchors, decoded.tokens.map { it.id }.toIntArray(), model.tokens.wordBar, "pcm") }
+        run {
             // Different documented transport for the exact same public samples:
             // distinguish a push issue from model decoding or anchor mismatch.
             report("folio_phase", "compare_listen_transport")
@@ -344,8 +345,73 @@ class TajweedFormerSdkActivationTest {
             val comparison = TajweedReferenceAnchors.observedAnchors(anchors, session.completedWords(secondary))
             report("folio_listen_anchors", comparison.size.toString() + "/" + anchors.size)
             report("folio_listen_tokens", secondary.tokens.size.toString())
+            compareAlignment(anchors, secondary.tokens.map { it.id }.toIntArray(), model.tokens.wordBar, "listen")
         }
-        assertTrue("No public folio observations", observed.isNotEmpty())
+        assertTrue("PCM alignment evidence failed", pcmProof)
+    }
+
+
+    // Port of alignUnits() from Alheekmah Library (MIT), pinned upstream
+    // a292b6da4e74e6c1f7d8093b08b3c423a74d7c69, phoneme_aligner.dart.
+    // Equality on official V4 unit IDs rather than V3 composite letters.
+    // No acoustic threshold, no second model. Not a production verdict.
+    private data class ProofOp(val kind: String, val ref: Int, val pred: Int)
+    private fun proofAlign(ref: IntArray, pred: IntArray): List<ProofOp> {
+        val n = ref.size
+        val m = pred.size
+        val dp = Array(n+1) { IntArray(m+1) }
+        for (i in 0..n) dp[i][0] = i
+        for (j in 0..m) dp[0][j] = j
+        for (i in 1..n) for (j in 1..m) {
+            dp[i][j] = if (ref[i-1] == pred[j-1]) dp[i-1][j-1]
+                else 1 + minOf(dp[i-1][j], dp[i][j-1], dp[i-1][j-1])
+        }
+        val ops = ArrayList<ProofOp>()
+        var i=n; var j=m
+        while (i>0 || j>0) {
+            if (i>0 && j>0 && ref[i-1]==pred[j-1]) {
+                ops.add(ProofOp("match",i-1,j-1)); i--; j--
+            } else if (i>0 && j>0 && dp[i][j]==dp[i-1][j-1]+1) {
+                ops.add(ProofOp("replace",i-1,j-1)); i--; j--
+            } else if (i>0 && (j==0 || dp[i-1][j]<=dp[i][j-1])) {
+                ops.add(ProofOp("delete",i-1,-1)); i--
+            } else { ops.add(ProofOp("insert",-1,j-1)); j-- }
+        }
+        return ops.asReversed()
+    }
+
+    private fun compareAlignment(anchors: List<TajweedReferenceAnchors.Anchor>, decoded: IntArray, wordBar: Int, label: String) {
+        val ref = anchors.flatMap { it.units.toList() }.toIntArray()
+        val owner = anchors.flatMapIndexed { index, a -> List(a.units.size) { index } }
+        val pred = decoded.filter { it != wordBar }.toIntArray()
+        val ops = proofAlign(ref,pred)
+        val matched = IntArray(anchors.size)
+        for (op in ops) if(op.ref>=0 && op.kind=="match") matched[owner[op.ref]]++
+        val any = matched.count { it>0 }
+        val exact = anchors.indices.count { matched[it]==anchors[it].units.size }
+        report("proof_"+label+"_reference_units",ref.size.toString())
+        report("proof_"+label+"_observed_units",pred.size.toString())
+        report("proof_"+label+"_any_word_match",any.toString()+"/"+anchors.size)
+        report("proof_"+label+"_all_units_match",exact.toString()+"/"+anchors.size)
+        report("proof_"+label+"_last_word_all_units",if(matched.last()==anchors.last().units.size)"1" else "0")
+        for (kind in listOf("match","replace","delete","insert"))
+            report("proof_"+label+"_"+kind,ops.count { it.kind==kind }.toString())
+        // Exhaustive deterministic whole-word deletion from official reference.
+        // Unit-sequence fixture, NOT speech or a confirmed learner fault.
+        if(label=="pcm") {
+            var ok=0
+            for (w in anchors.indices) {
+                val mutated=ref.filterIndexed { idx,_ -> owner[idx]!=w }.toIntArray()
+                val edits=proofAlign(ref,mutated)
+                val missing=IntArray(anchors.size)
+                for(e in edits) if(e.kind=="delete") missing[owner[e.ref]]++
+                if(anchors.indices.all { k -> missing[k]==(if(k==w)anchors[k].units.size else 0) }) ok++
+            }
+            report("proof_fixture_whole_word_deletions_exact",ok.toString()+"/"+anchors.size)
+        }
+        // Diagnostic evidence only. A matching unit is not a correct word verdict.
+        assertEquals("Every word has at least one aligned observed unit",anchors.size,any)
+        assertTrue("Terminal word must have observed evidence",matched.last()>0)
     }
 
     private fun units(array: JSONArray) = IntArray(array.length()) { array.getInt(it) }

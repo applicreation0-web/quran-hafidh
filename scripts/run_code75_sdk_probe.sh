@@ -11,6 +11,7 @@ adb shell am instrument -w -r -e class com.quransafeguard.hifz.preview.TajweedFo
 grep -E '^INSTRUMENTATION_RESULT: haafidh_calibration_(sha256|context|recitation|boundaries)=[A-Za-z0-9_,=-]+$' "$report" || true
 grep -E '^INSTRUMENTATION_RESULT: haafidh_v4_(live_sites|live_index_match|folio_anchors|folio_sdk_words|folio_sdk_tokens|folio_listen_anchors|folio_listen_tokens|folio_last_word|folio_audio_ms|folio_runtime_ms)=[0-9/]+$' "$report" || true
 grep -E '^INSTRUMENTATION_RESULT: haafidh_v4_(live|folio)_(phase|status|model|version|build)=[A-Za-z0-9_.-]+$' "$report" || true
+grep -E '^INSTRUMENTATION_RESULT: haafidh_v4_proof_[a-z_]+=[A-Za-z0-9/]+$' "$report" || true
 if ! grep -Eq '^OK \(1 test\)' "$report"; then
     echo "SDK sample test failed; sanitized SDK status only:"
     grep -Eo 'Quran Lab SDK failure: [a-z_]+ stage=[A-Za-z0-9_-]+ reason=[A-Za-z0-9_-]+ needs=[A-Za-z0-9_-]+ http=[A-Za-z0-9_-]+ error=[A-Za-z0-9_-]+' "$report" || true
