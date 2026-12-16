@@ -34,7 +34,8 @@ enum VoiceCorrectionLevel {
         return labels;
     }
 
-    boolean includes(Event event){ return diagnosticFor(event)!=null; }
+    boolean includes(Event event){ return diagnosticFor(event)!=null
+        &&(this!=ESSENTIAL||event.category!=Category.NATIVE_TAJWEED); }
 
     /** The same qualifying evidence drives the counter, rail, highlight and detail. */
     static JSONObject diagnosticFor(Event event){
@@ -44,16 +45,17 @@ enum VoiceCorrectionLevel {
         switch(event.category){
             case OMITTED_WORD: case SKIPPED_PASSAGE:
                 return locatedOmission(event);
-            case NATIVE_PRONUNCIATION: case NATIVE_VOWEL: break;
+            case NATIVE_PRONUNCIATION: case NATIVE_VOWEL: case NATIVE_TAJWEED: break;
             default: return null;
         }
         try{
             JSONArray details=new JSONArray(event.nativeDiagnostics);
             for(int i=0;i<details.length();i++){
                 JSONObject d=details.optJSONObject(i);
-                if(d!=null&&atEventWord(d,event)&&ESSENTIAL.includesDiagnostic(d)
+                if(d!=null&&atEventWord(d,event)&&FULL.includesDiagnostic(d)
                         &&(event.category==Category.NATIVE_PRONUNCIATION&&"normal".equals(d.optString("kind"))
-                        ||event.category==Category.NATIVE_VOWEL&&"tashkeel".equals(d.optString("kind"))))return d;
+                        ||event.category==Category.NATIVE_VOWEL&&"tashkeel".equals(d.optString("kind"))
+                        ||event.category==Category.NATIVE_TAJWEED&&"tajweed".equals(d.optString("kind"))))return d;
             }
         }catch(JSONException malformed){return null;}
         return null;
@@ -66,6 +68,8 @@ enum VoiceCorrectionLevel {
         // word verdict must never veto a localized final diagnostic.
         if(detail.optBoolean("isWordRepeat")||!finalDiagnosticLocation(detail))return false;
         String kind=detail.optString("kind");
+        // Native tajweed is an optional presentation family, never a new phonetic verdict.
+        if("tajweed".equals(kind))return this!=ESSENTIAL;
         if(!"normal".equals(kind)&&!"tashkeel".equals(kind))return false;
         if(!"replace".equals(detail.optString("operation")))return false;
         JSONObject a=detail.optJSONObject("expectedUnit"),b=detail.optJSONObject("detectedUnit");
@@ -146,7 +150,7 @@ enum VoiceCorrectionLevel {
         if(!BuildConfig.AL_HEEKMA_ENABLED)return reports;
         List<Event> visible=new ArrayList<>();
         int mask=VoiceFaultProfile.read(context);
-        for(Event e:reports)if(ESSENTIAL.includes(e)&&VoiceFaultProfile.allows(mask,e))visible.add(e);
+        for(Event e:reports)if(diagnosticFor(e)!=null&&VoiceFaultProfile.allows(mask,e))visible.add(e);
         return visible;
     }
     static boolean showUnlocated(Context context){
