@@ -4,8 +4,7 @@ import android.content.Context;
 
 enum CarryoverTolerance {
     EASY("easy",R.string.voice_v4_easy),
-    NORMAL("normal",R.string.voice_v4_normal),
-    HARD("hard",R.string.voice_v4_hard);
+    NORMAL("normal",R.string.voice_v4_normal);
 
     private static final String FILE="haafidh-voice";
     private static final String KEY="quran-tarteel-matching-strictness";

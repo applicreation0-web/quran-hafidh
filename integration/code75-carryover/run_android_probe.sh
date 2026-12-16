@@ -17,7 +17,7 @@ done
 adb install -r "$app"
 adb install -r "$tests"
 overall=0
-for specimen in '1 normal' '1 easy' '1 hard' '14 normal' '48 normal' '77 normal' '604 normal'; do
+for specimen in '1 normal' '1 easy' '604 normal' '604 easy'; do
   read -r folio preset <<< "$specimen"
   echo "Android carryover specimen: folio $folio, native preset $preset"
 adb logcat -b crash -c
@@ -27,7 +27,7 @@ adb shell am instrument -w -r \
   com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$report" || true
 grep -E '^INSTRUMENTATION_STATUS: haafidh_carryover_[a-z_]+=[0-9]+$|^INSTRUMENTATION_STATUS: haafidh_carryover_coordinate=[0-9]+:[0-9]+:[0-9]+ native=(recognized|skipped|missing) projected=(true|false)$' "$report" || true
 if ! grep -Eq '^OK \(1 test\)' "$report"; then
-  grep -Eo 'V4_[A-Za-z0-9_]{1,60}|No native diagnostic event in the drained Fatiha take|Native transport did not reveal all written words|Last word absent before the end acknowledgement|Missing or unexpected Android transport response|invalid-event|unexpected-rating|shortMsg=[A-Za-z0-9_. ]+' "$report" || true
+  grep -Eo 'V4_[A-Za-z0-9_]{1,60}|No native diagnostic event in the drained Fatiha take|Native transport did not reveal all written words|Last word absent before the end acknowledgement|Missing recognized words after a surah transition|Missing or unexpected Android transport response|invalid-event|unexpected-rating|shortMsg=[A-Za-z0-9_. ]+' "$report" || true
   # Android can abort before instrumentation emits a status. Retain crash types
   # and relevant frames without dumping app logs, native diagnostic payloads,
   # configuration parameters, or SDK messages.

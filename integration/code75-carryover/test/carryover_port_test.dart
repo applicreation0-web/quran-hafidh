@@ -52,7 +52,11 @@ void main() {
   test('select only existing upstream presets; no thresholds changed', () {
     const defaults = TrackerConfig();
     expect(defaults.matchingStrictness, MatchingStrictness.normal);
-    for (final preset in MatchingStrictness.values) {
+    expect(haafidhMatchingStrictness(null), MatchingStrictness.normal);
+    expect(haafidhMatchingStrictness('hard'), MatchingStrictness.normal);
+    expect(haafidhMatchingStrictness('easy'), MatchingStrictness.easy);
+    expect(haafidhMatchingStrictness('normal'), MatchingStrictness.normal);
+    for (final preset in [MatchingStrictness.easy, MatchingStrictness.normal]) {
       final config = defaults.copyWith(matchingStrictness: preset);
       expect(config.policy, MatchingPolicy.fromStrictness(preset));
       expect(config.tajweed, defaults.tajweed);

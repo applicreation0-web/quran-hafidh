@@ -153,6 +153,14 @@ public final class CarryoverPcmInstrumentedTest {
                     }
                 }
                 verifyLedger(batch.get(), visible, expectedWords, folio);
+                if (folio == 604) {
+                    Set<Integer> recognizedSurahs = new HashSet<>();
+                    for (int i = 0; i < visible.length(); i++) {
+                        recognizedSurahs.add(visible.getJSONObject(i).getInt("surah"));
+                    }
+                    assertTrue("Missing recognized words after a surah transition",
+                        recognizedSurahs.containsAll(Arrays.asList(112, 113, 114)));
+                }
                 if(folio == 1 && "normal".equals(preset))
                     assertTrue("Last word absent before the end acknowledgement", lastObserved);
             } finally {

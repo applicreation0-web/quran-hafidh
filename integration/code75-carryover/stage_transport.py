@@ -75,8 +75,19 @@ replace("lib/scoring.dart","  TrackerConfig get config => _config;",
   }
 
   TrackerConfig get config => _config;""")
+# Maintain the official SDK decoder and lifecycle. Let the host slice the
+# already decoded transcript at a committed source boundary before scoring.
+binder="lib/quran_tarteel.dart"
+replace(binder, "  final QuranScorer scorer;", """  final QuranScorer scorer;
+  final void Function(TranscriptionResult)? routeTranscript;""")
+replace(binder, "    required this.scorer,", """    required this.scorer,
+    this.routeTranscript,""")
+replace(binder, "          scorer.feedTranscript(result);",
+        "          (routeTranscript ?? scorer.feedTranscript)(result);")
+replace(binder, "\n      scorer.feedTranscript(result);",
+        "\n      (routeTranscript ?? scorer.feedTranscript)(result);")
 changed=subprocess.check_output(["git","-C",str(vendor),"diff","--name-only"],text=True).splitlines()
-assert set(changed)=={worker,"lib/src/dictation/sequencer.dart","lib/scoring.dart"}
+assert set(changed)=={worker,binder,"lib/src/dictation/sequencer.dart","lib/scoring.dart"}
 subprocess.run(["git","-C",str(vendor),"diff","--check"],check=True)
 (root/"pubspec_overrides.yaml").write_text(
     "dependency_overrides:\n  quran_tarteel:\n    path: .upstream-quran-tarteel\n")

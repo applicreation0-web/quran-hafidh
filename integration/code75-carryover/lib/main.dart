@@ -121,9 +121,7 @@ final class _NativePcmCapture {
       }
       final first = _scope.values.first;
       port.setMatchingStrictness(
-        MatchingStrictness.values.byName(
-          request['v4MatchingStrictness'] as String? ?? 'normal',
-        ),
+        haafidhMatchingStrictness(request['v4MatchingStrictness']),
       );
       port.words.listen((event) {
         if (_generation == generation) _noteWord(event);
@@ -141,6 +139,7 @@ final class _NativePcmCapture {
         ayah: first.ayah,
         wordOneBased: request['v4StartWord'] as int? ?? 1,
         writtenWordCount: first.writtenWords,
+        passage: _scope.values.toList(),
       );
       final diagnosis = await _client!.diagnose();
       final lease = diagnosis.protectedModel;
