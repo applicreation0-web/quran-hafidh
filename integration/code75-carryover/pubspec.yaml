@@ -1,0 +1,19 @@
+name: haafidh_code75_carryover
+description: Isolated dependency staging for the unmodified TajweedFormer calculator.
+publish_to: 'none'
+version: 0.1.0
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.44.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  quran_tarteel:
+    git:
+      url: https://github.com/Iam-Muslim/Quran-tarteel.git
+      ref: f69cbb47544cb5b7527a42dbbfcaf97a1a8022d2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+# Staging only. No active Android runtime switch or dependency overrides.
+# quran_tarteel declares quranlab_tajweedformer ^4.2.1.
