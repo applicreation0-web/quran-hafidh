@@ -1,6 +1,15 @@
 package com.quransafeguard.hifz.preview;
 
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
 import android.widget.Button;
+import androidx.test.core.app.ApplicationProvider;
+import com.quransafeguard.hifz.core.VerseRef;
+import com.quransafeguard.hifz.core.VerseRange;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import androidx.test.core.app.ActivityScenario;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -57,6 +66,139 @@ public final class CarryoverDashboardInstrumentedTest {
                 });
             }
         }
+    }
+
+    @Test public void actualLearnerScreensBlockAndRedrawAfterCorrection() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
+                new Intent(app, StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 4))) {
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                assertTrue(((android.view.View) field(activity, "freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            verifyScreen(screen, "MASKED_READING", "page", "readingQuickReview", "lecture-masquee.png");
+        }
+        var prefs = new HifzPrefs(app);
+        var geometry = GeometryRepository.get(app);
+        VerseRef start = new VerseRef(30, 35);
+        assertTrue(prefs.setV6AcquiredRanges(List.of(new VerseRange(start, new VerseRef(30, 60))), geometry));
+        prefs.setActiveMurajaahCursor(start);
+        try (ActivityScenario<HifzSessionActivity> screen = ActivityScenario.launch(
+                new Intent(app, HifzSessionActivity.class)
+                    .putExtra(HifzSessionActivity.EXTRA_MODE, HifzSessionActivity.MURAJAAH_ACTIVE)
+                    .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE, "2026-10-30"))) {
+            awaitPage(screen);
+            verifyScreen(screen, "ACTIVE_REVIEW", "currentPage", "voiceQuickReview", "revision-active.png");
+        }
+    }
+
+    private static <T extends Activity> void verifyScreen(ActivityScenario<T> screen, String mode,
+            String pageField, String reviewField, String screenshot) throws Exception {
+        AtomicReference<Event> fault = new AtomicReference<>();
+        AtomicReference<Event> neutral = new AtomicReference<>();
+        screen.onActivity(activity -> {
+            boolean reading = activity instanceof StudyReaderActivity;
+            assertTrue((Boolean) call(activity, reading ? "nativeReadingPageReview" : "nativeActivePageReview",
+                new Class<?>[0]));
+            int page = (Integer) field(activity, pageField);
+            String session = reading ? "functional-" + UUID.randomUUID()
+                : (String) call(activity, "voiceSessionId", new Class<?>[0]);
+            assertNotNull("La session réelle doit être ouverte", session);
+            if (reading) setField(activity, "readingVoiceSession", session);
+            var boxes = WordGeometryRepository.shared(activity).wordsForPage(page);
+            assertTrue(boxes.size() > 2);
+            try {
+                var a = boxes.get(0);
+                var b = boxes.get(2);
+                fault.set(report(session, mode, new Word(page, a.surah, a.ayah, a.word),
+                    "normal", Category.NATIVE_PRONUNCIATION));
+                neutral.set(report(session, mode, new Word(page, b.surah, b.ayah, b.word),
+                    null, Category.NATIVE_PRONUNCIATION));
+            } catch (JSONException error) {
+                throw new AssertionError(error);
+            }
+            assertTrue(new RecitationJournalStore(activity).append(List.of(fault.get(), neutral.get())));
+            assertFalse(allowTurn(activity, page));
+            assertTrue(((VoiceQuickReview) field(activity, reviewField)).open());
+        });
+        String id = JSONObject.quote(fault.get().id), neutralId = JSONObject.quote(neutral.get().id);
+        assertRendered(screen, reviewField,
+            "(function(){const has=(selector,id)=>Array.from(document.querySelectorAll(selector))"
+            +".some(e=>e.dataset.voiceIds.split(' ').includes(id));"
+            +"return document.body.dataset.voiceRail==='right'"
+            +"&&has('#voice-anomaly-highlights [data-voice-ids]',"+id+")"
+            +"&&has('#voice-anomaly-highlights [data-voice-style=neutral]',"+neutralId+")"
+            +"&&has('#voice-anomaly-margin [data-voice-ids]',"+id+")"
+            +"&&!has('#voice-anomaly-margin [data-voice-ids]',"+neutralId+");})()");
+        HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(screenshot);
+        screen.onActivity(activity -> {
+            Event target = fault.get();
+            VoiceQuickReview review = (VoiceQuickReview) field(activity, reviewField);
+            call(review, "applyNativeRetry", new Class<?>[]{Word.class}, target.word);
+            List<Event> remaining = VoiceQuickReview.pending(activity, List.of(target, neutral.get()));
+            assertEquals(1, remaining.size());
+            assertEquals(neutral.get().id, remaining.get(0).id);
+            assertFalse(allowTurn(activity, target.word.page));
+            call(review, "applyNativeRetry", new Class<?>[]{Word.class}, neutral.get().word);
+        });
+        assertRendered(screen, reviewField,
+            "document.querySelectorAll('#voice-anomaly-highlights [data-voice-ids],"
+            +"#voice-anomaly-margin [data-voice-ids]').length===0");
+        screen.onActivity(activity -> assertTrue(allowTurn(activity, fault.get().word.page)));
+    }
+
+    private static boolean allowTurn(Activity activity, int page) {
+        return activity instanceof StudyReaderActivity
+            ? (Boolean) call(activity, "allowReadingPageTurn", new Class<?>[]{int.class}, page + 1)
+            : (Boolean) call(activity, "allowVoicePageTurn", new Class<?>[0]);
+    }
+
+    private static <T extends Activity> void awaitPage(ActivityScenario<T> screen) {
+        HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(screen, "mushaf", "Code 75");
+    }
+
+    private static <T extends Activity> void assertRendered(ActivityScenario<T> screen, String reviewField,
+            String expression) throws Exception {
+        for (int attempt = 0; attempt < 30; attempt++) {
+            AtomicReference<String> result = new AtomicReference<>();
+            CountDownLatch returned = new CountDownLatch(1);
+            screen.onActivity(activity -> {
+                MushafView view = (MushafView) field(field(activity, reviewField), "pageView");
+                view.evaluateJavascript(expression, value -> {
+                    result.set(value);
+                    returned.countDown();
+                });
+            });
+            if (returned.await(1, TimeUnit.SECONDS) && "true".equals(result.get())) return;
+            android.os.SystemClock.sleep(250);
+        }
+        fail("Le Mushaf réel et la frise ne reflètent pas le registre");
+    }
+
+    private static Object field(Object owner, String name) {
+        try {
+            var field = owner.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(owner);
+        } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+    }
+
+    private static void setField(Object owner, String name, Object value) {
+        try {
+            var field = owner.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(owner, value);
+        } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+    }
+
+    private static Object call(Object owner, String name, Class<?>[] params, Object... args) {
+        try {
+            var method = owner.getClass().getDeclaredMethod(name, params);
+            method.setAccessible(true);
+            return method.invoke(owner, args);
+        } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
     }
 
     private static Event report(String session, String mode, Word word, String kind, Category category)

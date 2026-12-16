@@ -47,8 +47,14 @@ jobs:
           HAAFIDH_V4_SDK_PROBE: '1'
           QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
         run: |
+          set -o pipefail
           test -n "$QURANLAB_KEY" || { echo "QURANLAB_KEY missing"; exit 1; }
-          bash integration/code75-carryover/stage_android.sh "$RUNNER_TEMP/carryover"
+          if ! bash integration/code75-carryover/stage_android.sh "$RUNNER_TEMP/carryover" 2>&1 | tee "$RUNNER_TEMP/carryover-stage.log"; then
+            grep -q '429' "$RUNNER_TEMP/carryover-stage.log" || exit 1
+            sleep 35
+            rm -rf "$RUNNER_TEMP/carryover/module"
+            bash integration/code75-carryover/stage_android.sh "$RUNNER_TEMP/carryover"
+          fi
           cat "$RUNNER_TEMP/carryover/aar-sha256.txt"
           awk '/^  quranlab_tajweedformer:/{n=8} n>0 {print; n--}' "$RUNNER_TEMP/carryover/pubspec.lock"
           export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
@@ -79,7 +85,16 @@ jobs:
             adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
             adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
             adb shell am instrument -w -e class com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/carryover-functional.txt"
-            grep -Fx 'OK (1 test)' "$RUNNER_TEMP/carryover-functional.txt" || { sed -n '/There was 1 failure:/,$p' "$RUNNER_TEMP/carryover-functional.txt" | head -40; exit 1; }
+            grep -Fx 'OK (2 tests)' "$RUNNER_TEMP/carryover-functional.txt" || { sed -n '/There was 1 failure:/,$p' "$RUNNER_TEMP/carryover-functional.txt" | head -40; exit 1; }
+            mkdir -p "$RUNNER_TEMP/carryover-captures"
+            adb pull /sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/lecture-masquee.png "$RUNNER_TEMP/carryover-captures/"
+            adb pull /sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/revision-active.png "$RUNNER_TEMP/carryover-captures/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haafidh75-ecrans-fonctionnels
+          path: ${{ runner.temp }}/carryover-captures/*.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Remove temporary key-bearing APKs
         if: always()
         run: rm -rf hifz-app/build/outputs/apk "$RUNNER_TEMP/carryover-functional.txt"
