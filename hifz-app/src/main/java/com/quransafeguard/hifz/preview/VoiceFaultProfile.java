@@ -5,12 +5,13 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 
 /** Independent family selection; this registry contains only the currently supported
  * presentation families. A new native family must be qualified before registration.
- * The native recognition and the reliability filter never read this preference. */
+ * The native recognition never reads this preference. */
 final class VoiceFaultProfile {
     enum Family {
         OMISSION(1,R.string.voice_profile_omission),
         CONSONANT(2,R.string.voice_profile_consonant),
-        SHORT_VOWEL(4,R.string.voice_profile_vowel);
+        SHORT_VOWEL(4,R.string.voice_profile_vowel),
+        TAJWEED(8,R.string.voice_native_tajweed);
         final int bit,label;
         Family(int bit,int label){this.bit=bit;this.label=label;}
     }
@@ -35,6 +36,7 @@ final class VoiceFaultProfile {
             case OMITTED_WORD:case SKIPPED_PASSAGE:return Family.OMISSION;
             case NATIVE_PRONUNCIATION:return Family.CONSONANT;
             case NATIVE_VOWEL:return Family.SHORT_VOWEL;
+            case NATIVE_TAJWEED:return Family.TAJWEED;
             default:return null;
         }
     }
