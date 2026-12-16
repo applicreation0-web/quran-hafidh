@@ -29,14 +29,49 @@ class TajweedFormerSdkActivationTest {
                     val manifest = assets.open("geometry-cases.json").bufferedReader().use { JSONArray(it.readText()) }
                     val cases = JSONArray()
                     val failures = JSONArray()
+                    val referenceAudit = JSONObject()
                     val resultFile = inst.targetContext.filesDir.resolve("heekma-portability.json")
                     fun checkpoint() {
                         resultFile.writeText(JSONObject().put("model", model.version).put("build", model.build)
                             .put("calibration", model.calibration?.sha256 ?: "unavailable")
-                            .put("cases", cases).put("failures", failures).toString())
+                            .put("cases", cases).put("failures", failures).put("referenceAudit",referenceAudit).toString())
                     }
                     val reference = requireNotNull(model.reference)
                     reference.fetch()
+                    val qcf = assets.open("all-qcf-counts.json").bufferedReader().use { JSONObject(it.readText()) }
+                    val groupCounts = assets.open("qcf-r011-opening-groups.json").bufferedReader().use { JSONObject(it.readText()).getJSONObject("groups") }
+                    fun anchorsFor(v: TajweedReferenceAnchors.Verse): List<TajweedReferenceAnchors.Anchor> {
+                        val units = reference.units(v.surah,v.ayah)
+                        val groups = TajweedSettledWords.completed(units,units.size,true,model.tokens.wordBar)
+                        val opening = groupCounts.optInt("${v.surah}:${v.ayah}",1)
+                        check(groups.size==v.geometryWordCount+opening-1) {
+                            "Reference/QCF mismatch ${v.surah}_${v.ayah}_qcf_${v.geometryWordCount}_sdk_${groups.size}_opening_${opening}"
+                        }
+                        val written = if(opening==1) groups else
+                            listOf(groups.take(opening).flatMap{it.toList()}.toIntArray())+groups.drop(opening)
+                        check(written.size==v.geometryWordCount)
+                        check(written.flatMap{it.toList()}==units.filter{it!=model.tokens.wordBar})
+                        return written.mapIndexed { w,u -> TajweedReferenceAnchors.Anchor(v.surah,v.ayah,w+1,u.copyOf()) }
+                    }
+                    val issues=JSONArray()
+                    var checked=0; var writtenWords=0; var expanded=0
+                    val keys=qcf.keys()
+                    while(keys.hasNext()) {
+                        val key=keys.next()
+                        val parts=key.split(":")
+                        val v=TajweedReferenceAnchors.Verse(parts[0].toInt(),parts[1].toInt(),qcf.getInt(key))
+                        try {
+                            val anchored=anchorsFor(v)
+                            checked++
+                            writtenWords+=anchored.size
+                            if(groupCounts.optInt(key,1)>1) expanded++
+                        } catch(failure:IllegalStateException) {
+                            issues.put(failure.message ?: key)
+                        }
+                    }
+                    referenceAudit.put("checked",checked).put("words",writtenWords)
+                        .put("r011_expanded",expanded).put("issues",issues)
+                    checkpoint()
                     for (i in 0 until manifest.length()) {
                         val item = manifest.getJSONObject(i)
                         val name = item.getString("name")
@@ -51,13 +86,7 @@ class TajweedFormerSdkActivationTest {
                         // never repaired by guessing or shifting following words.
                         val ref = target.flatMap { v ->
                             phase = "reference_${v.surah}_${v.ayah}"
-                            val u = reference.units(v.surah,v.ayah)
-                            val wordCount = TajweedSettledWords.completed(u,u.size,true,model.tokens.wordBar).size
-                            if(wordCount != v.geometryWordCount) {
-                                phase += "_qcf_${v.geometryWordCount}_sdk_${wordCount}"
-                                throw IllegalStateException("Reference/QCF mismatch")
-                            }
-                            TajweedReferenceAnchors.load(model,listOf(v))
+                            anchorsFor(v)
                         }
                         phase = "audio"
                         assertEquals(target.sumOf { it.geometryWordCount }, ref.size)

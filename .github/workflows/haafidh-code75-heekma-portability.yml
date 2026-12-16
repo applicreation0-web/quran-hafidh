@@ -8,6 +8,23 @@ concurrency:
   group: haafidh-heekma-geometry-coverage
   cancel-in-progress: true
 jobs:
+  dashboard-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify dashboard contract using existing official site selection code
+        run: |
+          set -euo pipefail
+          src=hifz-app/src/main/java/com/quransafeguard/hifz/preview
+          javac -d "$RUNNER_TEMP/dashboard" "$src"/Tajweed{OfficialSiteCheck,OfficialSites,CtcWindow,CtcReference,CorrectionSensitivity}.java scripts/TajweedDashboardAudit.java
+          java -cp "$RUNNER_TEMP/dashboard" com.quransafeguard.hifz.preview.TajweedDashboardAudit
   replay:
     runs-on: ubuntu-latest
     timeout-minutes: 55

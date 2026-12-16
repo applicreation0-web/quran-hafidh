@@ -54,7 +54,15 @@ Map<String,dynamic> evaluate(QuranReferenceRange r,List<QuranUnit> pred) {
     'last_covered':covered.any((s)=>s.verseIdx==r.wordSpans.last.verseIdx&&s.wordIdx==r.wordSpans.last.wordIdx),
     'no_exact_match_words':missing,'raw_heekma_candidates':candidates.length,
     'not_full_exact_words':r.wordSpans.where((s)=>!List.generate(s.endUnit-s.startUnit+1,(i)=>s.startUnit+i).every(matches.contains)).map((s)=>key(s.verseIdx,s.wordIdx)).toList(),
-    'repeat_candidates':candidates.where((e)=>e.isWordRepeat==true).length};
+    'repeat_candidates':candidates.where((e)=>e.isWordRepeat==true).length,
+    'raw_insertions_before_trimming':raw.where((o)=>o.type=='insert').length,
+    'raw_deletions_before_trimming':raw.where((o)=>o.type=='delete').length,
+    'nonmatching_units':ops.where((o)=>o.type!='match').map((o)=>{
+        'kind':o.type,
+        'word':o.refIdx<0?null:r.wordAt(o.refIdx),
+        'expected_id':o.refIdx<0?null:r.units[o.refIdx].id,
+        'observed_id':o.predIdx<0?null:pred[o.predIdx].id
+    }).toList()};
 }
 
 Map<String,dynamic> live(QuranReferenceRange r,List<dynamic> snapshots,{bool canonicalPrefixes=false}) {

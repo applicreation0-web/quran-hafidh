@@ -104,6 +104,11 @@ for page, data in g["pages"].items():
         assert sorted(words[v])==list(range(1,len(words[v])+1)),(page,v)
         counts[v]=len(words[v])
 assert len(counts)==6236 and multi==54
+(assets/"all-qcf-counts.json").write_text(json.dumps(counts))
+source=root/"scripts/qcf-r011-opening-groups.json"
+group_data=json.loads(source.read_text())
+assert len(group_data["groups"])==30 and sum(n>1 for n in group_data["groups"].values())==27
+(assets/"qcf-r011-opening-groups.json").write_text(json.dumps(group_data))
 print("QCF_GEOMETRY_AUDIT",json.dumps({"pages":604,"verses":6236,"split_verses":0,"multi_surah_pages":multi,"line_counts":dict(lines),"words":sum(counts.values())},sort_keys=True))
 def full_page(page):
     return [tuple(map(int,v.split(":"))) for v in dict.fromkeys(v for l in g["pages"][str(page)]["lines"] for v in l["verses"])]
@@ -111,12 +116,8 @@ def full_page(page):
 # campaign; this job concentrates on complementary geometry and boundaries.
 cases=[
  ("baqara_page2",full_page(2),"joined_real_ayah_audio",None),
- ("baqara_boundary_14_15",[(2,93),(2,94)],"joined_real_ayah_audio",None),
- ("nissa_boundary_77_78",[(4,6),(4,7)],"joined_real_ayah_audio",None),
- ("nissa_maida_page106",full_page(106),"joined_real_ayah_audio",None),
- ("tawba_page187",full_page(187),"joined_real_ayah_audio",None),
- ("mursalat_repeated_581",[(77,a) for a in range(28,35)],"joined_real_ayah_audio",None),
- ("sharh_boundary_596_597",[(94,a) for a in range(1,9)],"natural_full_surah_audio",[94]),
+ ("maryam_opening",[(19,1),(19,2)],"joined_real_ayah_audio",None),
+ ("shura_openings",[(42,1),(42,2),(42,3)],"joined_real_ayah_audio",None),
  ("last_page604",full_page(604),"joined_natural_surah_audio",[112,113,114]),
 ]
 manifest=[]

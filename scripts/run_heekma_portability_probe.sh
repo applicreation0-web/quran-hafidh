@@ -17,10 +17,13 @@ python3 - "$out/observations.json" <<'PY_GATE'
 import json,sys
 d=json.load(open(sys.argv[1]))
 failures=d.get("failures",[])
+audit=d.get("referenceAudit",{})
+print("REFERENCE_AUDIT",json.dumps(audit,sort_keys=True))
+reference_ok=(audit.get("checked")==6236 and audit.get("words")==77432 and audit.get("r011_expanded")==27 and not audit.get("issues"))
 print("GEOMETRY_EXTRACTION",len(d["cases"]),"completed",len(failures),"failed")
 for failure in failures:
     print("GEOMETRY_FAILURE",json.dumps(failure,sort_keys=True))
-if failures:
+if failures or not reference_ok:
     sys.exit(1)
 PY_GATE
 adb shell run-as "$pkg" rm files/heekma-portability.json
