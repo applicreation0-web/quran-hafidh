@@ -238,6 +238,26 @@ public class NativeRecitationTest {
         assertNull(VoiceCorrectionLevel.diagnosticFor(rows.get(0)));
     }
 
+    @Test public void coveredNativeTajweedDoesNotCreateNeutralVerification() throws Exception {
+        for(String name:new String[]{"Madd","Ghunnah"}){
+            NativeRecitation take=take();
+            take.accept(event("native_final").put("available",true));
+            take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
+                status(1,"correct",true).put("correct",true),
+                status(2,"tajweed",true).put("correct",false),
+                status(3,"correct",true).put("correct",true)))));
+            take.accept(event("native_diagnostic").put("diagnostic",status(2,"tajweed",true)
+                .put("phase","final").put("operation","replace")
+                .put("refRules",new JSONArray().put(new JSONObject().put("nameEn",name)))));
+            List<RecitationJournal.Event> reports=take.finalReports(Collections.emptyList());
+            assertEquals(1,reports.size());
+            assertFalse(VoiceFaultProfile.allows(VoiceFaultProfile.DEFAULT,reports.get(0)));
+            assertTrue(VoiceFaultProfile.allows(VoiceFaultProfile.supportedMask(),reports.get(0)));
+            assertTrue(take.pageVerifications(5,reports).isEmpty());
+            assertTrue(take.reviewComplete());
+        }
+    }
+
     @Test public void nativeEndRequiresCoveredLastWordAndNoFinalization() throws Exception {
         NativeRecitation take=take();
         take.accept(event("native_words").put("words",new JSONArray().put(status(2,"correct",true).put("event","completed"))));
