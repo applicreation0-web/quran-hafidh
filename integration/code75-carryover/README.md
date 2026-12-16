@@ -1,0 +1,17 @@
+# Code 75-8 — carryover only
+Status: dependency pinned for integration staging; not yet wired or compiled. No APK, no changes to code 74 or production. Base 291b57cd32d7ce5b36b6ad7e478aee61e9b9970c. Reconcile audit b277437ce638142371c2251c6dc9bb15ce5be4d5 and code 74 selector 123e8f6071bb5e265f01f6e5164091206e20d7b6 before runtime qualification.
+
+## Upstream
+quran_tarteel 1.2.0, exact source f69cbb47544cb5b7527a42dbbfcaf97a1a8022d2, with its declared quranlab_tajweedformer dependency (^4.2.1). Preserve original algorithms, defaults, reference data and diagnostics. Do not mix in other scoring algorithms. The upstream licence is noncommercial only: free for all end users, no monetization, pass-through terms mandatory. Preserve licence with any redistributed code; see https://github.com/Iam-Muslim/Quran-tarteel/blob/f69cbb47544cb5b7527a42dbbfcaf97a1a8022d2/LICENSE. User project is personal/free. SDK licensing, key and official renewal remain separate requirements.
+
+## Direct integration
+Use upstream TajweedSessionBinder, TajweedTakeDecoder, QuranScorer, QuranRepository, WordMatchedEvent and ReciterError. Follow upstream API_GUIDE and HANDS_FREE_PAGE_REANCHOR docs; one microphone owner, one SDK model/session, no fallback recognizer. Use documented PCM/session route where existing recorder is retained. Existing code 75 native SDK bridge is not a second active backend. Do not activate both. Keep all categories and default matching policies in the upstream block; do not override thresholds. Resolve any mandatory calibration through upstream API. Retain all emitted event information, including upstream status, error category/type, source coordinates, and timestamps; do not synthesize confidence or Hikma verdicts.
+ 
+Haafidh receives structured outcomes and maps verified surah/ayah/word coordinates to QCF v2. Select only enabled fault families using the code 74 target selection contract. The native skipped verdict is preserved; do not silently relabel a recognition gap as a proven omission. Unresolved expected words at explicit page completion require neutral verification, not new acoustic judgment. A native normal/replace or tashkeel/replace is not automatically equivalent to a single consonant or short-vowel substitution unless upstream fields establish that exact mapping. Preserve unmapped categories; no invented verdict. One ledger drives mask/rail/highlight/review/count. Same review, retry, manual fallback, page gate and fragility rules as code 74.
+
+## Integration gates (not a new acoustic research program)
+- Resolve and lock compatible Flutter/SDK dependencies, preserve upstream licence and reference assets. Check existing SDK key/ABI/privacy/renewal constraints.
+- Compile upstream unchanged, use its tests; verify transport of all existing verdicts, including explicit end-of-take flush and worker drain, and distinguish missing results from success.
+- Use existing code 75 QCF geometry audit, check upstream word coordinates against it. Follow the author's page-scoped search guidance for multi-surah pages; no automatic page jumps. Verify reverse reprises and terminal gaps rather than assume forward reanchor covers them.
+- Use the existing code 74 UI and correction tests to check identical behavior in both voice modes; no new UI or severity policy. Check page gate, corrective retry and no silent holes. If an upstream API cannot support an essential behavior, record the exact limitation rather than redesign its diagnostic.
+- No active runtime change or APK release until the integration gates pass.
