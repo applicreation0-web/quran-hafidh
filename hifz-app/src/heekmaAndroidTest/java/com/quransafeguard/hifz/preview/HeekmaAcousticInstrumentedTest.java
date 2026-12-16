@@ -57,6 +57,82 @@ public final class HeekmaAcousticInstrumentedTest {
         }
     }
 
+    /** Real checksum-verified human audio through the official engine's PCM fixture
+     * path. A skipped ayah is a controlled edit, not an actual learner mistake.
+     * This is not a microphone, physical BOOX or complete UI reception. */
+    @Test public void twoCompleteBaqarahPagesAcousticAudit() throws Exception {
+        android.content.Context app=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        GeometryRepository geo=GeometryRepository.get(app);
+        JSONArray results=new JSONArray();
+        try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(StudyReaderActivity.class)){
+            Capture capture=new Capture();
+            scenario.onActivity(activity->{capture.runtime=new HeekmaInference(activity,capture);capture.runtime.initialize();});
+            try{
+                capture.await();
+                for(int page:new int[]{14,15}){
+                    List<com.quransafeguard.hifz.core.VerseRef> verses=ActiveVoicePassage.completeVerses(geo,geo.lineIdsOnPage(page));
+                    assertFalse(verses.isEmpty());
+                    ActiveVoicePassage passage=ActiveVoicePassage.createPageAt(geo,WordGeometryRepository.shared(app),verses,0,page);
+                    int first=verses.get(0).getAyah(),last=verses.get(verses.size()-1).getAyah();
+                    int skip=verses.get(verses.size()/2).getAyah();
+                    for(boolean omitted:new boolean[]{false,true}){
+                        ByteArrayOutputStream audio=new ByteArrayOutputStream();
+                        int omittedWords=0;
+                        for(com.quransafeguard.hifz.core.VerseRef v:verses){
+                            assertEquals(2,v.getSurah());
+                            if(omitted&&v.getAyah()==skip){
+                                for(RecitationJournal.Word w:passage.scope.words())if(w.ayah==skip)omittedWords++;
+                            }else audio.write(pcm(String.format(java.util.Locale.ROOT,"002%03d.pcm",v.getAyah())));
+                        }
+                        audio.write(new byte[96000]);
+                        JSONObject result=runWithRequest(scenario,capture,"page-"+page+(omitted?"-edited-ayah-skip":"-original"),first,last,passage.request,audio.toByteArray());
+                        result.put("page",page).put("firstAyah",first).put("lastAyah",last)
+                            .put("expectedPageWords",passage.scope.words().size())
+                            .put("expectedRecitedWords",passage.scope.words().size()-omittedWords)
+                            .put("editedOmittedAyah",omitted?skip:JSONObject.NULL)
+                            .put("editedOmittedWords",omittedWords);
+                        JSONArray events=result.getJSONArray("events");
+                        NativeRecitation take=new NativeRecitation(passage.scope,"audit-page-"+page,"audit-"+omitted,"READING");
+                        VoiceObservationWindow coverage=new VoiceObservationWindow(passage.scope);
+                        JSONArray checker=new JSONArray();
+                        for(int i=0;i<events.length();i++){
+                            JSONObject e=events.getJSONObject(i);take.accept(e);coverage.accept(e);
+                            if("checker".equals(e.optString("type")))checker.put(e);
+                        }
+                        TilawaEvidenceAdapter adapter=new TilawaEvidenceAdapter("audit-page-"+page,"audit-"+omitted,"READING",
+                            java.time.Instant.EPOCH,passage.scope.words(),Collections.emptyList());
+                        List<RecitationJournal.Event> lexical=new ArrayList<>();
+                        for(RecitationJournal.Event e:adapter.finalReports(result.getJSONArray("checker"),checker)){
+                            RecitationJournal.Event accepted=adapter.reviewableForTake(e,coverage);
+                            if(accepted!=null)lexical.add(accepted);
+                        }
+                        List<RecitationJournal.Event> rows=take.pageReports(page,take.finalReports(lexical,adapter.confirmedOmissionBounds(lexical,coverage)));
+                        JSONArray essential=new JSONArray(),advanced=new JSONArray(),neutral=new JSONArray();
+                        for(RecitationJournal.Event e:rows){
+                            JSONObject d=VoiceCorrectionLevel.diagnosticFor(e);
+                            if(d==null)continue;
+                            JSONObject row=new JSONObject().put("category",e.category.name()).put("ayah",e.word.ayah).put("word",e.word.index).put("native",d);
+                            if(VoiceFaultProfile.allows(VoiceFaultProfile.DEFAULT,e))essential.put(row);
+                            if(VoiceFaultProfile.allows(VoiceFaultProfile.supportedMask(),e))advanced.put(row);
+                        }
+                        for(RecitationJournal.Event e:take.pageVerifications(page,rows,true))
+                            neutral.put(new JSONObject().put("ayah",e.word.ayah).put("word",e.word.index));
+                        result.put("pageEssential",essential).put("pageAdvanced",advanced).put("pageVerification",neutral)
+                            .put("pageCovered",take.visible().size()).put("pageComplete",take.reviewComplete());
+                        results.put(result);
+                        // Preserve each completed experiment even if a later one fails.
+                        scenario.onActivity(activity->{
+                            try(FileOutputStream out=new FileOutputStream(new File(activity.getExternalFilesDir(null),"heekma-two-pages.json"))){
+                                out.write(results.toString(2).getBytes(StandardCharsets.UTF_8));
+                            }catch(Exception e){throw new AssertionError(e);}
+                        });
+                    }
+                }
+            }finally{scenario.onActivity(activity->capture.runtime.close());}
+        }
+        assertEquals(4,results.length());
+    }
+
     private void runCorpus() throws Exception {
         try (ActivityScenario<StudyReaderActivity> scenario = ActivityScenario.launch(StudyReaderActivity.class)) {
             Capture capture = new Capture();
@@ -147,10 +223,15 @@ public final class HeekmaAcousticInstrumentedTest {
 
     private JSONObject run(ActivityScenario<StudyReaderActivity> scenario, Capture capture,
             String name, int first, int last, byte[] audio, int... cuts) throws Exception {
+        return runWithRequest(scenario,capture,name,first,last,
+            new JSONObject().put("surah",2).put("fromAyah",first).put("toAyah",last),audio,cuts);
+    }
+
+    private JSONObject runWithRequest(ActivityScenario<StudyReaderActivity> scenario,Capture capture,
+            String name,int first,int last,JSONObject passage,byte[] audio,int... cuts)throws Exception{
         capture.events = new JSONArray();
         capture.reports = new JSONArray();
         capture.next();
-        JSONObject passage = new JSONObject().put("surah", 2).put("fromAyah", first).put("toAyah", last);
         long start = android.os.SystemClock.elapsedRealtime();
         scenario.onActivity(activity -> capture.runtime.startFixture(GENERATION, passage));
         capture.await();
