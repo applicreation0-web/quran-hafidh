@@ -6,6 +6,10 @@ on:
     paths:
       - 'integration/code75-carryover/**'
       - '.github/workflows/haafidh-code75-carryover-transport.yml'
+      - 'hifz-app/src/carryover/**'
+      - 'hifz-app/src/carryoverAndroidTest/**'
+      - 'hifz-app/build.gradle.kts'
+      - 'settings.gradle.kts'
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,15 +54,19 @@ jobs:
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           yes | "$sdkmanager" --licenses >/dev/null || true
           "$sdkmanager" "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
-      - name: Build carryover AAR and the Android qualification variant
+      - name: Build carryover AAR and Android test variant
         env:
           HAAFIDH_V4_SDK_PROBE: '1'
-          QURANLAB_KEY: qlk_v1_assembly_only_placeholder
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
         run: |
+          test -n "$QURANLAB_KEY" || { echo "QURANLAB_KEY missing"; exit 1; }
           bash integration/code75-carryover/stage_android.sh "$RUNNER_TEMP/carryover"
           cat "$RUNNER_TEMP/carryover/aar-sha256.txt"
           awk '/^  quranlab_tajweedformer:/{n=8} n>0 {print; n--}' "$RUNNER_TEMP/carryover/pubspec.lock"
           export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
+          bash scripts/stage_code75_sdk_probe.sh "$RUNNER_TEMP/carryover-fixtures"
+          export HAAFIDH_CARRYOVER_TEST_ASSETS="$RUNNER_TEMP/carryover-fixtures/src/androidTest/assets"
           python3 - <<'PY'
           from pathlib import Path
           gradle = Path("build.gradle.kts")
@@ -72,4 +80,17 @@ jobs:
           PY
           gradle --no-daemon --no-build-cache --no-configuration-cache \
             --init-script scripts/synthetic_reading.init.gradle \
-            :hifz-app:assembleDebug :hifz-app:testDebugUnitTest
+            :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+      - name: Play continuous Fatiha PCM through the Android transport
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: bash integration/code75-carryover/run_android_probe.sh
+      - name: Remove temporary key-bearing APKs
+        if: always()
+        run: rm -rf hifz-app/build/outputs/apk "$RUNNER_TEMP/carryover-fixtures" "$RUNNER_TEMP/carryover-instrumentation.txt"

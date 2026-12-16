@@ -529,6 +529,10 @@ android {
     }
     if (carryoverEnabled) {
         sourceSets.getByName("main").java.srcDir("src/carryover/java")
+        sourceSets.getByName("androidTest").java.srcDir("src/carryoverAndroidTest/java")
+        providers.environmentVariable("HAAFIDH_CARRYOVER_TEST_ASSETS").orNull?.let {
+            sourceSets.getByName("androidTest").assets.srcDir(file(it))
+        }
     }
     if (v4Enabled) {
         sourceSets.getByName("main").kotlin.srcDir("src/tajweedformer/kotlin")
