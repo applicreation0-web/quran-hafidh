@@ -117,6 +117,14 @@ jobs:
           name: haafidh-code74-two-pages-results-only
           path: two-pages/
           if-no-files-found: warn
+      - name: Report actual native verdict and mask parity
+        if: always()
+        run: |
+          if [ -f two-pages/heekma-two-pages.json ]; then
+            python3 -c 'import json; d=json.load(open("two-pages/heekma-two-pages.json")); print(json.dumps([{k:r.get(k) for k in ("case","expectedPageWords","expectedRecitedWords","pageNativeVerdicts","pageNativeAlignmentCovered","pageCovered","pageUnexplainedHoles","pageExactNativeDisplayParity")} | {"essential":len(r["pageEssential"]),"integral":len(r["pageAdvanced"]),"neutral":len(r["pageVerification"])} for r in d],ensure_ascii=False,indent=2))'
+          else
+            echo "No acoustic result produced"
+          fi
       - name: Keep failed JVM gate visible
         if: always() && steps.jvm.outcome == 'failure'
         run: exit 1
