@@ -37,10 +37,9 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     assert not any(n.startswith(blocked) or n.endswith((".mp3", ".wav", ".ogg")) for n in names)
     assert all(f"lib/{abi}/libapp.so" in names for abi in ("arm64-v8a", "x86_64"))
 PYCODE
-certificate="integration/code75-carryover/private-transfer-recipient.pem"
+certificate="integration/code75-carryover/private-transfer-codespace.pem"
+test "$(git hash-object "$certificate")" = "c9f59684503f8d7768b66856e8b9450748e342ef"
 openssl x509 -checkend 0 -noout -in "$certificate"
-openssl x509 -in "$certificate" -noout -fingerprint -sha256 |
-  grep -Fq '68:43:75:10:77:A6:F2:6F:1B:99:64:8D:1B:17:B6:EB:1C:57:7F:D6:7E:E5:55:73:F2:7B:32:6C:60:E7:52:B8'
 install -m 0644 "$apk" "$staged/Haafidh75-UNSIGNED-INPUT.apk"
 cp "$sdk_tools/zipalign" "$sdk_tools/aapt" "$staged/build-tools/"
 cp "$sdk_tools/lib/apksigner.jar" "$staged/build-tools/lib/"
