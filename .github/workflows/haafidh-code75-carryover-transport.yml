@@ -8,12 +8,16 @@ on:
       - '.github/workflows/haafidh-code75-carryover-transport.yml'
       - 'hifz-app/src/carryover/**'
       - 'hifz-app/src/carryoverAndroidTest/**'
+      - 'hifz-app/src/test/**'
       - 'hifz-app/src/main/java/com/quransafeguard/hifz/preview/**'
       - 'hifz-app/build.gradle.kts'
       - 'settings.gradle.kts'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: haafidh-code75-functional-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   android-carryover-assembly:
     runs-on: ubuntu-latest

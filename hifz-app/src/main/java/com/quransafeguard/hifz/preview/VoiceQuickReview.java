@@ -1255,7 +1255,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                             boolean pending=rows.stream().anyMatch(e->e.id.equals(attemptedId));
                             if(pending)failedNativeRetries.add(attemptedId);
                             finishReread(activity.getString(pending
-                                ?R.string.voice_retry_remaining:R.string.voice_retry_accepted));
+                                ?R.string.voice_page_verify_label:R.string.voice_retry_accepted));
                             return;
                         }
                         List<Event> signals=new ArrayList<>();
