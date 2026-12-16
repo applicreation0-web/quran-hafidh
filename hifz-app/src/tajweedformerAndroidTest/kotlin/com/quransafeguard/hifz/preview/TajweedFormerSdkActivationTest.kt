@@ -28,6 +28,15 @@ class TajweedFormerSdkActivationTest {
                     val assets = inst.context.assets
                     val manifest = assets.open("geometry-cases.json").bufferedReader().use { JSONArray(it.readText()) }
                     val cases = JSONArray()
+                    val failures = JSONArray()
+                    val resultFile = inst.targetContext.filesDir.resolve("heekma-portability.json")
+                    fun checkpoint() {
+                        resultFile.writeText(JSONObject().put("model", model.version).put("build", model.build)
+                            .put("calibration", model.calibration?.sha256 ?: "unavailable")
+                            .put("cases", cases).put("failures", failures).toString())
+                    }
+                    val reference = requireNotNull(model.reference)
+                    reference.fetch()
                     for (i in 0 until manifest.length()) {
                         val item = manifest.getJSONObject(i)
                         val name = item.getString("name")
@@ -36,11 +45,26 @@ class TajweedFormerSdkActivationTest {
                             val v = rows.getJSONObject(j)
                             TajweedReferenceAnchors.Verse(v.getInt("surah"), v.getInt("ayah"), v.getInt("words"))
                         }
-                        val ref = TajweedReferenceAnchors.load(model, target)
+                        var phase = "reference"
+                        try {
+                        // Check each verse independently. A coordinate mismatch is
+                        // never repaired by guessing or shifting following words.
+                        val ref = target.flatMap { v ->
+                            phase = "reference_${v.surah}_${v.ayah}"
+                            val u = reference.units(v.surah,v.ayah)
+                            val wordCount = TajweedSettledWords.completed(u,u.size,true,model.tokens.wordBar).size
+                            if(wordCount != v.geometryWordCount) {
+                                phase += "_qcf_${v.geometryWordCount}_sdk_${wordCount}"
+                                throw IllegalStateException("Reference/QCF mismatch")
+                            }
+                            TajweedReferenceAnchors.load(model,listOf(v))
+                        }
+                        phase = "audio"
                         assertEquals(target.sumOf { it.geometryWordCount }, ref.size)
                         val audio = assets.open("$name.pcm").use { it.readBytes() }
                         assertTrue(audio.isNotEmpty() && audio.size % 2 == 0)
                         val observations = JSONArray()
+                        phase = "inference"
                         val session = TajweedPcmSession.open(model, 16000)
                         val end = try {
                             coroutineScope {
@@ -60,7 +84,9 @@ class TajweedFormerSdkActivationTest {
                                 heads.decoded()
                             }
                         } finally { session.cancel() }
+                        phase = "final"
                         val last = tokens(model, end, true)
+                        check(last.length() > 0) { "Empty final tokens" }
                         observations.put(last)
                         cases.put(JSONObject().put("name", name)
                             .put("origin", item.getString("origin"))
@@ -68,10 +94,18 @@ class TajweedFormerSdkActivationTest {
                             .put("audio_ms", audio.size / 32)
                             .put("anchors", anchorJson(ref))
                             .put("snapshots", observations).put("final", last))
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (failure: Exception) {
+                            failures.put(JSONObject().put("case",name).put("phase",phase)
+                                .put("type",failure.javaClass.simpleName))
+                        } catch (failure: AssertionError) {
+                            failures.put(JSONObject().put("case",name).put("phase",phase)
+                                .put("type","AssertionError"))
+                        }
+                        checkpoint()
                     }
-                    val output = JSONObject().put("model", model.version).put("build", model.build)
-                        .put("calibration", model.calibration?.sha256 ?: "unavailable").put("cases", cases)
-                    inst.targetContext.filesDir.resolve("heekma-portability.json").writeText(output.toString())
+                    check(cases.length()+failures.length()==manifest.length())
                 } finally { model.close() }
             } finally { client.close() }
         }
