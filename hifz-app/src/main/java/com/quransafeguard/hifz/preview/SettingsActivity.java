@@ -207,8 +207,8 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             revision.addView(Ui.divider(this));
             revision.addView(Ui.settingRow(this,getString(R.string.voice_correction_level),
                 getString((VoiceFaultProfile.read(this)&VoiceFaultProfile.Family.TAJWEED.bit)!=0
-                    ?R.string.voice_correction_tajweed:R.string.voice_correction_essential),view->{
-                    int[] labels={R.string.voice_correction_essential,R.string.voice_correction_tajweed};
+                    ?R.string.voice_correction_full:R.string.voice_correction_essential),view->{
+                    int[] labels={R.string.voice_correction_essential,R.string.voice_correction_full};
                     CharSequence[] names={getText(labels[0]),getText(labels[1])};
                     int choice=(VoiceFaultProfile.read(this)&VoiceFaultProfile.Family.TAJWEED.bit)!=0?1:0;
                     new AlertDialog.Builder(this).setTitle(R.string.voice_correction_level)
