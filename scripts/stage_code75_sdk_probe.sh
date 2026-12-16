@@ -29,6 +29,7 @@ android {
         versionName = "2.1.0-SDK-PROBE-NOT-DELIVERY"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "TAJWEEDFORMER_ENABLED", "true")
+        buildConfigField("boolean", "TAJWEEDFORMER_CARRYOVER", "false")
         buildConfigField("String", "QURANLAB_KEY", "\"$key\"")
     }
     buildFeatures { buildConfig = true }

@@ -6,6 +6,14 @@ report="$RUNNER_TEMP/carryover-instrumentation.txt"
 app="$(find "$output/debug" -maxdepth 1 -name '*.apk' -print -quit)"
 tests="$(find "$output/androidTest/debug" -maxdepth 1 -name '*.apk' -print -quit)"
 test -f "$app" && test -f "$tests"
+aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print -quit)"
+permissions="$("$aapt" dump permissions "$app")"
+for required in android.permission.INTERNET android.permission.ACCESS_NETWORK_STATE; do
+  if ! grep -Fq "name='$required'" <<< "$permissions"; then
+    echo "Missing required Quran Lab SDK permission: $required"
+    exit 1
+  fi
+done
 adb install -r "$app"
 adb install -r "$tests"
 adb logcat -b crash -c
