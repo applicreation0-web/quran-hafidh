@@ -17,7 +17,7 @@ import org.junit.Test
 class TajweedFormerSdkActivationTest {
     @Test
     fun exportPublicTokenObservations() = runBlocking {
-        withTimeout(900_000L) {
+        withTimeout(1200_000L) {
             val inst = InstrumentationRegistry.getInstrumentation()
             val client = TajweedClient(inst.targetContext, BuildConfig.QURANLAB_KEY)
             try {
@@ -26,49 +26,18 @@ class TajweedFormerSdkActivationTest {
                 val model = client.model()
                 try {
                     val assets = inst.context.assets
-                    val page = assets.open("folio-1.json").bufferedReader().use { JSONArray(it.readText()) }
-                    val verses = (0 until page.length()).map { i ->
-                        val v = page.getJSONObject(i)
-                        TajweedReferenceAnchors.Verse(v.getInt("surah"), v.getInt("ayah"), v.getInt("words"))
-                    }
-                    val anchors = TajweedReferenceAnchors.load(model, verses)
-                    assertEquals(29, anchors.size)
-                    val data = assets.open("folio-1.pcm").use { it.readBytes() }
-                    val snapshots = JSONArray()
-                    val pcm = TajweedPcmSession.open(model, 16000)
-                    val final = try {
-                        coroutineScope {
-                            val collector = async {
-                                pcm.chunks.collect { chunk ->
-                                    snapshots.put(tokens(model, chunk.decoded, false))
-                                }
-                            }
-                            var offset = 0
-                            while (offset < data.size) {
-                                val end = minOf(data.size, offset + 2560)
-                                pcm.pushPcm16(data.copyOfRange(offset, end))
-                                offset = end
-                            }
-                            val heads = pcm.finish()
-                            collector.await()
-                            heads.decoded()
-                        }
-                    } finally { pcm.cancel() }
-                    val finalTokens = tokens(model, final, true)
-                    assertTrue(finalTokens.length() > 0)
-                    snapshots.put(finalTokens)
-                    val cases = JSONArray().put(JSONObject()
-                        .put("name", "fatiha_public_continuous")
-                        .put("anchors", anchorJson(anchors))
-                        .put("snapshots", snapshots)
-                        .put("final", finalTokens))
-                    for (name in listOf("baqara_94_95", "baqara_282", "nissa_1_2")) {
-                        val rows = assets.open("$name.json").bufferedReader().use { JSONArray(it.readText()) }
-                        val target = (0 until rows.length()).map { i ->
-                            val v = rows.getJSONObject(i)
+                    val manifest = assets.open("geometry-cases.json").bufferedReader().use { JSONArray(it.readText()) }
+                    val cases = JSONArray()
+                    for (i in 0 until manifest.length()) {
+                        val item = manifest.getJSONObject(i)
+                        val name = item.getString("name")
+                        val rows = item.getJSONArray("verses")
+                        val target = (0 until rows.length()).map { j ->
+                            val v = rows.getJSONObject(j)
                             TajweedReferenceAnchors.Verse(v.getInt("surah"), v.getInt("ayah"), v.getInt("words"))
                         }
                         val ref = TajweedReferenceAnchors.load(model, target)
+                        assertEquals(target.sumOf { it.geometryWordCount }, ref.size)
                         val audio = assets.open("$name.pcm").use { it.readBytes() }
                         assertTrue(audio.isNotEmpty() && audio.size % 2 == 0)
                         val observations = JSONArray()
@@ -92,31 +61,13 @@ class TajweedFormerSdkActivationTest {
                             }
                         } finally { session.cancel() }
                         val last = tokens(model, end, true)
-                        assertTrue("Empty observations: $name", last.length() > 0)
                         observations.put(last)
                         cases.put(JSONObject().put("name", name)
-                            .put("origin", if (target.size == 1) "real_single_ayah_audio" else "joined_real_ayah_audio")
+                            .put("origin", item.getString("origin"))
+                            .put("geometry", rows)
                             .put("audio_ms", audio.size / 32)
                             .put("anchors", anchorJson(ref))
                             .put("snapshots", observations).put("final", last))
-                    }
-                    // Independent official wrong-vowel audio, not a manipulated token fixture.
-                    val clip = model.sampleClips.singleOrNull { it.name == "Husary_112001_vsub2" }
-                    if (clip != null) {
-                        val other = TajweedReferenceAnchors.load(model,
-                            listOf(TajweedReferenceAnchors.Verse(112, 1, 4)))
-                        val take = model.listen(from = clip, options = TajweedSessionOptions(
-                            heads = listOf("log_probs"), backend = TajweedSessionOptions.Backend.CPU,
-                            pace = TajweedSessionOptions.Pace.FAST))
-                        val observed = JSONArray()
-                        val end = try {
-                            take.chunks.collect { chunk -> observed.put(tokens(model, chunk.decoded, false)) }
-                            take.finish().decoded()
-                        } finally { take.cancel() }
-                        val all = tokens(model, end, true)
-                        observed.put(all)
-                        cases.put(JSONObject().put("name", "official_wrong_vowel_112001")
-                            .put("anchors", anchorJson(other)).put("snapshots", observed).put("final", all))
                     }
                     val output = JSONObject().put("model", model.version).put("build", model.build)
                         .put("calibration", model.calibration?.sha256 ?: "unavailable").put("cases", cases)

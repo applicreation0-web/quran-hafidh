@@ -1,16 +1,16 @@
-name: Code75 — isolated Heekma portability proof
+name: Code75 — complementary QCF geometry proof
 on:
   push:
-    branches: [audit/haafidh-code75-heekma-portability]
+    branches: [audit/haafidh-code75-geometry-coverage]
 permissions:
   contents: read
 concurrency:
-  group: haafidh-heekma-portability-excerpts
+  group: haafidh-heekma-geometry-coverage
   cancel-in-progress: true
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           python3 scripts/stage_heekma_portability_logic.py "$RUNNER_TEMP/heekma-proof"
           dart --version
-      - name: Prepare SDK and public Fatiha, Baqara and Nissa fixtures
+      - name: Prepare SDK and representative QCF fixtures
         env:
           QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
         run: |

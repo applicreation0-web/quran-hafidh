@@ -68,61 +68,76 @@ cp "$root/hifz-app/src/main/java/com/quransafeguard/hifz/preview/TajweedOfficial
 cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedCtcWindowTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
 cp "$root/hifz-app/src/test/java/com/quransafeguard/hifz/preview/TajweedVendorVectorTest.java" "$out/src/test/java/com/quransafeguard/hifz/preview/"
 
-# Independent published recording of physical folio 1, for observation only.
-# Keep the original continuous take. Do not construct it by joining ayah clips.
+# Geometry coverage: audit every page's source, then replay selected public
+# real audio. Surah recordings preserve their natural pauses; joined separate
+# ayahs do not establish wasl. Neither proves Android page navigation.
 assets="$out/src/androidTest/assets"
 mkdir -p "$assets"
-sample="$out/fatiha-continuous.mp3"
-curl -fsSL --retry 2 --max-time 40   https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/001.mp3 -o "$sample"
-printf '%s  %s\n' 2e20e7d8809d68ad305f81296a0d06e4464697609db629d7e5c7e957be176b08 "$sample" | sha256sum -c -
-ffmpeg -v error -i "$sample" -vn -ac 1 -ar 16000 -f s16le "$assets/folio-1.pcm"
-rm "$sample"
-python3 - "$root" "$assets/folio-1.json" <<'PY_PAGE'
-from collections import Counter
-import json
+python3 - "$root" "$assets" <<'PY_GEOMETRY'
+from collections import Counter, defaultdict
+import hashlib, json, subprocess, sys
 from pathlib import Path
-import sys
-
-root = Path(sys.argv[1])
-geometry = json.loads((root / "app/src/main/assets/reader109/geometry.json").read_text())
-boxes = json.loads((root / "hifz-app/src/main/word-source/quran-ws-v1.1.2/word-boxes-001-150.json").read_text())
-verses = list(dict.fromkeys(v for line in geometry["pages"]["1"]["lines"] for v in line["verses"]))
-counts = Counter(box[0].rsplit(":", 1)[0] for box in boxes["pages"]["1"])
-assert verses == [f"1:{number}" for number in range(1, 8)] and set(counts) == set(verses)
-output = [{"surah": int(v.split(":")[0]), "ayah": int(v.split(":")[1]), "words": counts[v]} for v in verses]
-Path(sys.argv[2]).write_text(json.dumps(output))
-PY_PAGE
-
-# Public Husary murattal recordings. The multi-ayah inputs concatenate actual
-# individual verse recordings, not a natural continuous recording with wasl.
-# Report source fingerprints, no audio/model published.
-python3 - "$root" "$assets" <<'PY_EXCERPTS'
-from collections import Counter
-import hashlib
-import json
-from pathlib import Path
-import subprocess
-import sys
-root, assets = map(Path, sys.argv[1:])
-boxes = json.loads((root / "hifz-app/src/main/word-source/quran-ws-v1.1.2/word-boxes-001-150.json").read_text())
-counts = Counter(box[0].rsplit(":", 1)[0] for page in boxes["pages"].values() for box in page)
-cases = {"baqara_94_95": [(2,94),(2,95)], "baqara_282": [(2,282)], "nissa_1_2": [(4,1),(4,2)]}
-for label, verses in cases.items():
-    refs = []
-    with (assets / (label+".pcm")).open("wb") as target:
-        for s,a in verses:
-            key=f"{s}:{a}"
-            assert counts[key]>0, key
-            refs.append({"surah":s,"ayah":a,"words":counts[key]})
-            mp3=assets / "temporary-public-ayah.mp3"
-            url=f"https://everyayah.com/data/Husary_128kbps/{s:03d}{a:03d}.mp3"
+root, assets=map(Path,sys.argv[1:])
+g=json.loads((root/"app/src/main/assets/reader109/geometry.json").read_text())
+assert len(g["pages"])==604 and len(g["verses"])==6236
+assert all(len(p)==1 for p in g["verses"].values())
+box_pages={}
+for p in sorted((root/"hifz-app/src/main/word-source/quran-ws-v1.1.2").glob("word-boxes-*.json")):
+    for key, boxes in json.loads(p.read_text())["pages"].items():
+        assert key not in box_pages
+        box_pages[key]=boxes
+assert set(box_pages)==set(g["pages"])
+counts={}
+lines=Counter()
+multi=0
+for page, data in g["pages"].items():
+    lines[len(data["lines"])]+=1
+    keys=list(dict.fromkeys(v for l in data["lines"] for v in l["verses"]))
+    words=defaultdict(list)
+    for box in box_pages[page]:
+        s,a,w=box[0].split(":")
+        words[s+":"+a].append(int(w))
+    assert set(keys)==set(words),page
+    multi+=len({v.split(":")[0] for v in keys})>1
+    for v in keys:
+        assert g["verses"][v]==[int(page)],(page,v)
+        assert sorted(words[v])==list(range(1,len(words[v])+1)),(page,v)
+        counts[v]=len(words[v])
+assert len(counts)==6236 and multi==54
+print("QCF_GEOMETRY_AUDIT",json.dumps({"pages":604,"verses":6236,"split_verses":0,"multi_surah_pages":multi,"line_counts":dict(lines),"words":sum(counts.values())},sort_keys=True))
+def full_page(page):
+    return [tuple(map(int,v.split(":"))) for v in dict.fromkeys(v for l in g["pages"][str(page)]["lines"] for v in l["verses"])]
+# Reuse existing Fatiha (7 lines), Baqara 282 and Nissa cases in the other
+# campaign; this job concentrates on complementary geometry and boundaries.
+cases=[
+ ("baqara_page2",full_page(2),"joined_real_ayah_audio",None),
+ ("baqara_boundary_14_15",[(2,93),(2,94)],"joined_real_ayah_audio",None),
+ ("nissa_boundary_77_78",[(4,6),(4,7)],"joined_real_ayah_audio",None),
+ ("nissa_maida_page106",full_page(106),"joined_real_ayah_audio",None),
+ ("tawba_page187",full_page(187),"joined_real_ayah_audio",None),
+ ("mursalat_repeated_581",[(77,a) for a in range(28,35)],"joined_real_ayah_audio",None),
+ ("sharh_boundary_596_597",[(94,a) for a in range(1,9)],"natural_full_surah_audio",[94]),
+ ("last_page604",full_page(604),"joined_natural_surah_audio",[112,113,114]),
+]
+manifest=[]
+for name,vs,origin,whole_surahs in cases:
+    refs=[]
+    for s,a in vs:
+        key=f"{s}:{a}"; page=g["verses"][key][0]
+        refs.append({"surah":s,"ayah":a,"words":counts[key],"page":page,"lines":len(g["pages"][str(page)]["lines"])})
+    if whole_surahs:
+        urls=[f"https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/{s:03d}.mp3" for s in whole_surahs]
+    else:
+        urls=[f"https://everyayah.com/data/Husary_128kbps/{s:03d}{a:03d}.mp3" for s,a in vs]
+    with (assets/(name+".pcm")).open("wb") as target:
+        for i,url in enumerate(urls):
+            mp3=assets/"temporary-public.mp3"
             subprocess.run(["curl","-fsSL","--retry","2","--max-time","60",url,"-o",str(mp3)],check=True)
-            print("PUBLIC_AYAH",key,"sha256",hashlib.sha256(mp3.read_bytes()).hexdigest())
+            print("PUBLIC_SOURCE",name,i,hashlib.sha256(mp3.read_bytes()).hexdigest())
             pcm=subprocess.check_output(["ffmpeg","-v","error","-i",str(mp3),"-vn","-ac","1","-ar","16000","-f","s16le","pipe:1"])
             assert pcm and len(pcm)%2==0
-            target.write(pcm)
-            mp3.unlink()
-    if label=="baqara_282": assert refs[0]["words"]==128
-    (assets / (label+".json")).write_text(json.dumps(refs))
-    print("PUBLIC_EXCERPT",label,"words",sum(v["words"] for v in refs),"audio_ms",(assets / (label+".pcm")).stat().st_size//32)
-PY_EXCERPTS
+            target.write(pcm);mp3.unlink()
+    manifest.append({"name":name,"origin":origin,"verses":refs})
+    print("GEOMETRY_CASE",name,"pages",sorted({v["page"] for v in refs}),"words",sum(v["words"] for v in refs),"audio_ms",(assets/(name+".pcm")).stat().st_size//32)
+(assets/"geometry-cases.json").write_text(json.dumps(manifest))
+PY_GEOMETRY

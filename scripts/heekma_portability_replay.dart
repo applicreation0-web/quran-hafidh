@@ -93,7 +93,7 @@ void main(List<String> args) {
     final obs=units(c['final']);
     final origin=c['origin']??'real_public_audio';
     print(jsonEncode({'origin':origin,'case':c['name'],'kind':c['kind'],'words':r.wordCount,
-      'reference_units':r.units.length,'observed_units':obs.length,'audio_ms':c['audio_ms'],
+      'reference_units':r.units.length,'observed_units':obs.length,'audio_ms':c['audio_ms'],'geometry':c['geometry'],
       'final_alignment':evaluate(r,obs),'live_tracker':origin=='published_acoustic_heads'?null:live(r,c['snapshots'])}));
     if(origin=='published_acoustic_heads'||r.wordCount<12) continue;
     final ids=r.units.map((u)=>u.id).toList();
