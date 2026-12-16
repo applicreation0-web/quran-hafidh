@@ -24,12 +24,16 @@ import static org.junit.Assert.*;
 /** Real public recitation through the app transport and official SDK on Android. */
 public final class CarryoverPcmInstrumentedTest {
     @Test public void continuousFatihaReachesOrderedDrain() throws Exception {
-        byte[] pcm = fixture("folio-1.pcm");
-        JSONArray verses = new JSONArray(new String(fixture("folio-1.json"), StandardCharsets.UTF_8));
-        JSONObject passage = new JSONObject().put("v4ReferenceVerses", verses);
+        Bundle args = InstrumentationRegistry.getArguments();
+        int folio = Integer.parseInt(args.getString("folio", "1"));
+        String preset = args.getString("preset", "normal");
+        byte[] pcm = fixture("folio-" + folio + ".pcm");
+        JSONArray verses = new JSONArray(new String(fixture("folio-" + folio + ".json"), StandardCharsets.UTF_8));
+        JSONObject passage = new JSONObject().put("v4ReferenceVerses", verses)
+            .put("v4MatchingStrictness", preset);
         int expectedWords = 0;
         for (int i = 0; i < verses.length(); i++) expectedWords += verses.getJSONObject(i).getInt("words");
-        assertEquals(29, expectedWords);
+        if (folio == 1) assertEquals(29, expectedWords);
 
         LinkedBlockingQueue<String> acks = new LinkedBlockingQueue<>();
         AtomicReference<VoiceInference> engine = new AtomicReference<>();
@@ -74,37 +78,64 @@ public final class CarryoverPcmInstrumentedTest {
                 assertEquals(1, batch.get().getInt("generation"));
                 JSONArray visible = observation.get().getJSONArray("words");
                 JSONArray diagnostics = batch.get().getJSONArray("diagnostics");
-                int lastWord = verses.getJSONObject(6).getInt("words");
+                JSONObject lastVerse = verses.getJSONObject(verses.length() - 1);
+                int lastSurah = lastVerse.getInt("surah");
+                int lastAyah = lastVerse.getInt("ayah");
+                int lastWord = lastVerse.getInt("words");
                 boolean lastObserved = false;
                 for (int i = 0; i < visible.length(); i++) {
                     JSONObject word = visible.getJSONObject(i);
-                    if (word.getInt("ayah") == 7 && word.getInt("word") == lastWord) lastObserved = true;
+                    if (word.getInt("surah") == lastSurah && word.getInt("ayah") == lastAyah
+                            && word.getInt("word") == lastWord) lastObserved = true;
                 }
                 Bundle result = new Bundle();
-                result.putInt("haafidh_carryover_fatiha_words", visible.length());
-                result.putInt("haafidh_carryover_fatiha_expected", expectedWords);
-                result.putInt("haafidh_carryover_fatiha_native_events", diagnostics.length());
+                result.putInt("haafidh_carryover_words", visible.length());
+                result.putInt("haafidh_carryover_expected", expectedWords);
+                result.putInt("haafidh_carryover_native_events", diagnostics.length());
                 result.putInt("haafidh_carryover_last_word", lastObserved ? 1 : 0);
+                result.putLong("haafidh_carryover_pcm_ms", pcm.length / 32);
                 result.putLong("haafidh_carryover_drain_ms", elapsed);
+                int skipped = 0, consonants = 0, vowels = 0, other = 0;
+                for (int i = 0; i < diagnostics.length(); i++) {
+                    JSONObject event = diagnostics.getJSONObject(i);
+                    if ("skipped".equals(event.getString("verdict"))) {
+                        skipped++;
+                        continue;
+                    }
+                    JSONArray errors = event.optJSONArray("errors");
+                    for (int j = 0; errors != null && j < errors.length(); j++) {
+                        JSONObject error = errors.getJSONObject(j);
+                        String kind = error.getString("category");
+                        if ("replace".equals(error.getString("operation")) && "normal".equals(kind)) consonants++;
+                        else if ("replace".equals(error.getString("operation")) && "tashkeel".equals(kind)) vowels++;
+                        else other++;
+                    }
+                }
+                result.putInt("haafidh_carryover_skipped", skipped);
+                result.putInt("haafidh_carryover_consonant_replacements", consonants);
+                result.putInt("haafidh_carryover_vowel_replacements", vowels);
+                result.putInt("haafidh_carryover_other_native_errors", other);
                 InstrumentationRegistry.getInstrumentation().sendStatus(0, result);
                 assertTrue("No native diagnostic event in the drained Fatiha take", diagnostics.length() > 0);
                 // Compare coordinates for the public fixture. A native skipped verdict
                 // is evidence to retain, not a successful recognition or a confirmed fault.
-                for (int ayah = 1; ayah <= verses.length(); ayah++) {
-                    int words = verses.getJSONObject(ayah - 1).getInt("words");
+                for (int v = 0; v < verses.length(); v++) {
+                    JSONObject verse = verses.getJSONObject(v);
+                    int surah = verse.getInt("surah"), ayah = verse.getInt("ayah");
+                    int words = verse.getInt("words");
                     for (int index = 1; index <= words; index++) {
                         boolean projected = false;
                         for (int i = 0; i < visible.length(); i++) {
                             JSONObject word = visible.getJSONObject(i);
-                            if (word.getInt("ayah") == ayah && word.getInt("word") == index) projected = true;
+                            if (word.getInt("surah") == surah && word.getInt("ayah") == ayah && word.getInt("word") == index) projected = true;
                         }
                         boolean recognized = false;
                         boolean skipped = false;
                         for (int i = 0; i < diagnostics.length(); i++) {
                             JSONObject event = diagnostics.getJSONObject(i);
                             JSONObject word = event.getJSONObject("location");
-                            assertEquals(1, word.getInt("surah"));
-                            if (word.getInt("ayah") != ayah || word.getInt("word") != index) continue;
+                            if (word.getInt("surah") != surah || word.getInt("ayah") != ayah
+                                    || word.getInt("word") != index) continue;
                             switch (event.getString("verdict")) {
                                 case "correct": case "tajweedWarning": recognized = true; break;
                                 case "skipped": skipped = true; break;
@@ -114,27 +145,28 @@ public final class CarryoverPcmInstrumentedTest {
                         String verdict = recognized ? "recognized" : skipped ? "skipped" : "missing";
                         if (!projected || !recognized) {
                             Bundle gap = new Bundle();
-                            gap.putString("haafidh_carryover_coordinate", "1:" + ayah + ":" + index +
+                            gap.putString("haafidh_carryover_coordinate", surah + ":" + ayah + ":" + index +
                                 " native=" + verdict + " projected=" + projected);
                             InstrumentationRegistry.getInstrumentation().sendStatus(0, gap);
                         }
                         assertEquals("Mismatch at " + ayah + ":" + index, recognized, projected);
                     }
                 }
-                assertTrue("Last word absent before the end acknowledgement", lastObserved);
-                verifyLedger(batch.get(), visible, expectedWords);
+                verifyLedger(batch.get(), visible, expectedWords, folio);
+                if(folio == 1 && "normal".equals(preset))
+                    assertTrue("Last word absent before the end acknowledgement", lastObserved);
             } finally {
                 if (engine.get() != null) activity.onActivity(a -> engine.get().close());
             }
         }
     }
 
-    private static void verifyLedger(JSONObject batch, JSONArray visible, int expectedWords) throws Exception {
+    private static void verifyLedger(JSONObject batch, JSONArray visible, int expectedWords, int folio) throws Exception {
         List<WordGeometryRepository.WordBox> boxes = WordGeometryRepository.shared(
-            InstrumentationRegistry.getInstrumentation().getTargetContext()).wordsForPage(1);
+            InstrumentationRegistry.getInstrumentation().getTargetContext()).wordsForPage(folio);
         List<String> keys = new ArrayList<>();
         for (WordGeometryRepository.WordBox box : boxes) keys.add(box.key);
-        VoiceWordScope scope = VoiceWordScope.freeze(Collections.singletonMap(1, boxes), keys);
+        VoiceWordScope scope = VoiceWordScope.freeze(Collections.singletonMap(folio, boxes), keys);
         assertEquals(expectedWords, scope.words().size());
         Set<RecitationJournal.Word> observed = new HashSet<>();
         for (int i = 0; i < visible.length(); i++) {

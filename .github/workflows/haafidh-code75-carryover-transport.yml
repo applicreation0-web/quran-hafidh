@@ -83,6 +83,7 @@ jobs:
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
           bash scripts/stage_code75_sdk_probe.sh "$RUNNER_TEMP/carryover-fixtures"
           export HAAFIDH_CARRYOVER_TEST_ASSETS="$RUNNER_TEMP/carryover-fixtures/src/androidTest/assets"
+          python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS"
           python3 - <<'PY'
           from pathlib import Path
           gradle = Path("build.gradle.kts")
@@ -98,7 +99,7 @@ jobs:
             --init-script scripts/synthetic_reading.init.gradle \
             :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest
           sudo chown "$(id -u):$(id -g)" /dev/kvm
-      - name: Play continuous Fatiha PCM through the Android transport
+      - name: Measure real public PCM through the Android transport
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
