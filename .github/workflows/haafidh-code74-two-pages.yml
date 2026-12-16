@@ -110,18 +110,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            mkdir -p two-pages
-            git rev-parse HEAD > two-pages/COMMIT.txt
-            pkg=com.quransafeguard.hifz.alheekmaparity
-            adb shell cmd connectivity airplane-mode enable
-            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
-            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
-            set +e
-            adb shell am instrument -w -r -e class 'com.quransafeguard.hifz.preview.HeekmaAcousticInstrumentedTest#twoCompleteBaqarahPagesAcousticAudit' "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee two-pages/instrumentation.txt
-            adb pull "/sdcard/Android/data/$pkg/files/heekma-two-pages.json" two-pages/heekma-two-pages.json
-            adb logcat -d -t 2000 > two-pages/logcat.txt
-            grep -Fx 'OK (1 test)' two-pages/instrumentation.txt
+          script: bash scripts/haafidh_code74_two_pages.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
