@@ -1213,12 +1213,13 @@ final class VoiceQuickReview implements MushafView.Listener {
             reread=new OfflineTilawa(activity,overlay,new OfflineTilawa.Listener(){
                 public void onStarted(){}
                 public void onEvent(JSONObject event){
-                    if(nativeReview!=null&&nativeReview.accept(event)){
-                        if(activePageReview&&nativeReview.reachedNativeEnd()&&!rereadFinishing&&reread!=null){
+                    if(nativeReview!=null&&"native_retry_ready".equals(event.optString("type"))){
+                        if(!rereadFinishing&&reread!=null){
                             rereadFinishing=true;rereadButton.setEnabled(false);reread.stop();
                         }
                         return;
                     }
+                    if(nativeReview!=null&&nativeReview.accept(event))return;
                     coverage.accept(event);
                     if("checker".equals(event.optString("type"))&&!event.optString("id").isEmpty())
                         checker.put(event.optString("id")+":"+event.optInt("occurrence",1),event);
