@@ -841,6 +841,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
     private boolean voiceBoundaryStop;
     private boolean voiceRequestedPageEnd;
     private boolean voicePageUnassessed;
+    private int voiceDeferredReviewFolio=-1;
     private final java.util.Set<RecitationJournal.Word> voicePageCovered=new java.util.LinkedHashSet<>();
 
     private boolean nativeActivePageReview(){
@@ -1159,7 +1160,9 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 @Override public void nativePageBoundary(){
                     if(!nativeActivePageReview()||voiceHost==null)return;
                     final int folio=currentPage;
-                    voiceHost.post(()->{if(sessionResumed&&currentPage==folio&&voiceController!=null&&voiceController.tracking()){
+                    voiceHost.post(()->{if((sessionResumed||BuildConfig.TAJWEEDFORMER_CARRYOVER)
+                            &&!isFinishing()&&!isDestroyed()&&currentPage==folio
+                            &&voiceController!=null&&voiceController.tracking()){
                         voiceBoundaryStop=true;finalizeVoicePage(true);
                     }});
                 }
@@ -1174,13 +1177,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                         try{reloadVoiceReports();updateVoiceBoxes();}catch(RuntimeException invalid){voiceNotice();}
                         final int folio=currentPage;
                         int next=voiceController.pageSegmentEnd()+1;
-                        if(boundary&&voiceController.nativeMatched()&&murajaahPlan!=null&&next>0
+                        if(boundary&&(sessionResumed||!BuildConfig.TAJWEEDFORMER_CARRYOVER)
+                                &&voiceController.nativeMatched()&&murajaahPlan!=null&&next>0
                                 &&next<murajaahPlan.traversalVerses.size()
                                 &&geometry.pageForVerse(murajaahPlan.traversalVerses.get(next))==folio){
                             voiceNextSegment=murajaahPlan.traversalVerses.get(next);voiceManualBrowse=false;
                             voiceHost.post(()->{if(sessionResumed&&currentPage==folio&&nativeActivePageReview())startActiveVoice(-1);});
                             return;
                         }
+                        if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&!sessionResumed)voiceDeferredReviewFolio=folio;
                         if(voiceHost!=null)voiceHost.post(()->{
                             if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()&&currentPage==folio)
                                 openQuickVoiceReview(null);
@@ -4475,6 +4480,15 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         super.onResume();
         sessionResumed=true;
         showSuspendedVoice();
+        if(voiceDeferredReviewFolio==currentPage&&voiceHost!=null){
+            final int reviewed=voiceDeferredReviewFolio;
+            voiceDeferredReviewFolio=-1;
+            voiceHost.post(()->{
+                if(sessionResumed&&!isFinishing()&&!isDestroyed()&&currentPage==reviewed
+                        &&nativeActivePageReview()&&voiceController!=null&&!voiceController.busy())
+                    openQuickVoiceReview(null);
+            });
+        }
         // Only active review: after the screen is built, warm the pinned local model
         // without opening the microphone. Avoid idle loads in other Hifz modes.
         if(MURAJAAH_ACTIVE.equals(mode)&&voiceMicButton!=null&&voiceHost!=null
