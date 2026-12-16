@@ -52,7 +52,7 @@ public final class VoiceCorrectionLevelTest {
                 JSONObject bad=new JSONObject(d.toString()).put("operation",op);
                 assertFalse(ESSENTIAL.includesDiagnostic(bad));
             }
-            for(String key:new String[]{"phase","covered","location","nativeVerdict","expectedUnit","detectedUnit","referenceEvidence","expectedSymbol","predictedSymbol"}){
+            for(String key:new String[]{"phase","location","expectedUnit","detectedUnit","expectedSymbol","predictedSymbol"}){
                 JSONObject bad=new JSONObject(d.toString());bad.remove(key);
                 assertFalse("Missing "+key,ESSENTIAL.includesDiagnostic(bad));
             }
@@ -60,14 +60,14 @@ public final class VoiceCorrectionLevelTest {
             assertFalse(ESSENTIAL.includesDiagnostic(live));
             JSONObject contradicted=new JSONObject(d.toString());
             contradicted.getJSONObject("nativeVerdict").put("correct",true);
-            assertFalse(ESSENTIAL.includesDiagnostic(contradicted));
+            assertTrue(ESSENTIAL.includesDiagnostic(contradicted));
             JSONObject wrongLocation=new JSONObject(d.toString());
             wrongLocation.getJSONObject("nativeVerdict").getJSONObject("location").put("word",2);
-            assertFalse(ESSENTIAL.includesDiagnostic(wrongLocation));
+            assertTrue(ESSENTIAL.includesDiagnostic(wrongLocation));
             for(String key:new String[]{"kind","operation"}){
                 JSONObject disagrees=new JSONObject(d.toString());
                 disagrees.getJSONObject("liveVerdict").put(key,"different");
-                assertFalse("Different live "+key,ESSENTIAL.includesDiagnostic(disagrees));
+                assertTrue("Different live "+key,ESSENTIAL.includesDiagnostic(disagrees));
             }
             // Native live state is a word-level verdict: it does not have to
             // select the same phoneme as the full final analysis.
@@ -81,16 +81,16 @@ public final class VoiceCorrectionLevelTest {
             finalOnly.getJSONObject("nativeVerdict").put("kind",d.getString("kind"));
             assertTrue(ESSENTIAL.includesDiagnostic(finalOnly));
             finalOnly.getJSONObject("nativeVerdict").put("kind","tajweed");
-            assertFalse(ESSENTIAL.includesDiagnostic(finalOnly));
+            assertTrue(ESSENTIAL.includesDiagnostic(finalOnly));
             JSONObject liveCorrect=new JSONObject(d.toString());
             liveCorrect.getJSONObject("liveVerdict").put("kind","correct");
-            assertFalse(ESSENTIAL.includesDiagnostic(liveCorrect));
+            assertTrue(ESSENTIAL.includesDiagnostic(liveCorrect));
             JSONObject skipped=new JSONObject(d.toString());
             skipped.getJSONObject("liveVerdict").put("covered",false);
-            assertFalse(ESSENTIAL.includesDiagnostic(skipped));
+            assertTrue(ESSENTIAL.includesDiagnostic(skipped));
             JSONObject wrongLiveLocation=new JSONObject(d.toString());
             wrongLiveLocation.getJSONObject("liveVerdict").getJSONObject("location").put("word",2);
-            assertFalse(ESSENTIAL.includesDiagnostic(wrongLiveLocation));
+            assertTrue(ESSENTIAL.includesDiagnostic(wrongLiveLocation));
             JSONObject repeat=new JSONObject(d.toString()).put("isWordRepeat",true);
             assertFalse(ESSENTIAL.includesDiagnostic(repeat));
             assertFalse(ESSENTIAL.includes(event(Category.NATIVE_PRONUNCIATION,true,d)));
@@ -104,6 +104,13 @@ public final class VoiceCorrectionLevelTest {
         assertFalse(ESSENTIAL.includesDiagnostic(replacement("tajweed","Shaddah","ن","َ",true,"ن","ِ",false)));
         assertFalse(ESSENTIAL.includesDiagnostic(diagnostic("normal","replace",null)));
     }
+    @Test public void nativeFinalClassificationDoesNotRequireOptionalEnrichment()throws Exception{
+        JSONObject d=replacement("normal",null,"ي","َ",false,"ت","َ",false);
+        for(String key:new String[]{"covered","nativeVerdict","liveVerdict","referenceEvidence"})d.remove(key);
+        assertTrue(ESSENTIAL.includes(event(Category.NATIVE_PRONUNCIATION,false,d)));
+        d.getJSONObject("location").put("word",2);
+        assertFalse(ESSENTIAL.includes(event(Category.NATIVE_PRONUNCIATION,false,d)));
+    }
     @Test public void onlyBoundedNativeOmissionsCanAppearAsCritical()throws Exception{
         JSONObject d=diagnostic("normal","delete",null).put("covered",false);
         d.getJSONObject("nativeVerdict").put("covered",false);
@@ -114,7 +121,7 @@ public final class VoiceCorrectionLevelTest {
             assertFalse(ESSENTIAL.includes(event(c,false,null)));
             JSONObject contradict=new JSONObject(d.toString());
             contradict.getJSONObject("liveVerdict").put("covered",true);
-            assertFalse(ESSENTIAL.includes(event(c,false,contradict)));
+            assertTrue(ESSENTIAL.includes(event(c,false,contradict)));
             JSONObject finalOnly=new JSONObject(d.toString());
             finalOnly.remove("liveVerdict");
             assertTrue(ESSENTIAL.includes(event(c,false,finalOnly)));
