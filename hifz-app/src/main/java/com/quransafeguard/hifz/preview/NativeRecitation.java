@@ -199,17 +199,9 @@ final class NativeRecitation {
         List<Event> result=new ArrayList<>();
         for(Word w:scope.wordsOnPage(page)){
             if(faults.contains(w)||!VoicePageReviewPolicy.eligibleVerification(scope.indexOf(w),lastObserved,requestedPageEnd))continue;
-            JSONObject v=verdicts.get(w);
+            // A covered word is recognized, even if a native diagnostic is outside
+            // the selected profile. Never manufacture a verification from its error kind.
             boolean unresolved=!visible.contains(w);
-            if(v!=null&&Boolean.FALSE.equals(v.opt("correct"))){
-                String kind=v.optString("kind");
-                if("normal".equals(kind)||"tashkeel".equals(kind)){
-                    // A final signal that is contradicted by a covered live correct
-                    // completion is not a new phonetic fault or a missing word.
-                    JSONObject before=live.get(w);
-                    unresolved|=before==null||!Boolean.TRUE.equals(before.opt("covered"))||!"correct".equals(before.optString("kind"));
-                }
-            }
             if(!unresolved)continue;
             try{
                 JSONObject state=new JSONObject().put("reviewState","unverified_recognition")
