@@ -1,5 +1,6 @@
 // Pure B integration boundary. No microphone implementation, recognition,
 // realignment, retry heuristic or rendering policy belongs here.
+import 'dart:async';
 import 'package:quran_library/src/tasmee/engine/recitation.dart';
 import 'package:quran_library/src/tasmee/engine/recitation_session.dart';
 import 'package:quran_library/src/tasmee/engine/recitation_state.dart';
@@ -18,6 +19,8 @@ typedef NativeWordDone = void Function(
 class NativeSessionPort {
   RecitationSession? _session;
   String? _modelPath;
+  Completer<void>? _retryDone;
+  StreamSubscription<RecitationState>? _retryState;
 
   Future<void> initialize(String modelPath) async {
     if (_session != null) throw StateError('Native session already open');
@@ -52,6 +55,51 @@ class NativeSessionPort {
     _requireState(session, RecitationState.recording);
   }
 
+  /// Same short batch session as TasmeeCtrl.startWordRetry. The upstream
+  /// recorder owns its silence endpoint, duration limit and temporary WAV.
+  Future<void> startRetry({
+    required QuranReferenceRange range,
+    required void Function() onReady,
+  }) async {
+    if (_session != null || !Recitation.isOffline || _modelPath == null) {
+      throw StateError('Native retry unavailable');
+    }
+    final session = Recitation.createSession(range: range);
+    _session = session;
+    final done = Completer<void>();
+    _retryDone = done;
+    _retryState = session.state.listen((state) {
+      if ((state == RecitationState.finished || state == RecitationState.error) &&
+          !done.isCompleted) {
+        done.complete();
+        onReady();
+      }
+    });
+    await session.start(
+      stopAfterSilence: const Duration(milliseconds: 1200),
+      maxDuration: const Duration(seconds: 8),
+      ignoreInitial: const Duration(milliseconds: 400),
+    );
+    _requireState(session, RecitationState.recording);
+  }
+
+  Future<RecitationResult> _stopRetry(RecitationSession session) async {
+    try {
+      if (session.state.value == RecitationState.recording) await session.stop();
+      if (session.state.value == RecitationState.processing) await _retryDone!.future;
+      _requireState(session, RecitationState.finished);
+      final result = session.result.value;
+      if (result == null) throw StateError('Native retry result unavailable');
+      return result;
+    } finally {
+      await _retryState?.cancel();
+      _retryState = null;
+      _retryDone = null;
+      session.dispose();
+      _session = null;
+    }
+  }
+
   Future<void> pause() async {
     final session = _requireSession();
     await session.pauseLive();
@@ -66,6 +114,7 @@ class NativeSessionPort {
 
   Future<RecitationResult> stop() async {
     final session = _requireSession();
+    if (_retryDone != null) return _stopRetry(session);
     await session.stopLive();
     _requireState(session, RecitationState.finished);
     final result = session.result.value;
@@ -79,6 +128,13 @@ class NativeSessionPort {
   /// The result of a cancelled take is deliberately not delivered to Haafidh.
   Future<void> close() async {
     final session = _session;
+    if (session != null && _retryDone != null) {
+      try { await _stopRetry(session); } finally {
+        Recitation.reset();
+        _modelPath = null;
+      }
+      return;
+    }
     if (session != null) {
       _detach(session);
       try {
