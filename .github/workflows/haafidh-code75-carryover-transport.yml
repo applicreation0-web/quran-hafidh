@@ -30,6 +30,9 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze lib test
       - run: flutter test
+      - name: Run pinned upstream Quran Tarteel tests
+        working-directory: integration/code75-carryover/.upstream-quran-tarteel
+        run: flutter test
   android-carryover-assembly:
     needs: transport
     runs-on: ubuntu-latest

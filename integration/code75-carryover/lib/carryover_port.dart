@@ -201,6 +201,7 @@ Map<String, Object?> encodeNativeWord(
       ?.map(
         (error) => <String, Object?>{
           'category': error.errorType.name,
+          'priority': error.priority,
           'operation': error.speechErrorType.name,
           'expectedPh': error.expectedPh,
           'predictedPh': error.predictedPh,

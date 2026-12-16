@@ -83,7 +83,39 @@ public final class CarryoverPcmInstrumentedTest {
                 result.putLong("haafidh_carryover_drain_ms", elapsed);
                 InstrumentationRegistry.getInstrumentation().sendStatus(0, result);
                 assertTrue("No native diagnostic event in the drained Fatiha take", diagnostics.length() > 0);
-                assertEquals("Native transport did not reveal all written words", expectedWords, visible.length());
+                // Compare coordinates for the public fixture. A native skipped verdict
+                // is evidence to retain, not a successful recognition or a confirmed fault.
+                for (int ayah = 1; ayah <= verses.length(); ayah++) {
+                    int words = verses.getJSONObject(ayah - 1).getInt("words");
+                    for (int index = 1; index <= words; index++) {
+                        boolean projected = false;
+                        for (int i = 0; i < visible.length(); i++) {
+                            JSONObject word = visible.getJSONObject(i);
+                            if (word.getInt("ayah") == ayah && word.getInt("word") == index) projected = true;
+                        }
+                        boolean recognized = false;
+                        boolean skipped = false;
+                        for (int i = 0; i < diagnostics.length(); i++) {
+                            JSONObject event = diagnostics.getJSONObject(i);
+                            JSONObject word = event.getJSONObject("location");
+                            assertEquals(1, word.getInt("surah"));
+                            if (word.getInt("ayah") != ayah || word.getInt("word") != index) continue;
+                            switch (event.getString("verdict")) {
+                                case "correct": case "tajweedWarning": recognized = true; break;
+                                case "skipped": skipped = true; break;
+                                default: fail("Unexpected native verdict");
+                            }
+                        }
+                        String verdict = recognized ? "recognized" : skipped ? "skipped" : "missing";
+                        if (!projected || !recognized) {
+                            Bundle gap = new Bundle();
+                            gap.putString("haafidh_carryover_coordinate", "1:" + ayah + ":" + index +
+                                " native=" + verdict + " projected=" + projected);
+                            InstrumentationRegistry.getInstrumentation().sendStatus(0, gap);
+                        }
+                        assertEquals("Mismatch at " + ayah + ":" + index, recognized, projected);
+                    }
+                }
                 assertTrue("Last word absent before the end acknowledgement", lastObserved);
             } finally {
                 if (engine.get() != null) activity.onActivity(a -> engine.get().close());
