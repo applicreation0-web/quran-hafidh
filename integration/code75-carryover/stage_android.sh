@@ -28,7 +28,28 @@ cp .upstream-quran-tarteel/LICENSE LICENSE-Quran-Tarteel.txt
 
 flutter pub get
 flutter analyze lib
-flutter build aar --no-debug --no-profile --target-platform android-arm,android-arm64,android-x64
+# Flutter's AAR publisher asks AGP for a Javadoc classifier. The SDK plugin's
+# Dokka worker cannot read this JDK's sealed classes (PermittedSubclasses).
+# Skip only that documentation task for this module; compile and package the
+# unchanged official plugin as usual.
+carryover_init_dir="${GRADLE_USER_HOME:-${HOME}/.gradle}/init.d"
+mkdir -p "$carryover_init_dir"
+carryover_init="$(mktemp "$carryover_init_dir/haafidh-carryover-XXXXXXXX.gradle")"
+trap 'rm -f -- "$carryover_init"' EXIT
+cat > "$carryover_init" <<'GROOVY'
+gradle.beforeProject { project ->
+    def module = System.getenv('HAAFIDH_CARRYOVER_AAR_ROOT')
+    if (module != null &&
+            project.rootProject.projectDir.canonicalFile == new File(module, '.android').canonicalFile &&
+            project.name == 'quranlab_tajweedformer') {
+        project.tasks.matching { task -> task.name == 'javaDocReleaseGeneration' }.configureEach {
+            enabled = false
+        }
+    }
+}
+GROOVY
+HAAFIDH_CARRYOVER_AAR_ROOT="$out/module" \
+  flutter build aar --no-debug --no-profile --target-platform android-arm,android-arm64,android-x64
 find build/host/outputs/repo -type f -name '*.aar' -exec sha256sum {} + > "$out/aar-sha256.txt"
 test -s "$out/aar-sha256.txt"
 cp pubspec.lock "$out/pubspec.lock"
