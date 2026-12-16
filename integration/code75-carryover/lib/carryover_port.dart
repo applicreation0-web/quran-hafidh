@@ -5,7 +5,43 @@ import 'package:quran_tarteel/quran_tarteel.dart';
 /// The host supplies the exact current reference, the existing SDK session and
 /// a single microphone owner. Original events stay available to the caller.
 class CarryoverPort {
-  CarryoverPort._(this.scorer, this.binder);
+  CarryoverPort._(this.scorer, this.binder) {
+    _events = scorer.carryoverEvents.listen((event) {
+      if (event is WordMatchedEvent) _nativeWords.add(event);
+      if (event is IsolateErrorEvent) {
+        _failure = event.error;
+        final pending = _drain;
+        if (pending != null && !pending.isCompleted) {
+          pending.completeError(event.error, event.stackTrace);
+        }
+      }
+      if (event is CarryoverDrainedEvent && event.id == _drainId) {
+        final pending = _drain;
+        if (pending != null && !pending.isCompleted) {
+          pending.complete(List.unmodifiable(_nativeWords));
+        }
+      }
+    });
+    _transcripts = binder.onTranscription.listen((_) {}, onError: _recordFailure);
+    _sessionEvents = binder.onSessionEvent.listen((_) {}, onError: _recordFailure);
+  }
+
+  late final StreamSubscription<IsolateEvent> _events;
+  late final StreamSubscription<TranscriptionResult> _transcripts;
+  late final StreamSubscription<TajweedEvent> _sessionEvents;
+  final List<WordMatchedEvent> _nativeWords = [];
+  Completer<List<WordMatchedEvent>>? _drain;
+  int _drainId = 0;
+  Object? _failure;
+  bool _finishing = false;
+
+  void _recordFailure(Object error, StackTrace stack) {
+    _failure = error;
+    final pending = _drain;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(error, stack);
+    }
+  }
 
   final QuranScorer scorer;
   final TajweedSessionBinder binder;
@@ -42,7 +78,9 @@ class CarryoverPort {
   Future<void> attach(TajweedSession session, {
     required int surah, required int ayah, required int wordOneBased,
   }) async {
-    if (_session != null) throw StateError('A take is already open');
+    if (_session != null || _finishing) throw StateError('A take is already open');
+    if (_failure != null) throw StateError('Failed port must be recreated');
+    _nativeWords.clear();
     if (surah < 1 || surah > 114 || ayah < 1 || wordOneBased < 1) {
       throw ArgumentError('Invalid Quran coordinate');
     }
@@ -51,16 +89,30 @@ class CarryoverPort {
     _session = session;
   }
 
-  /// Flush native final heads. This does NOT prove that the scorer's
-  /// asynchronous worker has drained. The host must not treat it as a valid
-  /// completed page or call the old finished callback based on this alone.
-  Future<TajweedHeads> finishAcousticInput() async {
+  /// Returns the ordered native batch only after the actual scorer worker
+  /// acknowledges the queued final transcript. Timeout means technical failure.
+  Future<List<WordMatchedEvent>> finishAndCollect({
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
     final session = _session;
-    if (session == null) throw StateError('No open take');
+    if (session == null || _finishing) throw StateError('No available take');
+    _finishing = true;
     try {
-      return await binder.finishAndFlush(session);
+      await binder.finishAndFlush(session);
+      if (_failure != null) throw StateError('Native transport failed: $_failure');
+      final pending = Completer<List<WordMatchedEvent>>();
+      _drain = pending;
+      scorer.requestCarryoverDrain(++_drainId);
+      final batch = await pending.future.timeout(timeout);
+      if (_failure != null) throw StateError('Native transport failed: $_failure');
+      return batch;
+    } catch (error) {
+      _failure = error;
+      rethrow;
     } finally {
+      _drain = null;
       _session = null;
+      _finishing = false;
     }
   }
 
@@ -68,6 +120,9 @@ class CarryoverPort {
     if (_session != null) {
       throw StateError('Finish or cancel SDK take before disposing');
     }
+    await _events.cancel();
+    await _transcripts.cancel();
+    await _sessionEvents.cancel();
     await binder.dispose();
     scorer.dispose();
   }
