@@ -75,7 +75,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private Button readingMic,readingReport;
     private int readingVoicePage=-1;
     private boolean readingAutoFollow;
-    private boolean readingPageFinalizing, readingPageUnassessed, readingRestartOnPaint;
+    private boolean readingPageFinalizing, readingPageUnassessed, readingRestartOnPaint, readingRequestedPageEnd;
     private int readingReviewedFolio=-1;
     private boolean readingResumed;
     private String readingVoiceSession;
@@ -623,7 +623,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void finalizeReadingPage(boolean requestedPageEnd){
         if(readingPageFinalizing||readingVoice==null||!readingVoice.busy())return;
-        readingPageFinalizing=true;
+        readingPageFinalizing=true;readingRequestedPageEnd=requestedPageEnd;
         readingVoiceStatus.setText(R.string.voice_state_finishing);
         readingVoice.finishPage(requestedPageEnd);
         if(!readingVoice.busy()&&readingPageFinalizing){
@@ -923,7 +923,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             readingVoicePage=folio;
             if(nativeReadingPageReview()){
                 if(!recover){readingVoiceSession=readingSession(folio)+"|"+java.util.UUID.randomUUID();readingPreview=Collections.emptyList();}
-                readingReviewedFolio=-1;readingPageUnassessed=true;
+                readingReviewedFolio=-1;readingPageUnassessed=true;readingRequestedPageEnd=false;
             }else if(readingVoiceSession==null)readingVoiceSession=readingSession(folio);
             readingVoiceBoxes="";
             refreshReadingVoiceReport();showControls();
@@ -968,7 +968,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 @Override public void reportAvailable(List<RecitationJournal.Event> reports){
                     if(nativeReadingPageReview()&&readingVoicePage==page){
                         readingPageFinalizing=false;readingReviewedFolio=page;
-                        readingPageUnassessed=!readingVoice.nativeMatched();
+                        readingPageUnassessed=!readingVoice.nativeMatched()
+                            ||!readingRequestedPageEnd&&!readingVoice.nativeRangeComplete();
                         refreshReadingVoiceReport();
                         final int folio=page;
                         mushaf.post(()->{if(readingResumed&&!isFinishing()&&!isDestroyed()&&page==folio&&!readingVoice.busy())openReadingQuickReview(null);});
@@ -982,7 +983,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     });
                 }
                 @Override public void failure(){
-                    if(nativeReadingPageReview()){readingPageFinalizing=false;readingPageUnassessed=true;readingReviewedFolio=-1;}
+                    if(nativeReadingPageReview()){readingPageFinalizing=false;readingPageUnassessed=true;readingReviewedFolio=-1;readingRequestedPageEnd=false;}
                     refreshReadingVoiceReport();readingVoiceError(readingVoice.failureCode());
                 }
             });
