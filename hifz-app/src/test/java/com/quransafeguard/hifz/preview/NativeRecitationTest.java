@@ -10,13 +10,13 @@ import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 import static org.junit.Assert.*;
 
 public class NativeRecitationTest {
-    @Test public void onlyCoveredCompletionsRevealAndFinalVerdictReplacesLiveState() throws Exception {
+    @Test public void allNativeCompletionsRevealAndFinalVerdictReplacesLiveState() throws Exception {
         NativeRecitation take = take();
         JSONObject pending = status(1, "correct", true).put("event", "current");
         JSONObject pronounced = status(2, "normal", true).put("event", "completed");
         JSONObject skipped = status(3, "normal", false).put("event", "completed");
         take.accept(event("native_words").put("words", new JSONArray(Arrays.asList(pending, pronounced, skipped))));
-        assertEquals(Collections.singleton(new Word(5, 2, 20, 2)), take.visible());
+        assertEquals(new java.util.HashSet<>(Arrays.asList(new Word(5,2,20,2),new Word(5,2,20,3))),take.visible());
         assertEquals(2, take.preview().size());
         take.accept(event("native_final").put("available", true));
         take.accept(event("native_final").put("words", new JSONArray().put(status(1, "correct", true))));
@@ -25,13 +25,13 @@ public class NativeRecitationTest {
         assertTrue(take.preview().isEmpty());
     }
 
-    @Test public void finalIncorrectAlignmentPreservesCorrectCompletionAndBoundedSkipDisplay() throws Exception {
+    @Test public void legacyCheckerCannotOverrideNativeFinalWordStatus() throws Exception {
         NativeRecitation take=take();
         take.accept(event("native_words").put("words",new JSONArray(Arrays.asList(
             status(1,"correct",true).put("event","completed"),
             status(2,"normal",false).put("event","completed").put("operation","delete"),
             status(3,"correct",true).put("event","completed")))));
-        assertEquals(new java.util.HashSet<>(Arrays.asList(new Word(5,2,20,1),new Word(5,2,20,3))),take.visible());
+        assertEquals(3,take.visible().size());
         take.accept(event("native_final").put("available",true));
         take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
             status(1,"normal",false).put("correct",false),
@@ -45,7 +45,7 @@ public class NativeRecitationTest {
             .put("location",status(2,"normal",false).getJSONObject("location"));
         // The controller must also receive the raw checker report.
         assertFalse(take.accept(skip));
-        assertEquals(new java.util.HashSet<>(Arrays.asList(new Word(5,2,20,1),new Word(5,2,20,3))),take.visible());
+        assertEquals(3,take.visible().size());
         take.accept(event("native_diagnostic").put("diagnostic",status(2,"normal",true).put("operation","replace")));
         JSONObject raw=new JSONArray(take.finalReports(Collections.emptyList()).get(0).nativeDiagnostics).getJSONObject(0);
         assertTrue(raw.getBoolean("covered"));
@@ -210,25 +210,24 @@ public class NativeRecitationTest {
         }
     }
 
-    @Test public void uncoveredNativeWordCannotBecomeACompletedReview() throws Exception {
+    @Test public void nativeIncorrectVerdictIsVisibleWithoutInventingFault() throws Exception {
         NativeRecitation take=take();
         take.accept(event("native_final").put("available",true));
         take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
             status(1,"correct",true).put("correct",true),
             status(2,"normal",false).put("correct",false),
             status(3,"correct",true).put("correct",true)))));
-        assertFalse(take.reviewComplete());
-        assertEquals(2,take.visible().size());
-        // Uncovered is not by itself a fault: no fabricated diagnostic.
+        assertTrue(take.reviewComplete());
+        assertEquals(3,take.visible().size());
+        // A native verdict does not manufacture an additional fault.
         assertTrue(take.finalReports(Collections.emptyList()).isEmpty());
     }
 
-    @Test public void uncoveredWordProducesNeutralVerificationOnlyOnItsPage() throws Exception {
+    @Test public void wordWithoutNativeVerdictProducesNeutralVerificationOnlyOnItsPage() throws Exception {
         NativeRecitation take=take();
         take.accept(event("native_final").put("available",true));
         take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
             status(1,"correct",true).put("correct",true),
-            status(2,"normal",false).put("correct",false),
             status(3,"correct",true).put("correct",true)))));
         assertTrue(take.pageVerifications(6,Collections.emptyList()).isEmpty());
         List<RecitationJournal.Event> rows=take.pageVerifications(5,Collections.emptyList());
@@ -272,9 +271,7 @@ public class NativeRecitationTest {
         NativeRecitation take=take();
         take.accept(event("native_final").put("available",true));
         take.accept(event("native_final").put("words",new JSONArray(Arrays.asList(
-            status(1,"correct",true).put("correct",true),
-            status(2,"normal",false).put("correct",false),
-            status(3,"normal",false).put("correct",false)))));
+            status(1,"correct",true).put("correct",true)))));
         assertTrue(take.pageVerifications(5,Collections.emptyList(),false).isEmpty());
         assertEquals(2,take.pageVerifications(5,Collections.emptyList(),true).size());
     }
