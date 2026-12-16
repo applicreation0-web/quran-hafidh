@@ -92,3 +92,37 @@ assert verses == [f"1:{number}" for number in range(1, 8)] and set(counts) == se
 output = [{"surah": int(v.split(":")[0]), "ayah": int(v.split(":")[1]), "words": counts[v]} for v in verses]
 Path(sys.argv[2]).write_text(json.dumps(output))
 PY_PAGE
+
+# Public Husary murattal recordings. The multi-ayah inputs concatenate actual
+# individual verse recordings, not a natural continuous recording with wasl.
+# Report source fingerprints, no audio/model published.
+python3 - "$root" "$assets" <<'PY_EXCERPTS'
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+root, assets = map(Path, sys.argv[1:])
+boxes = json.loads((root / "hifz-app/src/main/word-source/quran-ws-v1.1.2/word-boxes-001-150.json").read_text())
+counts = Counter(box[0].rsplit(":", 1)[0] for page in boxes["pages"].values() for box in page)
+cases = {"baqara_94_95": [(2,94),(2,95)], "baqara_282": [(2,282)], "nissa_1_2": [(4,1),(4,2)]}
+for label, verses in cases.items():
+    refs = []
+    with (assets / (label+".pcm")).open("wb") as target:
+        for s,a in verses:
+            key=f"{s}:{a}"
+            assert counts[key]>0, key
+            refs.append({"surah":s,"ayah":a,"words":counts[key]})
+            mp3=assets / "temporary-public-ayah.mp3"
+            url=f"https://everyayah.com/data/Husary_128kbps/{s:03d}{a:03d}.mp3"
+            subprocess.run(["curl","-fsSL","--retry","2","--max-time","60",url,"-o",str(mp3)],check=True)
+            print("PUBLIC_AYAH",key,"sha256",hashlib.sha256(mp3.read_bytes()).hexdigest())
+            pcm=subprocess.check_output(["ffmpeg","-v","error","-i",str(mp3),"-vn","-ac","1","-ar","16000","-f","s16le","pipe:1"])
+            assert pcm and len(pcm)%2==0
+            target.write(pcm)
+            mp3.unlink()
+    if label=="baqara_282": assert refs[0]["words"]==128
+    (assets / (label+".json")).write_text(json.dumps(refs))
+    print("PUBLIC_EXCERPT",label,"words",sum(v["words"] for v in refs),"audio_ms",(assets / (label+".pcm")).stat().st_size//32)
+PY_EXCERPTS

@@ -53,6 +53,7 @@ Map<String,dynamic> evaluate(QuranReferenceRange r,List<QuranUnit> pred) {
     'replacements':stats.replacements,'covered':covered.length,'full_exact':exact,
     'last_covered':covered.any((s)=>s.verseIdx==r.wordSpans.last.verseIdx&&s.wordIdx==r.wordSpans.last.wordIdx),
     'no_exact_match_words':missing,'raw_heekma_candidates':candidates.length,
+    'not_full_exact_words':r.wordSpans.where((s)=>!List.generate(s.endUnit-s.startUnit+1,(i)=>s.startUnit+i).every(matches.contains)).map((s)=>key(s.verseIdx,s.wordIdx)).toList(),
     'repeat_candidates':candidates.where((e)=>e.isWordRepeat==true).length};
 }
 
@@ -92,14 +93,15 @@ void main(List<String> args) {
     final obs=units(c['final']);
     final origin=c['origin']??'real_public_audio';
     print(jsonEncode({'origin':origin,'case':c['name'],'kind':c['kind'],'words':r.wordCount,
-      'reference_units':r.units.length,'observed_units':obs.length,
+      'reference_units':r.units.length,'observed_units':obs.length,'audio_ms':c['audio_ms'],
       'final_alignment':evaluate(r,obs),'live_tracker':origin=='published_acoustic_heads'?null:live(r,c['snapshots'])}));
-    if(c['name']!='fatiha_public_continuous') continue;
+    if(origin=='published_acoustic_heads'||r.wordCount<12) continue;
     final ids=r.units.map((u)=>u.id).toList();
     final prefix=List.generate(ids.length+1,(i)=>ids.sublist(0,i));
-    final target=r.wordSpans[10];
-    final before=r.wordSpans[8];
-    final after=r.wordSpans[9];
+    final mid=r.wordSpans.length~/2;
+    final target=r.wordSpans[mid];
+    final before=r.wordSpans[mid-2];
+    final after=r.wordSpans[mid-1];
     final extra=ids.sublist(before.startUnit,after.endUnit+1);
     final omitted=List<int>.of(ids)..removeRange(target.startUnit,target.endUnit+1);
     final repeated=List<int>.of(ids)..insertAll(target.startUnit,extra);
@@ -108,7 +110,7 @@ void main(List<String> args) {
     for(final e in {'clean':ids,'silence':<int>[],'partial':partial,'omit_word':omitted,
         'repeat_two_words':repeated,'replace_word':replacement}.entries) {
       final s=List.generate(e.value.length+1,(i)=>e.value.sublist(0,i));
-      print(jsonEncode({'reference_token_fixture':e.key,'target':key(target.verseIdx,target.wordIdx),
+      print(jsonEncode({'reference_token_fixture':e.key,'case':c['name'],'target':key(target.verseIdx,target.wordIdx),
         'final_alignment':evaluate(r,e.value.map(unit).toList()),
         'live_tracker':live(r,s,canonicalPrefixes:e.key=='clean'||e.key=='partial')})); 
     }

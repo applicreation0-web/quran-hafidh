@@ -17,7 +17,7 @@ import org.junit.Test
 class TajweedFormerSdkActivationTest {
     @Test
     fun exportPublicTokenObservations() = runBlocking {
-        withTimeout(480_000L) {
+        withTimeout(900_000L) {
             val inst = InstrumentationRegistry.getInstrumentation()
             val client = TajweedClient(inst.targetContext, BuildConfig.QURANLAB_KEY)
             try {
@@ -62,6 +62,44 @@ class TajweedFormerSdkActivationTest {
                         .put("anchors", anchorJson(anchors))
                         .put("snapshots", snapshots)
                         .put("final", finalTokens))
+                    for (name in listOf("baqara_94_95", "baqara_282", "nissa_1_2")) {
+                        val rows = assets.open("$name.json").bufferedReader().use { JSONArray(it.readText()) }
+                        val target = (0 until rows.length()).map { i ->
+                            val v = rows.getJSONObject(i)
+                            TajweedReferenceAnchors.Verse(v.getInt("surah"), v.getInt("ayah"), v.getInt("words"))
+                        }
+                        val ref = TajweedReferenceAnchors.load(model, target)
+                        val audio = assets.open("$name.pcm").use { it.readBytes() }
+                        assertTrue(audio.isNotEmpty() && audio.size % 2 == 0)
+                        val observations = JSONArray()
+                        val session = TajweedPcmSession.open(model, 16000)
+                        val end = try {
+                            coroutineScope {
+                                val collector = async {
+                                    session.chunks.collect { chunk ->
+                                        observations.put(tokens(model, chunk.decoded, false))
+                                    }
+                                }
+                                var offset = 0
+                                while (offset < audio.size) {
+                                    val next = minOf(audio.size, offset + 2560)
+                                    session.pushPcm16(audio.copyOfRange(offset, next))
+                                    offset = next
+                                }
+                                val heads = session.finish()
+                                collector.await()
+                                heads.decoded()
+                            }
+                        } finally { session.cancel() }
+                        val last = tokens(model, end, true)
+                        assertTrue("Empty observations: $name", last.length() > 0)
+                        observations.put(last)
+                        cases.put(JSONObject().put("name", name)
+                            .put("origin", if (target.size == 1) "real_single_ayah_audio" else "joined_real_ayah_audio")
+                            .put("audio_ms", audio.size / 32)
+                            .put("anchors", anchorJson(ref))
+                            .put("snapshots", observations).put("final", last))
+                    }
                     // Independent official wrong-vowel audio, not a manipulated token fixture.
                     val clip = model.sampleClips.singleOrNull { it.name == "Husary_112001_vsub2" }
                     if (clip != null) {
