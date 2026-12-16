@@ -144,8 +144,10 @@ enum VoiceCorrectionLevel {
         }catch(JSONException malformed){return false;}
     }
     static List<Event> actionable(Context context,List<Event> reports){
-        // Coverage uncertainty is not a native fault and must not enter the correction queue.
-        return displayed(context,reports);
+        // A missing native verdict needs a separate review action, not a fault.
+        List<Event> result=new ArrayList<>(displayed(context,reports));
+        if(BuildConfig.AL_HEEKMA_ENABLED)for(Event e:reports)if(neutral(e))result.add(e);
+        return result;
     }
     static List<Event> displayed(Context context,List<Event> reports){
         if(!BuildConfig.AL_HEEKMA_ENABLED)return reports;
