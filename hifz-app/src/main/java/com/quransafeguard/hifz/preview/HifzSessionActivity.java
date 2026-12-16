@@ -1146,8 +1146,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     voicePageFinalizing=false;
                     boolean boundary=voiceBoundaryStop;voiceBoundaryStop=false;
                     if(pageFinalized&&nativeActivePageReview()){
-                        voicePageUnassessed=!voiceController.nativeMatched()
-                            ||!voiceRequestedPageEnd&&!voiceController.nativeRangeComplete();
+                        voicePageUnassessed=VoicePageReviewPolicy.pageUnassessed(voiceController.nativeMatched(),
+                            voiceRequestedPageEnd,voiceController.nativeRangeComplete());
                         for(RecitationJournal.Word word:voiceController.nativeVisibleWords())if(word.page==currentPage)voicePageCovered.add(word);
                         try{reloadVoiceReports();updateVoiceBoxes();}catch(RuntimeException invalid){voiceNotice();}
                         final int folio=currentPage;
