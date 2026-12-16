@@ -166,6 +166,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         if(paused()){runtime.holdPaused();ready.run();return true;}
         return runtime.pauseForReview(()->{
             if(!runtime.paused())return;
+            releaseForeground();
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER)keepScreenAwake(false);
             saveDrainedPauseCheckpoint();
             pauseSettled=true;
             ready.run();
@@ -189,8 +191,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     }
     void resumeAfterReview(){
         if(!paused()||!runtime.resumeAfterReview())return;
-        if(BuildConfig.TAJWEEDFORMER_CARRYOVER)
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
             RecitationForegroundService.request(activity,stopFromNotification);
+            keepScreenAwake(true);
+        }
         lifecycleSuspended=false;lifecycleSettled=false;
         // Keep the settled checkpoint until the microphone actually opens.
         if(!BuildConfig.AL_HEEKMA_ENABLED)pauseSettled=false;
