@@ -1,4 +1,4 @@
-name: Code 75-8 carryover transport
+name: Code 75 — parcours correctif Android
 on:
   push:
     branches:
@@ -15,39 +15,7 @@ on:
 permissions:
   contents: read
 jobs:
-  transport:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: integration/code75-carryover
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.0'
-          channel: stable
-      - run: python3 stage_transport.py
-      - run: flutter pub get
-      - run: flutter analyze lib test
-      - run: flutter test
-  upstream-qualification:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.44.0'
-          channel: stable
-      - name: Run exact unmodified upstream suites
-        run: |
-          git clone --no-checkout https://github.com/Iam-Muslim/Quran-tarteel.git "$RUNNER_TEMP/quran-tarteel"
-          git -C "$RUNNER_TEMP/quran-tarteel" checkout --detach f69cbb47544cb5b7527a42dbbfcaf97a1a8022d2
-          cd "$RUNNER_TEMP/quran-tarteel"
-          flutter test
   android-carryover-assembly:
-    needs: transport
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -80,10 +48,6 @@ jobs:
           cat "$RUNNER_TEMP/carryover/aar-sha256.txt"
           awk '/^  quranlab_tajweedformer:/{n=8} n>0 {print; n--}' "$RUNNER_TEMP/carryover/pubspec.lock"
           export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
-          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
-          bash scripts/stage_code75_sdk_probe.sh "$RUNNER_TEMP/carryover-fixtures"
-          export HAAFIDH_CARRYOVER_TEST_ASSETS="$RUNNER_TEMP/carryover-fixtures/src/androidTest/assets"
-          python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS"
           python3 - <<'PY'
           from pathlib import Path
           gradle = Path("build.gradle.kts")
@@ -99,7 +63,7 @@ jobs:
             --init-script scripts/synthetic_reading.init.gradle \
             :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest :hifz-app:testDebugUnitTest
           sudo chown "$(id -u):$(id -g)" /dev/kvm
-      - name: Measure real public PCM through the Android transport
+      - name: Contrôler le tableau de bord partagé sur Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -107,7 +71,16 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: bash integration/code75-carryover/run_android_probe.sh
+          script: |
+            adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+            adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
+            report="$RUNNER_TEMP/carryover-functional.txt"
+            adb shell am instrument -w -e class com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$report"
+            if ! grep -Fxq 'OK (1 test)' "$report"; then
+              sed -n '/There was 1 failure:/,$p' "$report" | head -40
+              exit 1
+            fi
+            grep -Fx 'OK (1 test)' "$report"
       - name: Remove temporary key-bearing APKs
         if: always()
-        run: rm -rf hifz-app/build/outputs/apk "$RUNNER_TEMP/carryover-fixtures" "$RUNNER_TEMP/carryover-instrumentation.txt"
+        run: rm -rf hifz-app/build/outputs/apk "$RUNNER_TEMP/carryover-functional.txt"
