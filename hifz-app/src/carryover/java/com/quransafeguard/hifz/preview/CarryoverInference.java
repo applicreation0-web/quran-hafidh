@@ -3,6 +3,10 @@ package com.quransafeguard.hifz.preview;
 import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LifecycleRegistry;
@@ -41,6 +45,13 @@ final class CarryoverInference implements VoiceInference {
             callbacks.failed("MIC_BUSY");
             return;
         }
+        final String key;
+        try {
+            key = quranLabKey();
+        } catch (IOException unavailable) {
+            callbacks.failed("V4_ACTIVATION_MISSING");
+            return;
+        }
         owner = this;
         try {
             engine = new FlutterEngine(activity.getApplicationContext());
@@ -61,11 +72,28 @@ final class CarryoverInference implements VoiceInference {
                 }
                 dartReady = true;
                 result.success(null);
-                invoke("initialize", Collections.singletonMap("key", BuildConfig.QURANLAB_KEY), value -> callbacks.ready());
+                invoke("initialize", Collections.singletonMap("key", key), value -> callbacks.ready());
             });
             engine.getDartExecutor().executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault());
         } catch (RuntimeException | LinkageError failure) {
             callbacks.failed("V4_TRANSPORT");
+        }
+    }
+
+    /** The historical unsigned staging APK receives this asset offline before signing. */
+    private String quranLabKey() throws IOException {
+        if (!BuildConfig.QURANLAB_OFFLINE_INJECTION) return BuildConfig.QURANLAB_KEY;
+        try (InputStream input = activity.getAssets().open("quranlab/activation.key");
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[256];
+            int length;
+            while ((length = input.read(buffer)) != -1) {
+                if (bytes.size() + length > 1024) throw new IOException("Invalid activation material");
+                bytes.write(buffer, 0, length);
+            }
+            String key = new String(bytes.toByteArray(), StandardCharsets.US_ASCII).trim();
+            if (!key.matches("qlk_v1_[A-Za-z0-9_-]+")) throw new IOException("Invalid activation material");
+            return key;
         }
     }
 

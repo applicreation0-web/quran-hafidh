@@ -5,6 +5,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.widget.Button;
 import androidx.test.core.app.ApplicationProvider;
+import androidx.test.platform.app.InstrumentationRegistry;
+import android.media.MediaPlayer;
+import java.io.File;
+import java.io.InputStream;
+import java.nio.file.Files;
 import com.quransafeguard.hifz.core.VerseRef;
 import com.quransafeguard.hifz.core.VerseRange;
 import java.util.concurrent.CountDownLatch;
@@ -70,6 +75,9 @@ public final class CarryoverDashboardInstrumentedTest {
 
     @Test public void actualLearnerScreensBlockAndRedrawAfterCorrection() throws Exception {
         Context app = ApplicationProvider.getApplicationContext();
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            .grantRuntimePermission(app.getPackageName(), android.Manifest.permission.RECORD_AUDIO);
+        stagePlaybackFixture(app);
         try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
                 new Intent(app, StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 4))) {
             awaitPage(screen);
@@ -133,6 +141,7 @@ public final class CarryoverDashboardInstrumentedTest {
             +"&&has('#voice-anomaly-margin [data-voice-ids]',"+id+")"
             +"&&!has('#voice-anomaly-margin [data-voice-ids]',"+neutralId+");})()");
         HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(screenshot);
+        if ("MASKED_READING".equals(mode)) verifyPlaybackAndCorrectiveMicrophone(screen, reviewField);
         screen.onActivity(activity -> {
             Event target = fault.get();
             VoiceQuickReview review = (VoiceQuickReview) field(activity, reviewField);
@@ -146,7 +155,84 @@ public final class CarryoverDashboardInstrumentedTest {
         assertRendered(screen, reviewField,
             "document.querySelectorAll('#voice-anomaly-highlights [data-voice-ids],"
             +"#voice-anomaly-margin [data-voice-ids]').length===0");
-        screen.onActivity(activity -> assertTrue(allowTurn(activity, fault.get().word.page)));
+        screen.onActivity(activity -> {
+            int page = fault.get().word.page;
+            if (activity instanceof StudyReaderActivity) {
+                ((StudyReaderActivity) activity).onPageSwipe(1);
+            } else {
+                ((HifzSessionActivity) activity).onPageSwipe(1);
+            }
+            assertEquals("Le feuilletage validé atteint le folio suivant", page + 1, field(activity, pageField));
+        });
+        awaitPage(screen);
+    }
+
+    private static void stagePlaybackFixture(Context app) throws Exception {
+        File root = new File(app.getFilesDir(), "audio/husary-muallim");
+        assertFalse("Ne pas remplacer un pack existant", root.exists());
+        assertTrue(root.mkdirs());
+        // Test internal only. The historical clip is the sole playable file used.
+        for (String name : List.of(".verified-6236-v1", "source.json", "sha256.txt", "001001.mp3", "114006.mp3")) {
+            Files.write(new File(root, name).toPath(), new byte[]{1});
+        }
+        try (InputStream audio = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("functional/002017.mp3")) {
+            Files.copy(audio, new File(root, "002017.mp3").toPath());
+        }
+    }
+
+    private static <T extends Activity> void verifyPlaybackAndCorrectiveMicrophone(
+            ActivityScenario<T> screen, String reviewField) throws Exception {
+        screen.onActivity(activity -> {
+            VoiceQuickReview review = (VoiceQuickReview) field(activity, reviewField);
+            assertTrue(((Button) field(review, "listenButton")).performClick());
+        });
+        awaitReviewState(screen, reviewField, "Lecture Husary locale", review -> {
+            Object audio = field(review, "audio");
+            MediaPlayer player = audio == null ? null : (MediaPlayer) field(audio, "player");
+            return player != null && !((Boolean) field(audio, "preparing")) && player.isPlaying();
+        });
+        screen.onActivity(activity -> {
+            VoiceQuickReview review = (VoiceQuickReview) field(activity, reviewField);
+            assertTrue(((Button) field(review, "rereadButton")).performClick());
+            assertNull("La lecture Husary libère le micro correctif", field(review, "audio"));
+        });
+        awaitReviewState(screen, reviewField, "Microphone Android et démarrage du SDK officiel", review -> {
+            OfflineTilawa recorder = (OfflineTilawa) field(review, "reread");
+            return recorder != null && recorder.captureRequested()
+                && (Boolean) field(recorder, "recordStarted") && (Boolean) field(recorder, "engineStarted");
+        });
+        try {
+            shell("input keyevent KEYCODE_SLEEP");
+            android.os.SystemClock.sleep(900);
+        } finally {
+            shell("input keyevent KEYCODE_WAKEUP");
+            shell("wm dismiss-keyguard");
+        }
+        awaitReviewState(screen, reviewField, "Libération du micro correctif après veille", review ->
+            field(review, "reread") == null && review.open());
+    }
+
+    private static void shell(String command) throws Exception {
+        try (var stream = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command))) {
+            byte[] buffer = new byte[512];
+            while (stream.read(buffer) != -1) { }
+        }
+    }
+
+    private static <T extends Activity> void awaitReviewState(ActivityScenario<T> screen, String reviewField,
+            String label, java.util.function.Predicate<VoiceQuickReview> check) {
+        for (int attempt = 0; attempt < 120; attempt++) {
+            var result = new java.util.concurrent.atomic.AtomicBoolean();
+            screen.onActivity(activity -> {
+                VoiceQuickReview review = (VoiceQuickReview) field(activity, reviewField);
+                result.set(review != null && check.test(review));
+            });
+            if (result.get()) return;
+            android.os.SystemClock.sleep(300);
+        }
+        fail(label);
     }
 
     private static boolean allowTurn(Activity activity, int page) {

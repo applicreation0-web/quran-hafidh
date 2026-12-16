@@ -439,7 +439,8 @@ val heekmaEnabled = !providers.environmentVariable("HAAFIDH_HEEKMA_REPO").orNull
 val voiceAssets = providers.environmentVariable("HAAFIDH_VOICE_ASSETS").orNull
 // The public SDK probe and the personal test build are intentionally distinct.
 val v4SdkProbe = providers.environmentVariable("HAAFIDH_V4_SDK_PROBE").orNull == "1"
-val v4Enabled = v4SdkProbe || v4PrivateTest
+val v4OfflineStaging = System.getenv("HAAFIDH_V4_OFFLINE_STAGING") == "1"
+val v4Enabled = v4SdkProbe || v4PrivateTest || v4OfflineStaging
 val carryoverEnabled = !providers.environmentVariable("HAAFIDH_CARRYOVER_REPO").orNull.isNullOrBlank()
 check(!carryoverEnabled || v4Enabled) {
     "Carryover transport requires either the SDK qualification or the personal V4 test variant."
@@ -450,12 +451,23 @@ check(!v4PrivateTest || carryoverEnabled) {
 val v4LocalProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
 }
-val v4Key = if (v4Enabled) (providers.environmentVariable("QURANLAB_KEY").orNull
+val v4Key = if (v4Enabled && !v4OfflineStaging) (providers.environmentVariable("QURANLAB_KEY").orNull
     ?: v4LocalProperties.getProperty("QURANLAB_KEY", "")) else ""
 if (v4SdkProbe) {
     check(!heekmaEnabled && !phoneticEnabled && voiceAssets == null && !private114 && !translationReview && !privateReleaseUpgrade) { "V4 SDK qualification must be isolated." }
 }
-if (v4Enabled) {
+if (v4OfflineStaging) {
+    check(System.getenv("GITHUB_ACTIONS") == "true"
+        && System.getenv("HIFZ_UNSIGNED_PRIVATE_STAGING") == "1"
+        && privateReleaseUpgrade && carryoverEnabled && !hasReleaseSigning
+        && !v4PrivateTest && !v4SdkProbe && !heekmaEnabled && !phoneticEnabled
+        && voiceAssets == null && !translationReview && !file("src/private114/assets").exists()
+        && System.getenv("QURANLAB_KEY").isNullOrBlank()
+        && v4LocalProperties.getProperty("QURANLAB_KEY").isNullOrBlank()) {
+        "Code 75 staging requires unsigned CI, without private assets or a Quran Lab key."
+    }
+}
+if (v4Enabled && !v4OfflineStaging) {
     check(v4Key.matches(Regex("qlk_v1_[A-Za-z0-9_-]+"))) { "QURANLAB_KEY missing or invalid; provide git-ignored configuration." }
 }
 val v4PrivateAudioRoot = if (v4PrivateTest) {
@@ -488,14 +500,17 @@ android {
         applicationId = "com.quransafeguard.hifz"
         minSdk = 26
         targetSdk = 36
-        versionCode = if (v4PrivateTest) 75 else 74
+        versionCode = if (v4PrivateTest || v4OfflineStaging) 75 else 74
         versionName = "2.1.0"
         manifestPlaceholders["haafidhAppName"] = "Quran Haafidh"
         manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
         buildConfigField("boolean", "AL_HEEKMA_ENABLED", heekmaEnabled.toString())
         buildConfigField("boolean", "TAJWEEDFORMER_ENABLED", v4Enabled.toString())
         buildConfigField("boolean", "TAJWEEDFORMER_CARRYOVER", carryoverEnabled.toString())
-        if (v4Enabled) buildConfigField("String", "QURANLAB_KEY", "\"$v4Key\"")
+        if (v4Enabled) {
+            buildConfigField("String", "QURANLAB_KEY", "\"$v4Key\"")
+            buildConfigField("boolean", "QURANLAB_OFFLINE_INJECTION", v4OfflineStaging.toString())
+        }
         manifestPlaceholders["haafidhTestLabel"] = if (heekmaEnabled)
             "Quran Haafidh · Al-Heekma Parité TEST" else "Quran Haafidh - Ibn Kathir TEST"
         buildConfigField("boolean", "PHONETIC_ENABLED", phoneticEnabled.toString())
@@ -533,6 +548,9 @@ android {
     if (carryoverEnabled) {
         sourceSets.getByName("main").java.srcDir("src/carryover/java")
         sourceSets.getByName("debug").manifest.srcFile("src/carryover/AndroidManifest.xml")
+        if (v4OfflineStaging) {
+            sourceSets.getByName("release").manifest.srcFile("src/carryover/AndroidManifest.xml")
+        }
         sourceSets.getByName("androidTest").java.srcDir("src/carryoverAndroidTest/java")
         providers.environmentVariable("HAAFIDH_CARRYOVER_TEST_ASSETS").orNull?.let {
             sourceSets.getByName("androidTest").assets.srcDir(file(it))
@@ -617,7 +635,7 @@ android {
             // Isolated personal test install; never overwrites the official 1.17.1 package.
             applicationIdSuffix = if (private114) ".ayahthemes114private" else if (cp08BaqaraPilot) ".mawdudibaqara" else ".ibnkathirtest"
             if (heekmaEnabled) applicationIdSuffix = ".alheekmaparity"
-            if (v4Enabled) {
+            if (v4Enabled && !v4OfflineStaging) {
                 applicationIdSuffix = ".tajweedformer75"
                 val label = if (v4PrivateTest) "Quran Haafidh · Test 75" else "Haafidh · SDK qualification (not delivery)"
                 manifestPlaceholders["haafidhAppName"] = label
@@ -646,8 +664,11 @@ android {
 }
 
 androidComponents {
+    beforeVariants(selector().withBuildType("debug")) { variant ->
+        if (v4OfflineStaging) variant.enable = false
+    }
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (v4Enabled || (heekmaEnabled && !privateReleaseUpgrade)) variant.enable = false
+        if ((v4Enabled && !v4OfflineStaging) || (heekmaEnabled && !privateReleaseUpgrade)) variant.enable = false
     }
 }
 
