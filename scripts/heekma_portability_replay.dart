@@ -90,9 +90,10 @@ void main(List<String> args) {
   for(final c in data['cases']) {
     final r=rangeOf(c['anchors']);
     final obs=units(c['final']);
-    print(jsonEncode({'real_public_audio':c['name'],'words':r.wordCount,
+    final origin=c['origin']??'real_public_audio';
+    print(jsonEncode({'origin':origin,'case':c['name'],'kind':c['kind'],'words':r.wordCount,
       'reference_units':r.units.length,'observed_units':obs.length,
-      'final_alignment':evaluate(r,obs),'live_tracker':live(r,c['snapshots'])}));
+      'final_alignment':evaluate(r,obs),'live_tracker':origin=='published_acoustic_heads'?null:live(r,c['snapshots'])}));
     if(c['name']!='fatiha_public_continuous') continue;
     final ids=r.units.map((u)=>u.id).toList();
     final prefix=List.generate(ids.length+1,(i)=>ids.sublist(0,i));

@@ -8,6 +8,34 @@ concurrency:
   group: haafidh-heekma-portability
   cancel-in-progress: true
 jobs:
+  frozen-vector-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: alheekmahlib/quran_library
+          ref: a292b6da4e74e6c1f7d8093b08b3c423a74d7c69
+          path: _heekma_source
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Replay original Heekma on real published V4 acoustic heads (no SDK key)
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/heekma-frozen"
+          python3 scripts/stage_heekma_portability_logic.py "$out"
+          curl -fsSL --retry 2 --max-time 120 'https://sdk.quranlab.ai/engine-vectors/747b7b4cff040efbd46b2ef709f9344c35771b109a4ca1bee1e52b65a5bd991c.json' -o "$out/vectors.json"
+          echo "b4a4f6b9b78cfd11d91009ef5f953de97adba03f8f4eae6c1860ba2d337199a2  $out/vectors.json" | sha256sum -c -
+          python3 scripts/decode_heekma_v4_vectors.py "$out/vectors.json" "$out/observations.json"
+          dart "$out/replay.dart" "$out/observations.json"
+      - name: Cleanup frozen vectors
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/heekma-frozen"
   replay:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -49,7 +77,18 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           bash scripts/stage_code75_sdk_probe.sh "$RUNNER_TEMP/haafidh-v4-probe"
-          gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon assembleDebug assembleDebugAndroidTest
+          gradle_log="$RUNNER_TEMP/heekma-gradle.log"
+          trap 'rm -f "$gradle_log"' EXIT
+          for attempt in 1 2; do
+            if gradle -p "$RUNNER_TEMP/haafidh-v4-probe" --no-daemon assembleDebug assembleDebugAndroidTest > "$gradle_log" 2>&1; then
+              echo "Probe compiled"
+              break
+            fi
+            cat "$gradle_log"
+            if [[ "$attempt" -eq 2 ]] || ! grep -Fq 'Received status code 429' "$gradle_log"; then exit 1; fi
+            echo "Maven Central HTTP 429; one bounded retry."
+            sleep 60
+          done
           sudo chown "$(id -u):$(id -g)" /dev/kvm
       - name: Real V4 observation replay on original Heekma algorithms
         uses: reactivecircus/android-emulator-runner@v2
