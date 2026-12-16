@@ -157,7 +157,12 @@ public final class VoicePauseAndOutlineContractTest{
         assertTrue(reading.contains("ActiveVoicePassage.readingRoute(geometry,folio)"));
         // Manual paging must close the contextual panel before stopping capture; auto-follow must not.
         String paging=reading.substring(reading.indexOf("private void setPage(int requested)"),reading.indexOf("private String currentReadingReportSession()"));
-        assertTrue(paging.contains("if(!readingAutoFollow){\n            if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null)readingQuickReview.close();\n            stopReadingVoice();readingVoicePage=-1;\n        }"));
+        int gate=paging.indexOf("if(nativeReadingPageReview()&&!allowReadingPageTurn())return;");
+        int manual=paging.indexOf("if(!readingAutoFollow){");
+        int close=paging.indexOf("if(BuildConfig.AL_HEEKMA_ENABLED&&readingQuickReview!=null)readingQuickReview.close();",manual);
+        int stop=paging.indexOf("stopReadingVoice();readingVoicePage=-1;",close);
+        assertTrue(gate>=0&&manual>gate&&close>manual&&stop>close);
+        assertTrue(paging.contains("readingVoiceSession=null;readingReviewedFolio=-1;"));
         assertTrue(reading.contains("if(BuildConfig.AL_HEEKMA_ENABLED&&!freeActiveMask)return;"));
         assertTrue(source("HifzSessionActivity.java").contains("if(BuildConfig.AL_HEEKMA_ENABLED)return false;"));
         assertTrue(reading.contains("mushaf.setVoiceWordBoxes(page,boxes)"));
