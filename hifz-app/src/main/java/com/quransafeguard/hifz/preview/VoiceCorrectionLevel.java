@@ -8,7 +8,7 @@ import org.json.JSONObject;
 import org.json.JSONException;
 import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 
-/** Single presentation policy: confirmed omission, consonant substitution, short vowel substitution. Never changes native inference, journal, masking or Hifz credit. Legacy level keys are retained only for source/backup compatibility. */
+/** Two display profiles: Haafidh's three-family selection or all located native Hikma diagnostics. Native retry strictness is independent. */
 enum VoiceCorrectionLevel {
     ESSENTIAL("essential", R.string.voice_correction_essential),
     TAJWEED("tajweed", R.string.voice_correction_tajweed),
@@ -34,11 +34,11 @@ enum VoiceCorrectionLevel {
         return labels;
     }
 
-    boolean includes(Event event){ return diagnosticFor(event)!=null
-        &&(this!=ESSENTIAL||event.category!=Category.NATIVE_TAJWEED); }
+    boolean includes(Event event){ return diagnosticFor(event,this)!=null; }
 
     /** The same qualifying evidence drives the counter, rail, highlight and detail. */
-    static JSONObject diagnosticFor(Event event){
+    static JSONObject diagnosticFor(Event event){return diagnosticFor(event,FULL);}
+    private static JSONObject diagnosticFor(Event event,VoiceCorrectionLevel level){
         if(event==null||event.type!=Type.REPORT||event.origin!=Origin.VOICE
                 ||event.verdict!=Verdict.SIGNALLED||event.nativeDiagnostics==null
                 ||!HEEKMA_ENGINE.equals(event.engine))return null;
@@ -52,7 +52,7 @@ enum VoiceCorrectionLevel {
             JSONArray details=new JSONArray(event.nativeDiagnostics);
             for(int i=0;i<details.length();i++){
                 JSONObject d=details.optJSONObject(i);
-                if(d!=null&&atEventWord(d,event)&&FULL.includesDiagnostic(d)
+                if(d!=null&&atEventWord(d,event)&&level.includesDiagnostic(d)
                         &&(event.category==Category.NATIVE_PRONUNCIATION&&"normal".equals(d.optString("kind"))
                         ||event.category==Category.NATIVE_VOWEL&&"tashkeel".equals(d.optString("kind"))
                         ||event.category==Category.NATIVE_TAJWEED&&"tajweed".equals(d.optString("kind"))))return d;
@@ -66,10 +66,12 @@ enum VoiceCorrectionLevel {
         // Select the native final diagnostic, not the provisional word callback.
         // Final-word coverage remains a separate native display fact. A provisional
         // word verdict must never veto a localized final diagnostic.
-        if(detail.optBoolean("isWordRepeat")||!finalDiagnosticLocation(detail))return false;
+        if(!finalDiagnosticLocation(detail))return false;
         String kind=detail.optString("kind");
-        // Native tajweed is an optional presentation family, never a new phonetic verdict.
-        if("tajweed".equals(kind))return this!=ESSENTIAL;
+        // Native complete profile preserves the upstream result categories, including
+        // insertions/deletions and all vowel/tajweed diagnostics. No new verdict.
+        if(this!=ESSENTIAL)return "normal".equals(kind)||"tashkeel".equals(kind)||"tajweed".equals(kind);
+        if(detail.optBoolean("isWordRepeat"))return false;
         if(!"normal".equals(kind)&&!"tashkeel".equals(kind))return false;
         if(!"replace".equals(detail.optString("operation")))return false;
         JSONObject a=detail.optJSONObject("expectedUnit"),b=detail.optJSONObject("detectedUnit");
@@ -142,15 +144,15 @@ enum VoiceCorrectionLevel {
         }catch(JSONException malformed){return false;}
     }
     static List<Event> actionable(Context context,List<Event> reports){
-        List<Event> result=new ArrayList<>(displayed(context,reports));
-        if(BuildConfig.AL_HEEKMA_ENABLED)for(Event e:reports)if(neutral(e))result.add(e);
-        return result;
+        // Coverage uncertainty is not a native fault and must not enter the correction queue.
+        return displayed(context,reports);
     }
     static List<Event> displayed(Context context,List<Event> reports){
         if(!BuildConfig.AL_HEEKMA_ENABLED)return reports;
         List<Event> visible=new ArrayList<>();
         int mask=VoiceFaultProfile.read(context);
-        for(Event e:reports)if(diagnosticFor(e)!=null&&VoiceFaultProfile.allows(mask,e))visible.add(e);
+        VoiceCorrectionLevel profile=(mask&VoiceFaultProfile.Family.TAJWEED.bit)!=0?FULL:ESSENTIAL;
+        for(Event e:reports)if(profile.includes(e)&&VoiceFaultProfile.allows(mask,e))visible.add(e);
         return visible;
     }
     static boolean showUnlocated(Context context){
