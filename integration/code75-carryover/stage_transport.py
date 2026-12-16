@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Stage exact upstream plus an ordered transport barrier; no grading changes."""
+from pathlib import Path
+import subprocess
+
+root = Path(__file__).resolve().parent
+vendor = root / ".upstream-quran-tarteel"
+sha = "f69cbb47544cb5b7527a42dbbfcaf97a1a8022d2"
+if not vendor.exists():
+    subprocess.run(["git","init","-q",str(vendor)],check=True)
+    subprocess.run(["git","-C",str(vendor),"remote","add","origin",
+                    "https://github.com/Iam-Muslim/Quran-tarteel.git"],check=True)
+subprocess.run(["git","-C",str(vendor),"fetch","--depth=1","origin",sha],check=True)
+subprocess.run(["git","-C",str(vendor),"checkout","--detach","--force",sha],check=True)
+assert subprocess.check_output(["git","-C",str(vendor),"rev-parse","HEAD"],text=True).strip()==sha
+
+def replace(path, before, after):
+    file=vendor/path
+    src=file.read_text()
+    if src.count(before)!=1:
+        raise RuntimeError(f"Unexpected upstream source: {path}: {before[:80]}")
+    file.write_text(src.replace(before,after,1))
+
+worker="lib/src/dictation/worker.dart"
+replace(worker,"class StopIsolateCommand extends IsolateCommand {",
+"""class CarryoverDrainCommand extends IsolateCommand {
+  final int id;
+  const CarryoverDrainCommand(this.id);
+}
+
+class StopIsolateCommand extends IsolateCommand {""")
+replace(worker,"class WordMatchedEvent extends IsolateEvent {",
+"""class CarryoverDrainedEvent extends IsolateEvent {
+  final int id;
+  const CarryoverDrainedEvent(this.id);
+}
+
+class WordMatchedEvent extends IsolateEvent {""")
+replace(worker,"  Future<void> start() => _transport.start();",
+"""  // Single ordered observation channel, including errors and drain markers.
+  final _carryoverEvents = StreamController<IsolateEvent>.broadcast();
+  Stream<IsolateEvent> get carryoverEvents => _carryoverEvents.stream;
+  void requestCarryoverDrain(int id) => send(CarryoverDrainCommand(id));
+
+  Future<void> start() => _transport.start();""")
+replace(worker,"    switch (event) {\n      case WordMatchedEvent():",
+"""    if (!_carryoverEvents.isClosed) _carryoverEvents.add(event);
+    switch (event) {
+      case CarryoverDrainedEvent():
+        break;
+      case WordMatchedEvent():""")
+replace(worker,"    _transport.stop();\n    _wordStreamController.close();",
+"""    _transport.stop();
+    _carryoverEvents.close();
+    _wordStreamController.close();""")
+replace("lib/src/dictation/sequencer.dart",
+"""      case StopIsolateCommand():
+        return false;""",
+"""      case CarryoverDrainCommand(:final id):
+        onEvent(CarryoverDrainedEvent(id));
+      case StopIsolateCommand():
+        return false;""")
+replace("lib/scoring.dart",
+"""    show WordEvaluationVerdict, WordMatchedEvent, AutoReanchorEvent;""",
+"""    show WordEvaluationVerdict, WordMatchedEvent, AutoReanchorEvent,
+      IsolateEvent, IsolateErrorEvent, CarryoverDrainedEvent;""")
+replace("lib/scoring.dart","  TrackerConfig get config => _config;",
+"""  // Transport-only API: observe worker output and acknowledge a command
+  // queued after all final transcript submissions. No change to scoring.
+  Stream<IsolateEvent> get carryoverEvents => _isolate.carryoverEvents;
+  void requestCarryoverDrain(int id) {
+    _requireActive();
+    if (!_isInitialized) throw StateError('Scorer not initialized');
+    _isolate.requestCarryoverDrain(id);
+  }
+
+  TrackerConfig get config => _config;""")
+changed=subprocess.check_output(["git","-C",str(vendor),"diff","--name-only"],text=True).splitlines()
+assert set(changed)=={worker,"lib/src/dictation/sequencer.dart","lib/scoring.dart"}
+subprocess.run(["git","-C",str(vendor),"diff","--check"],check=True)
+(root/"pubspec_overrides.yaml").write_text(
+    "dependency_overrides:\n  quran_tarteel:\n    path: .upstream-quran-tarteel\n")
+print("Pinned upstream; transport-only diff:", changed)
