@@ -123,6 +123,19 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         return result;
     }
+    /** Persisted native acceptance or explicit manual resolution reveals that exact word.
+     * This is review state, not a new inference result. */
+    static Set<Word> resolvedWords(Activity a,List<Event> candidates,int page){
+        Snapshot snapshot=new RecitationJournalStore(a).snapshot(Instant.now());
+        Set<Word> result=new LinkedHashSet<>();
+        for(Event e:candidates){
+            Verdict v=snapshot.verdicts.get(e.id);
+            if(e.word.page==page&&HEEKMA_ENGINE.equals(e.engine)&&e.sessionOnly
+                &&(v==Verdict.AUTOCORRECTED||v==Verdict.ACKNOWLEDGED)
+                &&(VoiceCorrectionLevel.diagnosticFor(e)!=null||VoiceCorrectionLevel.neutral(e)))result.add(e.word);
+        }
+        return result;
+    }
     static List<Event> combined(List<Event> finalPending,List<Event> preview){
         Map<String,Event> unique=new LinkedHashMap<>();
         for(Event e:finalPending)unique.put(e.id,e);
