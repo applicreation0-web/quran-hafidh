@@ -95,11 +95,11 @@ public final class CarryoverPcmInstrumentedTest {
                 result.putInt("haafidh_carryover_last_word", lastObserved ? 1 : 0);
                 result.putLong("haafidh_carryover_pcm_ms", pcm.length / 32);
                 result.putLong("haafidh_carryover_drain_ms", elapsed);
-                int skipped = 0, consonants = 0, vowels = 0, other = 0;
+                int nativeSkippedCount = 0, consonants = 0, vowels = 0, other = 0;
                 for (int i = 0; i < diagnostics.length(); i++) {
                     JSONObject event = diagnostics.getJSONObject(i);
                     if ("skipped".equals(event.getString("verdict"))) {
-                        skipped++;
+                        nativeSkippedCount++;
                         continue;
                     }
                     JSONArray errors = event.optJSONArray("errors");
@@ -111,7 +111,7 @@ public final class CarryoverPcmInstrumentedTest {
                         else other++;
                     }
                 }
-                result.putInt("haafidh_carryover_skipped", skipped);
+                result.putInt("haafidh_carryover_skipped", nativeSkippedCount);
                 result.putInt("haafidh_carryover_consonant_replacements", consonants);
                 result.putInt("haafidh_carryover_vowel_replacements", vowels);
                 result.putInt("haafidh_carryover_other_native_errors", other);
