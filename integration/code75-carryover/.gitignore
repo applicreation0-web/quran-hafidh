@@ -1,0 +1,5 @@
+.dart_tool/
+.flutter-plugins-dependencies
+.upstream-quran-tarteel/
+pubspec_overrides.yaml
+build/

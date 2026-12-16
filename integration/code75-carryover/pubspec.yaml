@@ -8,6 +8,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  quranlab_tajweedformer: 4.2.2
   quran_tarteel:
     git:
       url: https://github.com/Iam-Muslim/Quran-tarteel.git
@@ -15,5 +16,3 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-# Staging only. No active Android runtime switch or dependency overrides.
-# quran_tarteel declares quranlab_tajweedformer ^4.2.1.
