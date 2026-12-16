@@ -78,13 +78,8 @@ jobs:
           script: |
             adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
             adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
-            report="$RUNNER_TEMP/carryover-functional.txt"
-            adb shell am instrument -w -e class com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$report"
-            if ! grep -Fxq 'OK (1 test)' "$report"; then
-              sed -n '/There was 1 failure:/,$p' "$report" | head -40
-              exit 1
-            fi
-            grep -Fx 'OK (1 test)' "$report"
+            adb shell am instrument -w -e class com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/carryover-functional.txt"
+            grep -Fx 'OK (1 test)' "$RUNNER_TEMP/carryover-functional.txt" || { sed -n '/There was 1 failure:/,$p' "$RUNNER_TEMP/carryover-functional.txt" | head -40; exit 1; }
       - name: Remove temporary key-bearing APKs
         if: always()
         run: rm -rf hifz-app/build/outputs/apk "$RUNNER_TEMP/carryover-functional.txt"
