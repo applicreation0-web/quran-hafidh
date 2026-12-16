@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Passes the existing Android recorder's PCM to the official Flutter SDK. */
@@ -104,10 +105,18 @@ final class CarryoverInference implements VoiceInference {
                 callbacks.failed("V4_TRANSPORT");
                 return;
             }
-            generation = null;
-            callbacks.event(id, (String) value);
-            // The learner ledger is gated until the native diagnoses have a verified mapping.
-            callbacks.finishedWithoutEvaluation(id);
+            try {
+                JSONObject result = new JSONObject((String) value);
+                if (result.getInt("generation") != id) throw new JSONException("Capture generation");
+                callbacks.event(id, result.getJSONObject("finalObservation").toString());
+                result.remove("finalObservation");
+                callbacks.event(id, result.toString());
+                generation = null;
+                // The learner ledger is gated until its native diagnoses are verified.
+                callbacks.finishedWithoutEvaluation(id);
+            } catch (JSONException invalid) {
+                callbacks.failed("V4_TRANSPORT");
+            }
         });
     }
 
