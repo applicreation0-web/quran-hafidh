@@ -141,3 +141,42 @@ Réutiliser les actifs contrôlés du code 64, copier exclusivement les 10 fichi
 | D14 | Commun aux deux modes | Candidat privé | NON TESTÉ | Écarts test et production justifiés, options de prévisualisation, activation, restrictions release et migration identifiées | Configuration code 75 isolée au niveau source, identité et contenu de l’APK à contrôler |
 | D15 | Commun aux deux modes | Candidat privé | BLOQUÉ | Même APK identifié et vérifié, aucun P0/P1 ouvert, P2 documentés, réserves physiques isolées | NO-GO, preuves de réception sur candidat absent |
 | P01 | Commun / spécifique selon contrôle | Candidat privé | NON TESTÉ | Checkpoint distant régulier, SHA stable/WIP, preuves et commandes de reprise | Réception à exécuter |
+
+## 16 décembre 2026 — révision Code 75-8 Carryover
+
+Reprise vérifiée sur `work/haafidh-code75-8-quran-tarteel-carryover` à `d15592c0fd5153e58873ebdf53a4a55cf169b670`. Le mandat `integration/code75-carryover/GO_WORK_CODE75_8.txt` prévaut pour le vocal. ZIP V3 consolidé et complément visuel lus. Les réserves de la grille précédente documentent une autre intégration V4 et ne sont pas des résultats acoustiques du Carryover.
+
+### État sauvegardé et preuve technique
+
+- Campagne préparatoire [49776513399](https://github.com/applicreation0-web/quran-hafidh/actions/runs/49776513399) à `957b0f6d`. Drain du dernier transcript et fin vide, quatre tests de transport.
+- Campagne [49778327828](https://github.com/applicreation0-web/quran-hafidh/actions/runs/49778327828) à `111466a6`. Analyse Dart sans erreur, six tests réussis, SDK Flutter officiel résolu en `4.2.2`, Android natif attendu `ai.quranlab:tajweedformer:4.1.2` d'après le lock du plugin. Les 604 pages, les 54 pages multi-sourates, 6 236 versets et 77 432 mots QCF v2 ont été contrôlés contre les 77 433 groupes de la référence Quran Tarteel `f69cbb47544cb5b7527a42dbbfcaf97a1a8022d2`. Seul écart de nombre par verset dans cette référence, 15:7. Ses deux premiers groupes restent distincts et pointent vers le premier mot QCF. Les ouvertures ont le même nombre de mots ici. Le tableau d'expansion R011 de l'ancien chemin natif n'est pas appliqué au corpus de Quran Tarteel.
+- `458528745a46a59cd6357855fcd47cee8872f725` raccorde le flux PCM16 à l'API push du SDK et au calculateur Quran Tarteel dans la variante Android interne. Le même flux porte la génération, les observations puis le lot natif final. La dernière observation est livrée avant la fin de prise. Le partage SDK est désactivé et contrôlé à l'ouverture et avant la prise. La fermeture annule une prise encore ouverte. Le code Haafidh ne configure aucun seuil acoustique. La licence amont est incluse au staging AAR. Ce lot n'active pas le nouveau pont dans la variante privée ou la release.
+- [49779324092](https://github.com/applicreation0-web/quran-hafidh/actions/runs/49779324092) vérifie ce lot. Le job Android assemble sans clé d'activation réelle et sans téléversement d'APK. Toute réussite de ce job ne prouve que l'assemblage et les tests JVM exécutés.
+- Code 74 [49770808269](https://github.com/applicreation0-web/quran-hafidh/actions/runs/49770808269), preuve limitée de projection. Pages 14 et 15 en PCM public, respectivement 121/121 et 123/123 mots projetés, avec parité entre les sorties du moteur 74 et son affichage. Les montages d'omissions n'établissent ni la justesse acoustique du 74 ni une comparaison 74/75 sur des erreurs humaines.
+
+### Réception du 75-8
+
+| Exigence du mandat | État | Périmètre et première dépendance |
+|---|---|---|
+| A. Source exacte, transport et géométrie | PASS pour le lot Dart `111466a6` | Tests Flutter, pas d'inférence Android dans cette campagne. Source amont inchangée hors commandes et événements de transport. |
+| A. Configuration et assemblage Android final | NON TESTÉ sur le candidat privé | Le pont est sélectionnable dans la variante SDK interne et transmet les diagnostics. Il conclut en état non évalué. L'identité APK, le modèle réellement utilisé et les ABI du candidat restent à attester. |
+| B. Frise, surlignage, compteur, bilan et correction | BLOQUÉ | Le registre de correction commun n'accepte pas encore les diagnostics Quran Tarteel. Le contrôleur Android hérité consomme les observations, pas le lot natif final. Il faut câbler le registre sélectionné et les deux commandes, sans convertir une absence de signal en faute ou en réussite. Le placement structurel des mots ne prouve pas l'alignement acoustique. |
+| C. Cas acoustiques et géométrie réelle | NON TESTÉ | Pas de campagne d'entrée audio instrumentée sur le pont 75-8. Bascule de sourate sur un seul micro, recherche bornée et reprises arrière restent à vérifier et à raccorder. Le suivi amont avant ne résout pas la reprise arrière. |
+| D. Parcours des deux modes, Husary et non-régression | NON TESTÉ | Bilan auto, verrou, relecture ciblée, secours, reprise, feuilletage RTL, rappels confirmés demandés par l'actualisation, FR/EN/WO et opérations Hifz doivent être exercés sur le candidat. |
+| E. Mesures | NON TESTÉ | Aucun effectif d'essais du candidat. p50, p95 et max non mesurés. |
+| F. Captures et BOOX | NON TESTÉ | Aucune capture du candidat. BOOX physique non reçu. |
+| D14–D15. Candidat privé et remise | NO-GO | Aucun binaire privé qualifié ou signé, aucune release. Corpus privé, pack complet 6 236 pistes Husary et clé d'activation absents du workspace. Le packaging privé reste réservé au workspace personnel selon le mandat. |
+
+| Famille critique | Signal de l'amont | easy | normal | hard |
+|---|---|---|---|---|
+| Omission de mot | `skipped` marque un saut de l'alignement lorsqu'un mot ultérieur est apparié. Le verdict ne distingue pas un mot réellement omis d'un mot prononcé puis mal reconnu. Une absence du dernier mot ne fournit pas de verdict d'omission sans ancre suivante. Ces cas restent neutres. | NON TESTÉ | NON TESTÉ | NON TESTÉ |
+| Substitution de consonne | `normal / replace` signale un remplacement consonantique selon le calculateur. Les chaînes de phonèmes décrivent une portée native. La localisation d'une lettre et la justesse sur ya/ta restent à établir. | NON TESTÉ | NON TESTÉ | NON TESTÉ |
+| Substitution de voyelle courte | `tashkeel / replace` signale un écart de voyelle dans la portée native. L'identification et la localisation acoustiques de la substitution demandée restent à établir. | NON TESTÉ | NON TESTÉ | NON TESTÉ |
+
+Effectifs acoustiques 75-8 par cellule indisponibles. TP, FN, FP, mots corrects et non reconnus restent sans dénominateur. Les preuves synthétiques du worker contrôlent l'ordre des messages, sans fournir de scores acoustiques.
+
+### Point de reprise
+
+1. Vérifier la dernière campagne du commit de transport Android. Le script `bash integration/code75-carryover/stage_android.sh <répertoire neuf>` fabrique l'AAR à partir de la source épinglée et écrit son manifeste SHA-256 et le lock résolu. Passer le dépôt Maven généré via `HAAFIDH_CARRYOVER_REPO` avec `HAAFIDH_V4_SDK_PROBE=1` pour la variante interne.
+2. Relier `v4_carryover_final` à un registre par prise et folio, avec les mêmes composants de rendu et de correction du code 74 dans les deux modes. Mettre à jour la portée avec l'API amont documentée et auditer les transitions et reprises de deux à trois mots. Garder hors faute confirmée toute omission sans preuve acoustique suffisante. Poursuivre les contrôles positifs des deux substitutions indépendamment de ce blocage.
+3. Enregistrer les sorties natives brutes, les coordonnées, le profil retenu et les états finaux pour des récitations correctement annotées. Exercer tous les contrôles de la grille 03 et du complément visuel avec le même candidat avant de décider de la remise. Les deux archives Husary identifiées dans la bibliothèque portent sur les pages 01–22 et ne constituent pas un pack intégral ni un jeu d'erreurs humaines annotées.
