@@ -20,4 +20,5 @@
     <string name="voice_v4_easy">Facile</string>
     <string name="voice_v4_normal">Normal</string>
     <string name="voice_v4_hard">Difficile</string>
+    <string name="voice_v4_skipped_word">Mot sauté par l’alignement. Relis-le pour vérifier.</string>
 </resources>

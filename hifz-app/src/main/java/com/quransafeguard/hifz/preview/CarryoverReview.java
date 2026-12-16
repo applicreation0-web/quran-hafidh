@@ -67,6 +67,7 @@ final class CarryoverReview {
             if (!explicitGaps.contains(word)
                 && !VoicePageReviewPolicy.eligibleVerification(scope.indexOf(word), last, pageEnd)) continue;
             JSONObject neutral = new JSONObject().put("reviewState", "unverified_recognition")
+                .put("nativeState", explicitGaps.contains(word) ? "skipped" : "unrecognized")
                 .put("location", new JSONObject().put("surah", word.surah).put("ayah", word.ayah).put("word", word.index));
             reports.add(report(take + ":verify:" + scope.indexOf(word), session, mode, now, word,
                 Category.NATIVE_PRONUNCIATION, true, neutral, generation));
@@ -86,14 +87,24 @@ final class CarryoverReview {
         return scope.resolve(loc.getInt("surah"), loc.getInt("ayah"), loc.getInt("word"));
     }
 
-    static boolean acceptsRetry(VoiceWordScope scope, JSONObject batch, Word target) throws JSONException {
+    static boolean selected(JSONObject diagnostic, boolean full) {
+        Category category=category(diagnostic);
+        return category!=null&&(full||category!=Category.NATIVE_TAJWEED
+            &&"replace".equals(diagnostic.optString("operation")));
+    }
+
+    static boolean acceptsRetry(VoiceWordScope scope, JSONObject batch, Word target, boolean full) throws JSONException {
         JSONArray nativeWords = batch.getJSONArray("diagnostics");
         Set<Integer> sourceGroups = new HashSet<>();
         for (int i = 0; i < nativeWords.length(); i++) {
             JSONObject word = nativeWords.getJSONObject(i);
             if (!target.equals(location(scope, word))) continue;
-            JSONArray errors = word.optJSONArray("errors");
-            if (!"correct".equals(word.getString("verdict")) || errors != null && errors.length() != 0) return false;
+            String verdict=word.getString("verdict");
+            if (!"correct".equals(verdict)&&!"tajweedWarning".equals(verdict)) return false;
+            JSONArray errors=word.optJSONArray("errors");
+            if("tajweedWarning".equals(verdict)&&(errors==null||errors.length()==0))return false;
+            for(int j=0;errors!=null&&j<errors.length();j++)
+                if(selected(errors.getJSONObject(j),full))return false;
             sourceGroups.add(word.getInt("sourceWordIndex"));
         }
         // 15:7 starts with two native groups for one written word.

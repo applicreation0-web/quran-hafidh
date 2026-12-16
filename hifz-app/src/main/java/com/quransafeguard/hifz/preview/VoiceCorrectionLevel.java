@@ -172,6 +172,11 @@ enum VoiceCorrectionLevel {
             return d!=null&&"unverified_recognition".equals(d.optString("reviewState"))&&atEventWord(d,e);
         }catch(JSONException malformed){return false;}
     }
+    static boolean skipped(Event event){
+        if(!neutral(event)||!CARRYOVER_ENGINE.equals(event.engine))return false;
+        try{return "skipped".equals(new JSONArray(event.nativeDiagnostics).getJSONObject(0).optString("nativeState"));}
+        catch(JSONException invalid){return false;}
+    }
     static List<Event> actionable(Context context,List<Event> reports){
         List<Event> result=new ArrayList<>(displayed(context,reports));
         if(nativeDashboard())for(Event e:reports)if(neutral(e)&&(!BuildConfig.TAJWEEDFORMER_CARRYOVER||CARRYOVER_ENGINE.equals(e.engine)))result.add(e);
@@ -184,8 +189,7 @@ enum VoiceCorrectionLevel {
             for(Event e:reports){
                 if(!CARRYOVER_ENGINE.equals(e.engine))continue;
                 JSONObject d=diagnosticFor(e);
-                if(d!=null&&(full||e.category!=Category.NATIVE_TAJWEED&&"replace".equals(d.optString("operation"))))
-                    visible.add(e);
+                if(d!=null&&CarryoverReview.selected(d,full))visible.add(e);
             }
             return visible;
         }

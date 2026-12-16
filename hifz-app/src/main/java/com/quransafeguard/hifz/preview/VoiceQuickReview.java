@@ -586,7 +586,8 @@ final class VoiceQuickReview implements MushafView.Listener {
             String explanation=VoiceCorrectionLevel.nativeDashboard()
                 ?ConsonantPedagogy.explain(activity,selected)
                 :diagnostic==null||lexical?"":compactNativeExplanation(diagnostic);
-            if(VoiceCorrectionLevel.neutral(selected))explanation=activity.getString(R.string.voice_page_verify_word);
+            if(VoiceCorrectionLevel.neutral(selected))explanation=activity.getString(VoiceCorrectionLevel.skipped(selected)
+                ?R.string.voice_v4_skipped_word:R.string.voice_page_verify_word);
             if(VoiceCorrectionLevel.nativeDashboard()&&selected==null&&partialTake&&!activePageReview&&!mainCaptureBusy.getAsBoolean())
                 explanation=activity.getString(R.string.voice_review_unrecognized);
             correctionExplanation.setText(explanation.trim());
@@ -1127,8 +1128,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         try{
             if(v!=Verdict.SIGNALLED&&v!=Verdict.UNCERTAIN)return;
             List<Event> decisions=Collections.singletonList(Event.decision(UUID.randomUUID().toString(),e.session,e.mode,now,e.id,VoiceCorrectionLevel.nativeDashboard()?Verdict.ACKNOWLEDGED:Verdict.RETAINED));
-            // Persist the defect decision only; no automatic fragility reminders.
-            if(!journal.append(decisions))
+            List<Event> confirmed=CARRYOVER_ENGINE.equals(e.engine)&&VoiceCorrectionLevel.diagnosticFor(e)!=null
+                ?Collections.singletonList(e):Collections.emptyList();
+            if(!journal.appendWithNativeReviewSchedule(decisions,confirmed))
                 throw new IllegalStateException("Cannot persist acknowledgement");
             int i=rows.indexOf(e);
             boolean keepRail=inlineRail;closeInlineIndex();
@@ -1205,6 +1207,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             ActiveVoicePassage passage=ActiveVoicePassage.createAt(GeometryRepository.get(activity),
                 WordGeometryRepository.shared(activity),verses,0);
             Word targetWord=selected.word;
+            boolean carryoverFull=VoiceCorrectionLevel.read(activity)==VoiceCorrectionLevel.FULL;
             if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
                 passage.request.put("v4StartWord",targetWord.index);
             }else if(BuildConfig.AL_HEEKMA_ENABLED){
@@ -1246,7 +1249,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                 public void onFinished(JSONArray mistakes){
                     try{
                         if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
-                            if(CarryoverReview.acceptsRetry(passage.scope,mistakes.getJSONObject(0),targetWord))
+                            if(CarryoverReview.acceptsRetry(passage.scope,mistakes.getJSONObject(0),targetWord,carryoverFull))
                                 applyNativeRetry(targetWord);
                             if(rows.stream().anyMatch(e->e.id.equals(attemptedId)))failedNativeRetries.add(attemptedId);
                             finishReread(activity.getString(R.string.voice_hikma_reread_finished));
@@ -1302,6 +1305,11 @@ final class VoiceQuickReview implements MushafView.Listener {
             if(!Objects.equals(session,event.session)||!event.word.equals(target))continue;
             if(VoiceCorrectionLevel.neutral(event)){withdrawn.add(event);continue;}
             if(activePageReview&&BuildConfig.AL_HEEKMA_ENABLED&&!VoiceFaultProfile.allows(VoiceFaultProfile.read(activity),event))continue;
+            if(CARRYOVER_ENGINE.equals(event.engine)){
+                JSONObject diagnostic=VoiceCorrectionLevel.diagnosticFor(event);
+                if(diagnostic==null||!CarryoverReview.selected(diagnostic,
+                        VoiceCorrectionLevel.read(activity)==VoiceCorrectionLevel.FULL))continue;
+            }
             switch(event.category){
                 case OMITTED_WORD:
                     // A native accepted retry of this exact word resolves a single-word
@@ -1319,8 +1327,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         List<Event> decisions=new ArrayList<>();
         for(Event event:withdrawn)decisions.add(Event.decision(UUID.randomUUID().toString(),
             event.session,event.mode,now,event.id,Verdict.AUTOCORRECTED));
-        // Corrective validation only; no automatic fragility reminders.
-        if(!new RecitationJournalStore(activity).append(decisions))
+        List<Event> confirmed=new ArrayList<>();
+        for(Event event:VoiceCorrectionLevel.displayed(activity,withdrawn))
+            if(CARRYOVER_ENGINE.equals(event.engine))confirmed.add(event);
+        if(!new RecitationJournalStore(activity).appendWithNativeReviewSchedule(decisions,confirmed))
             throw new IllegalStateException("Native correction could not be persisted");
         int previousIndex=rows.indexOf(selected);
         Set<String> withdrawnIds=new HashSet<>();

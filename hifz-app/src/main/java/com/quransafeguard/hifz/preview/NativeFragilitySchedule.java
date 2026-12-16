@@ -58,8 +58,15 @@ final class NativeFragilitySchedule {
         }catch(Exception invalid){throw new IllegalStateException(invalid);}
     }
     static boolean schedule(Map<Integer,Entry> entries,Event e){
-        if(!"ACTIVE_REVIEW".equals(e.mode)||VoiceCorrectionLevel.diagnosticFor(e)==null)return false;
-        long source=sessionOrder(e.session);
+        return schedule(entries,e,Long.MIN_VALUE);
+    }
+    static boolean schedule(Map<Integer,Entry> entries,Event e,long lastActiveReceipt){
+        if(VoiceCorrectionLevel.diagnosticFor(e)==null)return false;
+        long source;
+        if("ACTIVE_REVIEW".equals(e.mode))source=sessionOrder(e.session);
+        else if(CARRYOVER_ENGINE.equals(e.engine)&&"READING".equals(e.mode)
+                &&e.session.startsWith("reading|"))source=lastActiveReceipt;
+        else return false;
         Entry old=entries.get(e.word.page);
         if(old!=null&&old.origin>=source)return false;
         entries.put(e.word.page,new Entry(source,source,2));
@@ -76,7 +83,8 @@ final class NativeFragilitySchedule {
         if(confirmed.isEmpty())return;
         Map<Integer,Entry> entries=decode(prefs.getString(KEY,"[]"));
         boolean changed=false;
-        for(Event e:confirmed)changed|=schedule(entries,e);
+        long lastActiveReceipt=latestReceipt(prefs);
+        for(Event e:confirmed)changed|=schedule(entries,e,lastActiveReceipt);
         if(changed)editor.putString(KEY,encode(entries));
     }
     static void stageRecall(SharedPreferences prefs,SharedPreferences.Editor editor,int page){

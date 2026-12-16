@@ -1,6 +1,10 @@
 package com.quransafeguard.hifz.preview;
 
 import org.junit.Test;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.time.Instant;
+import static com.quransafeguard.hifz.preview.RecitationJournal.*;
 import java.util.*;
 import static org.junit.Assert.*;
 
@@ -17,6 +21,28 @@ public class NativeFragilityScheduleTest {
         assertFalse(NativeFragilitySchedule.recall(rows,5,evening));
         rows=NativeFragilitySchedule.decode(NativeFragilitySchedule.encode(rows));
         assertTrue(NativeFragilitySchedule.recall(rows,5,next));
+        assertTrue(rows.isEmpty());
+    }
+    @Test public void maskedReadingSchedulesConfirmedNativeFaultsAndExcludesGaps() throws Exception {
+        Map<Integer,NativeFragilitySchedule.Entry> rows=new TreeMap<>();
+        long morning=NativeFragilitySchedule.sessionOrder("active|2026-12-15|MORNING");
+        Word word=new Word(1,1,1,1);
+        JSONObject loc=new JSONObject().put("surah",1).put("ayah",1).put("word",1);
+        Event gap=Event.voice("gap","reading|2026-12-15|1","READING",Instant.EPOCH,word,
+            Category.NATIVE_PRONUNCIATION,true,false).sessionOnlyVoice().withVoiceEngine(CARRYOVER_ENGINE)
+            .withNativeDiagnostics(new JSONArray().put(new JSONObject().put("location",loc)
+                .put("reviewState","unverified_recognition")).toString(),1);
+        Event fault=Event.voice("fault","reading|2026-12-15|1","READING",Instant.EPOCH,word,
+            Category.NATIVE_PRONUNCIATION,false,false).sessionOnlyVoice().withVoiceEngine(CARRYOVER_ENGINE)
+            .withNativeDiagnostics(new JSONArray().put(new JSONObject().put("location",loc)
+                .put("source","quran_tarteel").put("category","normal").put("operation","replace")).toString(),1);
+        assertFalse(NativeFragilitySchedule.schedule(rows,gap,morning));
+        assertTrue(NativeFragilitySchedule.schedule(rows,fault,morning));
+        assertFalse(NativeFragilitySchedule.schedule(rows,fault,morning));
+        assertFalse(NativeFragilitySchedule.recall(rows,1,morning));
+        assertTrue(NativeFragilitySchedule.recall(rows,1,morning+1));
+        assertFalse(NativeFragilitySchedule.recall(rows,1,morning+1));
+        assertTrue(NativeFragilitySchedule.recall(rows,1,morning+2));
         assertTrue(rows.isEmpty());
     }
 }

@@ -20,4 +20,5 @@
     <string name="voice_v4_easy">Yomb</string>
     <string name="voice_v4_normal">Yamul</string>
     <string name="voice_v4_hard">Jafe</string>
+    <string name="voice_v4_skipped_word">Jumtukaay bi tëb na baat bii. Jàngaat ko ngir seetlu.</string>
 </resources>

@@ -215,7 +215,7 @@ final class ActiveReviewCorrectionStore {
             for(Integer page:state.pages)array.put(page);
             doc.put("pages",array);
             SharedPreferences.Editor editor=prefs.edit().putString(stateKey,doc.toString());
-            if(recalledPage!=null&&BuildConfig.AL_HEEKMA_ENABLED)NativeFragilitySchedule.stageRecall(prefs,editor,recalledPage);
+            if(recalledPage!=null&&VoiceCorrectionLevel.nativeDashboard())NativeFragilitySchedule.stageRecall(prefs,editor,recalledPage);
             return editor.commit();
         }catch(Exception invalid){return false;}
     }
@@ -289,7 +289,7 @@ final class ActiveReviewCorrectionStore {
     private List<Integer> storedQueue(){return decodeQueue(prefs.getString(KEY_QUEUE,"[]"));}
     List<Integer> queuedPages() {
         List<Integer> queued=storedQueue();
-        return BuildConfig.AL_HEEKMA_ENABLED?FragilityQueuePolicy.merge(queued,NativeFragilitySchedule.duePages(prefs)):queued;
+        return VoiceCorrectionLevel.nativeDashboard()?FragilityQueuePolicy.merge(queued,NativeFragilitySchedule.duePages(prefs)):queued;
     }
 
     static List<Integer> decodeQueue(String encoded){
@@ -332,7 +332,7 @@ final class ActiveReviewCorrectionStore {
     /** Native due items are projected from their own two-session ledger, not copied
      * into the ordinary queue forever. Keep independently revealed or already queued pages. */
     private void retainLegacyReasons(List<Integer> pages,State state){
-        if(!BuildConfig.AL_HEEKMA_ENABLED)return;
+        if(!VoiceCorrectionLevel.nativeDashboard())return;
         Set<Integer> nativePages=NativeFragilitySchedule.decode(prefs.getString(NativeFragilitySchedule.KEY,"[]")).keySet();
         Set<Integer> independentlyQueued=new LinkedHashSet<>(storedQueue());
         independentlyQueued.addAll(revealed(state.date,state.start));
