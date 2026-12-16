@@ -34,13 +34,25 @@ enum VoiceCorrectionLevel {
         return labels;
     }
 
+    static boolean nativeDashboard(){
+        return BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_CARRYOVER;
+    }
+
     boolean includes(Event event){ return diagnosticFor(event)!=null; }
 
     /** The same qualifying evidence drives the counter, rail, highlight and detail. */
     static JSONObject diagnosticFor(Event event){
         if(event==null||event.type!=Type.REPORT||event.origin!=Origin.VOICE
                 ||event.verdict!=Verdict.SIGNALLED||event.nativeDiagnostics==null
-                ||!HEEKMA_ENGINE.equals(event.engine))return null;
+                )return null;
+        if(CARRYOVER_ENGINE.equals(event.engine)){
+            try{
+                JSONObject d=new JSONArray(event.nativeDiagnostics).getJSONObject(0);
+                return "quran_tarteel".equals(d.optString("source"))&&atEventWord(d,event)
+                    &&CarryoverReview.category(d)==event.category?d:null;
+            }catch(JSONException invalid){return null;}
+        }
+        if(!HEEKMA_ENGINE.equals(event.engine))return null;
         switch(event.category){
             case OMITTED_WORD: case SKIPPED_PASSAGE:
                 return locatedOmission(event);
@@ -155,17 +167,28 @@ enum VoiceCorrectionLevel {
     /** A neutral verification is a located display state, never a native fault. */
     static boolean neutral(Event e){
         if(e==null||e.type!=Type.REPORT||e.origin!=Origin.VOICE||e.verdict!=Verdict.UNCERTAIN
-                ||!e.sessionOnly||!HEEKMA_ENGINE.equals(e.engine)||e.nativeDiagnostics==null)return false;
+                ||!e.sessionOnly||(!HEEKMA_ENGINE.equals(e.engine)&&!CARRYOVER_ENGINE.equals(e.engine))||e.nativeDiagnostics==null)return false;
         try{JSONObject d=new JSONArray(e.nativeDiagnostics).optJSONObject(0);
             return d!=null&&"unverified_recognition".equals(d.optString("reviewState"))&&atEventWord(d,e);
         }catch(JSONException malformed){return false;}
     }
     static List<Event> actionable(Context context,List<Event> reports){
         List<Event> result=new ArrayList<>(displayed(context,reports));
-        if(BuildConfig.AL_HEEKMA_ENABLED)for(Event e:reports)if(neutral(e))result.add(e);
+        if(nativeDashboard())for(Event e:reports)if(neutral(e)&&(!BuildConfig.TAJWEEDFORMER_CARRYOVER||CARRYOVER_ENGINE.equals(e.engine)))result.add(e);
         return result;
     }
     static List<Event> displayed(Context context,List<Event> reports){
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+            List<Event> visible=new ArrayList<>();
+            boolean full=read(context)==FULL;
+            for(Event e:reports){
+                if(!CARRYOVER_ENGINE.equals(e.engine))continue;
+                JSONObject d=diagnosticFor(e);
+                if(d!=null&&(full||e.category!=Category.NATIVE_TAJWEED&&"replace".equals(d.optString("operation"))))
+                    visible.add(e);
+            }
+            return visible;
+        }
         if(!BuildConfig.AL_HEEKMA_ENABLED)return reports;
         List<Event> visible=new ArrayList<>();
         int mask=VoiceFaultProfile.read(context);
@@ -173,6 +196,6 @@ enum VoiceCorrectionLevel {
         return visible;
     }
     static boolean showUnlocated(Context context){
-        return !BuildConfig.AL_HEEKMA_ENABLED;
+        return !nativeDashboard();
     }
 }

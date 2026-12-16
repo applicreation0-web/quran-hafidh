@@ -203,6 +203,31 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         revision.addView(Ui.divider(this));
         revision.addView(Ui.settingRow(this,getString(R.string.settings_consolidation_speed),speedStore.consolidationSummary(),null));
 
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+            revision.addView(Ui.divider(this));
+            revision.addView(Ui.settingRow(this,getString(R.string.voice_v4_tolerance),
+                getString(CarryoverTolerance.read(this).label),view->new AlertDialog.Builder(this)
+                    .setTitle(R.string.voice_v4_tolerance)
+                    .setSingleChoiceItems(CarryoverTolerance.labels(this),CarryoverTolerance.read(this).ordinal(),
+                        (dialog,which)->{
+                            CarryoverTolerance level=CarryoverTolerance.values()[which];
+                            level.save(this);
+                            Ui.settingValue((LinearLayout)view).setText(level.label);
+                            dialog.dismiss();
+                        }).setNegativeButton(android.R.string.cancel,null).show()));
+            revision.addView(Ui.divider(this));
+            revision.addView(Ui.settingRow(this,getString(R.string.voice_correction_level),
+                getString(VoiceCorrectionLevel.read(this)==VoiceCorrectionLevel.FULL
+                    ?R.string.voice_correction_full:R.string.voice_correction_essential),
+                view->new AlertDialog.Builder(this).setTitle(R.string.voice_correction_level)
+                    .setSingleChoiceItems(new CharSequence[]{getText(R.string.voice_correction_essential),
+                        getText(R.string.voice_correction_full)},VoiceCorrectionLevel.read(this)==VoiceCorrectionLevel.FULL?1:0,
+                        (dialog,which)->{
+                            VoiceCorrectionLevel level=which==0?VoiceCorrectionLevel.ESSENTIAL:VoiceCorrectionLevel.FULL;
+                            if(level.save(this))Ui.settingValue((LinearLayout)view).setText(level.label);
+                            dialog.dismiss();
+                        }).setNegativeButton(android.R.string.cancel,null).show()));
+        }
         if(BuildConfig.AL_HEEKMA_ENABLED){
             revision.addView(Ui.divider(this));
             revision.addView(Ui.settingRow(this,getString(R.string.voice_correction_level),

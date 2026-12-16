@@ -12,6 +12,7 @@ import java.util.*;
 final class RecitationJournal {
     static final String TILAWA_ENGINE="Tilawa Core 2.1.0";
     static final String HEEKMA_ENGINE="Al-Heekma Quran Library 5.2.0 / Zipformer 3.1";
+    static final String CARRYOVER_ENGINE="Quran Tarteel 1.2.0 / TajweedFormer";
     enum Category { WRONG_WORD, OMITTED_WORD, ADDED_WORD, SKIPPED_PASSAGE, NATIVE_PRONUNCIATION, NATIVE_VOWEL, NATIVE_TAJWEED }
     enum Origin { VOICE, MANUAL, PHONETIC }
     enum Verdict { SIGNALLED, UNCERTAIN, RETAINED, REJECTED, AUTOCORRECTED, ACKNOWLEDGED }
@@ -74,7 +75,7 @@ final class RecitationJournal {
                 Objects.requireNonNull(category),Origin.VOICE,uncertain?Verdict.UNCERTAIN:Verdict.SIGNALLED,assisted);
         }
         Event withVoiceEngine(String name){
-            if(type!=Type.REPORT||origin!=Origin.VOICE||(!HEEKMA_ENGINE.equals(name)&&!TILAWA_ENGINE.equals(name)))
+            if(type!=Type.REPORT||origin!=Origin.VOICE||(!HEEKMA_ENGINE.equals(name)&&!TILAWA_ENGINE.equals(name)&&!CARRYOVER_ENGINE.equals(name)))
                 throw new IllegalArgumentException("Invalid voice engine");
             return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,sessionOnly,name);
         }
@@ -83,7 +84,7 @@ final class RecitationJournal {
             return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,true,engine);
         }
         Event withNativeDiagnostics(String details,int generation){
-            if(type!=Type.REPORT||origin!=Origin.VOICE||!sessionOnly||!HEEKMA_ENGINE.equals(engine)
+            if(type!=Type.REPORT||origin!=Origin.VOICE||!sessionOnly||(!HEEKMA_ENGINE.equals(engine)&&!CARRYOVER_ENGINE.equals(engine))
                     ||details==null||generation<0)throw new IllegalArgumentException("Invalid native diagnostic");
             return new Event(id,session,report,mode,at,type,word,category,origin,verdict,assisted,
                 sessionOnly,engine,details,generation);

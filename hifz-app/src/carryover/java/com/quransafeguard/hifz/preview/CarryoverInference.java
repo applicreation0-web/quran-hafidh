@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -112,8 +113,7 @@ final class CarryoverInference implements VoiceInference {
                 result.remove("finalObservation");
                 callbacks.event(id, result.toString());
                 generation = null;
-                // The learner ledger is gated until its native diagnoses are verified.
-                callbacks.finishedWithoutEvaluation(id);
+                callbacks.finished(id, new JSONArray().put(result).toString());
             } catch (JSONException invalid) {
                 callbacks.failed("V4_TRANSPORT");
             }

@@ -182,7 +182,11 @@ final class OfflineTilawa {
         if(closed||busy())return;
         lastFailureCode="";
         if(!assetsAvailable(activity)){fail("ASSETS");return;}
-        this.passage=passage;this.sessionId=sessionId;this.takeId=takeId;
+        try{
+            this.passage=BuildConfig.TAJWEEDFORMER_CARRYOVER?new JSONObject(passage.toString())
+                .put("v4MatchingStrictness",CarryoverTolerance.read(activity).key):passage;
+        }catch(org.json.JSONException invalid){fail("REFERENCE");return;}
+        this.sessionId=sessionId;this.takeId=takeId;
         if(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             awaitingPermission=true;
             activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},PERMISSION);

@@ -16,4 +16,8 @@
     <string name="voice_v4_renewal_due">Lëkkaloo ci internet ngir yeesal dugg ci jumtukaayu baat bi.</string>
     <string name="voice_v4_connect_retry">Lëkkaloo ci internet, nga doora tàmbaliwaat mikro bi.</string>
     <string name="voice_v4_activation_refused">Quran Lab nanguwul dugg ci jumtukaayu baat bi.</string>
+    <string name="voice_v4_tolerance">Yombalinu jumtukaay bi</string>
+    <string name="voice_v4_easy">Yomb</string>
+    <string name="voice_v4_normal">Yamul</string>
+    <string name="voice_v4_hard">Jafe</string>
 </resources>

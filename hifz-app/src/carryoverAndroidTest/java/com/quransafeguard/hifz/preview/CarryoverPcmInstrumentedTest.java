@@ -46,8 +46,8 @@ public final class CarryoverPcmInstrumentedTest {
                                 acks.add("invalid-event");
                             }
                         }
-                        @Override public void finished(int generation, String data) { acks.add("unexpected-rating"); }
-                        @Override public void finishedWithoutEvaluation(int generation) { acks.add("drain:" + generation); }
+                        @Override public void finished(int generation, String data) { acks.add("drain:" + generation); }
+                        @Override public void finishedWithoutEvaluation(int generation) { acks.add("unexpected-rating"); }
                         @Override public void failed(String code) { acks.add(code); }
                     }));
                     engine.get().initialize();

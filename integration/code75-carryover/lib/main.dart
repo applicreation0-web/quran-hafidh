@@ -78,8 +78,13 @@ final class _NativePcmCapture {
       case 'close':
         _closed = true;
         await _releaseTake();
-        await _model?.close();
-        _model = null;
+        try {
+          await _model?.close();
+        } finally {
+          _model = null;
+          await _client?.close();
+          _client = null;
+        }
         return null;
       default:
         throw MissingPluginException();
@@ -134,7 +139,7 @@ final class _NativePcmCapture {
         session,
         surah: first.surah,
         ayah: first.ayah,
-        wordOneBased: 1,
+        wordOneBased: request['v4StartWord'] as int? ?? 1,
         writtenWordCount: first.writtenWords,
       );
       final diagnosis = await _client!.diagnose();

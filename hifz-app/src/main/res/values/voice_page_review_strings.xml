@@ -16,4 +16,8 @@
     <string name="voice_v4_renewal_due">Connecte-toi à Internet pour renouveler l’accès vocal.</string>
     <string name="voice_v4_connect_retry">Connecte-toi à Internet, puis relance le micro.</string>
     <string name="voice_v4_activation_refused">Quran Lab a refusé l’activation vocale.</string>
+    <string name="voice_v4_tolerance">Tolérance du moteur</string>
+    <string name="voice_v4_easy">Facile</string>
+    <string name="voice_v4_normal">Normal</string>
+    <string name="voice_v4_hard">Difficile</string>
 </resources>

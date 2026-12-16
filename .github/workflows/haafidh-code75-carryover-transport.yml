@@ -8,6 +8,7 @@ on:
       - '.github/workflows/haafidh-code75-carryover-transport.yml'
       - 'hifz-app/src/carryover/**'
       - 'hifz-app/src/carryoverAndroidTest/**'
+      - 'hifz-app/src/main/java/com/quransafeguard/hifz/preview/**'
       - 'hifz-app/build.gradle.kts'
       - 'settings.gradle.kts'
   workflow_dispatch:
@@ -30,9 +31,21 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze lib test
       - run: flutter test
-      - name: Run pinned upstream Quran Tarteel tests
-        working-directory: integration/code75-carryover/.upstream-quran-tarteel
-        run: flutter test
+  upstream-qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+      - name: Run exact unmodified upstream suites
+        run: |
+          git clone --no-checkout https://github.com/Iam-Muslim/Quran-tarteel.git "$RUNNER_TEMP/quran-tarteel"
+          git -C "$RUNNER_TEMP/quran-tarteel" checkout --detach f69cbb47544cb5b7527a42dbbfcaf97a1a8022d2
+          cd "$RUNNER_TEMP/quran-tarteel"
+          flutter test
   android-carryover-assembly:
     needs: transport
     runs-on: ubuntu-latest

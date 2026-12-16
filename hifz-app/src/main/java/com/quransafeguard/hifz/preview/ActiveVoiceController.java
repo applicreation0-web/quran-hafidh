@@ -33,10 +33,11 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private boolean ownsKeepScreenOn;
     private final RecitationJournalStore journal;
     private final VoiceTakeStore takeStore;
-    private String takeId;
+    private String takeId, captureSession, captureMode;
     private final Host host;
     private ActiveVoicePassage passage;
     private NativeRecitation nativeRecitation;
+    private CarryoverReview carryoverReview;
     private VoiceTrackerProjection tracker;
     private VoiceObservationWindow coverage;
     private int lastCompletedSegmentIndex=-1;
@@ -128,9 +129,9 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     boolean tracking(){return tracking;}
     int completedRouteIndex(){return lastCompletedSegmentIndex;}
     int pageSegmentEnd(){return passage==null?-1:passage.lastRouteIndex;}
-    boolean nativeMatched(){return nativeRecitation!=null&&nativeRecitation.hasMatch();}
-    boolean nativeRangeComplete(){return nativeRecitation!=null&&nativeRecitation.reviewComplete();}
-    Set<Word> nativeVisibleWords(){return nativeRecitation==null?Collections.emptySet():new LinkedHashSet<>(nativeRecitation.visible());}
+    boolean nativeMatched(){return carryoverReview!=null?!carryoverReview.recognized.isEmpty():nativeRecitation!=null&&nativeRecitation.hasMatch();}
+    boolean nativeRangeComplete(){return carryoverReview!=null?carryoverReview.recognized.size()==passage.scope.words().size():nativeRecitation!=null&&nativeRecitation.reviewComplete();}
+    Set<Word> nativeVisibleWords(){return nativeRecitation==null?BuildConfig.TAJWEEDFORMER_CARRYOVER&&tracker!=null?tracker.visible():Collections.emptySet():new LinkedHashSet<>(nativeRecitation.visible());}
     /** Only the exact finished take, after its metadata is committed. */
     String completedTakeId(){return !busy()&&lastCompletedSegmentIndex>=0&&coverage!=null&&coverage.complete()?takeId:null;}
     /** Microphone release alone is not evidence that the official checker drained. */
@@ -255,6 +256,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         clearPreview();checker.clear();
         lastFollowPage=passage.scope.words().get(0).page;
         takeId=UUID.randomUUID().toString();
+        captureSession=sessionId;captureMode=mode;
+        carryoverReview=null;
         nativeRecitation=BuildConfig.AL_HEEKMA_ENABLED
             ?new NativeRecitation(passage.scope,sessionId,takeId,mode):null;
         adapter=new TilawaEvidenceAdapter(sessionId,takeId,mode,Instant.now(),
@@ -305,7 +308,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             if(recoveryAnchor!=null)restoredAnchor=null;
             if(tracker.revision()!=before)host.displayChanged(0);
             if(passage.reviewPage>0&&!boundaryDelivered&&!runtime.capturePausedOrRequested()
-                    &&observed.size()==passage.scope.words().size()){
+                    &&(observed.size()==passage.scope.words().size()||BuildConfig.TAJWEEDFORMER_CARRYOVER
+                        &&observed.contains(passage.scope.words().get(passage.scope.words().size()-1)))){
                 boundaryDelivered=true;
                 host.nativePageBoundary();
             }
@@ -351,6 +355,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         if(next>0||nativeRecitation==null&&before!=tracker.revision())host.displayChanged(next);
     }
     @Override public void onFinished(JSONArray mistakes){
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+            finishCarryover(mistakes);
+            return;
+        }
         deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;
         PhoneticCapturePriority.PROCESS.captureEnded(this);
         // onFinished follows the native final-word batches. Preserve their exact
@@ -383,6 +391,25 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             takeStore.releaseFinalization(takeId); // inventory sees the committed take before refreshing UI
             if(coverage.complete())lastCompletedSegmentIndex=passage.lastRouteIndex;
             host.reportAvailable(reports);
+        }catch(Exception invalid){failureCode="FINALIZE";takeStore.releaseFinalization(takeId);host.failure();}
+    }
+    private void finishCarryover(JSONArray payload){
+        deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;
+        PhoneticCapturePriority.PROCESS.captureEnded(this);
+        retainedNativeDisplay=tracker!=null&&!tracker.visibleForRender().isEmpty();
+        tracking=false;clearPreview();recordingChanged(false);
+        try{
+            carryoverReview=new CarryoverReview(passage.scope,payload.getJSONObject(0),tracker.visibleForRender(),
+                captureSession,takeId,captureMode,requestedPageEnd);
+            if(!carryoverReview.reports.isEmpty()&&!journal.append(carryoverReview.reports))
+                throw new IllegalStateException("Journal write");
+            Set<Integer> folios=new LinkedHashSet<>();
+            for(Word word:carryoverReview.recognized)folios.add(word.page);
+            takeStore.saveUnlocatedDiagnostics(takeId,carryoverReview.remainingEvidence);
+            takeStore.finalized(takeId,carryoverReview.reports,nativeMatched(),nativeRangeComplete(),folios);
+            takeStore.releaseFinalization(takeId);
+            if(nativeRangeComplete())lastCompletedSegmentIndex=passage.lastRouteIndex;
+            host.reportAvailable(carryoverReview.reports);
         }catch(Exception invalid){failureCode="FINALIZE";takeStore.releaseFinalization(takeId);host.failure();}
     }
     @Override public void onFinishedWithoutEvaluation(){
