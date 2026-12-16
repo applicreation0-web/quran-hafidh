@@ -8,6 +8,10 @@ final class VoicePageReviewPolicy {
         return finalized&&!retryBusy&&!mainCaptureBusy
             &&(!activePageReview||unsuccessfulAttemptOrTechnicalFailure);
     }
+    /** Both readers must distinguish a partial voluntary stop from a completed evaluation. */
+    static boolean pageUnassessed(boolean nativeMatched,boolean requestedPageEnd,boolean nativeRangeComplete){
+        return !nativeMatched||!requestedPageEnd&&!nativeRangeComplete;
+    }
     static boolean eligibleVerification(int wordIndex,int lastObservedIndex,boolean requestedPageEnd){
         return wordIndex>=0&&(requestedPageEnd||wordIndex<=lastObservedIndex);
     }
