@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import androidx.test.core.app.ActivityScenario;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import org.json.JSONArray;
@@ -338,6 +339,138 @@ public final class CarryoverDashboardInstrumentedTest {
         } finally {
             Files.deleteIfExists(ready.toPath());
             Files.deleteIfExists(ended.toPath());
+        }
+    }
+
+    /** Short folio: real masked reading, corrective audio and native retry on the existing recorder. */
+    @Test public void realMaskedReadingWithShortPageAndNativeReread() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            .grantRuntimePermission(app.getPackageName(), android.Manifest.permission.RECORD_AUDIO);
+        byte[] reading = audioFixture("folio-1-omit-1-3.pcm");
+        var retries = new HashMap<Integer, byte[]>();
+        for (int ayah = 1; ayah <= 7; ayah++)
+            retries.put(ayah, audioFixture(String.format(java.util.Locale.ROOT, "functional/001%03d.pcm", ayah)));
+        stagePlaybackFixture(app);
+        try (InputStream source = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("functional/001003.mp3")) {
+            Files.copy(source, new File(app.getFilesDir(), "audio/husary-muallim/001003.mp3").toPath());
+        }
+        var fed = new java.util.concurrent.atomic.AtomicInteger();
+        var tail = new java.util.concurrent.atomic.AtomicBoolean();
+        var warmInference = new AtomicReference<Object>();
+        var reportTargets = new ArrayList<Event>();
+        try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
+                new Intent(app, StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1))) {
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                assertTrue(((Button) field(activity, "freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                assertEquals(1, field(activity, "page"));
+                assertTrue((Boolean) call(activity, "nativeReadingPageReview", new Class<?>[0]));
+                if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                call(activity, "ensureReadingVoiceController", new Class<?>[0]);
+                var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                connectActiveWitness(activity, controller, reading, fed);
+                assertTrue(((Button) field(activity, "readingMic")).performClick());
+            });
+            awaitReviewState(screen, "readingQuickReview", "Automatic assessed short-folio review",
+                review -> review.open() && (Integer) field(review, "painted") == 1
+                    && !(Boolean) field(review, "activePageUnassessed"));
+            screen.onActivity(activity -> {
+                var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                var recorder = (OfflineTilawa) field(controller, "runtime");
+                warmInference.set(field(recorder, "inference"));
+                assertNotNull(warmInference.get());
+                tail.set(controller.nativePageTailObserved());
+                assertTrue("The last word of the short folio is observed", tail.get());
+                assertTrue("The short page is actually recited", fed.get() >= reading.length * 4 / 5);
+                var review = (VoiceQuickReview) field(activity, "readingQuickReview");
+                @SuppressWarnings("unchecked")
+                List<Event> rows = (List<Event>) field(review, "rows");
+                Event first = null;
+                for (Event row : rows)
+                    if (row.word.page == 1 && row.word.surah == 1 && row.word.ayah == 3
+                            && VoiceCorrectionLevel.neutral(row)) { first = row; break; }
+                assertNotNull("The intentionally omitted passage yields a pending neutral word", first);
+                reportTargets.add(first);
+                for (Event row : rows)
+                    if (row.word.page == 1 && row.word.surah == 1 && reportTargets.stream().noneMatch(r ->
+                            r.word.ayah == row.word.ayah && r.word.index == row.word.index)) reportTargets.add(row);
+                assertTrue("The short control has a bounded set of corrections", reportTargets.size() <= 7);
+                assertFalse("A pending word holds the folio", allowTurn(activity, 1));
+                call(review, "select", new Class<?>[]{Event.class}, first);
+                assertTrue(((Button) field(review, "listenButton")).performClick());
+            });
+            awaitReviewState(screen, "readingQuickReview", "Actual local Husary on the omitted short verse", review -> {
+                Object audio = field(review, "audio");
+                MediaPlayer player = audio == null ? null : (MediaPlayer) field(audio, "player");
+                return player != null && !((Boolean) field(audio, "preparing")) && player.isPlaying();
+            });
+            int cleared = 0;
+            for (Event target : reportTargets) {
+                byte[] retry = retries.get(target.word.ayah);
+                assertNotNull(retry);
+                var retryFed = new java.util.concurrent.atomic.AtomicInteger();
+                screen.onActivity(activity -> {
+                    assertFalse("Listening alone never clears the target",
+                        VoiceQuickReview.pending(activity, List.of(target)).isEmpty());
+                    var review = (VoiceQuickReview) field(activity, "readingQuickReview");
+                    call(review, "select", new Class<?>[]{Event.class}, target);
+                    assertTrue(((Button) field(review, "rereadButton")).performClick());
+                    var recorder = (OfflineTilawa) field(review, "reread");
+                    assertNotNull("The actual button opens native corrective capture", recorder);
+                    assertNull(field(review, "audio"));
+                    assertFalse((Boolean) field(recorder, "recordStarted"));
+                    OfflineTilawa.Listener receiver = (OfflineTilawa.Listener) field(recorder, "listener");
+                    setField(recorder, "debugPcm", pacedFixture(activity, retry, retryFed, receiver::onStarted));
+                });
+                awaitReviewState(screen, "readingQuickReview", "Real short-folio corrective attempt finishes", review ->
+                    retryFed.get() > 0 && field(review, "reread") == null);
+                screen.onActivity(activity -> {
+                    assertTrue("Native retry, not a manual check, clears the attempted word " + target.word.index,
+                        VoiceQuickReview.pending(activity, List.of(target)).isEmpty());
+                    var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                    var recorder = (OfflineTilawa) field(controller, "runtime");
+                    assertSame(warmInference.get(), field(recorder, "inference"));
+                    assertNull(field(warmInference.get(), "borrower"));
+                });
+                cleared++;
+            }
+            var status = new android.os.Bundle();
+            status.putInt("haafidh_masked_corrected", cleared);
+            status.putInt("haafidh_masked_tail", tail.get() ? 1 : 0);
+            InstrumentationRegistry.getInstrumentation().sendStatus(0, status);
+            screen.onActivity(activity -> {
+                var review = (VoiceQuickReview) field(activity, "readingQuickReview");
+                var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                // Finish the controlled fixture before checking the real next-folio open.
+                setField(field(controller, "runtime"), "debugPcm", null);
+                review.onPageSwipe(1);
+                assertEquals("After every required word is treated, the learner can turn", 2, field(activity, "page"));
+            });
+            awaitPage(screen);
+            var readyOnNext = new java.util.concurrent.atomic.AtomicBoolean();
+            for (int attempt = 0; attempt < 120 && !readyOnNext.get(); attempt++) {
+                screen.onActivity(activity -> {
+                    var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                    var recorder = controller == null ? null : (OfflineTilawa) field(controller, "runtime");
+                    readyOnNext.set(recorder != null && recorder.microphoneAcknowledged()
+                        && (Long) field(recorder, "acknowledgedBytes") > 0);
+                });
+                if (!readyOnNext.get()) android.os.SystemClock.sleep(300);
+            }
+            assertTrue("Page 2 captures automatically after the real review, without another tap", readyOnNext.get());
+            var resumed = new android.os.Bundle();
+            resumed.putInt("haafidh_masked_page2_auto_capture", 1);
+            InstrumentationRegistry.getInstrumentation().sendStatus(0, resumed);
+            screen.onActivity(activity -> {
+                var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                ((Runnable) field(controller, "stopFromNotification")).run();
+            });
         }
     }
 

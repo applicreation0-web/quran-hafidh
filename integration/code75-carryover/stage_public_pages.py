@@ -66,6 +66,14 @@ for folio in pages:
                 if (verse["surah"], verse["ayah"]) != (1, 3):
                     target.write(pcm)
             target.write(bytes(32000))  # Keep a natural margin before opening the report.
+        if os.environ.get("HAAFIDH_MASKED_CORRECTION_WITNESS") == "1:3":
+            correction = out / "functional"
+            correction.mkdir(exist_ok=True)
+            for verse, (pcm, _, mp3) in zip(verses, decoded):
+                assert verse["surah"] == 1
+                (correction / f'001{verse["ayah"]:03}.pcm').write_bytes(pcm)
+                if verse["ayah"] == 3:
+                    (correction / "001003.mp3").write_bytes(mp3)
     if os.environ.get("HAAFIDH_ACTIVE_CORRECTION_WITNESS") == "2:27" and folio == 5:
         targets = [i for i, v in enumerate(verses) if (v["surah"], v["ayah"]) == (2, 27)]
         assert len(targets) == 1 and 0 < targets[0] < len(verses) - 1
