@@ -10,7 +10,7 @@ MatchingStrictness haafidhMatchingStrictness(Object? preference) =>
 /// The host supplies the exact current reference, the existing SDK session and
 /// a single microphone owner. Original events stay available to the caller.
 class CarryoverPort {
-  CarryoverPort._(this.scorer, this.binder) {
+  CarryoverPort._(this.scorer, this.binder, this._onFailure) {
     _events = scorer.carryoverEvents.listen((event) {
       if (event is WordMatchedEvent) {
         final key = (event.surah, event.ayah, event.wordInAyah);
@@ -18,6 +18,9 @@ class CarryoverPort {
           _nativeWords[key] = event;
         }
         _advanceAtSurahEnd(event);
+      }
+      if (event is AutoReanchorEvent) {
+        _positionRevision++;
       }
       if (event is IsolateErrorEvent) {
         _recordFailure(event.error, event.stackTrace ?? StackTrace.current);
@@ -49,6 +52,13 @@ class CarryoverPort {
   double? _segmentStart;
   int _boundaryCount = 0;
   VoiceSearchController? _search;
+  Future<bool>? _liveSearch;
+  int _positionRevision = 0;
+  bool _retry = false;
+  (int, int, int)? _startLocation;
+  final _scopeOffsets = <(int, int), QcfWordCoordinates>{};
+  final _wordOffsets = <(int, int), int>{};
+  final void Function() _onFailure;
   Completer<List<WordMatchedEvent>>? _drain;
   int _drainId = 0;
   Object? _failure;
@@ -60,7 +70,9 @@ class CarryoverPort {
   static void _ignoreForwardedError(Object error, StackTrace stack) {}
 
   void _recordFailure(Object error, StackTrace stack) {
-    _failure = error;
+    final firstFailure = _failure == null;
+    _failure ??= error;
+    if (firstFailure && !_disposed) _onFailure();
     final pending = _drain;
     if (pending != null && !pending.isCompleted) {
       pending.completeError(error, stack);
@@ -73,12 +85,17 @@ class CarryoverPort {
   Stream<WordMatchedEvent> get words => scorer.onWordEvaluated;
   Stream<AutoReanchorEvent> get reanchors => scorer.onAutoReanchored;
 
-  static Future<CarryoverPort> open(TajweedModel model) async {
+  static Future<CarryoverPort> open(
+    TajweedModel model, {
+    required bool retry,
+    required void Function() onFailure,
+  }) async {
     final repository = await QuranRepository.loadBundled();
     final scorer = QuranScorer(
       repository: repository,
       isTajweed: true,
       config: TrackerConfig(
+        enableAutoReanchor: !retry,
         tajweed: TajweedConfig(
           qalqalahTau: TajweedTakeDecoder.requireValidatedQalqalahTau(model),
         ),
@@ -92,12 +109,11 @@ class CarryoverPort {
       routeTranscript: (result) => port._routeTranscript(result),
       onError: (error, stack) => port._recordFailure(error, stack),
     );
-    port = CarryoverPort._(scorer, binder);
+    port = CarryoverPort._(scorer, binder, onFailure).._retry = retry;
     return port;
   }
 
-  /// All upstream defaults are retained; only a caller-selected upstream
-  /// matching preset may change. The display filter never calls this method.
+  /// Choose an upstream matching preset independently of the display filter.
   void setMatchingStrictness(MatchingStrictness preset) {
     scorer.updateConfig(scorer.config.copyWith(matchingStrictness: preset));
   }
@@ -130,7 +146,14 @@ class CarryoverPort {
             next;
       }
     }
-    _passage = passage;
+    var offset = 0;
+    for (final verse in passage) {
+      final key = (verse.surah, verse.ayah);
+      _scopeOffsets[key] = verse;
+      _wordOffsets[key] = offset;
+      offset += verse.writtenWords;
+    }
+    _startLocation = (surah, ayah, sourceIndex);
     _attaching = true;
     _session = session;
     try {
@@ -145,12 +168,24 @@ class CarryoverPort {
     }
   }
 
-  List<QcfWordCoordinates> _passage = const [];
-
   void _routeTranscript(TranscriptionResult result) {
     _latestTranscript = result;
     final start = _segmentStart;
     scorer.feedTranscript(start == null ? result : _after(result, start));
+    if (_liveSearch != null || _finishing || _disposed || _failure != null) {
+      return;
+    }
+    _liveSearch = _findLiveReprise().whenComplete(() => _liveSearch = null);
+  }
+
+  Future<bool> _findLiveReprise() async {
+    try {
+      await _drainAcrossSurahs();
+      return await _recoverReprise(finalizing: false);
+    } catch (error, stack) {
+      _recordFailure(error, stack);
+      return false;
+    }
   }
 
   void _advanceAtSurahEnd(WordMatchedEvent event) {
@@ -162,6 +197,7 @@ class CarryoverPort {
   }
 
   void _reanchor(int surah, int ayah, int wordIndex, double start) {
+    _positionRevision++;
     _segmentStart = start;
     scorer.setTargetWord(surah: surah, ayah: ayah, wordIndex: wordIndex);
     final latest = _latestTranscript;
@@ -193,44 +229,60 @@ class CarryoverPort {
     );
   }
 
-  /// A short backward reprise is accepted only when the upstream page-scoped
-  /// search uniquely places the unconsumed suffix two or three words earlier.
-  /// The search supplies coordinates only. The existing scorer makes every
-  /// diagnostic on the replay.
-  Future<bool> _recoverReprise() async {
-    final latest = _latestTranscript;
-    if (_passage.isEmpty || latest == null) return false;
+  /// Use the native page-scoped search for the buffered suffix. It supplies
+  /// only coordinates. The scorer evaluates all words on replay.
+  Future<bool> _recoverReprise({required bool finalizing}) async {
+    final transcript = _latestTranscript;
+    if (_scopeOffsets.isEmpty || transcript == null || _disposed ||
+        (!finalizing && _finishing)) return false;
+    final last = _lastScopedObservation();
+    if (last == null && !_retry) return false;
+    final start = last?.endTimestamp ?? -1.0;
+    if (start <= (_segmentStart ?? -2.0)) return false;
+    final suffix = _after(transcript, start);
+    if (suffix.tokens.isEmpty) return false;
+
+    final revision = _positionRevision;
+    final search = _search ??= VoiceSearchController(repository: scorer.repository);
+    await search.preloadIndex();
+    if (_disposed) return false;
+    bool onPage(int surah, int ayah) => _scopeOffsets.containsKey((surah, ayah));
+    final result = finalizing
+        ? await search.stopSearch(suffix.text, requireUnique: true, ayahFilter: onPage)
+        : await search.processRealtime(suffix.text, ayahFilter: onPage);
+    final anchor = result?.topMatch;
+    if (_disposed || (!finalizing && _finishing) || revision != _positionRevision ||
+        !identical(last, _lastScopedObservation()) || anchor == null ||
+        _latestTranscript?.streamEpoch != transcript.streamEpoch ||
+        !_after(_latestTranscript!, start).text.startsWith(suffix.text)) return false;
+
+    final anchorAyah = anchor.isMultiAyah ? anchor.ayah : anchor.startAyah;
+    final anchorIndex = anchor.isMultiAyah ? anchor.wordIdx : anchor.startWordIdx;
+    final anchorPosition = _writtenPosition(anchor.surah, anchorAyah, anchorIndex);
+    final origin = last == null ? _startLocation! : (last.surah, last.ayah, last.wordInAyah);
+    final originPosition = _writtenPosition(origin.$1, origin.$2, origin.$3);
+    if (anchorPosition == null || originPosition == null) return false;
+    final back = originPosition + (last == null ? 0 : 1) - anchorPosition;
+    if (back < 1 || back > 3) return false;
+    _reanchor(anchor.surah, anchorAyah, anchorIndex, start);
+    return true;
+  }
+
+  int? _writtenPosition(int surah, int ayah, int sourceIndex) {
+    final scope = _scopeOffsets[(surah, ayah)];
+    if (scope == null || sourceIndex < 0 || sourceIndex >= scope.sourceGroups) {
+      return null;
+    }
+    return _wordOffsets[(surah, ayah)]! + scope.qcfWordFor(sourceIndex);
+  }
+
+  WordMatchedEvent? _lastScopedObservation() {
     WordMatchedEvent? last;
     for (final event in _nativeWords.values) {
-      if (event.isRight && event.endTimestamp > (last?.endTimestamp ?? 0)) {
-        last = event;
-      }
+      if (event.isRight && _scopeOffsets.containsKey((event.surah, event.ayah)) &&
+          event.endTimestamp > (last?.endTimestamp ?? 0)) last = event;
     }
-    if (last == null || last.endTimestamp < (_segmentStart ?? 0)) return false;
-    final suffix = _after(latest, last.endTimestamp);
-    if (suffix.tokens.isEmpty) return false;
-    final allowedAyahs = {for (final verse in _passage) (verse.surah, verse.ayah)};
-    final search = _search ??= VoiceSearchController(repository: scorer.repository);
-    await search.startSearch();
-    final result = await search.stopSearch(
-      suffix.text,
-      requireUnique: true,
-      ayahFilter: (surah, ayah) => allowedAyahs.contains((surah, ayah)),
-    );
-    final anchor = result?.topMatch;
-    if (anchor == null || anchor.isMultiAyah || anchor.surah != last.surah) {
-      return false;
-    }
-    final lastIndex = scorer.repository.getWordGlobalIndex(
-      last.surah, last.ayah, last.wordInAyah,
-    );
-    final anchorIndex = scorer.repository.getWordGlobalIndex(
-      anchor.surah, anchor.ayah, anchor.startWordIdx,
-    );
-    final back = lastIndex + 1 - anchorIndex;
-    if (back != 2 && back != 3) return false;
-    _reanchor(anchor.surah, anchor.ayah, anchor.startWordIdx, last.endTimestamp);
-    return true;
+    return last;
   }
 
   void _requireAvailable() {
@@ -264,10 +316,11 @@ class CarryoverPort {
   }
 
   Future<List<WordMatchedEvent>> _finish(TajweedSession session) async {
+    await _liveSearch;
     await binder.finishAndFlush(session);
     _requireAvailable();
     var batch = await _drainAcrossSurahs();
-    if (await _recoverReprise()) batch = await _drainAcrossSurahs();
+    if (await _recoverReprise(finalizing: true)) batch = await _drainAcrossSurahs();
     return batch;
   }
 

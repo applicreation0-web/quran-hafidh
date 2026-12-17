@@ -6,8 +6,8 @@ enum CarryoverTolerance {
     EASY("easy",R.string.voice_v4_easy),
     NORMAL("normal",R.string.voice_v4_normal);
 
-    private static final String FILE="haafidh-voice";
-    private static final String KEY="quran-tarteel-matching-strictness";
+    static final String FILE="haafidh-voice";
+    static final String KEY="quran-tarteel-matching-strictness";
     final String key;
     final int label;
 

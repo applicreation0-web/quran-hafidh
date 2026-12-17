@@ -500,7 +500,7 @@ android {
         applicationId = "com.quransafeguard.hifz"
         minSdk = 26
         targetSdk = 36
-        versionCode = if (v4PrivateTest || v4OfflineStaging) 75 else 74
+        versionCode = if (v4PrivateTest || v4OfflineStaging) 76 else 74
         versionName = "2.1.0"
         manifestPlaceholders["haafidhAppName"] = "Quran Haafidh"
         manifestPlaceholders["haafidhPhoneticEnabled"] = phoneticEnabled.toString()
@@ -637,7 +637,7 @@ android {
             if (heekmaEnabled) applicationIdSuffix = ".alheekmaparity"
             if (v4Enabled && !v4OfflineStaging) {
                 applicationIdSuffix = ".tajweedformer75"
-                val label = if (v4PrivateTest) "Quran Haafidh · Test 75" else "Haafidh · SDK qualification (not delivery)"
+                val label = if (v4PrivateTest) "Quran Haafidh · Test 76" else "Haafidh · SDK qualification (not delivery)"
                 manifestPlaceholders["haafidhAppName"] = label
                 manifestPlaceholders["haafidhTestLabel"] = label
             }
@@ -646,10 +646,10 @@ android {
                 applicationIdSuffix = ".translationreview"
                 manifestPlaceholders["haafidhAppName"] = "Quran Haafidh · Revue FR-WO"
             }
-            versionNameSuffix = if (v4PrivateTest) "-test75" else if (v4SdkProbe) "-V4-SDK-QUALIFICATION" else if (heekmaEnabled) "-AlHeekma-PARITY-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
+            versionNameSuffix = if (v4PrivateTest) "-test76" else if (v4SdkProbe) "-V4-SDK-QUALIFICATION" else if (heekmaEnabled) "-AlHeekma-PARITY-TEST" else if (boox1175Preview) "-BOOX-HOME-PRIVATE-DEBUG" else if (private114) "-AyahThemes114-PRIVATE" else if (cp08BaqaraPilot) "-Mawdudi-Baqara-PILOT" else "-IbnKathir-DEBUG"
         }
         getByName("release") {
-            if (v4OfflineStaging) manifestPlaceholders["haafidhTestLabel"] = "Quran Haafidh · Test 75"
+            if (v4OfflineStaging) manifestPlaceholders["haafidhTestLabel"] = "Quran Haafidh · Test 76"
             translationReviewHashes.keys.forEach { buildConfigField("String", it, "\"\"") }
             buildConfigField("boolean", "CORRESPONDENCES_CATALOGUE", "true")
             buildConfigField("boolean", "CORRESPONDENCES_EDITORIAL_PREVIEW", "false")

@@ -66,6 +66,12 @@ final class CarryoverInference implements VoiceInference {
             }, owner.getLifecycle());
             channel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "haafidh/tajweedformer/v1");
             channel.setMethodCallHandler((call, result) -> {
+                if (!closed && "captureFailed".equals(call.method)) {
+                    if (call.arguments instanceof Integer && current((Integer) call.arguments))
+                        callbacks.failed("V4_TRANSPORT");
+                    result.success(null);
+                    return;
+                }
                 if (closed || dartReady || !"ready".equals(call.method)) {
                     result.notImplemented();
                     return;

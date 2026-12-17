@@ -66,7 +66,9 @@ public final class CarryoverDashboardInstrumentedTest {
                     assertTrue(journal.append(decisions));
                     pending = VoiceQuickReview.pending(activity, reports);
                     assertTrue(pending.isEmpty());
-                    VoiceQuickReview.counter(counter, pending, true);
+                    VoiceQuickReview.counter(counter, pending, true, false);
+                    assertEquals("", counter.getText().toString());
+                    VoiceQuickReview.counter(counter, pending, true, true);
                     assertEquals("0", counter.getText().toString());
                 });
             }
@@ -147,7 +149,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertFalse("Android screen is off", power.isInteractive());
                 instrumentation.runOnMainSync(() ->
                     bytes[0] = (Long) field(recorder.get(), "acknowledgedBytes"));
-                android.os.SystemClock.sleep(1800);
+                android.os.SystemClock.sleep(15000);
                 assertFalse("Android screen remains off during capture", power.isInteractive());
                 instrumentation.runOnMainSync(() -> {
                     assertTrue("Same recorder stays active with screen off", recorder.get().microphoneAcknowledged());
@@ -227,11 +229,7 @@ public final class CarryoverDashboardInstrumentedTest {
             +"#voice-anomaly-margin [data-voice-ids]').length===0");
         screen.onActivity(activity -> {
             int page = fault.get().word.page;
-            if (activity instanceof StudyReaderActivity) {
-                ((StudyReaderActivity) activity).onPageSwipe(1);
-            } else {
-                ((HifzSessionActivity) activity).onPageSwipe(1);
-            }
+            ((VoiceQuickReview) field(activity, reviewField)).onPageSwipe(1);
             assertEquals("Le feuilletage validé atteint le folio suivant", page + 1, field(activity, pageField));
         });
         awaitPage(screen);
@@ -365,7 +363,9 @@ public final class CarryoverDashboardInstrumentedTest {
             data.put("reviewState", "unverified_recognition").put("nativeState", "skipped");
         } else {
             data.put("source", "quran_tarteel").put("kind", kind).put("category", kind)
-                .put("operation", "replace");
+                .put("operation", "replace").put("priority", "normal".equals(kind)?0:1)
+                .put("expectedPh", "tashkeel".equals(kind)?"a":"b")
+                .put("predictedPh", "tashkeel".equals(kind)?"i":"t");
         }
         return Event.voice(UUID.randomUUID().toString(), session, mode, Instant.now(), word,
             category, kind == null, false).sessionOnlyVoice().withVoiceEngine(CARRYOVER_ENGINE)

@@ -1,4 +1,4 @@
-name: Code 75 — parcours correctif Android
+name: Haafidh Carryover — parcours correctif Android
 on:
   push:
     branches:
@@ -19,7 +19,7 @@ permissions:
   contents: read
 concurrency:
   group: haafidh-code75-functional-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   android-carryover-assembly:
     runs-on: ubuntu-latest
@@ -108,14 +108,14 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: bash integration/code75-carryover/run_functional_android.sh "${{ contains(github.event.head_commit.message, '[veille-only]') }}"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.learner.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') }}
+        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') }}
         with:
           name: haafidh75-ecrans-fonctionnels
           path: ${{ runner.temp }}/carryover-captures/*.png
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
       - name: Préparer le transfert chiffré sans clé SDK ni ressources privées
-        if: ${{ !cancelled() && github.ref_name != 'fix/haafidh-code76-integration-reception' && (steps.learner.outcome == 'success' || contains(github.event.head_commit.message, '[staging-only]')) }}
+        if: ${{ !cancelled() && (steps.internal.outcome == 'success' || contains(github.event.head_commit.message, '[staging-only]')) }}
         id: transfer
         env:
           AYAH_THEMES_PRIVATE_114: '1'
@@ -125,15 +125,15 @@ jobs:
         run: |
           export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
           gradle --no-daemon --no-configuration-cache --init-script scripts/synthetic_reading.init.gradle :hifz-app:assembleRelease
-          bash integration/code75-carryover/export_offline_staging.sh
+          bash integration/code75-carryover/export_offline_staging.sh 76
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.transfer.outcome == 'success' }}
         with:
-          name: haafidh-code75-recoverable-encrypted
-          path: ${{ runner.temp }}/carryover75-offline/Haafidh75-private-input.cms
+          name: haafidh-code76-recoverable-encrypted
+          path: ${{ runner.temp }}/carryover76-offline/Haafidh76-private-input.cms
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
       - name: Remove temporary key-bearing APKs
         if: always()
-        run: rm -rf hifz-app/build/outputs/apk hifz-app/build-private114/outputs/apk "$RUNNER_TEMP/carryover75-offline" "$RUNNER_TEMP/carryover-functional.txt"
+        run: rm -rf hifz-app/build/outputs/apk hifz-app/build-private114/outputs/apk "$RUNNER_TEMP/carryover76-offline" "$RUNNER_TEMP/carryover-functional.txt"

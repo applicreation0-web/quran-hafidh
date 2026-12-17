@@ -89,8 +89,22 @@ final class CarryoverReview {
 
     static boolean selected(JSONObject diagnostic, boolean full) {
         Category category=category(diagnostic);
-        return category!=null&&(full||category!=Category.NATIVE_TAJWEED
-            &&"replace".equals(diagnostic.optString("operation")));
+        if(category==null)return false;
+        if(full)return true;
+        if(!"replace".equals(diagnostic.optString("operation")))return false;
+        // The native normal/replace row is emitted by the consonant comparison.
+        if(category==Category.NATIVE_PRONUNCIATION)return true;
+        if(category!=Category.NATIVE_VOWEL)return false;
+        // Native tashkeel also describes vowel changes on madd spans. An
+        // Essential substitution must contain one different short vowel on
+        // each side of the native phoneme pair.
+        String expected=diagnostic.optString("expectedPh");
+        String actual=diagnostic.optString("predictedPh");
+        String expectedVowels=expected.replaceAll("[^aiu]","");
+        String actualVowels=actual.replaceAll("[^aiu]","");
+        return expectedVowels.length()==1&&actualVowels.length()==1
+            &&!expectedVowels.equals(actualVowels)
+            &&expected.replaceAll("[aiu]","").equals(actual.replaceAll("[aiu]",""));
     }
 
     static boolean acceptsRetry(VoiceWordScope scope, JSONObject batch, Word target, boolean full) throws JSONException {

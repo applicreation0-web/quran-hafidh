@@ -8,6 +8,7 @@ adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk
 result="$RUNNER_TEMP/carryover-functional.txt"
 runner="com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner"
 suite="com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest"
+overall=0
 if [[ "${1:?expected true or false}" == true ]]; then
     adb shell am instrument -w -e class "${suite}#mainRecitationContinuesThroughScreenOffAndWake" "$runner" > "$result"
     expected='OK (1 test)'
@@ -17,10 +18,8 @@ else
 fi
 if ! grep -Fx "$expected" "$result"; then
     tail -60 "$result"
-    exit 1
-fi
-
-if [[ "$1" == false ]]; then
+    overall=1
+elif [[ "$1" == false ]]; then
     mkdir -p "$RUNNER_TEMP/carryover-captures"
     for screen in lecture-masquee revision-active; do
         adb pull "/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/$screen.png" "$RUNNER_TEMP/carryover-captures/"
@@ -30,11 +29,13 @@ fi
 if [[ "${GITHUB_REF_NAME:-}" == fix/haafidh-code76-integration-reception ]]; then
     adb shell pm grant com.quransafeguard.hifz.tajweedformer75 android.permission.RECORD_AUDIO
     adb logcat -c
-    adb shell am instrument -w -r -e class       com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest#pageFiveAtAcquisitionCadence       "$runner" > "$result"
+    test_class=com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest
+    adb shell am instrument -w -r -e class "${test_class}#pageFiveAtAcquisitionCadence" "$runner" > "$result"
     grep -E '^INSTRUMENTATION_STATUS: haafidh_carryover_[a-z0-9_]+=[0-9]+$' "$result" || true
     adb logcat -d -s HaafidhVoice:I | grep -E 'Voice (engine-ready|finished|failure-)[a-zA-Z0-9_-]* micMs=' || true
     if ! grep -Fx 'OK (1 test)' "$result"; then
         grep -E 'java.lang.AssertionError: (No live projection|Folio 5 last word|EOF to final|Fixture reached EOF|Missing or unexpected)' "$result" || true
-        exit 1
+        overall=1
     fi
 fi
+exit "$overall"

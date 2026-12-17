@@ -20,8 +20,13 @@ public final class CarryoverReviewTest {
         row.put("errors",new JSONArray().put(new JSONObject().put("category","tajweed").put("operation","replace")));
         assertTrue(CarryoverReview.acceptsRetry(scope,batch,target,false));
         assertFalse(CarryoverReview.acceptsRetry(scope,batch,target,true));
-        row.put("errors",new JSONArray().put(new JSONObject().put("category","tashkeel").put("operation","replace")));
+        row.put("errors",new JSONArray().put(new JSONObject().put("category","tashkeel").put("operation","replace")
+            .put("expectedPh","a").put("predictedPh","u")));
         assertFalse(CarryoverReview.acceptsRetry(scope,batch,target,false));
+        row.put("errors",new JSONArray().put(new JSONObject().put("category","tashkeel").put("operation","replace")
+            .put("expectedPh","aa").put("predictedPh","uu")));
+        assertTrue(CarryoverReview.acceptsRetry(scope,batch,target,false));
+        assertFalse(CarryoverReview.acceptsRetry(scope,batch,target,true));
         row.put("verdict","skipped");
         assertFalse(CarryoverReview.acceptsRetry(scope,batch,target,false));
     }

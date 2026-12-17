@@ -2,6 +2,7 @@
 """Inject the verified private resources before the historical detached signing step."""
 
 import argparse
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -76,8 +77,12 @@ def write_audio(archive, target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("staging-apk", "code64-apk", "husary-zip", "activation-file", "build-tools", "output"):
+    for name in ("staging-apk", "code64-apk", "activation-file", "build-tools", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    audio_source = parser.add_mutually_exclusive_group(required=True)
+    audio_source.add_argument("--husary-zip", type=Path)
+    audio_source.add_argument("--light", action="store_true")
+    parser.add_argument("--version-code", default="75", choices=("75", "76"))
     args = parser.parse_args()
     if any(os.getenv(name, "").lower() == "true" for name in ("CI", "GITHUB_ACTIONS")):
         parser.error("L'injection des ressources et de l'activation doit rester hors CI.")
@@ -91,8 +96,8 @@ def main():
         aapt = args.build_tools / "aapt"
         signer = args.build_tools / "apksigner"
         align = args.build_tools / "zipalign"
-        if package(aapt, args.staging_apk) != (APP_ID, "75", "2.1.0"):
-            raise ValueError("L'entrée doit être un code 75 du package historique")
+        if package(aapt, args.staging_apk) != (APP_ID, args.version_code, "2.1.0"):
+            raise ValueError("Le code de version ou le package ne correspond pas à l’entrée attendue")
         if subprocess.run([signer, "verify", args.staging_apk], capture_output=True).returncode == 0:
             raise ValueError("L'entrée doit rester non signée")
         if package(aapt, args.code64_apk) != (APP_ID, "64", "2.0.0"):
@@ -107,9 +112,10 @@ def main():
               TemporaryDirectory(dir=args.output.parent, prefix=".haafidh75-") as delivery):
             unaligned = Path(work) / "unaligned.apk"
             aligned = Path(delivery) / "aligned.apk"
-            with (zipfile.ZipFile(args.staging_apk) as src,
+            audio_input = zipfile.ZipFile(args.husary_zip) if args.husary_zip else nullcontext()
+            with (audio_input as audio,
+                  zipfile.ZipFile(args.staging_apk) as src,
                   zipfile.ZipFile(args.code64_apk) as previous,
-                  zipfile.ZipFile(args.husary_zip) as audio,
                   zipfile.ZipFile(unaligned, "w", allowZip64=False) as target):
                 assets = dict(verified_private_assets(previous))
                 names = src.namelist()
@@ -120,7 +126,8 @@ def main():
                     target.writestr(info, src.read(info))
                 for name, data in assets.items():
                     target.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
-                write_audio(audio, target)
+                if audio is not None:
+                    write_audio(audio, target)
                 target.writestr(ACTIVATION, key)
             output(align, "-P", "16", "-f", "4", unaligned, aligned)
             output(align, "-P", "16", "-c", "4", aligned)

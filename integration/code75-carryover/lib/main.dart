@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -107,7 +108,16 @@ final class _NativePcmCapture {
           jsonDecode(_argument<String>(call, 'passage'))
               as Map<String, dynamic>;
       await _disableSharing(_client!);
-      final port = await CarryoverPort.open(_model!);
+      final port = await CarryoverPort.open(
+        _model!,
+        retry: request.containsKey('v4StartWord'),
+        onFailure: () {
+          if (_generation == generation) {
+            unawaited(_channel.invokeMethod<void>('captureFailed', generation)
+                .catchError((Object _) {}));
+          }
+        },
+      );
       _port = port;
       for (final verse in request['v4ReferenceVerses'] as List<dynamic>) {
         final surah = verse['surah'] as int;

@@ -58,6 +58,9 @@ final class OfflineTilawa {
     private final java.util.function.ToIntFunction<byte[]> debugPcm;
     private boolean ready,awaitingPermission,active,inFlight,endSent,closed,recordStarted,engineStarted;
     private long startMs,engineMs;
+    private long firstEventMs,lastEventMs,endDispatchedMs;
+    private volatile long inputEndedMs;
+    private boolean hardwareOpened;
     private volatile long micMs;
     private volatile int peakQueued;
     private long dispatchedBytes,acknowledgedBytes;
@@ -138,7 +141,10 @@ final class OfflineTilawa {
         android.util.Log.i("HaafidhVoice","Voice "+state+" micMs="+micMs+" engineMs="+engineMs+
             " peakFrames="+peakQueued+" capturedBytes="+capturedBytes+" dispatchedBytes="+dispatchedBytes+" ackBytes="+acknowledgedBytes+
             " maxCaptureWriteMs="+maxCaptureWriteMs+" maxEventDeliveryMs="+maxEventDeliveryMs+
-            " maxEventHandlingMs="+maxEventHandlingMs+" maxQueuedAudioMs="+maxQueueWaitMs);
+            " maxEventHandlingMs="+maxEventHandlingMs+" maxQueuedAudioMs="+maxQueueWaitMs+
+            " firstEventMs="+firstEventMs+" lastEventMs="+lastEventMs+
+            " drainMs="+(inputEndedMs>0&&endDispatchedMs>0?endDispatchedMs-inputEndedMs:-1)+
+            " finishMs="+(endDispatchedMs>0?android.os.SystemClock.elapsedRealtime()-endDispatchedMs:-1));
     }
     boolean paused(){return active&&pauseRequested&&capturePaused;}
     boolean capturePausedOrRequested(){return pauseRequested;}
@@ -269,6 +275,7 @@ final class OfflineTilawa {
         if(!recordEnded){fail("MIC_DRAIN");return;}
         generation++;active=true;inFlight=false;endSent=false;recordStarted=false;engineStarted=false;captureFailed=false;captureFailureCode="PCM";frames.clear();
         startMs=android.os.SystemClock.elapsedRealtime();engineMs=-1;micMs=-1;peakQueued=0;dispatchedBytes=0;acknowledgedBytes=0;inFlightBytes=0;
+        firstEventMs=-1;lastEventMs=-1;inputEndedMs=-1;endDispatchedMs=-1;hardwareOpened=false;
         abortCapture=false;capturedBytes=0;maxCaptureWriteMs=0;maxEventDeliveryMs=0;maxEventHandlingMs=0;maxQueueWaitMs=0;
         pauseRequested=false;capturePaused=false;pausedCallback=null;
         pauseDrained=false;resumeInFlight=false;resumeWanted=false;
@@ -311,7 +318,10 @@ final class OfflineTilawa {
         @JavascriptInterface public void started(int id){main.post(()->{
             if(current(id)&&!endSent&&!engineStarted){engineStarted=true;engineMs=android.os.SystemClock.elapsedRealtime()-startMs;diagnostic("engine-ready");
                 if(BuildConfig.AL_HEEKMA_ENABLED){capturing=true;recordStarted=true;recordEnded=false;listener.onStarted();nativePump();}
-                else main.post(pump);
+                else{
+                    if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&hardwareOpened)listener.onStarted();
+                    main.post(pump);
+                }
             }
         });}
         @JavascriptInterface public void event(int id,String json){
@@ -320,6 +330,8 @@ final class OfflineTilawa {
             main.post(()->{if(current(id))try{
                 long started=android.os.SystemClock.elapsedRealtime();
                 maxEventDeliveryMs=Math.max(maxEventDeliveryMs,started-received);
+                lastEventMs=started-startMs;
+                if(firstEventMs<0)firstEventMs=lastEventMs;
                 listener.onEvent(new JSONObject(json));
                 maxEventHandlingMs=Math.max(maxEventHandlingMs,android.os.SystemClock.elapsedRealtime()-started);
             }catch(Exception invalid){fail("EVENT");}});
@@ -435,9 +447,11 @@ final class OfflineTilawa {
                     if(record.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)
                         throw new IllegalStateException("Microphone not recording");
                     if(micMs<0)micMs=android.os.SystemClock.elapsedRealtime()-startMs;
-                    // Deliver the hardware-open event before any queued PCM can reach the engine,
-                    // even when Stop/Pause was tapped immediately after opening.
-                    main.post(()->{if(current(id))listener.onStarted();});
+                    main.post(()->{
+                        if(!current(id))return;
+                        hardwareOpened=true;
+                        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER||engineStarted)listener.onStarted();
+                    });
                 }
                 byte[] frame=new byte[bytes];
                 captureFailureCode="MIC_READ";
@@ -486,6 +500,7 @@ final class OfflineTilawa {
             if(record!=null)releaseRecord(record);
             if(audio!=null)try{audio.close();}catch(java.io.IOException failed){if(!captureFailed)captureFailureCode="PCM_CLOSE";captureFailed=true;}
             takeStore.ended(take);
+            if(inputEndedMs<0)inputEndedMs=android.os.SystemClock.elapsedRealtime();
             recordEnded=true;
             MIC_WORKER.set(false);
             main.post(()->{if(current(id))main.post(pump);});
@@ -557,7 +572,7 @@ final class OfflineTilawa {
             else web.evaluateJavascript("window.voiceFrame("+generation+","+JSONObject.quote(Base64.encodeToString(frame,Base64.NO_WRAP))+","+RATE+")",null);
         }else if(recordEnded&&!capturing){
             if(dispatchedBytes!=capturedBytes||acknowledgedBytes!=capturedBytes){fail("PCM_INTEGRITY");return;}
-            endSent=true;armBridgeTimeout();
+            endSent=true;endDispatchedMs=android.os.SystemClock.elapsedRealtime();armBridgeTimeout();
             if(inference!=null)inference.end(generation);
             else web.evaluateJavascript("window.voiceEnd("+generation+")",null);
         }else if(capturePaused&&pauseRequested){
@@ -578,6 +593,7 @@ final class OfflineTilawa {
             if(!nativeLaunched){cancel();return;}
             nativePump();return;
         }
+        if(active&&capturing)inputEndedMs=android.os.SystemClock.elapsedRealtime();
         synchronized(captureGate){capturing=false;pauseRequested=false;captureGate.notifyAll();}
         pausedCallback=null;
         if(active&&recordEnded&&!endSent){

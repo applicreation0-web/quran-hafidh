@@ -177,7 +177,8 @@ public final class CarryoverPcmInstrumentedTest {
         LinkedBlockingQueue<String> completion = new LinkedBlockingQueue<>();
         AtomicReference<OfflineTilawa> capture = new AtomicReference<>();
         AtomicReference<JSONObject> finalBatch = new AtomicReference<>();
-        long[] inputEnded = {0};
+        AtomicReference<JSONArray> finalObservation = new AtomicReference<>();
+        java.util.concurrent.atomic.AtomicLong inputEnded = new java.util.concurrent.atomic.AtomicLong();
         Set<Integer> liveAyahs = Collections.synchronizedSet(new HashSet<>());
         try (ActivityScenario<SettingsActivity> activity = ActivityScenario.launch(SettingsActivity.class)) {
             try {
@@ -189,7 +190,8 @@ public final class CarryoverPcmInstrumentedTest {
                         @Override public void onEvent(JSONObject event) {
                             if (!"v4_observed".equals(event.optString("type"))) return;
                             JSONArray words = event.optJSONArray("words");
-                            for (int i = 0; words != null && i < words.length(); i++)
+                            finalObservation.set(words);
+                            for (int i = 0; words != null && i < words.length() && inputEnded.get() == 0; i++)
                                 liveAyahs.add(words.optJSONObject(i).optInt("ayah"));
                         }
                         @Override public void onFinished(JSONArray results) {
@@ -203,7 +205,7 @@ public final class CarryoverPcmInstrumentedTest {
                         if (inputStarted[0] < 0) inputStarted[0] = SystemClock.elapsedRealtime();
                         int count = input.read(frame, 0, frame.length);
                         if (count < 0) {
-                            inputEnded[0] = SystemClock.elapsedRealtime();
+                            inputEnded.set(SystemClock.elapsedRealtime());
                             return 0;
                         }
                         long due = inputStarted[0] + (pcm.length - input.available()) / 32;
@@ -214,9 +216,10 @@ public final class CarryoverPcmInstrumentedTest {
                     capture.get().start(passage, "code76-public-folio5", "code76-public-folio5");
                 });
                 await(completion, "finished");
-                assertTrue("Fixture reached EOF", inputEnded[0] > 0);
+                assertTrue("Fixture reached EOF", inputEnded.get() > 0);
                 assertNotNull(finalBatch.get());
-                JSONArray visible = finalBatch.get().getJSONObject("finalObservation").getJSONArray("words");
+                JSONArray visible = finalObservation.get();
+                assertNotNull(visible);
                 JSONObject last = verses.getJSONObject(verses.length() - 1);
                 boolean lastObserved = false;
                 for (int i = 0; i < visible.length(); i++) {
@@ -226,7 +229,7 @@ public final class CarryoverPcmInstrumentedTest {
                 }
                 int expectedWords = 0;
                 for (int i = 0; i < verses.length(); i++) expectedWords += verses.getJSONObject(i).getInt("words");
-                long drainMs = SystemClock.elapsedRealtime() - inputEnded[0];
+                long drainMs = SystemClock.elapsedRealtime() - inputEnded.get();
                 Bundle result = new Bundle();
                 result.putLong("haafidh_carryover_pcm_ms", pcm.length / 32);
                 result.putLong("haafidh_carryover_drain_ms", drainMs);

@@ -16,8 +16,8 @@ enum VoiceCorrectionLevel {
 
     final String key;
     final int label;
-    private static final String FILE="haafidh-voice";
-    private static final String KEY="correction-display-level-v1";
+    static final String FILE="haafidh-voice";
+    static final String KEY="correction-display-level-v1";
 
     VoiceCorrectionLevel(String key,int label){this.key=key;this.label=label;}
     static VoiceCorrectionLevel read(Context context){

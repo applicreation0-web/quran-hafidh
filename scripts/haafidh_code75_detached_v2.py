@@ -113,7 +113,7 @@ def signed_metadata(path, certificate):
     return lp(lp(u32(RSA_SHA256) + lp(digest))) + lp(lp(certificate)) + lp(b"")
 
 
-def attach(path, destination, certificate, metadata, signature, tools):
+def attach(path, destination, certificate, metadata, signature, tools, version_code="75"):
     if len(signature) != 512:
         raise ValueError("Invalid RSA-4096 signature length")
     offset, directory_length, end = zip_sections(path)
@@ -148,7 +148,7 @@ def attach(path, destination, certificate, metadata, signature, tools):
         reports = subprocess.check_output([tools / "apksigner", "verify", "--verbose", "--print-certs", candidate], text=True)
         if ("Verified using v2 scheme (APK Signature Scheme v2): true" not in reports
                 or f"Signer #1 certificate SHA-256 digest: {CERT_SHA256}" not in reports
-                or package(tools / "aapt", candidate) != (APP_ID, "75", "2.1.0")):
+                or package(tools / "aapt", candidate) != (APP_ID, version_code, "2.1.0")):
             raise ValueError("Signed package or certificate verification failed")
         subprocess.run([tools / "zipalign", "-P", "16", "-c", "4", candidate], check=True)
         # Exclusive destination even if a concurrent operation has since created it.
@@ -163,6 +163,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--signature", type=Path)
     parser.add_argument("--attestation", type=Path)
+    parser.add_argument("--version-code", default="75", choices=("75", "76"))
     args = parser.parse_args()
     os.umask(0o077)
     if any(os.getenv(name, "").lower() == "true" for name in ("CI", "GITHUB_ACTIONS")):
@@ -170,8 +171,8 @@ def main():
     if bool(args.signature) != bool(args.attestation) or args.output.exists() or args.output.is_symlink():
         parser.error("Use a fresh output and provide both signature and attestation to attach")
     certificate = reference_certificate(args.reference)
-    if package(args.build_tools / "aapt", args.apk) != (APP_ID, "75", "2.1.0"):
-        parser.error("Expected the historical package at Code 75")
+    if package(args.build_tools / "aapt", args.apk) != (APP_ID, args.version_code, "2.1.0"):
+        parser.error("Expected the historical package at the selected version code")
     subprocess.run([args.build_tools / "zipalign", "-P", "16", "-c", "4", args.apk], check=True)
     metadata = signed_metadata(args.apk, certificate)
     metadata_digest = hashlib.sha256(metadata).hexdigest()
@@ -189,7 +190,7 @@ def main():
     attestation = args.attestation.read_text().splitlines()
     if sorted(attestation) != sorted(f"{key}={value}" for key, value in expected.items()):
         parser.error("The detached attestation differs from this exact APK")
-    attach(args.apk, args.output, certificate, metadata, signature, args.build_tools)
+    attach(args.apk, args.output, certificate, metadata, signature, args.build_tools, args.version_code)
     with args.output.open("rb") as handle:
         print(json.dumps({"sha256": hashlib.file_digest(handle, "sha256").hexdigest(),
                           "size": args.output.stat().st_size, "certificate": CERT_SHA256}))

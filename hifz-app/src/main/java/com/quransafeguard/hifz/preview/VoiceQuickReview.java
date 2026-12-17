@@ -272,7 +272,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(VoiceCorrectionLevel.nativeDashboard()){
             VoiceTakeStore store=new VoiceTakeStore(activity);
             VoiceTakeStore.Take evaluated=store.latestFinalizedNativeReview(session);
-            partialTake=evaluated!=null&&evaluated.evaluated&&!evaluated.complete;
+            partialTake=BuildConfig.TAJWEEDFORMER_CARRYOVER&&activePageReview?activePageUnassessed:
+                evaluated!=null&&evaluated.evaluated&&!evaluated.complete;
             unlocated=VoiceCorrectionLevel.showUnlocated(activity)?store.unlocatedDiagnostics(session):Collections.emptyList();
         }
         if(session!=null)rows.removeIf(e->!session.equals(e.session));

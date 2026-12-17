@@ -28,6 +28,7 @@ final class HifzBackup {
     private static final String MAGIC = "quran-hifz-backup";
     private static final int VERSION = 3;
     private static final int PREVIOUS_VERSION = 2;
+    private static final String VOICE_OPTIONS = "voice_options";
     private static final String FREE_MEM_NAME = "free_mem_preview";
     private static final String JOURNAL_NAME = "quran_hifz_restore_journal_v1";
     private static final String JOURNAL_KEY = "pending_restore";
@@ -54,7 +55,29 @@ final class HifzBackup {
             .put("dashboard", encoded(context.getSharedPreferences(DASHBOARD_NAME, Context.MODE_PRIVATE).getAll()))
             .put("j10", encoded(context.getSharedPreferences(J10ReviewStore.NAME, Context.MODE_PRIVATE).getAll()))
             .put("legacy_gates", encoded(context.getSharedPreferences(LEGACY_GATES, Context.MODE_PRIVATE).getAll()))
-            .put("free_mem", encoded(context.getSharedPreferences(FREE_MEM_NAME, Context.MODE_PRIVATE).getAll()));
+            .put("free_mem", encoded(context.getSharedPreferences(FREE_MEM_NAME, Context.MODE_PRIVATE).getAll()))
+            .put(VOICE_OPTIONS, new JSONObject()
+                .put(CarryoverTolerance.KEY, CarryoverTolerance.read(context).key)
+                .put(VoiceCorrectionLevel.KEY, VoiceCorrectionLevel.read(context).key));
+    }
+
+    private static JSONObject voiceOptions(JSONObject root) throws JSONException {
+        if(!root.has(VOICE_OPTIONS))return null;
+        JSONObject voice=root.getJSONObject(VOICE_OPTIONS);
+        String tolerance=voice.getString(CarryoverTolerance.KEY);
+        String correction=voice.getString(VoiceCorrectionLevel.KEY);
+        if(voice.length()!=2||!java.util.Arrays.stream(CarryoverTolerance.values()).anyMatch(v->v.key.equals(tolerance))
+                ||!java.util.Arrays.stream(VoiceCorrectionLevel.values()).anyMatch(v->v.key.equals(correction)))
+            throw new JSONException("Invalid voice options");
+        return voice;
+    }
+
+    private static void restoreVoiceOptions(Context context,JSONObject voice) throws JSONException {
+        if(voice==null)return;
+        SharedPreferences.Editor edit=context.getSharedPreferences(CarryoverTolerance.FILE,Context.MODE_PRIVATE).edit();
+        edit.putString(CarryoverTolerance.KEY,voice.getString(CarryoverTolerance.KEY));
+        edit.putString(VoiceCorrectionLevel.KEY,voice.getString(VoiceCorrectionLevel.KEY));
+        if(!edit.commit())throw new JSONException("Unable to restore voice options");
     }
 
     static String restoreRevision(Context context) throws JSONException {
@@ -122,6 +145,7 @@ final class HifzBackup {
                     JSONObject gates=before.getJSONObject("legacy_gates");
                     // Pre-v3 pending journals do not contain a free-memory snapshot.
                     JSONObject freeMem=before.optJSONObject("free_mem");
+                    JSONObject voice=voiceOptions(before);
                     checkValues(values);checkValues(dashboard);
                     checkValues(oldJ10);checkValues(gates);
                     if(freeMem!=null)checkValues(freeMem);
@@ -130,6 +154,7 @@ final class HifzBackup {
                     replace(context.getSharedPreferences(J10ReviewStore.NAME,Context.MODE_PRIVATE),oldJ10);
                     replace(context.getSharedPreferences(LEGACY_GATES,Context.MODE_PRIVATE),gates);
                     if(freeMem!=null)replace(context.getSharedPreferences(FREE_MEM_NAME,Context.MODE_PRIVATE),freeMem);
+                    restoreVoiceOptions(context,voice);
                     if(!journal.edit().remove(JOURNAL_KEY).commit())
                         throw new JSONException("Unable to finalize restore recovery.");
                 }catch(JSONException invalid) {
@@ -167,6 +192,7 @@ final class HifzBackup {
             JSONObject gates=version>=PREVIOUS_VERSION?root.getJSONObject("legacy_gates"):new JSONObject();
             // V1/V2 never contained free-memory progress: preserve the current local state.
             JSONObject freeMem=version==VERSION?root.getJSONObject("free_mem"):null;
+            JSONObject voice=voiceOptions(root);
             checkValues(values);checkValues(dashboard);
             checkValues(j10);checkValues(gates);
             validateProgression(values);
@@ -244,6 +270,8 @@ final class HifzBackup {
                         replace(context.getSharedPreferences(FREE_MEM_NAME,Context.MODE_PRIVATE),freeMem);
                         injectedProcessDeath("FREE_MEM");
                     }
+                    restoreVoiceOptions(context,voice);
+                    if(voice!=null)injectedProcessDeath("VOICE");
                     if(!journal.edit().remove(JOURNAL_KEY).commit())
                         throw new JSONException("Unable to complete restore.");
                 }catch(JSONException | RuntimeException failure) {
