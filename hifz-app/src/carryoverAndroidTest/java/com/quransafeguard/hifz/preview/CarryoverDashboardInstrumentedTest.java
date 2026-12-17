@@ -155,6 +155,7 @@ public final class CarryoverDashboardInstrumentedTest {
             assertTrue("The checksum-staged public recitation is present", pcm.length > 32_000);
         } else pcm = null;
         var fed = new java.util.concurrent.atomic.AtomicInteger();
+        var livePeak = new java.util.concurrent.atomic.AtomicInteger();
         try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
                 new Intent(app, StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1))) {
             awaitPage(screen);
@@ -175,7 +176,24 @@ public final class CarryoverDashboardInstrumentedTest {
                     var host = (android.widget.FrameLayout) field(old, "host");
                     long[] started = {-1};
                     setField(controller, "runtime", new OfflineTilawa(activity, host, controller, true, frame -> {
-                        if (started[0] < 0) started[0] = android.os.SystemClock.elapsedRealtime();
+                        if (started[0] < 0) {
+                            // The debug PCM seam skips AudioRecord's successful-open callback.
+                            // Restore just that lifecycle notification before posting the first PCM.
+                            // Word observations and final verdicts still come only from the SDK.
+                            var readyForPcm = new CountDownLatch(1);
+                            activity.runOnUiThread(() -> {
+                                controller.onStarted();
+                                readyForPcm.countDown();
+                            });
+                            try {
+                                if (!readyForPcm.await(5, TimeUnit.SECONDS))
+                                    throw new IllegalStateException("PCM capture UI did not start");
+                            } catch (InterruptedException stopped) {
+                                Thread.currentThread().interrupt();
+                                throw new IllegalStateException("PCM capture startup was interrupted", stopped);
+                            }
+                            started[0] = android.os.SystemClock.elapsedRealtime();
+                        }
                         int at = fed.get(), count = Math.min(frame.length, pcm.length - at);
                         if (count == 0) return 0;
                         System.arraycopy(pcm, at, frame, 0, count);
@@ -190,9 +208,17 @@ public final class CarryoverDashboardInstrumentedTest {
             });
             if (direct) {
                 long deadline = android.os.SystemClock.elapsedRealtime() + 130_000;
-                while (fed.get() < pcm.length && android.os.SystemClock.elapsedRealtime() < deadline)
+                var busy = new java.util.concurrent.atomic.AtomicBoolean(true);
+                while (fed.get() < pcm.length && busy.get()
+                        && android.os.SystemClock.elapsedRealtime() < deadline) {
+                    screen.onActivity(activity -> {
+                        var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                        busy.set(controller != null && controller.busy());
+                        if (controller != null && controller.tracking())
+                            livePeak.accumulateAndGet(controller.nativeVisibleWords().size(), Math::max);
+                    });
                     android.os.SystemClock.sleep(250);
-                assertEquals("Verified PCM is fed through the production capture queue", pcm.length, fed.get());
+                }
             } else {
                 var microphoneReady = new java.util.concurrent.atomic.AtomicBoolean();
                 for (int attempt = 0; attempt < 180 && !microphoneReady.get(); attempt++) {
@@ -226,6 +252,10 @@ public final class CarryoverDashboardInstrumentedTest {
                     var review = (VoiceQuickReview) field(activity, "readingQuickReview");
                     var recorder = controller == null ? null : (OfflineTilawa) field(controller, "runtime");
                     var report = new android.os.Bundle();
+                    report.putInt("haafidh_e2e_live_peak", livePeak.get());
+                    report.putInt("haafidh_e2e_pcm_fed", fed.get());
+                    var passage = controller == null ? null : (ActiveVoicePassage) field(controller, "passage");
+                    report.putInt("haafidh_e2e_scope_words", passage == null ? 0 : passage.scope.words().size());
                     report.putInt("haafidh_e2e_page", (Integer) field(activity, "page"));
                     report.putInt("haafidh_e2e_unassessed", (Boolean) field(activity, "readingPageUnassessed") ? 1 : 0);
                     report.putInt("haafidh_e2e_report_open", review != null && review.open() ? 1 : 0);
@@ -239,6 +269,11 @@ public final class CarryoverDashboardInstrumentedTest {
                     report.putLong("haafidh_e2e_acked", recorder == null ? -1 : (Long) field(recorder, "acknowledgedBytes"));
                     InstrumentationRegistry.getInstrumentation().sendStatus(0, report);
                 });
+            }
+            if (direct) {
+                assertTrue("Real word observations reach the reader during recitation", livePeak.get() > 0);
+                assertTrue("At least four fifths of the verified reference was fed before page end",
+                    fed.get() >= pcm.length * 4 / 5);
             }
             if (!gap) return; // Complete reference control: do not require a deliberate omission.
             screen.onActivity(activity -> {

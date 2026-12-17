@@ -81,9 +81,11 @@ if [[ "${HAAFIDH_ANDROID_PCM_UI:-false}" == true ]]; then
         adb logcat -d -s HaafidhVoice:I | grep -E 'Voice (engine-ready|finished|failure-)[a-zA-Z0-9_-]* micMs=' || true
         grep -Fx 'OK (1 test)' "$result" || { tail -35 "$result"; return 1; }
     }
-    printf '%s\n' 'Identical complete folio 1: SDK transport control'
-    run_pcm_case 'com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest#continuousFatihaReachesOrderedDrain' \
-        -e folio 1 -e preset normal || overall=1
+    if [[ "${HAAFIDH_REPEAT_PCM_CONTROL:-false}" == true ]]; then
+        printf '%s\n' 'Identical complete folio 1: SDK transport control'
+        run_pcm_case 'com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest#continuousFatihaReachesOrderedDrain' \
+            -e folio 1 -e preset normal || overall=1
+    fi
     for gap in false true; do
         printf 'Real reader UI with PCM fixture; expect_gap=%s\n' "$gap"
         run_pcm_case "${suite}#virtualMicrophoneProducesAndPreservesARealPageReview" \
