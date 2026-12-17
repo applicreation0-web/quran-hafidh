@@ -685,6 +685,80 @@ public final class CarryoverDashboardInstrumentedTest {
         };
     }
 
+    /** BOOX acceptance: uncertainty remains visible without becoming a reason to block. */
+    @Test public void uncertainMarksStayVisibleButDoNotBlockEitherMode() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,5))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            verifyUncertaintyDoesNotBlock(screen,"readingQuickReview","page","MASKED_READING");
+        }
+        var prefs=new HifzPrefs(app);
+        var geometry=GeometryRepository.get(app);
+        var start=new VerseRef(2,27); // The actual exercise starts halfway through folio 5.
+        assertEquals(5,geometry.pageForVerse(start));
+        assertTrue(prefs.setV6AcquiredRanges(List.of(new VerseRange(start,new VerseRef(2,40))),geometry));
+        prefs.setActiveMurajaahCursor(start);
+        try(ActivityScenario<HifzSessionActivity> screen=ActivityScenario.launch(
+                new Intent(app,HifzSessionActivity.class)
+                    .putExtra(HifzSessionActivity.EXTRA_MODE,HifzSessionActivity.MURAJAAH_ACTIVE)
+                    .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE,"2026-10-30"))){
+            awaitPage(screen);
+            verifyUncertaintyDoesNotBlock(screen,"voiceQuickReview","currentPage","ACTIVE_REVIEW");
+        }
+    }
+
+    private static <T extends Activity> void verifyUncertaintyDoesNotBlock(ActivityScenario<T> screen,
+            String reviewField,String pageField,String mode)throws Exception{
+        var neutral=new AtomicReference<Event>();
+        var fault=new AtomicReference<Event>();
+        screen.onActivity(activity->{
+            boolean reading=activity instanceof StudyReaderActivity;
+            assertEquals(5,field(activity,pageField));
+            String session=reading ? "uncertain-"+UUID.randomUUID()
+                : (String)call(activity,"voiceSessionId",new Class<?>[0]);
+            assertNotNull(session);
+            if(reading){
+                setField(activity,"readingVoiceSession",session);
+                setField(activity,"readingPageUnassessed",false);
+            }else{
+                setField(activity,"voiceReviewedFolio",5);
+                setField(activity,"voicePageUnassessed",false);
+            }
+            try{
+                neutral.set(report(session,mode,new Word(5,2,27,2),null,Category.NATIVE_PRONUNCIATION));
+                fault.set(report(session,mode,new Word(5,2,27,3),"normal",Category.NATIVE_PRONUNCIATION));
+            }catch(JSONException bad){throw new AssertionError(bad);}
+            assertTrue(new RecitationJournalStore(activity).append(List.of(neutral.get(),fault.get())));
+            assertFalse("A confirmed consonant correction holds the folio",allowTurn(activity,5));
+        });
+        String neutralId=JSONObject.quote(neutral.get().id);
+        assertRendered(screen,reviewField,
+            "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-style=neutral]'))"
+            +".some(e=>e.dataset.voiceIds.split(' ').includes("+neutralId+"))");
+        screen.onActivity(activity->{
+            var review=(VoiceQuickReview)field(activity,reviewField);
+            call(review,"applyNativeRetry",new Class<?>[]{Word.class},fault.get().word);
+            assertTrue("An untreated uncertainty still has its exact location",
+                VoiceQuickReview.pending(activity,List.of(neutral.get())).stream().anyMatch(e->e.id.equals(neutral.get().id)));
+            assertTrue("Zero faults: a neutral mark must never require another tap or reread",
+                allowTurn(activity,5));
+        });
+        assertRendered(screen,reviewField,
+            "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-style=neutral]'))"
+            +".some(e=>e.dataset.voiceIds.split(' ').includes("+neutralId+"))");
+        screen.onActivity(activity->{
+            var review=(VoiceQuickReview)field(activity,reviewField);
+            review.onPageSwipe(1);
+            assertEquals("The actual swipe advances with only a neutral mark",6,field(activity,pageField));
+        });
+    }
+
     @Test public void actualLearnerScreensBlockAndRedrawAfterCorrection() throws Exception {
         Context app = ApplicationProvider.getApplicationContext();
         InstrumentationRegistry.getInstrumentation().getUiAutomation()

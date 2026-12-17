@@ -68,6 +68,12 @@ if [[ "${HAAFIDH_VIRTUAL_MIC_E2E:-false}" == true ]]; then
     run_virtual_mic folio-1-omit-1-3.pcm true || overall=1
     exit "$overall"
 fi
+if [[ "${HAAFIDH_NEUTRAL_POLICY_ONLY:-false}" == true ]]; then
+    adb logcat -c
+    adb shell am instrument -w -r -e class "${suite}#uncertainMarksStayVisibleButDoNotBlockEitherMode" "$runner" > "$result" || true
+    grep -Fx 'OK (1 test)' "$result" || { tail -45 "$result"; exit 1; }
+    exit 0
+fi
 if [[ "${HAAFIDH_ENDURANCE_E2E:-false}" == true || "${HAAFIDH_LATENCY_E2E:-false}" == true ]]; then
     kind=endurance
     if [[ "${HAAFIDH_LATENCY_E2E:-false}" == true ]]; then kind=latency; fi
