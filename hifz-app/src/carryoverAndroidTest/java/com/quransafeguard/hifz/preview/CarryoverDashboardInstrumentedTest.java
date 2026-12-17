@@ -358,6 +358,7 @@ public final class CarryoverDashboardInstrumentedTest {
         }
         var fed = new java.util.concurrent.atomic.AtomicInteger();
         var tail = new java.util.concurrent.atomic.AtomicBoolean();
+        var firstReviewDraw = new java.util.concurrent.atomic.AtomicLong();
         var warmInference = new AtomicReference<Object>();
         var reportTargets = new ArrayList<Event>();
         try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
@@ -374,6 +375,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
                 call(activity, "ensureReadingVoiceController", new Class<?>[0]);
                 var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                watchFirstFinalDraw(activity, "readingQuickReview", 1, firstReviewDraw);
                 connectActiveWitness(activity, controller, reading, fed);
                 assertTrue(((Button) field(activity, "readingMic")).performClick());
             });
@@ -390,6 +392,7 @@ public final class CarryoverDashboardInstrumentedTest {
             awaitReviewState(screen, "readingQuickReview", "Automatic assessed short-folio review",
                 review -> review.open() && (Integer) field(review, "painted") == 1
                     && !(Boolean) field(review, "activePageUnassessed"));
+            reportLatency(screen,"readingVoice","masked",firstReviewDraw);
             screen.onActivity(activity -> {
                 var controller = (ActiveVoiceController) field(activity, "readingVoice");
                 var recorder = (OfflineTilawa) field(controller, "runtime");
@@ -509,6 +512,7 @@ public final class CarryoverDashboardInstrumentedTest {
         var fed = new java.util.concurrent.atomic.AtomicInteger();
         var livePeak = new java.util.concurrent.atomic.AtomicInteger();
         var target = new AtomicReference<Event>();
+        var firstReviewDraw = new java.util.concurrent.atomic.AtomicLong();
         try (ActivityScenario<HifzSessionActivity> screen = ActivityScenario.launch(
                 new Intent(app, HifzSessionActivity.class)
                     .putExtra(HifzSessionActivity.EXTRA_MODE, HifzSessionActivity.MURAJAAH_ACTIVE)
@@ -519,6 +523,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue((Boolean) call(activity, "nativeActivePageReview", new Class<?>[0]));
                 call(activity, "ensureActiveVoiceController", new Class<?>[0]);
                 var controller = (ActiveVoiceController) field(activity, "voiceController");
+                watchFirstFinalDraw(activity, "voiceQuickReview", 5, firstReviewDraw);
                 connectActiveWitness(activity, controller, reading, fed);
                 assertTrue(((Button) field(activity, "voiceMicButton")).performClick());
                 assertTrue("Actual revision capture begins", controller.busy());
@@ -563,6 +568,7 @@ public final class CarryoverDashboardInstrumentedTest {
             assertTrue("Live words before the final report", livePeak.get() > 25);
             awaitReviewState(screen, "voiceQuickReview", "Folio 5 report is painted", review ->
                 (Integer) field(review, "painted") == 5);
+            reportLatency(screen,"voiceController","active",firstReviewDraw);
             screen.onActivity(activity -> {
                 var review = (VoiceQuickReview) field(activity, "voiceQuickReview");
                 @SuppressWarnings("unchecked")
@@ -924,6 +930,47 @@ public final class CarryoverDashboardInstrumentedTest {
             byte[] buffer = new byte[512];
             while (stream.read(buffer) != -1) { }
         }
+    }
+
+    private static boolean latencyMode() {
+        return "true".equals(InstrumentationRegistry.getArguments().getString("latency"));
+    }
+
+    private static void watchFirstFinalDraw(Activity activity,String fieldName,int folio,
+            java.util.concurrent.atomic.AtomicLong draw) {
+        if(!latencyMode())return;
+        activity.getWindow().getDecorView().getViewTreeObserver().addOnDrawListener(()->{
+            if(draw.get()!=0)return;
+            var review=(VoiceQuickReview)field(activity,fieldName);
+            if(review==null||!review.open()||!Integer.valueOf(folio).equals(field(review,"painted"))
+                    ||Boolean.TRUE.equals(field(review,"activePageUnassessed")))return;
+            var overlay=(android.view.View)field(review,"overlay");
+            if(overlay!=null&&overlay.isShown()&&overlay.getHeight()>0)
+                draw.compareAndSet(0,android.os.SystemClock.elapsedRealtime());
+        });
+    }
+
+    private static <T extends Activity> void reportLatency(ActivityScenario<T> screen,String controllerField,
+            String mode,java.util.concurrent.atomic.AtomicLong draw) {
+        if(!latencyMode())return;
+        long deadline=android.os.SystemClock.elapsedRealtime()+5000;
+        while(draw.get()==0&&android.os.SystemClock.elapsedRealtime()<deadline)
+            android.os.SystemClock.sleep(70);
+        assertTrue("The automatic assessed review reaches Android's draw pass",draw.get()>0);
+        screen.onActivity(activity->{
+            var controller=(ActiveVoiceController)field(activity,controllerField);
+            long tail=controller.fixtureTailObservedMs,verdict=controller.fixtureVerdictDeliveredMs;
+            long saved=controller.fixtureJournalReadyMs,shown=draw.get();
+            assertTrue("Chronological trace of last native word through first review draw",
+                tail>0&&tail<=verdict&&verdict<=saved&&saved<=shown);
+            var bundle=new android.os.Bundle();
+            String pre="haafidh_latency_"+mode+"_";
+            bundle.putLong(pre+"tail_to_verdict_ms",verdict-tail);
+            bundle.putLong(pre+"verdict_to_saved_ms",saved-verdict);
+            bundle.putLong(pre+"saved_to_draw_ms",shown-saved);
+            bundle.putLong(pre+"tail_to_draw_ms",shown-tail);
+            InstrumentationRegistry.getInstrumentation().sendStatus(0,bundle);
+        });
     }
 
     /** Repeated foreground/standby transitions on one real native take, not separate warmed sessions. */

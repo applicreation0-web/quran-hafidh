@@ -38,6 +38,8 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     private ActiveVoicePassage passage;
     private NativeRecitation nativeRecitation;
     private CarryoverReview carryoverReview;
+    // Internal Android bench only. Do not retain audio or word data in timing.
+    long fixtureTailObservedMs, fixtureVerdictDeliveredMs, fixtureJournalReadyMs;
     private VoiceTrackerProjection tracker;
     private VoiceObservationWindow coverage;
     private int lastCompletedSegmentIndex=-1;
@@ -296,6 +298,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         takeId=UUID.randomUUID().toString();
         captureSession=sessionId;captureMode=mode;
         carryoverReview=null;
+        fixtureTailObservedMs=fixtureVerdictDeliveredMs=fixtureJournalReadyMs=0;
         nativeRecitation=BuildConfig.AL_HEEKMA_ENABLED
             ?new NativeRecitation(passage.scope,sessionId,takeId,mode):null;
         adapter=new TilawaEvidenceAdapter(sessionId,takeId,mode,Instant.now(),
@@ -353,6 +356,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
                     &&(observed.size()==passage.scope.words().size()||BuildConfig.TAJWEEDFORMER_CARRYOVER
                         &&observed.contains(passage.scope.words().get(passage.scope.words().size()-1)))){
                 boundaryDelivered=true;
+                if(BuildConfig.CARRYOVER_PCM_FIXTURE)fixtureTailObservedMs=android.os.SystemClock.elapsedRealtime();
                 host.nativePageBoundary();
             }
             return;
@@ -436,6 +440,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         }catch(Exception invalid){failureCode="FINALIZE";takeStore.releaseFinalization(takeId);host.failure();}
     }
     private void finishCarryover(JSONArray payload){
+        if(BuildConfig.CARRYOVER_PCM_FIXTURE)fixtureVerdictDeliveredMs=android.os.SystemClock.elapsedRealtime();
         deferredLifecycleResume=null;lifecycleSuspended=false;pauseSettled=false;
         PhoneticCapturePriority.PROCESS.captureEnded(this);
         retainedNativeDisplay=tracker!=null&&!tracker.visibleForRender().isEmpty();
@@ -454,6 +459,7 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             takeStore.finalized(takeId,carryoverReview.reports,nativeMatched(),nativeRangeComplete(),folios);
             takeStore.releaseFinalization(takeId);
             if(nativeRangeComplete())lastCompletedSegmentIndex=passage.lastRouteIndex;
+            if(BuildConfig.CARRYOVER_PCM_FIXTURE)fixtureJournalReadyMs=android.os.SystemClock.elapsedRealtime();
             host.reportAvailable(carryoverReview.reports);
         }catch(Exception invalid){failureCode="FINALIZE";takeStore.releaseFinalization(takeId);host.failure();}
     }
