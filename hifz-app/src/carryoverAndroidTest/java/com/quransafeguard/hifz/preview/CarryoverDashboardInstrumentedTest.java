@@ -377,6 +377,16 @@ public final class CarryoverDashboardInstrumentedTest {
                 connectActiveWitness(activity, controller, reading, fed);
                 assertTrue(((Button) field(activity, "readingMic")).performClick());
             });
+            long captureDeadline = android.os.SystemClock.elapsedRealtime() + reading.length / 32 + 75_000;
+            var capturing = new java.util.concurrent.atomic.AtomicBoolean(true);
+            while (capturing.get() && fed.get() < reading.length
+                    && android.os.SystemClock.elapsedRealtime() < captureDeadline) {
+                screen.onActivity(activity -> {
+                    var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                    capturing.set(controller != null && controller.busy());
+                });
+                android.os.SystemClock.sleep(250);
+            }
             awaitReviewState(screen, "readingQuickReview", "Automatic assessed short-folio review",
                 review -> review.open() && (Integer) field(review, "painted") == 1
                     && !(Boolean) field(review, "activePageUnassessed"));
