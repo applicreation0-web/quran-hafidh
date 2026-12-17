@@ -38,6 +38,8 @@ Point de départ GitHub vérifié : `b0e9d752f0f57c27e6305742e6f9d34b4b9c7072`. 
 
 - [50028914510](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50028914510), `cb4daf23` : erreur de compilation dans la chaîne Java du rendu des pointillés et du double soulignement. Les retours à la ligne ont été échappés et le JavaScript résultant a passé le contrôle syntaxique. La variante suivante est le seul essai applicable à ce rendu corrigé.
 
+- [50030028646](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50030028646), `b8185ef6` : compilation Android et exécution de 1 145 tests JVM. Une assertion du garde historique de rendu Hikma a échoué et trois tests ont été ignorés. Le correctif conserve explicitement les deux familles de hachures historiques. Les tests JVM, les preuves Android et le transfert chiffré disposent d’étapes indépendantes après compilation.
+
 ## Statut de réception
 
 | Scénario | Statut | Portée |
