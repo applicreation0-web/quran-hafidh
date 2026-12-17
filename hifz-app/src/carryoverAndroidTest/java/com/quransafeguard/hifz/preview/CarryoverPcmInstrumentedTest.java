@@ -215,7 +215,8 @@ public final class CarryoverPcmInstrumentedTest {
                     }));
                     capture.get().start(passage, "code76-public-folio5", "code76-public-folio5");
                 });
-                await(completion, "finished");
+                assertEquals("Missing or unexpected Android transport response", "finished",
+                    completion.poll(120 + pcm.length / 32000, TimeUnit.SECONDS));
                 assertTrue("Fixture reached EOF", inputEnded.get() > 0);
                 assertNotNull(finalBatch.get());
                 JSONArray visible = finalObservation.get();

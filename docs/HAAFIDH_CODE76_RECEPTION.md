@@ -15,10 +15,17 @@ Point de départ GitHub vérifié : `b0e9d752f0f57c27e6305742e6f9d34b4b9c7072`. 
 - Le calculateur conserve les versions et seuils épinglés. Le recalage avant natif est autorisé en récitation. Le retour de 1 à 3 mots passe par une recherche native filtrée sur les versets du folio, puis réévaluation par le scoreur. Les observations hors périmètre restent exclues de la projection.
 - Début de suivi annoncé après acquittement du SDK et ouverture du micro. Les erreurs de l'isolate ou de la session remontent au transport pendant la prise. Les traces séparent file, événements et fin SDK.
 - Le filtre Essentiel identifie le remplacement de voyelle courte par les phonèmes natifs. La priorité native reste la clé de tri. Les autres diagnostics applicables restent disponibles en Intégral.
-- L’omission confirmée est un blocage de réception. Dans l’amont épinglé, `_commitSkipped` crée le même verdict `skipped` avec `normal/delete`, `cleanAsr` vide et des timestamps à zéro, même si la position a sauté faute de reconnaissance. Ce signal ne distingue pas ces causes. Il reste neutre.
+- L’arbitrage du mandat de reprise autorise un pointillé neutre et une relecture obligatoire pour les sauts ambigus. Dans l’amont épinglé, `_commitSkipped` crée le même verdict `skipped` avec `normal/delete`, `cleanAsr` vide et des timestamps à zéro même si un mot a été perdu par le suivi. L’application dévoile le mot localisé, l’intitule « Omission ou diction à vérifier » et le compte séparément. La coche de secours demande le démarrage effectif d’une tentative et traite une seule fois les diagnostics du même mot. Une page partiellement évaluée conserve son verrou.
 - Ajout des deux préférences vocales autorisées au JSON de sauvegarde et au journal transactionnel de restauration. Les anciens exports restent lisibles.
 - La fabrication publique est limitée à l'entrée CMS chiffrée, code 76. L'assemblage privé réutilise le corpus historique vérifié, les outils de l'atelier, le mode léger et la signature détachée existante. Aucune signature du code 75 n'est réutilisée.
 - Les attestations privées enregistrent la restauration intégrale du code 75 complet (2 897 132 818 octets) et du pack Husary (6 236 pistes, 2 754 296 625 octets) dans le Codespace. Le coffre GPG et les parties chiffrées existent. La restauration de la clé depuis ce coffre, la sauvegarde indépendante du binaire léger et l'accès Prod en direct restent à constater.
+
+## Campagnes et pièces
+
+- [50017040363](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50017040363), `8976c354` : compilation et JVM terminées. Trois tests Android du tableau de bord ont réussi en interne sur Pixel 6 émulé. Le test ajouté de page 5 a interrompu le job sans mesure exploitable. Les captures n'ont pas été publiées lors de ce run.
+- [50018242158](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50018242158), `e3c61639` : AAR Flutter assemblé. La suite JVM a repéré une assertion du contrat de libération du micro après l’insertion d’une trace. Le correctif conserve l’ordre et la séquence de libération historique. Cette campagne n’a produit ni CMS ni preuve Android.
+- L’atelier historique présente un écran de connexion distinct. Le flux Actions et connecteur reste utilisable sans intervention propriétaire. Les ressources et fichiers de secours sont conservés dans le stockage existant.
+- Le pack historique est distribué par verset. Une fenêtre audio exacte de ±5 mots nécessite des horodatages appariés à cette édition Husary, ainsi que leur validation. L’écoute du verset entier continue d’exister. La fenêtre exacte reste non reçue.
 
 ## Statut de réception
 

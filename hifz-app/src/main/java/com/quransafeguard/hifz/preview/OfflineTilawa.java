@@ -499,8 +499,8 @@ final class OfflineTilawa {
             releaseEffects(effects);
             if(record!=null)releaseRecord(record);
             if(audio!=null)try{audio.close();}catch(java.io.IOException failed){if(!captureFailed)captureFailureCode="PCM_CLOSE";captureFailed=true;}
-            takeStore.ended(take);
             if(inputEndedMs<0)inputEndedMs=android.os.SystemClock.elapsedRealtime();
+            takeStore.ended(take);
             recordEnded=true;
             MIC_WORKER.set(false);
             main.post(()->{if(current(id))main.post(pump);});

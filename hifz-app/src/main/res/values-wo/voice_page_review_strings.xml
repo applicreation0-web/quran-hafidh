@@ -21,4 +21,7 @@
     <string name="voice_v4_normal">Yamul</string>
     <string name="voice_v4_skipped_word">Jumtukaay bi tëb na baat bii. Jàngaat ko ngir seetlu.</string>
     <string name="voice_screen_recitation">Wax ji mi ngi dox. Mën nga fi taxawal mikro bi.</string>
+    <string name="voice_v4_gap_title">Màtte baat walla waxin wu war a seet</string>
+    <string name="voice_v4_gap_explanation">Jàngaat baat bii ngir seet sa njàng.</string>
+    <string name="voice_v4_pending_word_count">%1$d baat yu war a toppatoo</string>
 </resources>

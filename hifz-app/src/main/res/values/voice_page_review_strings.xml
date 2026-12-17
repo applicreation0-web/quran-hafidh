@@ -21,4 +21,7 @@
     <string name="voice_v4_normal">Normal</string>
     <string name="voice_v4_skipped_word">Mot sauté par l’alignement. Relis-le pour vérifier.</string>
     <string name="voice_screen_recitation">Récitation en cours. Tu peux arrêter le microphone ici.</string>
+    <string name="voice_v4_gap_title">Omission ou diction à vérifier</string>
+    <string name="voice_v4_gap_explanation">Relis ce mot pour vérifier la récitation.</string>
+    <string name="voice_v4_pending_word_count">%1$d mot(s) à traiter</string>
 </resources>

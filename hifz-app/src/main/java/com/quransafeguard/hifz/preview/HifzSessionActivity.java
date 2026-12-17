@@ -798,7 +798,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         }
         if(nativeActivePageReview()){
             java.util.Set<RecitationJournal.Word> reveal=new java.util.HashSet<>(voicePageCovered);
-            if(voiceController==null||!voiceController.busy())for(RecitationJournal.Event e:voiceReports)
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER||voiceController==null||!voiceController.busy())
+            for(RecitationJournal.Event e:voiceReports)
                 if(e.word.page==page&&(VoiceCorrectionLevel.neutral(e)||
                         VoiceCorrectionLevel.diagnosticFor(e)!=null&&!VoiceFaultProfile.allows(VoiceFaultProfile.read(this),e)))reveal.add(e.word);
             for(WordGeometryRepository.WordBox b:WordGeometryRepository.shared(this).wordsForPage(page))
@@ -884,7 +885,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             new AlertDialog.Builder(this).setMessage(BuildConfig.TAJWEEDFORMER_ENABLED?R.string.voice_v4_page_unassessed:R.string.voice_page_no_match)
                 .setPositiveButton(R.string.voice_new_take,(dialog,which)->{
                     if(voiceQuickReview!=null)voiceQuickReview.close();
-                    voiceNextSegment=null;voiceManualBrowse=true;startActiveVoice(-1);
+                    if(!BuildConfig.TAJWEEDFORMER_CARRYOVER){voiceNextSegment=null;voiceManualBrowse=true;}
+                    startActiveVoice(-1);
                 }).setNegativeButton(R.string.ui_close,(dialog,which)->{
                     if(voiceQuickReview!=null)voiceQuickReview.close();
                 }).show();
@@ -1181,13 +1183,17 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                         try{reloadVoiceReports();updateVoiceBoxes();}catch(RuntimeException invalid){voiceNotice();}
                         final int folio=currentPage;
                         int next=voiceController.pageSegmentEnd()+1;
-                        if(boundary&&(sessionResumed||!BuildConfig.TAJWEEDFORMER_CARRYOVER)
-                                &&!voicePageUnassessed&&murajaahPlan!=null&&next>0
-                                &&next<murajaahPlan.traversalVerses.size()
-                                &&geometry.pageForVerse(murajaahPlan.traversalVerses.get(next))==folio){
-                            voiceNextSegment=murajaahPlan.traversalVerses.get(next);voiceManualBrowse=false;
-                            voiceHost.post(()->{if(sessionResumed&&currentPage==folio&&nativeActivePageReview())startActiveVoice(-1);});
-                            return;
+                        boolean hasNextOnFolio=!voicePageUnassessed&&murajaahPlan!=null&&next>0
+                            &&next<murajaahPlan.traversalVerses.size()
+                            &&geometry.pageForVerse(murajaahPlan.traversalVerses.get(next))==folio;
+                        if(hasNextOnFolio&&(boundary||BuildConfig.TAJWEEDFORMER_CARRYOVER)){
+                            voiceNextSegment=murajaahPlan.traversalVerses.get(next);
+                            voiceManualBrowse=false;
+                            if(BuildConfig.TAJWEEDFORMER_CARRYOVER)voicePageUnassessed=true;
+                            if(boundary&&(sessionResumed||!BuildConfig.TAJWEEDFORMER_CARRYOVER)){
+                                voiceHost.post(()->{if(sessionResumed&&currentPage==folio&&nativeActivePageReview())startActiveVoice(-1);});
+                                return;
+                            }
                         }
                         if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&!sessionResumed)voiceDeferredReviewFolio=folio;
                         if(voiceHost!=null)voiceHost.post(()->{
@@ -1236,7 +1242,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 @Override public void evaluationUnavailable(){
                     voicePageFinalizing=false;voiceBoundaryStop=false;
                     voiceReviewedFolio=currentPage;voicePageUnassessed=true;
-                    voiceNextSegment=null;
+                    if(!BuildConfig.TAJWEEDFORMER_CARRYOVER)voiceNextSegment=null;
                     reviewAfterExplicitVoiceStop=false;voiceQuickPreferredId=null;
                     if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()){
                         voiceStatus.setText(R.string.voice_v4_page_unassessed);
