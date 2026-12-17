@@ -75,6 +75,63 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    @Test public void androidMicrophoneReceivesHostMonitorTones() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        File root = app.getExternalFilesDir(null);
+        assertNotNull(root);
+        File ready = new File(root, "ci-audio-probe-ready");
+        Files.deleteIfExists(ready.toPath());
+        int rate = 16000;
+        int mono = android.media.AudioFormat.CHANNEL_IN_MONO;
+        int format = android.media.AudioFormat.ENCODING_PCM_16BIT;
+        int minimum = android.media.AudioRecord.getMinBufferSize(rate, mono, format);
+        assertTrue("Android can allocate the microphone buffer", minimum > 0);
+        short[] frame = new short[1600]; // 100 ms
+        var record = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.MIC,
+            rate, mono, format, Math.max(minimum, frame.length * 4));
+        int low = 0, high = 0, highAfterLow = 0, peak = 0;
+        try {
+            assertEquals(android.media.AudioRecord.STATE_INITIALIZED, record.getState());
+            record.startRecording();
+            assertEquals(android.media.AudioRecord.RECORDSTATE_RECORDING, record.getRecordingState());
+            assertTrue(ready.createNewFile());
+            for (int i = 0; i < 85; i++) {
+                int count = record.read(frame, 0, frame.length, android.media.AudioRecord.READ_BLOCKING);
+                assertTrue("Microphone returns PCM", count > 0);
+                if (count != frame.length) continue;
+                for (short sample : frame) peak = Math.max(peak, Math.abs((int) sample));
+                double a = toneAmplitude(frame, 437, rate);
+                double b = toneAmplitude(frame, 739, rate);
+                if (a > 200 && a > 4 * b) low++;
+                if (b > 200 && b > 4 * a) {
+                    high++;
+                    if (low >= 5) highAfterLow++;
+                }
+            }
+        } finally {
+            record.release();
+            Files.deleteIfExists(ready.toPath());
+        }
+        var report = new android.os.Bundle();
+        report.putInt("haafidh_mic_probe_peak", peak);
+        report.putInt("haafidh_mic_probe_437_frames", low);
+        report.putInt("haafidh_mic_probe_739_frames", high);
+        report.putInt("haafidh_mic_probe_ordered_frames", highAfterLow);
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, report);
+        assertTrue("AudioRecord hears 437 Hz followed by 739 Hz from the host monitor",
+            low >= 5 && highAfterLow >= 5);
+    }
+
+    private static double toneAmplitude(short[] pcm, int frequency, int sampleRate) {
+        double real = 0, imaginary = 0;
+        for (int i = 0; i < pcm.length; i++) {
+            double phase = (2 * Math.PI * frequency * i) / sampleRate;
+            real += pcm[i] * Math.cos(phase);
+            imaginary += pcm[i] * Math.sin(phase);
+        }
+        return 2 * Math.hypot(real, imaginary) / pcm.length;
+    }
+
     /** The host feeds Android AudioRecord, not VoiceInference or the journal. */
     @Test public void virtualMicrophoneProducesAndPreservesARealPageReview() throws Exception {
         Context app = ApplicationProvider.getApplicationContext();
