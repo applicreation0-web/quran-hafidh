@@ -55,6 +55,7 @@ final class OfflineTilawa {
     private String takeId,sessionId;
     private final VoiceTakeStore takeStore;
     private final boolean ephemeralCorrection;
+    private final java.util.function.ToIntFunction<byte[]> debugPcm;
     private boolean ready,awaitingPermission,active,inFlight,endSent,closed,recordStarted,engineStarted;
     private long startMs,engineMs;
     private volatile long micMs;
@@ -86,8 +87,16 @@ final class OfflineTilawa {
     }
     /** Read-only correction: use identical official PCM transport without storing a new take. */
     OfflineTilawa(Activity activity,FrameLayout host,Listener listener,boolean ephemeralCorrection){
+        this(activity,host,listener,ephemeralCorrection,null);
+    }
+
+    OfflineTilawa(Activity activity,FrameLayout host,Listener listener,boolean ephemeralCorrection,
+                  java.util.function.ToIntFunction<byte[]> debugPcm){
+        if(debugPcm!=null&&(!BuildConfig.DEBUG||!BuildConfig.TAJWEEDFORMER_CARRYOVER||!ephemeralCorrection))
+            throw new IllegalArgumentException("PCM fixture requires the internal Carryover build");
         this.activity=activity;this.host=host;this.listener=listener;
         this.takeStore=new VoiceTakeStore(activity);this.ephemeralCorrection=ephemeralCorrection;
+        this.debugPcm=debugPcm;
     }
 
     static String errorMessage(Activity activity,String code){
@@ -411,7 +420,7 @@ final class OfflineTilawa {
                     }
                     continue;
                 }
-                if(record==null){
+                if(record==null&&debugPcm==null){
                     captureFailureCode="MIC_INIT";
                     int source=BuildConfig.AL_HEEKMA_ENABLED ? MediaRecorder.AudioSource.DEFAULT : MediaRecorder.AudioSource.MIC;
                     int buffer=BuildConfig.AL_HEEKMA_ENABLED ? min*4 : Math.max(min,bytes*4);
@@ -433,7 +442,7 @@ final class OfflineTilawa {
                 byte[] frame=new byte[bytes];
                 captureFailureCode="MIC_READ";
                 int count;
-                try{count=record.read(frame,0,frame.length);}
+                try{count=debugPcm==null?record.read(frame,0,frame.length):debugPcm.applyAsInt(frame);}
                 catch(RuntimeException interrupted){
                     if(!capturing)break;
                     if(pauseRequested)continue;
@@ -444,7 +453,7 @@ final class OfflineTilawa {
                 // cancellation of the entire take. Retain genuine errors during live capture.
                 // A successful blocking read can finish concurrently with Stop or Pause.
                 // Keep those last actual samples on Stop; only explicit cancellation discards them.
-                if(abortCapture)break;
+                if(abortCapture||debugPcm!=null&&count==0)break;
                 if(count<=0&&!capturing)break;
                 if(count<=0&&pauseRequested)continue;
                 if(count==AudioRecord.ERROR_DEAD_OBJECT)captureFailureCode="MIC_DEAD";

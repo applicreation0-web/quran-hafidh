@@ -156,6 +156,10 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
     int completedRouteIndex(){return lastCompletedSegmentIndex;}
     int pageSegmentEnd(){return passage==null?-1:passage.lastRouteIndex;}
     boolean nativeMatched(){return carryoverReview!=null?!carryoverReview.recognized.isEmpty():nativeRecitation!=null&&nativeRecitation.hasMatch();}
+    boolean nativePageTailObserved(){
+        List<Word> words=passage.scope.words();
+        return carryoverReview!=null&&carryoverReview.recognized.contains(words.get(words.size()-1));
+    }
     boolean nativeRangeComplete(){return carryoverReview!=null?carryoverReview.recognized.size()==passage.scope.words().size():nativeRecitation!=null&&nativeRecitation.reviewComplete();}
     Set<Word> nativeVisibleWords(){return nativeRecitation==null?BuildConfig.TAJWEEDFORMER_CARRYOVER&&tracker!=null?tracker.visible():Collections.emptySet():new LinkedHashSet<>(nativeRecitation.visible());}
     /** Only the exact finished take, after its metadata is committed. */
@@ -437,8 +441,11 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
         retainedNativeDisplay=tracker!=null&&!tracker.visibleForRender().isEmpty();
         tracking=false;clearPreview();recordingChanged(false);
         try{
-            carryoverReview=new CarryoverReview(passage.scope,payload.getJSONObject(0),tracker.visibleForRender(),
-                captureSession,takeId,captureMode,requestedPageEnd);
+            Set<Word> observed=tracker.visibleForRender();
+            List<Word> scoped=passage.scope.words();
+            boolean tailObserved=observed.contains(scoped.get(scoped.size()-1));
+            carryoverReview=new CarryoverReview(passage.scope,payload.getJSONObject(0),observed,
+                captureSession,takeId,captureMode,tailObserved);
             if(!carryoverReview.reports.isEmpty()&&!journal.append(carryoverReview.reports))
                 throw new IllegalStateException("Journal write");
             Set<Integer> folios=new LinkedHashSet<>();

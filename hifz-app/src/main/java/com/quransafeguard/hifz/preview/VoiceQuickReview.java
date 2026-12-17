@@ -26,7 +26,11 @@ final class VoiceQuickReview implements MushafView.Listener {
     private boolean activePageReview;
     private boolean activePageUnassessed;
     private final Set<String> failedNativeRetries=new HashSet<>();
-    void setActivePageReview(boolean enabled){activePageReview=enabled;}
+    private java.util.function.IntConsumer activePageSwipe;
+    void setActivePageReview(boolean enabled){setActivePageReview(enabled,null);}
+    void setActivePageReview(boolean enabled,java.util.function.IntConsumer swipe){
+        activePageReview=enabled;activePageSwipe=swipe;
+    }
     void setActivePageUnassessed(boolean unassessed){activePageUnassessed=unassessed;}
     private String rememberedSession,rememberedId;
     private int rememberedPage=-1;
@@ -144,11 +148,17 @@ final class VoiceQuickReview implements MushafView.Listener {
         return (certain>0?certain+"!":"")+(certain>0&&uncertain>0?" / ":"")+(uncertain>0?uncertain+"?":"");
     }
     static void counter(Button b,List<Event> reports,boolean busy){
+        counter(b,reports,busy,true);
+    }
+    static void counter(Button b,List<Event> reports,boolean busy,boolean evaluated){
         if(b==null)return;
         reports=VoiceCorrectionLevel.actionable(b.getContext(),reports);
         int count=reports.size();
         long verify=reports.stream().filter(VoiceCorrectionLevel::neutral).count();
-        String label=countLabel(reports)+(verify>0?" · "+verify+"□":"");
+        long faults=count-verify;
+        String label=countLabel(reports)+(verify>0?" · "+verify+(BuildConfig.TAJWEEDFORMER_CARRYOVER?"?":"□"):"");
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&!evaluated&&faults==0)
+            label=verify>0?verify+"?":"";
         boolean visible=busy||count>0;
         b.setVisibility(visible?View.VISIBLE:View.GONE);
         b.setEnabled(visible);
@@ -157,7 +167,15 @@ final class VoiceQuickReview implements MushafView.Listener {
         b.setTextSize(12f);b.setTextColor(Ui.INK);b.setPadding(Ui.dp(b.getContext(),4),0,Ui.dp(b.getContext(),4),0);
         ViewGroup.LayoutParams lp=b.getLayoutParams();
         if(lp!=null){lp.width=Ui.dp(b.getContext(),label.length()>9?132:label.length()>3?108:68);b.setLayoutParams(lp);}
-        Ui.setIconDescription(b,b.getContext().getString(R.string.voice_report)+(visible?" "+label:""));
+        String description=b.getContext().getString(R.string.voice_report);
+        if(visible&&!label.isEmpty()){
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+                if(evaluated||faults>0)description+=" · "+b.getResources().getQuantityString(
+                    R.plurals.voice_hikma_report_count,(int)faults,faults);
+                if(verify>0)description+=" · "+b.getContext().getString(R.string.voice_page_verify_count,verify);
+            }else description+=" "+label;
+        }
+        Ui.setIconDescription(b,description);
     }
     /** An unassessed V4 take only offers the report action. Zero belongs
      * to a finalized, applicable evaluation with no remaining faults. */
@@ -177,7 +195,11 @@ final class VoiceQuickReview implements MushafView.Listener {
 
     private static NativeDiagnosticPedagogy.Priority priority(Event event) {
         if(VoiceCorrectionLevel.neutral(event))return NativeDiagnosticPedagogy.Priority.MAJOR;
-        if(CARRYOVER_ENGINE.equals(event.engine))return NativeDiagnosticPedagogy.Priority.MAJOR;
+        if(CARRYOVER_ENGINE.equals(event.engine)){
+            JSONObject diagnostic=VoiceCorrectionLevel.diagnosticFor(event);
+            return diagnostic!=null&&CarryoverReview.selected(diagnostic,false)
+                ?NativeDiagnosticPedagogy.Priority.MAJOR:NativeDiagnosticPedagogy.Priority.SECONDARY;
+        }
         switch (event.category) {
             case WRONG_WORD: case OMITTED_WORD: case ADDED_WORD: case SKIPPED_PASSAGE:
                 return NativeDiagnosticPedagogy.Priority.MAJOR;
@@ -535,11 +557,12 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(!provisional&&rows.isEmpty()&&unlocated.isEmpty()&&!hadFinalReport
                 &&!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session))
             return heading+"\n"+activity.getString(BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_v4_page_unassessed:R.string.voice_hikma_no_match);
-        if(partialTake&&!provisional)heading+=" · "+activity.getString(R.string.voice_review_partial);
+        if((partialTake||activePageUnassessed)&&!provisional)heading+=" · "+activity.getString(R.string.voice_review_partial);
         int faultCount=VoiceCorrectionLevel.displayed(activity,rows).size();
         int neutralCount=rows.size()-faultCount;
-        String number=activity.getResources().getQuantityString(R.plurals.voice_hikma_report_count,faultCount,faultCount);
-        if(neutralCount>0)number+=" · "+activity.getString(R.string.voice_page_verify_count,neutralCount);
+        String number=faultCount==0&&(provisional||activePageUnassessed)?"":
+            activity.getResources().getQuantityString(R.plurals.voice_hikma_report_count,faultCount,faultCount);
+        if(neutralCount>0)number+=(number.isEmpty()?"":" · ")+activity.getString(R.string.voice_page_verify_count,neutralCount);
         return heading+"\n"+number+(word==null?"":" · "+word.surah+":"+word.ayah)
             +(activePageReview&&!provisional?"\n"+activity.getString(rows.isEmpty()?R.string.voice_page_corrections_complete:R.string.voice_page_corrections_required):"");
     }
@@ -1020,7 +1043,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         boolean finalized=verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN;
         ack.setEnabled(VoicePageReviewPolicy.canAcknowledge(finalized,reread!=null,captureBusy,
             activePageReview,failedNativeRetries.contains(selected.id)));
-        boolean eligible=!VoiceCorrectionLevel.nativeDashboard()||priority(selected)==NativeDiagnosticPedagogy.Priority.MAJOR;
+        boolean eligible=!VoiceCorrectionLevel.nativeDashboard()||CARRYOVER_ENGINE.equals(selected.engine)
+            ||priority(selected)==NativeDiagnosticPedagogy.Priority.MAJOR;
         rereadButton.setEnabled(reread!=null||eligible&&finalized&&!mainCaptureBusy.getAsBoolean());
     }
     private static CharSequence styledRailLabel(String label){
@@ -1399,7 +1423,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     @Override public void onPageSwipe(int delta){
         if(VoiceCorrectionLevel.nativeDashboard()){
-            if(activePageReview)return;
+            if(activePageReview){
+                if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&activePageSwipe!=null)activePageSwipe.accept(delta);
+                return;
+            }
             int page=requestedPage+delta;
             if(!open()||page<1||page>604||delta==0)return;
             for(Event e:rows)if(e.word.page==page){select(e);return;}

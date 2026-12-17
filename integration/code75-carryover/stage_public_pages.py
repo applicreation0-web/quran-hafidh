@@ -13,8 +13,9 @@ repository = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repository / "scripts"))
 from prepare_husary_muallim_audio import BASE, upstream_manifest
 
-pages = (14, 48, 77, 604)
+pages = tuple(map(int, sys.argv[2:])) or (14, 48, 77, 604)
 out = Path(sys.argv[1])
+out.mkdir(parents=True, exist_ok=True)
 boxes = repository / "hifz-app/src/main/word-source/quran-ws-v1.1.2"
 geometries = {}
 for path in sorted(boxes.glob("word-boxes-*.json")):

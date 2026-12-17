@@ -169,6 +169,82 @@ public final class CarryoverPcmInstrumentedTest {
         }
     }
 
+    /** Feeds the production PCM queue at acquisition cadence, independently of SDK ACKs. */
+    @Test public void pageFiveAtAcquisitionCadence() throws Exception {
+        byte[] pcm = fixture("folio-5.pcm");
+        JSONArray verses = new JSONArray(new String(fixture("folio-5.json"), StandardCharsets.UTF_8));
+        JSONObject passage = new JSONObject().put("v4ReferenceVerses", verses);
+        LinkedBlockingQueue<String> completion = new LinkedBlockingQueue<>();
+        AtomicReference<OfflineTilawa> capture = new AtomicReference<>();
+        AtomicReference<JSONObject> finalBatch = new AtomicReference<>();
+        long[] inputEnded = {0};
+        Set<Integer> liveAyahs = Collections.synchronizedSet(new HashSet<>());
+        try (ActivityScenario<SettingsActivity> activity = ActivityScenario.launch(SettingsActivity.class)) {
+            try {
+                activity.onActivity(a -> {
+                    var input = new java.io.ByteArrayInputStream(pcm);
+                    long[] inputStarted = {-1};
+                    capture.set(new OfflineTilawa(a, new android.widget.FrameLayout(a), new OfflineTilawa.Listener() {
+                        @Override public void onStarted() {}
+                        @Override public void onEvent(JSONObject event) {
+                            if (!"v4_observed".equals(event.optString("type"))) return;
+                            JSONArray words = event.optJSONArray("words");
+                            for (int i = 0; words != null && i < words.length(); i++)
+                                liveAyahs.add(words.optJSONObject(i).optInt("ayah"));
+                        }
+                        @Override public void onFinished(JSONArray results) {
+                            finalBatch.set(results.optJSONObject(0));
+                            completion.add("finished");
+                        }
+                        @Override public void onFailure() {
+                            completion.add(capture.get().lastFailureCode());
+                        }
+                    }, true, frame -> {
+                        if (inputStarted[0] < 0) inputStarted[0] = SystemClock.elapsedRealtime();
+                        int count = input.read(frame, 0, frame.length);
+                        if (count < 0) {
+                            inputEnded[0] = SystemClock.elapsedRealtime();
+                            return 0;
+                        }
+                        long due = inputStarted[0] + (pcm.length - input.available()) / 32;
+                        long delay = due - SystemClock.elapsedRealtime();
+                        if (delay > 0) SystemClock.sleep(delay);
+                        return count;
+                    }));
+                    capture.get().start(passage, "code76-public-folio5", "code76-public-folio5");
+                });
+                await(completion, "finished");
+                assertTrue("Fixture reached EOF", inputEnded[0] > 0);
+                assertNotNull(finalBatch.get());
+                JSONArray visible = finalBatch.get().getJSONObject("finalObservation").getJSONArray("words");
+                JSONObject last = verses.getJSONObject(verses.length() - 1);
+                boolean lastObserved = false;
+                for (int i = 0; i < visible.length(); i++) {
+                    JSONObject word = visible.getJSONObject(i);
+                    lastObserved |= word.getInt("surah") == last.getInt("surah")
+                        && word.getInt("ayah") == last.getInt("ayah") && word.getInt("word") == last.getInt("words");
+                }
+                int expectedWords = 0;
+                for (int i = 0; i < verses.length(); i++) expectedWords += verses.getJSONObject(i).getInt("words");
+                long drainMs = SystemClock.elapsedRealtime() - inputEnded[0];
+                Bundle result = new Bundle();
+                result.putLong("haafidh_carryover_pcm_ms", pcm.length / 32);
+                result.putLong("haafidh_carryover_drain_ms", drainMs);
+                result.putInt("haafidh_carryover_words", visible.length());
+                result.putInt("haafidh_carryover_expected", expectedWords);
+                result.putInt("haafidh_carryover_live_ayah_27", liveAyahs.contains(27) ? 1 : 0);
+                result.putInt("haafidh_carryover_last_word", lastObserved ? 1 : 0);
+                InstrumentationRegistry.getInstrumentation().sendStatus(0, result);
+                verifyLedger(finalBatch.get(), visible, expectedWords, 5);
+                assertTrue("No live projection in 2:27", liveAyahs.contains(27));
+                assertTrue("Folio 5 last word absent from final observation", lastObserved);
+                assertTrue("EOF to final SDK result exceeds five seconds", drainMs <= 5000);
+            } finally {
+                if (capture.get() != null) activity.onActivity(a -> capture.get().close());
+            }
+        }
+    }
+
     private static void verifyLedger(JSONObject batch, JSONArray visible, int expectedWords, int folio) throws Exception {
         List<WordGeometryRepository.WordBox> boxes = WordGeometryRepository.shared(
             InstrumentationRegistry.getInstrumentation().getTargetContext()).wordsForPage(folio);

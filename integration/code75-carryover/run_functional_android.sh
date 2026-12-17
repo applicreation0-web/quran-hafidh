@@ -26,3 +26,15 @@ if [[ "$1" == false ]]; then
         adb pull "/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/$screen.png" "$RUNNER_TEMP/carryover-captures/"
     done
 fi
+
+if [[ "${GITHUB_REF_NAME:-}" == fix/haafidh-code76-integration-reception ]]; then
+    adb shell pm grant com.quransafeguard.hifz.tajweedformer75 android.permission.RECORD_AUDIO
+    adb logcat -c
+    adb shell am instrument -w -r -e class       com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest#pageFiveAtAcquisitionCadence       "$runner" > "$result"
+    grep -E '^INSTRUMENTATION_STATUS: haafidh_carryover_[a-z0-9_]+=[0-9]+$' "$result" || true
+    adb logcat -d -s HaafidhVoice:I | grep -E 'Voice (engine-ready|finished|failure-)[a-zA-Z0-9_-]* micMs=' || true
+    if ! grep -Fx 'OK (1 test)' "$result"; then
+        grep -E 'java.lang.AssertionError: (No live projection|Folio 5 last word|EOF to final|Fixture reached EOF|Missing or unexpected)' "$result" || true
+        exit 1
+    fi
+fi

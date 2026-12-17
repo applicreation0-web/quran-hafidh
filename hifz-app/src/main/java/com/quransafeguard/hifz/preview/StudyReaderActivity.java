@@ -640,9 +640,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             new AlertDialog.Builder(this).setMessage(BuildConfig.TAJWEEDFORMER_ENABLED?R.string.voice_v4_page_unassessed:R.string.voice_page_no_match)
                 .setPositiveButton(R.string.voice_new_take,(d,w)->{
                     if(readingQuickReview!=null)readingQuickReview.close();
-                    readingPageUnassessed=false;toggleReadingVoice();
+                    toggleReadingVoice();
                 }).setNegativeButton(R.string.ui_close,(d,w)->{
-                    readingPageUnassessed=false;readingVoiceSession=null;
                     if(readingQuickReview!=null)readingQuickReview.close();
                     refreshReadingVoiceReport();
                 }).show();
@@ -681,8 +680,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             if(!BuildConfig.PHONETIC_ENABLED){
                 List<RecitationJournal.Event> reports=readingReports(session);
                 List<RecitationJournal.Event> pending=VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,reports),readingPreview);
-                VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||readingVoice!=null&&readingVoice.busy()
-                    ||VoiceCorrectionLevel.nativeDashboard()&&(!reports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(session)!=null));
+                boolean busy=readingVoice!=null&&readingVoice.busy();
+                VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||busy
+                    ||VoiceCorrectionLevel.nativeDashboard()&&(!reports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(session)!=null),
+                    !busy&&!readingPageUnassessed&&session!=null);
                 refreshReadingQuickMarkers();
             }else{
                 boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();
@@ -746,7 +747,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 updateContextualActions();
                 scheduleAutoHide();
             },()->readingVoice!=null&&readingVoice.busy());
-            readingQuickReview.setActivePageReview(nativeReadingPageReview());
+            readingQuickReview.setActivePageReview(nativeReadingPageReview(),this::onPageSwipe);
             readingQuickReview.setActivePageUnassessed(readingPageUnassessed);
             if(nativeReviewRestore!=null){
                 if(java.util.Objects.equals(currentReadingReportSession(),nativeReviewRestore.getString("nativeReviewSession")))
@@ -986,7 +987,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     boolean pageFinalized=readingPageFinalizing;readingPageFinalizing=false;
                     if(nativeReadingPageReview())
                         readingPageUnassessed=!readingVoice.nativeMatched()
-                            ||!(pageFinalized&&readingRequestedPageEnd||readingVoice.nativeRangeComplete());
+                            ||!(BuildConfig.TAJWEEDFORMER_CARRYOVER?readingVoice.nativePageTailObserved()
+                                :pageFinalized&&readingRequestedPageEnd||readingVoice.nativeRangeComplete());
                     refreshReadingVoiceReport();boolean review=readingStopForReview||pageFinalized;readingStopForReview=false;
                     final String preferred=readingPreferredId;readingPreferredId=null;
                     if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&pageFinalized&&!readingResumed)

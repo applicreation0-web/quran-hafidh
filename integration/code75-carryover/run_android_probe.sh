@@ -23,7 +23,7 @@ for specimen in '1 normal' '1 easy' '604 normal' '604 easy'; do
 adb logcat -b crash -c
 adb shell am instrument -w -r \
   -e folio "$folio" -e preset "$preset" \
-  -e class com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest \
+  -e class com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest#continuousFatihaReachesOrderedDrain \
   com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner > "$report" || true
 grep -E '^INSTRUMENTATION_STATUS: haafidh_carryover_[a-z_]+=[0-9]+$|^INSTRUMENTATION_STATUS: haafidh_carryover_coordinate=[0-9]+:[0-9]+:[0-9]+ native=(recognized|skipped|missing) projected=(true|false)$' "$report" || true
 if ! grep -Eq '^OK \(1 test\)' "$report"; then

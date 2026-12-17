@@ -48,7 +48,7 @@ public final class CarryoverDashboardInstrumentedTest {
                     assertTrue(VoiceCorrectionLevel.skipped(pending.get(2)));
                     Button counter = new Button(activity);
                     VoiceQuickReview.counter(counter, pending, false);
-                    assertEquals("2 · 1□", counter.getText().toString());
+                    assertEquals("2 · 1?", counter.getText().toString());
 
                     VoiceQuickReview review = new VoiceQuickReview(activity, () -> {});
                     review.setActivePageReview(true);
