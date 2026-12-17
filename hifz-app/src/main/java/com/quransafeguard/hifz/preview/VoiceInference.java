@@ -7,6 +7,8 @@ import org.json.JSONObject;
 interface VoiceInference {
     interface Callbacks {
         void ready();
+        /** An idle channel was retired after an interrupted corrective capture. Main thread only. */
+        default void retired() {}
         void started(int generation);
         void event(int generation, String json);
         void frameDone(int generation);
@@ -19,6 +21,7 @@ interface VoiceInference {
     }
 
     void initialize();
+    default void setCorrectiveCapture() {}
     void start(int generation, JSONObject passage);
     default void pause(int generation) { throw new UnsupportedOperationException(); }
     void frame(int generation, byte[] pcm);

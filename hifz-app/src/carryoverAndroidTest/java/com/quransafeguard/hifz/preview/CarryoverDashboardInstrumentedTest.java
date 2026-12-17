@@ -441,11 +441,16 @@ public final class CarryoverDashboardInstrumentedTest {
                 return player != null && !((Boolean) field(audio, "preparing")) && player.isPlaying();
             });
             var retryFed = new java.util.concurrent.atomic.AtomicInteger();
+            var warmInference = new AtomicReference<Object>();
             screen.onActivity(activity -> {
                 assertFalse("Husary alone does not clear the pending word",
                     VoiceQuickReview.pending(activity, List.of(target.get())).isEmpty());
                 var review = (VoiceQuickReview) field(activity, "voiceQuickReview");
                 var mic = (Button) field(review, "rereadButton");
+                var controller = (ActiveVoiceController) field(activity, "voiceController");
+                var mainRecorder = (OfflineTilawa) field(controller, "runtime");
+                warmInference.set(field(mainRecorder, "inference"));
+                assertNotNull("Keep the normal warmed page recorder installed", warmInference.get());
                 assertTrue("The actual correction microphone is enabled", mic.isEnabled());
                 assertTrue(mic.performClick());
                 var recorder = (OfflineTilawa) field(review, "reread");
@@ -468,6 +473,12 @@ public final class CarryoverDashboardInstrumentedTest {
                 InstrumentationRegistry.getInstrumentation().sendStatus(0, status);
                 assertTrue("The SDK clears only the actual reread word, without a manual check", cleared);
                 assertFalse("Other pending words still prevent turning the page", allowTurn(activity, 5));
+                var controller = (ActiveVoiceController) field(activity, "voiceController");
+                var mainRecorder = (OfflineTilawa) field(controller, "runtime");
+                assertSame("The finished retry returns the original loaded model to reading",
+                    warmInference.get(), field(mainRecorder, "inference"));
+                assertTrue((Boolean) field(mainRecorder, "ready"));
+                assertNull("No corrective borrower remains after the retry", field(warmInference.get(), "borrower"));
             });
         }
     }

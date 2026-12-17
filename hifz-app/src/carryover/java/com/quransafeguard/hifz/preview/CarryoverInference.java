@@ -32,8 +32,17 @@ final class CarryoverInference implements VoiceInference {
     private FlutterEngine engine;
     private MethodChannel channel;
     private Integer generation;
+    private static int nextWireGeneration;
+    private int wireGeneration;
     private boolean closed;
     private boolean dartReady;
+    private boolean initialized;
+    private boolean corrective;
+    private CarryoverInference lender;
+    private CarryoverInference borrower;
+    private CarryoverInference queued;
+
+    @Override public void setCorrectiveCapture() { corrective = true; }
 
     CarryoverInference(Activity activity, Callbacks callbacks) {
         this.activity = activity;
@@ -41,7 +50,26 @@ final class CarryoverInference implements VoiceInference {
     }
 
     @Override public void initialize() {
+        if (closed) return;
         if (owner != null) {
+            CarryoverInference existing = owner;
+            if (existing.activity == activity) {
+                if (existing.closed && (existing.queued == null || existing.queued.closed)) {
+                    // A canceled correction releases the native SDK asynchronously.
+                    existing.queued = this;
+                    return;
+                }
+                if (corrective && !existing.corrective && !existing.closed && existing.initialized
+                        && existing.generation == null && existing.borrower == null) {
+                    // A completed take has already released its Dart recorder.
+                    // Keep the loaded model and lend just the idle channel to review.
+                    lender = existing;
+                    existing.borrower = this;
+                    channel = existing.channel;
+                    callbacks.ready();
+                    return;
+                }
+            }
             callbacks.failed("MIC_BUSY");
             return;
         }
@@ -67,8 +95,11 @@ final class CarryoverInference implements VoiceInference {
             channel = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "haafidh/tajweedformer/v1");
             channel.setMethodCallHandler((call, result) -> {
                 if (!closed && "captureFailed".equals(call.method)) {
-                    if (call.arguments instanceof Integer && current((Integer) call.arguments))
-                        callbacks.failed("V4_TRANSPORT");
+                    CarryoverInference receiver = borrower == null ? this : borrower;
+                    if (call.arguments instanceof Integer && receiver.generation != null
+                            && receiver.current(receiver.generation)
+                            && (Integer) call.arguments == receiver.wireGeneration)
+                        receiver.callbacks.failed("V4_TRANSPORT");
                     result.success(null);
                     return;
                 }
@@ -78,7 +109,10 @@ final class CarryoverInference implements VoiceInference {
                 }
                 dartReady = true;
                 result.success(null);
-                invoke("initialize", Collections.singletonMap("key", key), value -> callbacks.ready());
+                invoke("initialize", Collections.singletonMap("key", key), value -> {
+                    initialized = true;
+                    callbacks.ready();
+                });
             });
             engine.getDartExecutor().executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault());
         } catch (RuntimeException | LinkageError failure) {
@@ -105,8 +139,13 @@ final class CarryoverInference implements VoiceInference {
 
     @Override public void start(int id, JSONObject passage) {
         if (closed || generation != null) return;
+        if (!holdsChannel()) {
+            callbacks.failed("MIC_BUSY");
+            return;
+        }
         generation = id;
-        invoke("start", request(id, "passage", passage.toString()), value -> {
+        wireGeneration = ++nextWireGeneration;
+        invoke("start", request(wireGeneration, "passage", passage.toString()), value -> {
             if (!current(id)) return;
             callbacks.started(id);
             if (value instanceof Number) {
@@ -121,7 +160,7 @@ final class CarryoverInference implements VoiceInference {
 
     @Override public void frame(int id, byte[] pcm) {
         if (!current(id)) return;
-        invoke("frame", request(id, "pcm", pcm), value -> {
+        invoke("frame", request(wireGeneration, "pcm", pcm), value -> {
             if (!current(id)) return;
             if (value instanceof String) callbacks.event(id, (String) value);
             callbacks.frameDone(id);
@@ -134,7 +173,7 @@ final class CarryoverInference implements VoiceInference {
 
     @Override public void end(int id) {
         if (!current(id)) return;
-        invoke("end", Collections.singletonMap("generation", id), value -> {
+        invoke("end", Collections.singletonMap("generation", wireGeneration), value -> {
             if (!current(id)) return;
             if (!(value instanceof String)) {
                 callbacks.failed("V4_TRANSPORT");
@@ -142,7 +181,8 @@ final class CarryoverInference implements VoiceInference {
             }
             try {
                 JSONObject result = new JSONObject((String) value);
-                if (result.getInt("generation") != id) throw new JSONException("Capture generation");
+                if (result.getInt("generation") != wireGeneration) throw new JSONException("Capture generation");
+                result.put("generation", id);
                 callbacks.event(id, result.getJSONObject("finalObservation").toString());
                 result.remove("finalObservation");
                 callbacks.event(id, result.toString());
@@ -161,8 +201,12 @@ final class CarryoverInference implements VoiceInference {
         return args;
     }
 
+    private boolean holdsChannel() {
+        return lender == null ? owner == this && borrower == null : owner == lender && lender.borrower == this;
+    }
+
     private boolean current(int id) {
-        return !closed && generation != null && generation == id;
+        return !closed && holdsChannel() && generation != null && generation == id;
     }
 
     private void invoke(String method, Map<String, Object> args, Consumer<Object> success) {
@@ -181,11 +225,34 @@ final class CarryoverInference implements VoiceInference {
     @Override public void close() {
         if (closed) return;
         closed = true;
+        boolean interrupted = generation != null;
         generation = null;
+        if (lender != null) {
+            CarryoverInference previous = lender;
+            lender = null;
+            previous.borrower = null;
+            channel = null;
+            if (interrupted) {
+                // An unfinished native take cannot be lent back. Recreate on demand,
+                // only after the SDK releases the old one.
+                previous.close();
+                previous.callbacks.retired();
+            }
+            return;
+        }
+        if (borrower != null) {
+            CarryoverInference previous = borrower;
+            borrower = null;
+            previous.lender = null;
+            previous.closed = true;
+            previous.generation = null;
+            previous.channel = null;
+            previous.callbacks.failed("V4_TRANSPORT");
+        }
         final FlutterEngine closing = engine;
         engine = null;
         if (closing == null) {
-            if (owner == this) owner = null;
+            releaseOwner();
             return;
         }
         if (channel == null || !dartReady) {
@@ -213,7 +280,15 @@ final class CarryoverInference implements VoiceInference {
             engine.getActivityControlSurface().detachFromActivity();
             engine.destroy();
         } finally {
-            owner = null;
+            releaseOwner();
         }
+    }
+
+    private void releaseOwner() {
+        if (owner != this) return;
+        owner = null;
+        CarryoverInference waiting = queued;
+        queued = null;
+        if (waiting != null && !waiting.closed) waiting.initialize();
     }
 }

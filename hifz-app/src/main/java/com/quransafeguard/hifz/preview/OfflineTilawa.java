@@ -254,6 +254,7 @@ final class OfflineTilawa {
 
     private void createInference(){
         inference=VoiceInference.open(activity,new Bridge(++webEpoch));
+        if(ephemeralCorrection)inference.setCorrectiveCapture();
         inference.initialize();
     }
 
@@ -313,6 +314,11 @@ final class OfflineTilawa {
     private final class Bridge implements VoiceInference.Callbacks {
         private final int epoch;
         Bridge(int epoch){this.epoch=epoch;}
+        @Override public void retired(){
+            if(closed||epoch!=webEpoch)return;
+            if(active){fail("V4_TRANSPORT");return;}
+            inference=null;ready=false;webEpoch++;
+        }
         @JavascriptInterface public void ready(){main.post(()->{if(!closed&&epoch==webEpoch){ready=true;if(active)launch();else if(web!=null)web.evaluateJavascript("window.voiceWarmup()",null);}});}
         @JavascriptInterface public void started(int id){main.post(()->{
             if(current(id)&&!endSent&&!engineStarted){engineStarted=true;engineMs=android.os.SystemClock.elapsedRealtime()-startMs;diagnostic("engine-ready");
