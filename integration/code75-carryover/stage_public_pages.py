@@ -51,22 +51,35 @@ for folio in pages:
                 timeout=60,
             )
         assert pcm and len(pcm) % 2 == 0, name
-        return pcm, sha
+        return pcm, sha, mp3
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
         decoded = list(executor.map(verified_pcm, verses))
     with (out / f"folio-{folio}.pcm").open("wb") as target:
-        for pcm, _ in decoded:
+        for pcm, _, _ in decoded:
             target.write(pcm)
     (out / f"folio-{folio}.json").write_text(json.dumps(verses), encoding="utf-8")
     if os.environ.get("HAAFIDH_MICROPHONE_OMISSION") == "1:3" and folio == 1:
         assert sum(v["surah"] == 1 and v["ayah"] == 3 for v in verses) == 1
         with (out / "folio-1-omit-1-3.pcm").open("wb") as target:
-            for verse, (pcm, _) in zip(verses, decoded):
+            for verse, (pcm, _, _) in zip(verses, decoded):
                 if (verse["surah"], verse["ayah"]) != (1, 3):
                     target.write(pcm)
             target.write(bytes(32000))  # Keep a natural margin before opening the report.
+    if os.environ.get("HAAFIDH_ACTIVE_CORRECTION_WITNESS") == "2:27" and folio == 5:
+        targets = [i for i, v in enumerate(verses) if (v["surah"], v["ayah"]) == (2, 27)]
+        assert len(targets) == 1 and 0 < targets[0] < len(verses) - 1
+        target_index = targets[0]
+        with (out / "folio-5-omit-2-27.pcm").open("wb") as track:
+            for index, (pcm, _, _) in enumerate(decoded):
+                if index != target_index:
+                    track.write(pcm)
+        correction = out / "functional"
+        correction.mkdir(exist_ok=True)
+        pcm, _, mp3 = decoded[target_index]
+        (correction / "002027.pcm").write_bytes(pcm)
+        (correction / "002027.mp3").write_bytes(mp3)
     print(f"Folio {folio}, original per-ayah audio concatenated (not a continuous take), "
           f"{len(verses)} ayahs, {sum(counts.values())} QCF words", flush=True)
-    for verse, (_, sha) in zip(verses, decoded):
+    for verse, (_, sha, _) in zip(verses, decoded):
         print(f'{verse["surah"]}:{verse["ayah"]} MP3 SHA-256 {sha}', flush=True)

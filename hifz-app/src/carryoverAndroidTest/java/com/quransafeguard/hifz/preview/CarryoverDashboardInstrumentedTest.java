@@ -341,6 +341,200 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    /** Actual Révision active: long page, native neutral omission, Husary and native retry. */
+    @Test public void realActiveReviewWithLongPageAndNativeReread() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            .grantRuntimePermission(app.getPackageName(), android.Manifest.permission.RECORD_AUDIO);
+        byte[] reading = audioFixture("folio-5-omit-2-27.pcm");
+        byte[] retry = audioFixture("functional/002027.pcm");
+        assertTrue("Long folio fixture is present", reading.length > 120 * 32_000);
+        stagePlaybackFixture(app);
+        try (InputStream source = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("functional/002027.mp3")) {
+            Files.copy(source, new File(app.getFilesDir(), "audio/husary-muallim/002027.mp3").toPath());
+        }
+        var prefs = new HifzPrefs(app);
+        var geometry = GeometryRepository.get(app);
+        var start = new VerseRef(2, 25);
+        assertEquals(5, geometry.pageForVerse(start));
+        assertTrue(prefs.setV6AcquiredRanges(List.of(new VerseRange(start, new VerseRef(2, 40))), geometry));
+        prefs.setActiveMurajaahCursor(start);
+
+        var fed = new java.util.concurrent.atomic.AtomicInteger();
+        var livePeak = new java.util.concurrent.atomic.AtomicInteger();
+        var target = new AtomicReference<Event>();
+        try (ActivityScenario<HifzSessionActivity> screen = ActivityScenario.launch(
+                new Intent(app, HifzSessionActivity.class)
+                    .putExtra(HifzSessionActivity.EXTRA_MODE, HifzSessionActivity.MURAJAAH_ACTIVE)
+                    .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE, "2026-10-30"))) {
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                assertEquals(5, field(activity, "currentPage"));
+                assertTrue((Boolean) call(activity, "nativeActivePageReview", new Class<?>[0]));
+                call(activity, "ensureActiveVoiceController", new Class<?>[0]);
+                var controller = (ActiveVoiceController) field(activity, "voiceController");
+                connectActiveWitness(activity, controller, reading, fed);
+                assertTrue(((Button) field(activity, "voiceMicButton")).performClick());
+                assertTrue("Actual revision capture begins", controller.busy());
+            });
+            var busy = new java.util.concurrent.atomic.AtomicBoolean(true);
+            long deadline = android.os.SystemClock.elapsedRealtime() + reading.length / 32 + 100_000;
+            while (busy.get() && fed.get() < reading.length && android.os.SystemClock.elapsedRealtime() < deadline) {
+                screen.onActivity(activity -> {
+                    var controller = (ActiveVoiceController) field(activity, "voiceController");
+                    busy.set(controller.busy());
+                    if (controller.tracking())
+                        livePeak.accumulateAndGet(controller.nativeVisibleWords().size(), Math::max);
+                });
+                android.os.SystemClock.sleep(300);
+            }
+            try {
+                awaitReviewState(screen, "voiceQuickReview", "Automatic final report in Révision active",
+                    review -> review.open() && !(Boolean) field(review, "activePageUnassessed"));
+            } finally {
+                screen.onActivity(activity -> {
+                    var controller = (ActiveVoiceController) field(activity, "voiceController");
+                    var review = (VoiceQuickReview) field(activity, "voiceQuickReview");
+                    var passage = (ActiveVoicePassage) field(controller, "passage");
+                    var status = new android.os.Bundle();
+                    status.putInt("haafidh_active_folio", (Integer) field(activity, "currentPage"));
+                    status.putInt("haafidh_active_fed", fed.get());
+                    status.putInt("haafidh_active_live_peak", livePeak.get());
+                    status.putInt("haafidh_active_scope_words", passage == null ? 0 : passage.scope.words().size());
+                    status.putInt("haafidh_active_tail", passage != null && controller.nativePageTailObserved() ? 1 : 0);
+                    status.putInt("haafidh_active_report", review != null && review.open() ? 1 : 0);
+                    status.putInt("haafidh_active_unassessed", (Boolean) field(activity, "voicePageUnassessed") ? 1 : 0);
+                    InstrumentationRegistry.getInstrumentation().sendStatus(0, status);
+                });
+            }
+            assertTrue("Live words before the final report", livePeak.get() > 25);
+            awaitReviewState(screen, "voiceQuickReview", "Folio 5 report is painted", review ->
+                (Integer) field(review, "painted") == 5);
+            screen.onActivity(activity -> {
+                var review = (VoiceQuickReview) field(activity, "voiceQuickReview");
+                @SuppressWarnings("unchecked")
+                List<Event> rows = (List<Event>) field(review, "rows");
+                for (Event row : rows)
+                    if (row.word.page == 5 && row.word.surah == 2 && row.word.ayah == 27
+                            && row.word.index == 1 && VoiceCorrectionLevel.neutral(row)) {
+                        target.set(row); break;
+                    }
+                assertNotNull("A real skipped word from 2:27 is marked for neutral verification", target.get());
+                assertTrue("Other words remain to correct after this retry", rows.size() > 1);
+                assertFalse("A pending correction locks this real active session", allowTurn(activity, 5));
+                call(review, "select", new Class<?>[]{Event.class}, target.get());
+            });
+            String id = JSONObject.quote(target.get().id);
+            assertRendered(screen, "voiceQuickReview",
+                "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-style=neutral]'))"
+                    + ".some(e=>e.dataset.voiceIds.split(' ').includes(" + id + "))");
+            screen.onActivity(activity -> {
+                var review = (VoiceQuickReview) field(activity, "voiceQuickReview");
+                var listen = (Button) field(review, "listenButton");
+                assertTrue("Husary is enabled on the actual pending word", listen.isEnabled());
+                assertTrue(listen.performClick());
+            });
+            awaitReviewState(screen, "voiceQuickReview", "Actual Husary recording starts locally", review -> {
+                Object audio = field(review, "audio");
+                MediaPlayer player = audio == null ? null : (MediaPlayer) field(audio, "player");
+                return player != null && !((Boolean) field(audio, "preparing")) && player.isPlaying();
+            });
+            var retryFed = new java.util.concurrent.atomic.AtomicInteger();
+            screen.onActivity(activity -> {
+                assertFalse("Husary alone does not clear the pending word",
+                    VoiceQuickReview.pending(activity, List.of(target.get())).isEmpty());
+                var review = (VoiceQuickReview) field(activity, "voiceQuickReview");
+                var mic = (Button) field(review, "rereadButton");
+                assertTrue("The actual correction microphone is enabled", mic.isEnabled());
+                assertTrue(mic.performClick());
+                var recorder = (OfflineTilawa) field(review, "reread");
+                assertNotNull("The actual correction starts an official SDK session", recorder);
+                assertFalse("Bind the public audio witness before capture starts",
+                    (Boolean) field(recorder, "recordStarted"));
+                assertNull("Temporarily stop Husary before the learner rereads", field(review, "audio"));
+                OfflineTilawa.Listener receiver = (OfflineTilawa.Listener) field(recorder, "listener");
+                // Only replace the sample source, before its capture thread starts.
+                // Keep the actual retry's scope, callbacks and accept/reject decision.
+                setField(recorder, "debugPcm", pacedFixture(activity, retry, retryFed, receiver::onStarted));
+            });
+            awaitReviewState(screen, "voiceQuickReview", "Native corrective reread finishes", review ->
+                retryFed.get() > 0 && field(review, "reread") == null);
+            screen.onActivity(activity -> {
+                var status = new android.os.Bundle();
+                boolean cleared = VoiceQuickReview.pending(activity, List.of(target.get())).isEmpty();
+                status.putInt("haafidh_active_retry_fed", retryFed.get());
+                status.putInt("haafidh_active_retry_cleared", cleared ? 1 : 0);
+                InstrumentationRegistry.getInstrumentation().sendStatus(0, status);
+                assertTrue("The SDK clears only the actual reread word, without a manual check", cleared);
+                assertFalse("Other pending words still prevent turning the page", allowTurn(activity, 5));
+            });
+        }
+    }
+
+    private static byte[] audioFixture(String name) throws Exception {
+        try (InputStream source = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open(name)) {
+            return source.readAllBytes();
+        }
+    }
+
+    private static void connectActiveWitness(Activity activity, ActiveVoiceController controller, byte[] input,
+            java.util.concurrent.atomic.AtomicInteger fed) {
+        var old = (OfflineTilawa) field(controller, "runtime");
+        var host = (android.widget.FrameLayout) field(old, "host");
+        var store = new VoiceTakeStore(activity);
+        var takeRef = new AtomicReference<String>();
+        var callbacks = new OfflineTilawa.Listener() {
+            @Override public void onStarted() { controller.onStarted(); }
+            @Override public void onEvent(JSONObject event) { controller.onEvent(event); }
+            private void end() {
+                String take = takeRef.getAndSet(null);
+                if (take != null) store.ended(take);
+            }
+            @Override public void onFinished(JSONArray reports) { end(); controller.onFinished(reports); }
+            @Override public void onFinishedWithoutEvaluation() { end(); controller.onFinishedWithoutEvaluation(); }
+            @Override public void onFailure() { end(); controller.onFailure(); }
+        };
+        var fixture = pacedFixture(activity, input, fed, () -> {
+            String take = (String) field(controller, "takeId");
+            try {
+                store.beginNative(take, (String) field(controller, "captureSession"));
+                takeRef.set(take);
+            } catch (Exception failed) {
+                throw new IllegalStateException("Public fixture take metadata", failed);
+            }
+            callbacks.onStarted();
+        });
+        setField(controller, "runtime", new OfflineTilawa(activity, host, callbacks, true, fixture));
+    }
+
+    private static java.util.function.ToIntFunction<byte[]> pacedFixture(Activity activity, byte[] pcm,
+            java.util.concurrent.atomic.AtomicInteger fed, Runnable ready) {
+        long[] start = {-1};
+        return frame -> {
+            if (start[0] < 0) {
+                var opened = new CountDownLatch(1);
+                activity.runOnUiThread(() -> {
+                    try { ready.run(); } finally { opened.countDown(); }
+                });
+                try {
+                    if (!opened.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Capture UI not ready");
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Capture startup interrupted", stopped);
+                }
+                start[0] = android.os.SystemClock.elapsedRealtime();
+            }
+            int at = fed.get(), count = Math.min(frame.length, pcm.length - at);
+            if (count == 0) return 0;
+            System.arraycopy(pcm, at, frame, 0, count);
+            long delay = start[0] + (at + count) / 32 - android.os.SystemClock.elapsedRealtime();
+            if (delay > 0) android.os.SystemClock.sleep(delay);
+            fed.set(at + count);
+            return count;
+        };
+    }
+
     @Test public void actualLearnerScreensBlockAndRedrawAfterCorrection() throws Exception {
         Context app = ApplicationProvider.getApplicationContext();
         InstrumentationRegistry.getInstrumentation().getUiAutomation()

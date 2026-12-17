@@ -68,6 +68,14 @@ if [[ "${HAAFIDH_VIRTUAL_MIC_E2E:-false}" == true ]]; then
     run_virtual_mic folio-1-omit-1-3.pcm true || overall=1
     exit "$overall"
 fi
+if [[ "${HAAFIDH_ACTIVE_CORRECTION_E2E:-false}" == true ]]; then
+    adb logcat -c
+    adb shell am instrument -w -r -e class "${suite}#realActiveReviewWithLongPageAndNativeReread" "$runner" > "$result" || true
+    grep -E '^INSTRUMENTATION_STATUS: haafidh_active_[a-z0-9_]+=-?[0-9]+$' "$result" || true
+    adb logcat -d -s HaafidhVoice:I | grep -E 'Voice (engine-ready|finished|failure-)[a-zA-Z0-9_-]* micMs=' || true
+    grep -Fx 'OK (1 test)' "$result" || { tail -45 "$result"; exit 1; }
+    exit 0
+fi
 if [[ "${HAAFIDH_ANDROID_PCM_UI:-false}" == true ]]; then
     test_app=com.quransafeguard.hifz.tajweedformer75
     run_pcm_case() {

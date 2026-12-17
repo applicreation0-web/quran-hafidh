@@ -99,6 +99,8 @@ jobs:
               pactl set-default-source haafidh_ci.monitor
               pactl list short sources | grep -F 'haafidh_ci.monitor'
               printf '%s\n' 'PULSE_SOURCE=haafidh_ci.monitor' >> "$GITHUB_ENV"
+            elif [[ "${{ contains(github.event.head_commit.message, '[active-correction-e2e]') }}" == true ]]; then
+              HAAFIDH_ACTIVE_CORRECTION_WITNESS=2:27 python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 5
             elif [[ "${{ contains(github.event.head_commit.message, '[boundaries-only]') }}" == true ]]; then
               python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 48 604
             elif [[ "${{ contains(github.event.head_commit.message, '[handoff-only]') || contains(github.event.head_commit.message, '[android-pcm-ui]') }}" != true ]]; then
@@ -127,6 +129,7 @@ jobs:
         id: learner
         uses: reactivecircus/android-emulator-runner@v2
         env:
+          HAAFIDH_ACTIVE_CORRECTION_E2E: ${{ contains(github.event.head_commit.message, '[active-correction-e2e]') }}
           HAAFIDH_ANDROID_PCM_UI: ${{ contains(github.event.head_commit.message, '[android-pcm-ui]') }}
           HAAFIDH_VIRTUAL_MIC_E2E: ${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') }}
           HAAFIDH_HANDOFF_ONLY: ${{ contains(github.event.head_commit.message, '[handoff-only]') }}
@@ -140,7 +143,7 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect ${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') && '-allow-host-audio' || '-no-audio' }}
           script: bash integration/code75-carryover/run_functional_android.sh "${{ contains(github.event.head_commit.message, '[veille-only]') }}"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') && !contains(github.event.head_commit.message, '[virtual-mic-e2e]') && !contains(github.event.head_commit.message, '[android-pcm-ui]') }}
+        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') && !contains(github.event.head_commit.message, '[virtual-mic-e2e]') && !contains(github.event.head_commit.message, '[android-pcm-ui]') && !contains(github.event.head_commit.message, '[active-correction-e2e]') }}
         with:
           name: haafidh75-ecrans-fonctionnels
           path: ${{ runner.temp }}/carryover-captures/*.png
