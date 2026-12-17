@@ -97,7 +97,7 @@ jobs:
             :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest
           sudo chown "$(id -u):$(id -g)" /dev/kvm
       - name: Contrôler les contrats JVM et les régressions
-        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') }}
+        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[android-only]') }}
         env:
           HAAFIDH_V4_SDK_PROBE: '1'
           QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
@@ -124,7 +124,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Préparer le transfert chiffré sans clé SDK ni ressources privées
-        if: ${{ !cancelled() && (steps.internal.outcome == 'success' || contains(github.event.head_commit.message, '[staging-only]')) }}
+        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[android-only]') && (steps.internal.outcome == 'success' || contains(github.event.head_commit.message, '[staging-only]')) }}
         id: transfer
         env:
           AYAH_THEMES_PRIVATE_114: '1'

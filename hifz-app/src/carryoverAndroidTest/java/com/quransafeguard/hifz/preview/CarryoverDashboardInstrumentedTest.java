@@ -186,7 +186,12 @@ public final class CarryoverDashboardInstrumentedTest {
             String session = reading ? "functional-" + UUID.randomUUID()
                 : (String) call(activity, "voiceSessionId", new Class<?>[0]);
             assertNotNull("La session réelle doit être ouverte", session);
-            if (reading) setField(activity, "readingVoiceSession", session);
+            if (reading) {
+                // This fixture injects the final ledger for a new exercise. A
+                // previous standby test may have left an unrelated open take.
+                setField(activity, "readingVoiceSession", session);
+                setField(activity, "readingPageUnassessed", false);
+            }
             var boxes = WordGeometryRepository.shared(activity).wordsForPage(page);
             assertTrue(boxes.size() > 2);
             try {

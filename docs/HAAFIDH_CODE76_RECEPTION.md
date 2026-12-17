@@ -40,6 +40,8 @@ Point de départ GitHub vérifié : `b0e9d752f0f57c27e6305742e6f9d34b4b9c7072`. 
 
 - [50030028646](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50030028646), `b8185ef6` : compilation Android et exécution de 1 145 tests JVM. Une assertion du garde historique de rendu Hikma a échoué et trois tests ont été ignorés. Le correctif conserve explicitement les deux familles de hachures historiques. Les tests JVM, les preuves Android et le transfert chiffré disposent d’étapes indépendantes après compilation.
 
+- [50031577622](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50031577622), `73897f00` : compilation Android et JVM réussies. L’exercice injecté est resté au folio 4 au geste suivant, et le test folio 5 s’est interrompu avant d’émettre les mesures. Le test de veille de 15 s dans la Lecture masquée fait partie des deux tests du tableau de bord qui ont réussi. L’assembleur a produit [l’entrée chiffrée pour l’atelier](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50031577622/artifacts/17105747189). Le ZIP GitHub totalise 177 489 734 octets. SHA-256 indiqué par GitHub : `e82d9a05d7da7379c01695b3963334f24bb5b1c52abe2fffdc30669101f31c1f`. La reprise Android isole l’état injecté de l’exercice réel laissé en attente par l’essai de veille et remonte les classes d’erreur du banc de folio 5.
+
 ## Statut de réception
 
 | Scénario | Statut | Portée |

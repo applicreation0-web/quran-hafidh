@@ -34,7 +34,7 @@ if [[ "${GITHUB_REF_NAME:-}" == fix/haafidh-code76-integration-reception ]]; the
     grep -E '^INSTRUMENTATION_STATUS: haafidh_carryover_[a-z0-9_]+=[0-9]+$' "$result" || true
     adb logcat -d -s HaafidhVoice:I | grep -E 'Voice (engine-ready|finished|failure-)[a-zA-Z0-9_-]* micMs=' || true
     if ! grep -Fx 'OK (1 test)' "$result"; then
-        grep -Eo 'java.lang.AssertionError: (No live projection|Folio 5 last word|EOF to final|Fixture reached EOF|Missing or unexpected)|java.io.FileNotFoundException: folio-5\.(pcm|json)|V4_[A-Za-z0-9_]{1,60}|shortMsg=[A-Za-z0-9_. ]+|Error in [A-Za-z0-9_.#]+|No tests found' "$result" || true
+        grep -Eo 'java.lang.AssertionError: (No live projection|Folio 5 last word|EOF to final|Fixture reached EOF|Missing or unexpected)|java.io.FileNotFoundException: folio-5\.(pcm|json)|V4_[A-Za-z0-9_]{1,60}|shortMsg=[A-Za-z0-9_. ]+|Error in [A-Za-z0-9_.#]+|No tests found|[a-z][A-Za-z0-9_.]+(Error|Exception)(:|$)|[A-Za-z][A-Za-z0-9_.]+InstrumentedTest\\.java:[0-9]+' "$result" || true
         overall=1
     fi
 fi
