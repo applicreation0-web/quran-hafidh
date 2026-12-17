@@ -11,20 +11,34 @@ suite="com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest"
 overall=0
 if [[ "${HAAFIDH_VIRTUAL_MIC_E2E:-false}" == true ]]; then
     remote="/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files"
-    adb shell am instrument -w -e class "${suite}#virtualMicrophoneProducesAndPreservesARealPageReview" \
-        "$runner" > "$result" &
-    instrument=$!
-    trap 'kill "$instrument" 2>/dev/null || true' EXIT
-    timeout 105 bash -c 'until adb shell test -f "$1/e2e-mic-ready"; do
-        if ! kill -0 "$2" 2>/dev/null; then exit 1; fi
-        sleep 1
-    done' _ "$remote" "$instrument" || { tail -45 "$result"; exit 1; }
-    "$RUNNER_TEMP/virtual-mic-python/bin/python" integration/code75-carryover/emulator_mic.py \
-        --port 8554 "$RUNNER_TEMP/carryover-test-assets/folio-1-omit-1-3.pcm"
-    adb shell touch "$remote/e2e-mic-ended"
-    wait "$instrument" || { tail -45 "$result"; exit 1; }
-    grep -Fx 'OK (1 test)' "$result" || { tail -45 "$result"; exit 1; }
-    exit 0
+    test_app=com.quransafeguard.hifz.tajweedformer75
+    run_virtual_mic() (
+        set -e
+        local pcm="$1" gap="$2" instrument
+        printf 'Virtual mic scenario expect_gap=%s\n' "$gap"
+        adb shell am force-stop "$test_app" || exit 1
+        adb shell pm clear "$test_app" >/dev/null || exit 1
+        adb logcat -c || exit 1
+        adb shell am instrument -w -r -e class "${suite}#virtualMicrophoneProducesAndPreservesARealPageReview" \
+            -e expectGap "$gap" "$runner" > "$result" &
+        instrument=$!
+        trap 'kill "$instrument" 2>/dev/null || true' EXIT
+        timeout 105 bash -c 'until adb shell test -f "$1/e2e-mic-ready"; do
+            if ! kill -0 "$2" 2>/dev/null; then exit 1; fi
+            sleep 1
+        done' _ "$remote" "$instrument" || { tail -35 "$result"; exit 1; }
+        "$RUNNER_TEMP/virtual-mic-python/bin/python" integration/code75-carryover/emulator_mic.py \
+            --port 8554 "$RUNNER_TEMP/carryover-test-assets/$pcm" || exit 1
+        adb shell touch "$remote/e2e-mic-ended" || exit 1
+        wait "$instrument" || true
+        grep -E '^INSTRUMENTATION_STATUS: haafidh_e2e_[a-z_]+=-?[0-9]+$' "$result" || true
+        adb logcat -d -s HaafidhVoice:I | grep -E 'Voice (engine-ready|finished|failure-)[a-zA-Z0-9_-]* micMs=' || true
+        adb logcat -d -s flutter:I | grep -E 'HaafidhTerminalTrace stage=(chunk|heads|submit|worker) [a-z0-9_= ]+$' | tail -25 || true
+        grep -Fx 'OK (1 test)' "$result" || { tail -35 "$result"; exit 1; }
+    )
+    run_virtual_mic folio-1-omit-1-3.pcm true || overall=1
+    run_virtual_mic folio-1.pcm false || overall=1
+    exit "$overall"
 fi
 if [[ "${HAAFIDH_HANDOFF_ONLY:-false}" == true ]]; then
     adb shell am instrument -w -e class "${suite}#actualLearnerScreensBlockAndRedrawAfterCorrection" \

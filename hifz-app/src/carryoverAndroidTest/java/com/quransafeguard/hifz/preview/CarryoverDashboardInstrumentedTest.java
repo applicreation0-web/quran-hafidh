@@ -87,6 +87,7 @@ public final class CarryoverDashboardInstrumentedTest {
         Files.deleteIfExists(ready.toPath());
         Files.deleteIfExists(ended.toPath());
         var target = new AtomicReference<Event>();
+        boolean gap = !"false".equals(InstrumentationRegistry.getArguments().getString("expectGap"));
         try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
                 new Intent(app, StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1))) {
             awaitPage(screen);
@@ -122,8 +123,30 @@ public final class CarryoverDashboardInstrumentedTest {
                     assertTrue(((Button) field(activity, "readingStop")).performClick());
                 }
             });
-            awaitReviewState(screen, "readingQuickReview", "Automatic real final-page review",
-                review -> review.open() && !(Boolean) field(review, "activePageUnassessed"));
+            try {
+                awaitReviewState(screen, "readingQuickReview", "Automatic real final-page review",
+                    review -> review.open() && !(Boolean) field(review, "activePageUnassessed"));
+            } finally {
+                screen.onActivity(activity -> {
+                    var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                    var review = (VoiceQuickReview) field(activity, "readingQuickReview");
+                    var recorder = controller == null ? null : (OfflineTilawa) field(controller, "runtime");
+                    var report = new android.os.Bundle();
+                    report.putInt("haafidh_e2e_page", (Integer) field(activity, "page"));
+                    report.putInt("haafidh_e2e_unassessed", (Boolean) field(activity, "readingPageUnassessed") ? 1 : 0);
+                    report.putInt("haafidh_e2e_report_open", review != null && review.open() ? 1 : 0);
+                    report.putInt("haafidh_e2e_controller", controller == null ? 0 : 1);
+                    report.putInt("haafidh_e2e_busy", controller != null && controller.busy() ? 1 : 0);
+                    report.putInt("haafidh_e2e_matched", controller != null && controller.nativeMatched() ? 1 : 0);
+                    report.putInt("haafidh_e2e_tail", controller != null && field(controller, "passage") != null
+                        && controller.nativePageTailObserved() ? 1 : 0);
+                    report.putInt("haafidh_e2e_visible", controller == null ? 0 : controller.nativeVisibleWords().size());
+                    report.putLong("haafidh_e2e_captured", recorder == null ? -1 : (Long) field(recorder, "capturedBytes"));
+                    report.putLong("haafidh_e2e_acked", recorder == null ? -1 : (Long) field(recorder, "acknowledgedBytes"));
+                    InstrumentationRegistry.getInstrumentation().sendStatus(0, report);
+                });
+            }
+            if (!gap) return; // Complete reference control: do not require a deliberate omission.
             screen.onActivity(activity -> {
                 String session = (String) field(activity, "readingVoiceSession");
                 @SuppressWarnings("unchecked")
