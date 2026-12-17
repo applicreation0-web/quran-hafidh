@@ -99,7 +99,27 @@ void main() {
     expect(terminal.last.wordInAyah, 1);
     expect(terminal.last.isRight, isTrue);
     expect(terminal.map((word) => word.ayah), everyElement(1));
+    // The following tests model native reference shapes, not a particular page.
+    final uninterrupted = await score('شaيءiن|عaلiiم', end: 2);
+    expect(uninterrupted.where((word) => word.isRight)
+        .map((word) => word.wordInAyah), orderedEquals([0, 1]));
+    final omittedLast = await score('شaيءiن', end: 2);
+    expect(omittedLast.any((word) => word.wordInAyah == 0 && word.isRight), isTrue);
+    expect(omittedLast.any((word) => word.wordInAyah == 1), isFalse);
     expect(await score('تaتaح', end: 2), isEmpty);
     expect(await score('', end: 2), isEmpty);
+
+    // Ending at an actual Surah boundary is unchanged by an explicit full
+    // reference, and a word from the next part must never escape a cut.
+    final whole = await score('شaيءiن|عaلiiم|وaءiذ');
+    final explicitWhole = await score('شaيءiن|عaلiiم|وaءiذ', end: 3);
+    String identity(WordMatchedEvent word) =>
+        '${word.ayah}:${word.wordInAyah}:${word.verdict.name}';
+    expect(explicitWhole.map(identity), orderedEquals(whole.map(identity)));
+    expect(whole.any((word) => word.ayah == 2 && word.isRight), isTrue);
+    final bounded = await score('شaيءiن|عaلiiم|وaءiذ', end: 2);
+    expect(bounded.any((word) => word.ayah == 2), isFalse);
+    expect(bounded.any((word) => word.ayah == 1 && word.wordInAyah == 1 &&
+        word.isRight), isTrue);
   });
 }

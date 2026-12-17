@@ -28,6 +28,10 @@ cp .upstream-quran-tarteel/LICENSE LICENSE-Quran-Tarteel.txt
 
 flutter pub get
 flutter analyze lib
+# Test the pinned native scorer/reference boundary before packaging.
+mkdir -p test
+cp "$source_dir/test/worker_drain_test.dart" test/
+flutter test test/worker_drain_test.dart
 # Flutter's AAR publisher asks AGP for a Javadoc classifier. The SDK plugin's
 # Dokka worker cannot read this JDK's sealed classes (PermittedSubclasses).
 # Skip only that documentation task for this module; compile and package the

@@ -54,11 +54,14 @@ Point de départ GitHub vérifié : `b0e9d752f0f57c27e6305742e6f9d34b4b9c7072`. 
 
 - [50036930467](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50036930467), `d4eaafc5` : folio 5, Husary par verset concaténé, 268,173 s, cadence de capture dans la file de production. Passage 2:26 → 2:27 observé en direct. 117 mots visibles sur 125, 8 vérifications, mot terminal absent. Aucun octet de PCM perdu selon les compteurs (8 581 538 octets capturés, envoyés et acquittés). Résultat SDK après fin du flux en 131 ms. La file atteint 224 trames pendant l’attente du moteur, prêt en 18 029 ms. Le nouveau correctif déclenche l’acquisition après cet acquittement. Le contrôle final distingue verdict natif du mot ultime et projection. La cause de l’absence du dernier mot reste ouverte.
 
+- [50099146028](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50099146028), `31660afd` : folio 5 reçu sur émulateur pour le scénario du dernier mot. Le drain a remis le suffixe natif à partir de 262,720 s ; le curseur natif a progressé de 420 à 422. 118 mots observés sur 125, sept neutres, un verdict terminal natif non skip, drain 135 ms. Les statuts neutres ont été contrôlés dans la projection commune aux deux modes. Ce run ciblé ne démontre ni les trois familles sur prises annotées, ni le parcours complet, ni un verdict terminal sans avertissement. Les témoins natifs séparés couvrent aussi une fin continue, le mot final véritablement absent et une référence qui se termine avec la sourate, sans spécialiser l'algorithme pour le folio 5.
+- L’ancien parcours continu pouvait suivre une observation du folio suivant. Le code 76 conserve le moteur et sa position native, sans rétablir le changement de page avant traitement des anomalies ni exiger la lecture du folio suivant.
+
 ## Statut de réception
 
 | Scénario | Statut | Portée |
 | --- | --- | --- |
-| R01 | NON TESTÉ | Test page 5 ajouté. Résultat et horodatages à relever dans la CI. |
+| R01 | REÇU (scénario folio 5) | Dernier mot observé avec verdict natif non skip ; catégorie exacte et cas complémentaires en qualification. |
 | R02 | NON TESTÉ | Reprises 1–3 mots, folio 604 et 2:282 à qualifier. |
 | R03 | NON TESTÉ | Aucune preuve native des trois défauts sur des prises humaines annotées. Skips conservés comme vérifications. |
 | R04 | NON TESTÉ | Correctif source. Parcours des deux activités, reprises micro et trois pages à recevoir. |
