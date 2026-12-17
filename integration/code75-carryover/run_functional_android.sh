@@ -9,6 +9,16 @@ result="$RUNNER_TEMP/carryover-functional.txt"
 runner="com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner"
 suite="com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest"
 overall=0
+if [[ "${HAAFIDH_HANDOFF_ONLY:-false}" == true ]]; then
+    adb shell am instrument -w -e class "${suite}#actualLearnerScreensBlockAndRedrawAfterCorrection" \
+        -e checkHandoff true "$runner" > "$result"
+    if ! grep -Fxq 'OK (1 test)' "$result"; then
+        tail -45 "$result"
+        exit 1
+    fi
+    grep -Fx 'OK (1 test)' "$result"
+    exit 0
+fi
 if [[ "${HAAFIDH_BOUNDARIES_ONLY:-false}" == true ]]; then
     test_class=com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest
     for folio in 48 604; do

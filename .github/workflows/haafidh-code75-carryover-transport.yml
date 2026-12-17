@@ -88,7 +88,7 @@ jobs:
             command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
             if [[ "${{ contains(github.event.head_commit.message, '[boundaries-only]') }}" == true ]]; then
               python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 48 604
-            else
+            elif [[ "${{ contains(github.event.head_commit.message, '[handoff-only]') }}" != true ]]; then
               python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 5
             fi
           fi
@@ -114,6 +114,7 @@ jobs:
         id: learner
         uses: reactivecircus/android-emulator-runner@v2
         env:
+          HAAFIDH_HANDOFF_ONLY: ${{ contains(github.event.head_commit.message, '[handoff-only]') }}
           HAAFIDH_BOUNDARIES_ONLY: ${{ contains(github.event.head_commit.message, '[boundaries-only]') }}
           HAAFIDH_FOLIO5_ONLY: ${{ contains(github.event.head_commit.message, '[folio5-only]') }}
         with:
@@ -124,7 +125,7 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: bash integration/code75-carryover/run_functional_android.sh "${{ contains(github.event.head_commit.message, '[veille-only]') }}"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') }}
+        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') }}
         with:
           name: haafidh75-ecrans-fonctionnels
           path: ${{ runner.temp }}/carryover-captures/*.png

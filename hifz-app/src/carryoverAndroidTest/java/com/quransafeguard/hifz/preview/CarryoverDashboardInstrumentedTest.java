@@ -178,6 +178,8 @@ public final class CarryoverDashboardInstrumentedTest {
             String pageField, String reviewField, String screenshot) throws Exception {
         AtomicReference<Event> fault = new AtomicReference<>();
         AtomicReference<Event> neutral = new AtomicReference<>();
+        boolean checkHandoff = "true".equals(
+            InstrumentationRegistry.getArguments().getString("checkHandoff"));
         screen.onActivity(activity -> {
             boolean reading = activity instanceof StudyReaderActivity;
             assertTrue((Boolean) call(activity, reading ? "nativeReadingPageReview" : "nativeActivePageReview",
@@ -191,6 +193,12 @@ public final class CarryoverDashboardInstrumentedTest {
                 // previous standby test may have left an unrelated open take.
                 setField(activity, "readingVoiceSession", session);
                 setField(activity, "readingPageUnassessed", false);
+            }
+            if (checkHandoff && !reading) {
+                // Model the evaluated folio that produced the injected final ledger,
+                // without setting any of the navigation or recording restart flags.
+                setField(activity, "voiceReviewedFolio", page);
+                setField(activity, "voicePageUnassessed", false);
             }
             var boxes = WordGeometryRepository.shared(activity).wordsForPage(page);
             assertTrue(boxes.size() > 2);
@@ -238,6 +246,26 @@ public final class CarryoverDashboardInstrumentedTest {
             assertEquals("Le feuilletage validé atteint le folio suivant", page + 1, field(activity, pageField));
         });
         awaitPage(screen);
+        if (checkHandoff) {
+            final int next = fault.get().word.page + 1;
+            final String controllerField = "MASKED_READING".equals(mode) ? "readingVoice" : "voiceController";
+            final var ready = new java.util.concurrent.atomic.AtomicBoolean();
+            for (int attempt = 0; attempt < 160 && !ready.get(); attempt++) {
+                screen.onActivity(activity -> {
+                    assertEquals("Le redémarrage reste sur le nouveau folio", next, field(activity, pageField));
+                    ActiveVoiceController controller = (ActiveVoiceController) field(activity, controllerField);
+                    OfflineTilawa recorder = controller == null ? null : (OfflineTilawa) field(controller, "runtime");
+                    ready.set(recorder != null && recorder.microphoneAcknowledged()
+                        && (Long) field(recorder, "acknowledgedBytes") > 0);
+                });
+                if (!ready.get()) android.os.SystemClock.sleep(300);
+            }
+            assertTrue(mode + ": le micro reprend sur le folio suivant sans nouveau tap", ready.get());
+            screen.onActivity(activity -> {
+                ActiveVoiceController controller = (ActiveVoiceController) field(activity, controllerField);
+                ((Runnable) field(controller, "stopFromNotification")).run();
+            });
+        }
     }
 
     private static void stagePlaybackFixture(Context app) throws Exception {
