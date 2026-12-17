@@ -872,15 +872,19 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
 
     private boolean allowVoicePageTurn(int delta){
         if(!nativeActivePageReview())return true;
-        if(voicePageFinalizing)return false;
-        if(voiceController!=null&&voiceController.busy()){finalizeVoicePage(true);return false;}
-        try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();return false;}
-        if(currentPageHasVoiceCorrections()){
+        VoicePageReviewPolicy.Turn decision;
+        try{
+            decision=VoicePageReviewPolicy.pageTurn(voicePageFinalizing,voiceController!=null&&voiceController.busy(),
+                ()->{reloadVoiceReports();return currentPageHasVoiceCorrections();},voicePageUnassessed);
+        }catch(RuntimeException invalid){voiceNotice();return false;}
+        if(decision==VoicePageReviewPolicy.Turn.WAIT)return false;
+        if(decision==VoicePageReviewPolicy.Turn.FINISH_CAPTURE){finalizeVoicePage(true);return false;}
+        if(decision==VoicePageReviewPolicy.Turn.TREAT_WORDS){
             if(voiceQuickReview==null||!voiceQuickReview.open())openQuickVoiceReview(null);
             android.widget.Toast.makeText(this,R.string.voice_page_corrections_required,android.widget.Toast.LENGTH_SHORT).show();
             return false;
         }
-        if(voicePageUnassessed){
+        if(decision==VoicePageReviewPolicy.Turn.REPEAT_PASSAGE){
             // Closing the prompt lets the user return to the current folio.
             new AlertDialog.Builder(this).setMessage(BuildConfig.TAJWEEDFORMER_ENABLED?R.string.voice_v4_page_unassessed:R.string.voice_page_no_match)
                 .setPositiveButton(R.string.voice_new_take,(dialog,which)->{
@@ -893,11 +897,53 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             return false;
         }
         voiceRestartOnPaint=delta==1&&voiceReviewedFolio==currentPage;
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&voiceSessionId()!=null)
+            activeVoiceReviewPreferences().edit().remove(voiceSessionId()).apply();
         voiceReviewedFolio=-1;
         voicePageCovered.clear();
         voiceManualBrowse=true;
         voiceNextSegment=null;
         return true;
+    }
+
+    private android.content.SharedPreferences activeVoiceReviewPreferences(){
+        return getSharedPreferences("haafidh-active-voice-review",MODE_PRIVATE);
+    }
+
+    private void saveActiveVoiceReview(){
+        String session=voiceSessionId();
+        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER||!nativeActivePageReview()||session==null)return;
+        try{
+            org.json.JSONObject state=new org.json.JSONObject().put("folio",currentPage)
+                .put("unassessed",voicePageUnassessed||voicePageFinalizing);
+            if(voiceNextSegment!=null)state.put("segment",voiceNextSegment.toString());
+            activeVoiceReviewPreferences().edit().putString(session,state.toString()).apply();
+        }catch(org.json.JSONException impossible){throw new IllegalStateException(impossible);}
+    }
+
+    private void restoreActiveVoiceReview(){
+        String session=voiceSessionId();
+        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER||!nativeActivePageReview()||session==null||murajaahPlan==null)return;
+        String raw=activeVoiceReviewPreferences().getString(session,null);
+        if(raw==null)return;
+        try{
+            org.json.JSONObject state=new org.json.JSONObject(raw);
+            int folio=state.getInt("folio");
+            if(murajaahPlan.traversalVerses.stream().noneMatch(verse->geometry.pageForVerse(verse)==folio))return;
+            currentPage=folio;
+            voiceReviewedFolio=folio;
+            voicePageUnassessed=state.getBoolean("unassessed");
+            voiceExerciseStarted=true;
+            for(VerseRef verse:murajaahPlan.traversalVerses)
+                if(geometry.pageForVerse(verse)==folio&&verse.toString().equals(state.optString("segment"))){
+                    voiceNextSegment=verse;
+                    voiceManualBrowse=false;
+                    break;
+                }
+        }catch(org.json.JSONException invalid){
+            voiceReviewedFolio=currentPage;
+            voicePageUnassessed=true;
+        }
     }
 
     private void requestVoiceInterim(){
@@ -1190,11 +1236,13 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                             voiceNextSegment=murajaahPlan.traversalVerses.get(next);
                             voiceManualBrowse=false;
                             if(BuildConfig.TAJWEEDFORMER_CARRYOVER)voicePageUnassessed=true;
+                            saveActiveVoiceReview();
                             if(boundary&&(sessionResumed||!BuildConfig.TAJWEEDFORMER_CARRYOVER)){
                                 voiceHost.post(()->{if(sessionResumed&&currentPage==folio&&nativeActivePageReview())startActiveVoice(-1);});
                                 return;
                             }
                         }
+                        saveActiveVoiceReview();
                         if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&!sessionResumed)voiceDeferredReviewFolio=folio;
                         if(voiceHost!=null)voiceHost.post(()->{
                             if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()&&currentPage==folio)
@@ -1243,6 +1291,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     voicePageFinalizing=false;voiceBoundaryStop=false;
                     voiceReviewedFolio=currentPage;voicePageUnassessed=true;
                     if(!BuildConfig.TAJWEEDFORMER_CARRYOVER)voiceNextSegment=null;
+                    saveActiveVoiceReview();
                     reviewAfterExplicitVoiceStop=false;voiceQuickPreferredId=null;
                     if(sessionResumed&&!sessionCompleted&&!isFinishing()&&!isDestroyed()){
                         voiceStatus.setText(R.string.voice_v4_page_unassessed);
@@ -1254,6 +1303,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                     voicePageUnassessed=nativeActivePageReview();
                     voicePageFinalizing=false;voiceReviewedFolio=voicePageUnassessed?currentPage:-1;
                     voiceRestartOnPaint=false;voiceBoundaryStop=false;
+                    saveActiveVoiceReview();
                     reviewAfterExplicitVoiceStop=false;
                     try{reloadVoiceReports();}catch(RuntimeException ignored){}
                     voiceNotice(voiceController.failureCode());
@@ -1297,6 +1347,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             VoicePauseCheckpoint saved=recovered>=0?new VoiceTakeStore(this).recoveryCheckpoint(voiceSessionId(),recoveryFolio,route,WordGeometryRepository.shared(this)):null;
             if(recovered>=0&&(saved==null||saved.resumeIndex(route,recoveryFolio)!=recovered)){voiceNotice("RECOVERY_CHANGED");return;}
             voicePageUnassessed=BuildConfig.TAJWEEDFORMER_CARRYOVER&&nativeActivePageReview();
+            saveActiveVoiceReview();
             voiceExerciseStarted=true;updateQuickVoiceBar();
             voiceController.start(passage,hints,ActiveAidSession.session(sessionDate,activeSlot),"ACTIVE_REVIEW",saved==null?null:saved.beforeResume(route,recovered));
         }catch(Exception invalid){voiceNotice("PASSAGE_START");}
@@ -3166,6 +3217,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             : activeDraft == null ? 0 : activeDraft.page;
         currentPage = savedPage >= 1 && savedPage <= 604
             ? savedPage : geometry.pageForVerse(murajaahPlan.start);
+        restoreActiveVoiceReview();
         // Reserve the shared cursor BEFORE showing the Mushaf. Otherwise two
         // Activities opened quickly can start at the same uncredited verse.
         if (activeSlot != null && !checkpointMurajaah(clock.elapsedMs())) {

@@ -12,6 +12,13 @@ public final class VoicePageReviewPolicyTest {
         assertFalse(VoicePageReviewPolicy.canAcknowledge(true,false,true,true,true));
         assertTrue(VoicePageReviewPolicy.canAcknowledge(true,false,false,false,false));
     }
+    @Test public void bothReadersUseTheSameOrderForPageTurnDecisions(){
+        assertEquals(VoicePageReviewPolicy.Turn.WAIT,VoicePageReviewPolicy.pageTurn(true,true,()->true,true));
+        assertEquals(VoicePageReviewPolicy.Turn.FINISH_CAPTURE,VoicePageReviewPolicy.pageTurn(false,true,()->true,true));
+        assertEquals(VoicePageReviewPolicy.Turn.TREAT_WORDS,VoicePageReviewPolicy.pageTurn(false,false,()->true,true));
+        assertEquals(VoicePageReviewPolicy.Turn.REPEAT_PASSAGE,VoicePageReviewPolicy.pageTurn(false,false,()->false,true));
+        assertEquals(VoicePageReviewPolicy.Turn.ALLOW,VoicePageReviewPolicy.pageTurn(false,false,()->false,false));
+    }
     @Test public void partialStopDoesNotTurnUnreadTailIntoVerification(){
         assertTrue(VoicePageReviewPolicy.eligibleVerification(1,2,false));
         assertFalse(VoicePageReviewPolicy.eligibleVerification(3,2,false));

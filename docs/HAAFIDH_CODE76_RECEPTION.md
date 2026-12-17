@@ -2,6 +2,15 @@
 
 Point de départ GitHub vérifié : `b0e9d752f0f57c27e6305742e6f9d34b4b9c7072`. Branche dédiée : `fix/haafidh-code76-integration-reception`. La CI de ce jalon utilise la variante interne.
 
+## Décisions applicables du 17 décembre
+
+1. Un saut ou une non-reconnaissance indéterminée dévoile le mot sous un encadrement en pointillés. Il porte le libellé « Omission ou diction à vérifier » et impose une correction. Le compteur des fautes confirmées reste distinct. La distinction acoustique entre les deux causes n’est plus un critère bloquant.
+2. Le registre localisé alimente Mushaf, frise des défauts, compteurs, bilan et correction. Les vérifications ambiguës sont matérialisées dans le Mushaf et le bilan. Les résultats provisoires et les suites de passage non récitées restent exclus du zéro validé.
+3. En fin de page, Husary permet l’écoute sans acquitter le mot. Le micro réévalue le mot dans son contexte. La coche devient accessible après démarrage effectif d’une relecture non concluante. Le journal distingue l’acceptation du moteur de l’acquittement manuel.
+4. Lecture masquée et Révision active utilisent le même ordre de décision du verrou. L’état d’évaluation survit à la fermeture du panneau et à la relance de l’activité. Les deux modes gardent le folio en cours et les corrections locales.
+5. Les réglages Facile/Normal gouvernent la tolérance native. Essentiel/Intégral gouverne le périmètre des corrections. Le JSON sauvegarde les deux choix.
+6. La qualification et le transfert utilisent le connecteur GitHub et GitHub Actions. L’atelier signe via sa filière privée existante quand les entrées sont accessibles. Aucune connexion au Codespace ou action intermédiaire n’est attendue du propriétaire.
+
 ## Premier lot
 
 - Les deux modes conservent le verrou d'une page non évaluée après fermeture de la boîte de dialogue. Une panne en cours de révision active est également conservée.

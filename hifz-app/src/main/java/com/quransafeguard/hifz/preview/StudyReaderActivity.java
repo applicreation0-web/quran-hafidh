@@ -628,17 +628,19 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         if(!readingVoice.busy())readingPageFinalizing=false;
     }
     private boolean allowReadingPageTurn(int next){
-        if(readingPageFinalizing)return false;
-        if(readingVoice!=null&&readingVoice.busy()){
-            finalizeReadingPage(true);return false;
-        }
-        if(readingVoiceSession==null)return true;
-        if(!VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())).isEmpty()){
+        boolean hasExercise=readingVoiceSession!=null;
+        VoicePageReviewPolicy.Turn decision=VoicePageReviewPolicy.pageTurn(readingPageFinalizing,
+            readingVoice!=null&&readingVoice.busy(),
+            ()->hasExercise&&!VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())).isEmpty(),
+            hasExercise&&readingPageUnassessed);
+        if(decision==VoicePageReviewPolicy.Turn.WAIT)return false;
+        if(decision==VoicePageReviewPolicy.Turn.FINISH_CAPTURE){finalizeReadingPage(true);return false;}
+        if(decision==VoicePageReviewPolicy.Turn.TREAT_WORDS){
             if(readingQuickReview==null||!readingQuickReview.open())openReadingQuickReview(null);
             Toast.makeText(this,R.string.voice_page_corrections_required,Toast.LENGTH_SHORT).show();
             return false;
         }
-        if(readingPageUnassessed){
+        if(decision==VoicePageReviewPolicy.Turn.REPEAT_PASSAGE){
             new AlertDialog.Builder(this).setMessage(BuildConfig.TAJWEEDFORMER_ENABLED?R.string.voice_v4_page_unassessed:R.string.voice_page_no_match)
                 .setPositiveButton(R.string.voice_new_take,(d,w)->{
                     if(readingQuickReview!=null)readingQuickReview.close();
@@ -649,7 +651,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 }).show();
             return false;
         }
-        readingRestartOnPaint=next==page+1;
+        readingRestartOnPaint=hasExercise&&next==page+1;
         return true;
     }
 
