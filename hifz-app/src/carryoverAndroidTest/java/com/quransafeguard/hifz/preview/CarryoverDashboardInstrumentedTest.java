@@ -175,14 +175,39 @@ public final class CarryoverDashboardInstrumentedTest {
                     var old = (OfflineTilawa) field(controller, "runtime");
                     var host = (android.widget.FrameLayout) field(old, "host");
                     long[] started = {-1};
-                    setField(controller, "runtime", new OfflineTilawa(activity, host, controller, true, frame -> {
+                    var takeStore = new VoiceTakeStore(activity);
+                    var currentTake = new AtomicReference<String>();
+                    var listener = new OfflineTilawa.Listener() {
+                        private void endTake() {
+                            String take = currentTake.getAndSet(null);
+                            if (take != null) takeStore.ended(take);
+                        }
+                        @Override public void onStarted() { controller.onStarted(); }
+                        @Override public void onEvent(JSONObject event) { controller.onEvent(event); }
+                        @Override public void onFinished(JSONArray reports) { endTake(); controller.onFinished(reports); }
+                        @Override public void onFinishedWithoutEvaluation() {
+                            endTake(); controller.onFinishedWithoutEvaluation();
+                        }
+                        @Override public void onFailure() { endTake(); controller.onFailure(); }
+                    };
+                    setField(controller, "runtime", new OfflineTilawa(activity, host, listener, true, frame -> {
                         if (started[0] < 0) {
                             // The debug PCM seam skips AudioRecord's successful-open callback.
                             // Restore just that lifecycle notification before posting the first PCM.
                             // Word observations and final verdicts still come only from the SDK.
                             var readyForPcm = new CountDownLatch(1);
+                            // The test seam also uses ephemeral mode. Open the normal
+                            // metadata-only take for this public fixture (no learner PCM or fake results).
+                            String take = (String) field(controller, "takeId");
+                            String session = (String) field(controller, "captureSession");
+                            try {
+                                takeStore.beginNative(take, session);
+                                currentTake.set(take);
+                            } catch (Exception failed) {
+                                throw new IllegalStateException("Public fixture take metadata", failed);
+                            }
                             activity.runOnUiThread(() -> {
-                                controller.onStarted();
+                                listener.onStarted();
                                 readyForPcm.countDown();
                             });
                             try {
@@ -252,6 +277,8 @@ public final class CarryoverDashboardInstrumentedTest {
                     var review = (VoiceQuickReview) field(activity, "readingQuickReview");
                     var recorder = controller == null ? null : (OfflineTilawa) field(controller, "runtime");
                     var report = new android.os.Bundle();
+                    report.putInt("haafidh_e2e_finalize_failure",
+                        controller != null && "FINALIZE".equals(controller.failureCode()) ? 1 : 0);
                     report.putInt("haafidh_e2e_live_peak", livePeak.get());
                     report.putInt("haafidh_e2e_pcm_fed", fed.get());
                     var passage = controller == null ? null : (ActiveVoicePassage) field(controller, "passage");
