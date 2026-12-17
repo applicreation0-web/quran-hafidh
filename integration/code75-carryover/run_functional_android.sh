@@ -9,6 +9,23 @@ result="$RUNNER_TEMP/carryover-functional.txt"
 runner="com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner"
 suite="com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest"
 overall=0
+if [[ "${HAAFIDH_BOUNDARIES_ONLY:-false}" == true ]]; then
+    test_class=com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest
+    for folio in 48 604; do
+        printf 'Carryover boundary, folio %s\n' "$folio"
+        adb shell am force-stop com.quransafeguard.hifz.tajweedformer75
+        if adb shell am instrument -w -r -e class "${test_class}#continuousFatihaReachesOrderedDrain" \
+            -e folio "$folio" -e preset normal "$runner" > "$result" &&
+            grep -Fxq 'OK (1 test)' "$result"; then
+            grep -E '^INSTRUMENTATION_STATUS: haafidh_carryover_[a-z0-9_]+=[0-9]+$|^OK \(1 test\)$' "$result"
+        else
+            grep -E '^INSTRUMENTATION_STATUS: haafidh_carryover_[a-z0-9_]+=[0-9]+$' "$result" || true
+            grep -Eo 'java.lang.AssertionError: (Missing recognized words after a surah transition|Mismatch at [0-9]+:[0-9]+|Missing or unexpected Android transport response)|[A-Za-z][A-Za-z0-9_.]+InstrumentedTest\.java:[0-9]+' "$result" || true
+            overall=1
+        fi
+    done
+    exit "$overall"
+fi
 if [[ "${HAAFIDH_FOLIO5_ONLY:-false}" != true ]]; then
     if [[ "${1:?expected true or false}" == true ]]; then
         adb shell am instrument -w -e class "${suite}#mainRecitationContinuesThroughScreenOffAndWake" "$runner" > "$result"
