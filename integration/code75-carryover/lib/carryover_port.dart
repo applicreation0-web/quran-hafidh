@@ -28,6 +28,7 @@ class CarryoverPort {
       if (event is CarryoverDrainedEvent && event.id == _drainId) {
         final pending = _drain;
         if (pending != null && !pending.isCompleted) {
+          _lastDrain = event;
           pending.complete(List.unmodifiable(_nativeWords.values));
         }
       }
@@ -60,6 +61,7 @@ class CarryoverPort {
   final _wordOffsets = <(int, int), int>{};
   final void Function() _onFailure;
   Completer<List<WordMatchedEvent>>? _drain;
+  CarryoverDrainedEvent? _lastDrain;
   int _drainId = 0;
   Object? _failure;
   bool _attaching = false;
@@ -137,6 +139,7 @@ class CarryoverPort {
     );
     final sourceIndex = coordinates.firstSourceIndexFor(wordOneBased);
     _nativeWords.clear();
+    _lastDrain = null;
     for (var index = 1; index < passage.length; index++) {
       final previous = passage[index - 1];
       final next = passage[index];
@@ -206,8 +209,12 @@ class CarryoverPort {
 
   // Keep the original SDK token timestamps, durations and acoustic metadata.
   // The cut point is a committed word's timestamp from Quran Tarteel.
-  static TranscriptionResult _after(TranscriptionResult result, double start) {
-    final first = result.timestamps.indexWhere((timestamp) => timestamp > start);
+  static TranscriptionResult _after(
+    TranscriptionResult result, double start, {bool includeStart = false}
+  ) {
+    final first = result.timestamps.indexWhere(
+      (timestamp) => timestamp > start || (includeStart && timestamp == start),
+    );
     if (first < 0) {
       return TranscriptionResult(
         text: '',
@@ -332,30 +339,31 @@ class CarryoverPort {
   // native scorer still decides both verdicts; no audio or words are inferred.
   bool _replayTerminalGap() {
     final transcript = _latestTranscript;
-    if (_retry || _disposed || _scopeOffsets.isEmpty ||
-        transcript == null || !transcript.isFinal) return false;
+    final drain = _lastDrain;
+    final cut = drain?.suffixStartSeconds;
+    if (_retry || _disposed || _scopeOffsets.isEmpty || transcript == null ||
+        !transcript.isFinal || drain == null || !drain.isFinal || cut == null ||
+        !cut.isFinite || cut < 0 || cut < (_segmentStart ?? 0)) return false;
     final end = _scopeOffsets.values.last;
-    final last = _lastScopedObservation();
-    if (last == null || last.surah != end.surah || last.ayah != end.ayah ||
-        end.sourceGroups != end.writtenWords ||
-        last.wordInAyah != end.sourceGroups - 3 ||
-        last.endTimestamp <= 0 ||
-        last.endTimestamp < (_segmentStart ?? 0)) return false;
-    final terminal = (end.surah, end.ayah, end.sourceGroups - 1);
-    if (_nativeWords[terminal]?.isRight == true) return false;
-    final suffix = _after(transcript, last.endTimestamp);
-    if (suffix.tokens.isEmpty) return false;
-    final startOfAyah = scorer.repository.getAyahStartGlobalIndex(
+    if (drain.surah != end.surah || end.sourceGroups != end.writtenWords ||
+        end.sourceGroups < 2) return false;
+    final endExclusive = scorer.repository.getAyahStartGlobalIndex(
       end.surah, end.ayah,
-    );
-    final endExclusive = startOfAyah + end.sourceGroups;
-    // The full reference already supplies this boundary at a Surah end.
-    if (endExclusive >= scorer.repository.getSurahWords(end.surah).length) {
+    ) + end.sourceGroups;
+    // Exactly the penultimate native group is unresolved and no next-page
+    // audio may be required. Do not infer this cursor from projected words.
+    if (drain.cursor != endExclusive - 2 ||
+        endExclusive >= scorer.repository.getSurahWords(end.surah).length) {
       return false;
     }
+    final terminal = (end.surah, end.ayah, end.sourceGroups - 1);
+    if (_nativeWords[terminal]?.isRight == true ||
+        !transcript.timestamps.contains(cut)) return false;
+    final suffix = _after(transcript, cut, includeStart: true);
+    if (suffix.tokens.isEmpty) return false;
     scorer.setTargetSurah(
       end.surah,
-      startGlobalWord: startOfAyah + last.wordInAyah + 1,
+      startGlobalWord: drain.cursor,
       carryoverEndExclusive: endExclusive,
     );
     scorer.feedTranscript(suffix);

@@ -34,7 +34,12 @@ class StopIsolateCommand extends IsolateCommand {""")
 replace(worker,"class WordMatchedEvent extends IsolateEvent {",
 """class CarryoverDrainedEvent extends IsolateEvent {
   final int id;
-  const CarryoverDrainedEvent(this.id);
+  final int surah;
+  final int cursor;
+  final bool isFinal;
+  final double? suffixStartSeconds;
+  const CarryoverDrainedEvent(
+    this.id, this.surah, this.cursor, this.isFinal, this.suffixStartSeconds);
 }
 
 class WordMatchedEvent extends IsolateEvent {""")
@@ -59,7 +64,14 @@ replace("lib/src/dictation/sequencer.dart",
 """      case StopIsolateCommand():
         return false;""",
 """      case CarryoverDrainCommand(:final id):
-        onEvent(CarryoverDrainedEvent(id));
+        final cut = asrCharAnchor;
+        // An entire source token can be replayed, never part of a token.
+        final suffixStart = cut >= 0 && cut < currentSegmentTimestamps.length &&
+                (cut == 0 || currentSegmentTimestamps[cut - 1] <
+                    currentSegmentTimestamps[cut])
+            ? currentSegmentTimestamps[cut] : null;
+        onEvent(CarryoverDrainedEvent(
+          id, currentSurahNumber, targetWordCursor, _isFinal, suffixStart));
       case StopIsolateCommand():
         return false;""")
 replace("lib/scoring.dart",
@@ -149,7 +161,9 @@ if (os.environ.get("GITHUB_REF_NAME") == "fix/haafidh-code76-integration-recepti
     final remaining = max(0, currentSegmentAsrText.length - asrCharAnchor);
     _processSequence();
     if (cmd.isFinal) {
-      print('HaafidhTerminalTrace stage=worker remaining=$remaining before=$cursorBefore after=$targetWordCursor');
+      final nextMs = asrCharAnchor < currentSegmentTimestamps.length
+          ? (currentSegmentTimestamps[asrCharAnchor] * 1000).round() : 0;
+      print('HaafidhTerminalTrace stage=worker remaining=$remaining before=$cursorBefore after=$targetWordCursor surah=$currentSurahNumber next_ms=$nextMs');
     }""")
 changed=subprocess.check_output(["git","-C",str(vendor),"diff","--name-only"],text=True).splitlines()
 assert set(changed)=={worker,binder,"lib/src/dictation/sequencer.dart","lib/scoring.dart"}

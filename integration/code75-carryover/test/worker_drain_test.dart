@@ -71,7 +71,19 @@ void main() {
           streamEpoch: 1,
         ));
         scorer.requestCarryoverDrain(1);
-        await drained.timeout(const Duration(seconds: 5));
+        final boundary = await drained.timeout(const Duration(seconds: 5))
+            as CarryoverDrainedEvent;
+        if (spoken == 'عaلiiم' && end == null) {
+          // Native cursor is authoritative even when no word event was emitted.
+          expect(boundary.surah, 1);
+          expect(boundary.cursor, 0);
+          expect(boundary.isFinal, isTrue);
+          expect(boundary.suffixStartSeconds, .07);
+        }
+        if (spoken == 'عaلiiم' && end == 2) {
+          expect(boundary.cursor, 2);
+          expect(boundary.suffixStartSeconds, null);
+        }
         return words;
       } finally {
         await sub.cancel();
