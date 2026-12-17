@@ -2,9 +2,9 @@ name: Haafidh code 75 private test assembly exact APK metadata signing ONLY
 on:
   push:
     branches:
-      - signing/haafidh-210-code75-test
+      - signing/haafidh-210-code75-light-test
     paths:
-      - signing-input/signed_data_210V101Code75.b64
+      - signing-input/signed_data_code75_light.b64
 permissions:
   contents: read
 jobs:
@@ -42,8 +42,8 @@ jobs:
             }
             public static void main(String[] args) throws Exception {
               final String CERT="66adc4f0dcf70d716a8050fd4b0195266307576aa2f9bd54c9cbf2851a330e14";
-              final String SIGNED_DATA="10fbbeba0029042ede062f1bf9b6baf3bd04f3f183a834303c2964a641856479";
-              byte[] data=Base64.getMimeDecoder().decode(Files.readString(Path.of("signing-input/signed_data_210V101Code75.b64")));
+              final String SIGNED_DATA="7233f4122a14333f85506e9fd1b570c3c9f65b664e7f004e0147ea1ae7427ec6";
+              byte[] data=Base64.getMimeDecoder().decode(Files.readString(Path.of("signing-input/signed_data_code75_light.b64")));
               if(data.length!=1449 || !hex(MessageDigest.getInstance("SHA-256").digest(data)).equals(SIGNED_DATA))
                 throw new SecurityException("Refusing unapproved APK metadata input");
               Path keyfile=Path.of(args[0],"official-signing-key.jks");
@@ -74,7 +74,7 @@ jobs:
           java "$RUNNER_TEMP/SignHaafidh210V101Code75.java" "$RUNNER_TEMP"
       - uses: actions/upload-artifact@v4
         with:
-          name: haafidh-210V101Code75-official-v2-signature-only-no-apk-no-assets
+          name: haafidh-code75-light-v2-signature-only
           path: |
             ${{ runner.temp }}/signature_210V101Code75.b64
             ${{ runner.temp }}/attestation.txt
