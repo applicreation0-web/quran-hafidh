@@ -88,6 +88,31 @@ replace(binder, "          scorer.feedTranscript(result);",
         "          (routeTranscript ?? scorer.feedTranscript)(result);")
 replace(binder, "\n      scorer.feedTranscript(result);",
         "\n      (routeTranscript ?? scorer.feedTranscript)(result);")
+# Add an opt-in reference window for the host's terminal replay. The native
+# matcher, skip look-ahead, thresholds and ordinary full-Surah input stay intact.
+replace("lib/scoring.dart",
+"""  void setTargetSurah(
+    int surahNumber, {
+    int startGlobalWord = 0,
+  })""",
+"""  void setTargetSurah(
+    int surahNumber, {
+    int startGlobalWord = 0,
+    int? carryoverEndExclusive,
+  })""")
+replace("lib/scoring.dart",
+"""    final words = repository.getSurahWords(surahNumber);
+    RangeError.checkValueInInterval(
+      startGlobalWord,""",
+"""    final reference = repository.getSurahWords(surahNumber);
+    if (carryoverEndExclusive != null) {
+      RangeError.checkValueInInterval(
+        carryoverEndExclusive, 1, reference.length, 'carryoverEndExclusive');
+    }
+    final words = carryoverEndExclusive == null
+        ? reference : reference.sublist(0, carryoverEndExclusive);
+    RangeError.checkValueInInterval(
+      startGlobalWord,""")
 # Only an explicitly marked CI diagnostic build receives the numeric trace.
 # No transcripts, audio, key, or user content are emitted. Normal builds retain
 # the identical transport patch and default scorer behavior.

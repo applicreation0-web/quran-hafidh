@@ -39,4 +39,55 @@ void main() {
       scorer.dispose();
     }
   });
+
+  test('a terminal native replay stops at the passage, not the next ayah', () async {
+    final repo = QuranRepository.fromJsonString(
+      '{"1:1":[{"p":"شaيءiن"},{"p":"عaلiiم"}],"1:2":[{"p":"وaءiذ"}]}',
+    );
+
+    Future<List<WordMatchedEvent>> score(String spoken, {int? end}) async {
+      final scorer = QuranScorer(
+        repository: repo,
+        isTajweed: true,
+        config: const TrackerConfig(enableAutoReanchor: false),
+      );
+      await scorer.initialize();
+      final words = <WordMatchedEvent>[];
+      final sub = scorer.carryoverEvents.listen((event) {
+        if (event is WordMatchedEvent) words.add(event);
+      });
+      try {
+        scorer.setTargetSurah(1, carryoverEndExclusive: end);
+        final drained = scorer.carryoverEvents.firstWhere(
+          (event) => event is CarryoverDrainedEvent && event.id == 1,
+        );
+        final tokens = spoken.split('');
+        scorer.feedTranscript(TranscriptionResult(
+          text: spoken,
+          isFinal: true,
+          tokens: tokens,
+          timestamps: List.generate(tokens.length, (i) => (i + 1) * .07),
+          durations: List.filled(tokens.length, .07),
+          streamEpoch: 1,
+        ));
+        scorer.requestCarryoverDrain(1);
+        await drained.timeout(const Duration(seconds: 5));
+        return words;
+      } finally {
+        await sub.cancel();
+        scorer.dispose();
+      }
+    }
+
+    expect(await score('عaلiiم'), isEmpty);
+    final terminal = await score('عaلiiم', end: 2);
+    expect(terminal, hasLength(2));
+    expect(terminal.first.wordInAyah, 0);
+    expect(terminal.first.verdict, WordEvaluationVerdict.skipped);
+    expect(terminal.last.wordInAyah, 1);
+    expect(terminal.last.isRight, isTrue);
+    expect(terminal.map((word) => word.ayah), everyElement(1));
+    expect(await score('تaتaح', end: 2), isEmpty);
+    expect(await score('', end: 2), isEmpty);
+  });
 }

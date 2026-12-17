@@ -321,7 +321,45 @@ class CarryoverPort {
     _requireAvailable();
     var batch = await _drainAcrossSurahs();
     if (await _recoverReprise(finalizing: true)) batch = await _drainAcrossSurahs();
+    if (_replayTerminalGap()) batch = await _drainAcrossSurahs();
     return batch;
+  }
+
+  // With the full Surah as reference, skipping an unrecognized penultimate
+  // group normally requires a following matched word. At the end of the
+  // selected passage that evidence is necessarily out of scope. Replay only
+  // the unused final suffix against the real passage boundary. The original
+  // native scorer still decides both verdicts; no audio or words are inferred.
+  bool _replayTerminalGap() {
+    final transcript = _latestTranscript;
+    if (_retry || _disposed || _scopeOffsets.isEmpty ||
+        transcript == null || !transcript.isFinal) return false;
+    final end = _scopeOffsets.values.last;
+    final last = _lastScopedObservation();
+    if (last == null || last.surah != end.surah || last.ayah != end.ayah ||
+        end.sourceGroups != end.writtenWords ||
+        last.wordInAyah != end.sourceGroups - 3 ||
+        last.endTimestamp <= 0 ||
+        last.endTimestamp < (_segmentStart ?? 0)) return false;
+    final terminal = (end.surah, end.ayah, end.sourceGroups - 1);
+    if (_nativeWords[terminal]?.isRight == true) return false;
+    final suffix = _after(transcript, last.endTimestamp);
+    if (suffix.tokens.isEmpty) return false;
+    final startOfAyah = scorer.repository.getAyahStartGlobalIndex(
+      end.surah, end.ayah,
+    );
+    final endExclusive = startOfAyah + end.sourceGroups;
+    // The full reference already supplies this boundary at a Surah end.
+    if (endExclusive >= scorer.repository.getSurahWords(end.surah).length) {
+      return false;
+    }
+    scorer.setTargetSurah(
+      end.surah,
+      startGlobalWord: startOfAyah + last.wordInAyah + 1,
+      carryoverEndExclusive: endExclusive,
+    );
+    scorer.feedTranscript(suffix);
+    return true;
   }
 
   Future<List<WordMatchedEvent>> _drainAcrossSurahs() async {
