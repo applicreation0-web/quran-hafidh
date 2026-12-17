@@ -1,3 +1,4 @@
+# Code 76 reception checkpoint: exact private transfer, no Android re-run.
 name: Haafidh Carryover — parcours correctif Android
 on:
   push:
