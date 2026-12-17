@@ -480,32 +480,13 @@ public final class CarryoverDashboardInstrumentedTest {
 
     private static void connectActiveWitness(Activity activity, ActiveVoiceController controller, byte[] input,
             java.util.concurrent.atomic.AtomicInteger fed) {
-        var old = (OfflineTilawa) field(controller, "runtime");
-        var host = (android.widget.FrameLayout) field(old, "host");
-        var store = new VoiceTakeStore(activity);
-        var takeRef = new AtomicReference<String>();
-        var callbacks = new OfflineTilawa.Listener() {
-            @Override public void onStarted() { controller.onStarted(); }
-            @Override public void onEvent(JSONObject event) { controller.onEvent(event); }
-            private void end() {
-                String take = takeRef.getAndSet(null);
-                if (take != null) store.ended(take);
-            }
-            @Override public void onFinished(JSONArray reports) { end(); controller.onFinished(reports); }
-            @Override public void onFinishedWithoutEvaluation() { end(); controller.onFinishedWithoutEvaluation(); }
-            @Override public void onFailure() { end(); controller.onFailure(); }
-        };
-        var fixture = pacedFixture(activity, input, fed, () -> {
-            String take = (String) field(controller, "takeId");
-            try {
-                store.beginNative(take, (String) field(controller, "captureSession"));
-                takeRef.set(take);
-            } catch (Exception failed) {
-                throw new IllegalStateException("Public fixture take metadata", failed);
-            }
-            callbacks.onStarted();
-        });
-        setField(controller, "runtime", new OfflineTilawa(activity, host, callbacks, true, fixture));
+        var recorder = (OfflineTilawa) field(controller, "runtime");
+        assertFalse("Bind the witness before real capture starts", recorder.busy());
+        assertNull("Only this test supplies reference PCM", field(recorder, "debugPcm"));
+        // Révision active prewarms the existing inference owner. Keep its exact recorder,
+        // official SDK session, metadata writes and callbacks; only supply sample bytes.
+        OfflineTilawa.Listener receiver = (OfflineTilawa.Listener) field(recorder, "listener");
+        setField(recorder, "debugPcm", pacedFixture(activity, input, fed, receiver::onStarted));
     }
 
     private static java.util.function.ToIntFunction<byte[]> pacedFixture(Activity activity, byte[] pcm,
