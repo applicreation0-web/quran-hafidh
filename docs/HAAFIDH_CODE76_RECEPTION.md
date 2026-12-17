@@ -57,16 +57,24 @@ Point de départ GitHub vérifié : `b0e9d752f0f57c27e6305742e6f9d34b4b9c7072`. 
 - [50099146028](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50099146028), `31660afd` : folio 5 reçu sur émulateur pour le scénario du dernier mot. Le drain a remis le suffixe natif à partir de 262,720 s ; le curseur natif a progressé de 420 à 422. 118 mots observés sur 125, sept neutres, un verdict terminal natif non skip, drain 135 ms. Les statuts neutres ont été contrôlés dans la projection commune aux deux modes. Ce run ciblé ne démontre ni les trois familles sur prises annotées, ni le parcours complet, ni un verdict terminal sans avertissement. Les témoins natifs séparés couvrent aussi une fin continue, le mot final véritablement absent et une référence qui se termine avec la sourate, sans spécialiser l'algorithme pour le folio 5.
 - L’ancien parcours continu pouvait suivre une observation du folio suivant. Le code 76 conserve le moteur et sa position native, sans rétablir le changement de page avant traitement des anomalies ni exiger la lecture du folio suivant.
 
+## Derniers résultats vérifiés (17 décembre, 21 h 40 UTC)
+
+- [50103074344](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50103074344), `024c3df4` : folio 5 complet, 118/125 observés, sept vérifications neutres, dernier mot confirmé non sauté. [50110758841](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50110758841) a couvert aussi le folio 48 (2:282, 121/128) et le folio 604 (sourates 112 à 114, 55/58), dernier mot observé dans les deux cas. Ce sont des témoins de reconnaissance et de projection avec références Husary par verset. Dans la géométrie QCF v2 indexée, aucun verset n’a de mots répartis sur deux folios. Le cas réel à qualifier est le passage entre deux folios, sans inventer de verset coupé.
+- [50142738400](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50142738400) : sur l’écran réel Lecture masquée, Fatiha 29/29 sur le témoin complet, 26/29 avec le verset 1:3 omis. Dans le cas omis, dernier mot observé, bilan automatique, pointillé neutre, verrou maintenu à la réouverture. Ce test n’exerçait pas la relecture jusqu’au feuilletage.
+- [50150303029](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50150303029), tentative 2 : le bilan de la page longue apparaît et Husary joue, mais la relecture ne peut pas ouvrir l’écoute native (`MIC_BUSY`) parce que la session de la récitation terminée garde le moteur.
+- [50158258805](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50158258805), **`2f8900ffb59156d27c24191355fa8ceabf4f23b5`**, dernier changement du code de l’application : la session de correction réutilise le moteur déjà chargé après un bilan de la même activité, sans ouvrir de deuxième écoute concurrente. La Révision active sur le folio 5 reçoit le dernier mot et ouvre le bilan. L’écoute Husary ne valide rien. La relecture native de 2:27:1 valide le mot sans coche manuelle (81 920 octets de référence traités), laisse les autres mots en attente et rend le moteur chargé à la récitation. Le scénario échouait avant le correctif. Le test utilise de l’audio public à cadence réelle fourni au banc Android, pas le microphone physique d’un BOOX.
+- [50162322802](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50162322802), `14194c6` (tests seulement) : vérification distincte en Lecture masquée du trajet court, bilan, Husary, relecture des mots en attente, passage au folio suivant et redémarrage du micro sans nouveau geste. Résultat à relever sur GitHub Actions. Ne pas répéter les preuves ci-dessus.
+
 ## Statut de réception
 
 | Scénario | Statut | Portée |
 | --- | --- | --- |
-| R01 | REÇU (scénario folio 5) | Dernier mot observé avec verdict natif non skip ; catégorie exacte et cas complémentaires en qualification. |
-| R02 | NON TESTÉ | Reprises 1–3 mots, folio 604 et 2:282 à qualifier. |
-| R03 | NON TESTÉ | Aucune preuve native des trois défauts sur des prises humaines annotées. Skips conservés comme vérifications. |
-| R04 | NON TESTÉ | Correctif source. Parcours des deux activités, reprises micro et trois pages à recevoir. |
-| R05 | NON TESTÉ | Suite du tableau de bord prévue avec rapports injectés et parcours de lecture d’un extrait audio. |
-| R06 | NON TESTÉ | Campagne matérielle des deux modes requise. |
-| R07 | NON TESTÉ | Pas de binaire signé code 76. Migration, contenu et BOOX restent à recevoir. |
+| R01 Dernier mot et bilan | VÉRIFIÉ SUR ANDROID | Folios 1, 5, 48, 604 sur les situations décrites ; pas de preuve microphone physique. |
+| R02 Continuité et reprises | PARTIEL | Géométries longue et courtes vérifiées. Passage au folio suivant déjà observé avec bilan injecté dans les deux activités ; trajet court non injecté en cours, reprises naturelles de 1 à 3 mots non qualifiées de bout en bout. |
+| R03 Familles d’erreurs | PARTIEL | Omission/non-reconnaissance ambiguë localisée, neutre et bloquante. Contrats consonne/voyelle distincts ; sensibilité sur prises humaines annotées non établie. |
+| R04 Correction en fin de page | PARTIEL | Vraie relecture en Révision active : défaut avant, succès après ; autres mots toujours bloquants. Lecture masquée en qualification pour le trajet complet. |
+| R05 Mushaf, bilan, relecture Husary | PARTIEL | Pointillés et verrou restaurés sur folio 1 ; réécoute et relecture réelle validées en Révision active. Lecture locale par verset, pas de fenêtre ±5 mots exactement minutée. |
+| R06 Appareil physique | EN ATTENTE | Veille, microphone, activation et récupération hors connexion à recevoir sur BOOX. |
+| R07 APK et mise à jour privée | NON LIVRÉ | L’assemblage interne du SHA `024c3df4` précède le correctif de relecture et ne doit pas être signé. Refaire le transfert et l’assemblage depuis le produit corrigé puis contrôler package, code 76, certificat historique, intégrité et lien privé. Migration sans perte à recevoir sur appareil. |
 
-**NO-GO livraison à ce jalon.** Aucun APK privé produit. Contrôler la compilation et les mesures de la page 5, poursuivre les correctifs natifs et préparer le transfert CMS après qualification.
+Ce journal n’est pas une déclaration de livraison. L’APK code 75 de secours reste intact. Aucun secret, corpus privé ou APK privé ne doit être publié sur GitHub.
