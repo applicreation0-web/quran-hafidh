@@ -68,6 +68,18 @@ if [[ "${HAAFIDH_VIRTUAL_MIC_E2E:-false}" == true ]]; then
     run_virtual_mic folio-1-omit-1-3.pcm true || overall=1
     exit "$overall"
 fi
+if [[ "${HAAFIDH_ENDURANCE_E2E:-false}" == true ]]; then
+    for method in realMaskedReadingWithShortPageAndNativeReread realActiveReviewWithLongPageAndNativeReread; do
+        adb shell am force-stop com.quransafeguard.hifz.tajweedformer75
+        adb shell pm clear com.quransafeguard.hifz.tajweedformer75 >/dev/null
+        adb logcat -c
+        adb shell am instrument -w -r -e class "${suite}#${method}" -e endurance true "$runner" > "$result" || true
+        grep -E '^INSTRUMENTATION_STATUS: haafidh_(endurance|active|masked)_[a-z0-9_]+=-?[0-9]+$' "$result" || true
+        adb logcat -d -s HaafidhVoice:I | grep -E 'Voice (engine-ready|finished|failure-)[a-zA-Z0-9_-]* micMs=' || true
+        grep -Fx 'OK (1 test)' "$result" || { tail -45 "$result"; overall=1; }
+    done
+    exit "$overall"
+fi
 if [[ "${HAAFIDH_MASKED_CORRECTION_E2E:-false}" == true ]]; then
     adb logcat -c
     adb shell am instrument -w -r -e class "${suite}#realMaskedReadingWithShortPageAndNativeReread" "$runner" > "$result" || true

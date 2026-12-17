@@ -474,6 +474,8 @@ public final class CarryoverDashboardInstrumentedTest {
                 if (!readyOnNext.get()) android.os.SystemClock.sleep(300);
             }
             assertTrue("Page 2 captures automatically after the real review, without another tap", readyOnNext.get());
+            if (enduranceMode())
+                checkCaptureAcrossInterruptions(screen, "readingVoice", "page", 2, 4, "masked");
             var resumed = new android.os.Bundle();
             resumed.putInt("haafidh_masked_page2_auto_capture", 1);
             InstrumentationRegistry.getInstrumentation().sendStatus(0, resumed);
@@ -521,6 +523,13 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue(((Button) field(activity, "voiceMicButton")).performClick());
                 assertTrue("Actual revision capture begins", controller.busy());
             });
+            if (enduranceMode()) {
+                long firstSamples = android.os.SystemClock.elapsedRealtime() + 70_000;
+                while (fed.get() < 15 * 32_000 && android.os.SystemClock.elapsedRealtime() < firstSamples)
+                    android.os.SystemClock.sleep(250);
+                assertTrue("Long capture has accepted at least 15 seconds before interruptions", fed.get() >= 15 * 32_000);
+                checkCaptureAcrossInterruptions(screen, "voiceController", "currentPage", 5, 3, "active");
+            }
             var busy = new java.util.concurrent.atomic.AtomicBoolean(true);
             long deadline = android.os.SystemClock.elapsedRealtime() + reading.length / 32 + 100_000;
             while (busy.get() && fed.get() < reading.length && android.os.SystemClock.elapsedRealtime() < deadline) {
@@ -915,6 +924,66 @@ public final class CarryoverDashboardInstrumentedTest {
             byte[] buffer = new byte[512];
             while (stream.read(buffer) != -1) { }
         }
+    }
+
+    /** Repeated foreground/standby transitions on one real native take, not separate warmed sessions. */
+    private static boolean enduranceMode() {
+        return "true".equals(InstrumentationRegistry.getArguments().getString("endurance"));
+    }
+
+    private static <T extends Activity> void checkCaptureAcrossInterruptions(ActivityScenario<T> screen,
+            String controllerField, String pageField, int page, int count, String mode) throws Exception {
+        var controller = new AtomicReference<ActiveVoiceController>();
+        var recorder = new AtomicReference<OfflineTilawa>();
+        var power = ApplicationProvider.getApplicationContext().getSystemService(android.os.PowerManager.class);
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        var generation = new java.util.concurrent.atomic.AtomicInteger();
+        screen.onActivity(activity -> {
+            assertEquals(page, field(activity, pageField));
+            controller.set((ActiveVoiceController) field(activity, controllerField));
+            recorder.set((OfflineTilawa) field(controller.get(), "runtime"));
+            assertTrue("An actual native take is open before interruption", recorder.get().microphoneAcknowledged());
+            generation.set((Integer) field(recorder.get(), "generation"));
+        });
+        for (int i = 0; i < count; i++) {
+            var bytes = new java.util.concurrent.atomic.AtomicLong();
+            instrumentation.runOnMainSync(() ->
+                bytes.set((Long) field(recorder.get(), "acknowledgedBytes")));
+            try {
+                shell("input keyevent KEYCODE_SLEEP");
+                awaitPower(power, false);
+                android.os.SystemClock.sleep(8_000);
+                assertFalse("Device remains asleep while the microphone is in use", power.isInteractive());
+                instrumentation.runOnMainSync(() -> {
+                    assertTrue("Capture continues during the interruption", recorder.get().microphoneAcknowledged());
+                    assertEquals(generation.get(), field(recorder.get(), "generation"));
+                    assertTrue("The SDK acknowledges more PCM while asleep",
+                        (Long) field(recorder.get(), "acknowledgedBytes") > bytes.get());
+                });
+            } finally {
+                shell("input keyevent KEYCODE_WAKEUP");
+                shell("wm dismiss-keyguard");
+            }
+            awaitPower(power, true);
+            screen.onActivity(activity -> {
+                assertSame("The same activity controller resumes the ongoing take", controller.get(),
+                    field(activity, controllerField));
+                assertSame(recorder.get(), field(controller.get(), "runtime"));
+                assertEquals(page, field(activity, pageField));
+                assertEquals(generation.get(), field(recorder.get(), "generation"));
+                assertTrue("Microphone acknowledges after wake", recorder.get().microphoneAcknowledged());
+            });
+            var status = new android.os.Bundle();
+            status.putInt("haafidh_endurance_" + mode + "_wake_cycles", i + 1);
+            InstrumentationRegistry.getInstrumentation().sendStatus(0, status);
+        }
+    }
+
+    private static void awaitPower(android.os.PowerManager power, boolean interactive) {
+        long until = android.os.SystemClock.elapsedRealtime() + 5000;
+        while (power.isInteractive() != interactive && android.os.SystemClock.elapsedRealtime() < until)
+            android.os.SystemClock.sleep(100);
+        assertEquals("Android screen power state", interactive, power.isInteractive());
     }
 
     private static <T extends Activity> void awaitReviewState(ActivityScenario<T> screen, String reviewField,
