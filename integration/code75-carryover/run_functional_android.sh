@@ -9,6 +9,23 @@ result="$RUNNER_TEMP/carryover-functional.txt"
 runner="com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner"
 suite="com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest"
 overall=0
+if [[ "${HAAFIDH_VIRTUAL_MIC_E2E:-false}" == true ]]; then
+    remote="/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files"
+    adb shell am instrument -w -e class "${suite}#virtualMicrophoneProducesAndPreservesARealPageReview" \
+        "$runner" > "$result" &
+    instrument=$!
+    trap 'kill "$instrument" 2>/dev/null || true' EXIT
+    timeout 105 bash -c 'until adb shell test -f "$1/e2e-mic-ready"; do
+        if ! kill -0 "$2" 2>/dev/null; then exit 1; fi
+        sleep 1
+    done' _ "$remote" "$instrument" || { tail -45 "$result"; exit 1; }
+    "$RUNNER_TEMP/virtual-mic-python/bin/python" integration/code75-carryover/emulator_mic.py \
+        --port 8554 "$RUNNER_TEMP/carryover-test-assets/folio-1-omit-1-3.pcm"
+    adb shell touch "$remote/e2e-mic-ended"
+    wait "$instrument" || { tail -45 "$result"; exit 1; }
+    grep -Fx 'OK (1 test)' "$result" || { tail -45 "$result"; exit 1; }
+    exit 0
+fi
 if [[ "${HAAFIDH_HANDOFF_ONLY:-false}" == true ]]; then
     adb shell am instrument -w -e class "${suite}#actualLearnerScreensBlockAndRedrawAfterCorrection" \
         -e checkHandoff true "$runner" > "$result"

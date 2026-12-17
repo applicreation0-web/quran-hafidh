@@ -4,6 +4,7 @@ from collections import Counter
 import concurrent.futures
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -58,6 +59,13 @@ for folio in pages:
         for pcm, _ in decoded:
             target.write(pcm)
     (out / f"folio-{folio}.json").write_text(json.dumps(verses), encoding="utf-8")
+    if os.environ.get("HAAFIDH_MICROPHONE_OMISSION") == "1:3" and folio == 1:
+        assert sum(v["surah"] == 1 and v["ayah"] == 3 for v in verses) == 1
+        with (out / "folio-1-omit-1-3.pcm").open("wb") as target:
+            for verse, (pcm, _) in zip(verses, decoded):
+                if (verse["surah"], verse["ayah"]) != (1, 3):
+                    target.write(pcm)
+            target.write(bytes(32000))  # Keep a natural margin before opening the report.
     print(f"Folio {folio}, original per-ayah audio concatenated (not a continuous take), "
           f"{len(verses)} ayahs, {sum(counts.values())} QCF words", flush=True)
     for verse, (_, sha) in zip(verses, decoded):

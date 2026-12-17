@@ -75,6 +75,93 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    /** The host feeds Android AudioRecord, not VoiceInference or the journal. */
+    @Test public void virtualMicrophoneProducesAndPreservesARealPageReview() throws Exception {
+        Context app = ApplicationProvider.getApplicationContext();
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            .grantRuntimePermission(app.getPackageName(), android.Manifest.permission.RECORD_AUDIO);
+        File root = app.getExternalFilesDir(null);
+        assertNotNull(root);
+        File ready = new File(root, "e2e-mic-ready");
+        File ended = new File(root, "e2e-mic-ended");
+        Files.deleteIfExists(ready.toPath());
+        Files.deleteIfExists(ended.toPath());
+        var target = new AtomicReference<Event>();
+        try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
+                new Intent(app, StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1))) {
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                assertEquals(1, field(activity, "page"));
+                if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                assertTrue(((Button) field(activity, "freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                assertTrue(((Button) field(activity, "readingMic")).performClick());
+            });
+            var microphoneReady = new java.util.concurrent.atomic.AtomicBoolean();
+            for (int attempt = 0; attempt < 180 && !microphoneReady.get(); attempt++) {
+                screen.onActivity(activity -> {
+                    var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                    var recorder = controller == null ? null : (OfflineTilawa) field(controller, "runtime");
+                    microphoneReady.set(recorder != null && recorder.microphoneAcknowledged());
+                });
+                if (!microphoneReady.get()) android.os.SystemClock.sleep(300);
+            }
+            assertTrue("Android microphone opens before starting the recitation", microphoneReady.get());
+            assertTrue(ready.createNewFile());
+            long deadline = android.os.SystemClock.elapsedRealtime() + 130_000;
+            while (!ended.isFile() && android.os.SystemClock.elapsedRealtime() < deadline)
+                android.os.SystemClock.sleep(250);
+            assertTrue("Host streamed the verified reference audio through the virtual microphone", ended.isFile());
+            screen.onActivity(activity -> {
+                ActiveVoiceController controller = (ActiveVoiceController) field(activity, "readingVoice");
+                if (controller.busy()) {
+                    if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                    assertTrue(((Button) field(activity, "readingStop")).performClick());
+                }
+            });
+            awaitReviewState(screen, "readingQuickReview", "Automatic real final-page review",
+                review -> review.open() && !(Boolean) field(review, "activePageUnassessed"));
+            screen.onActivity(activity -> {
+                String session = (String) field(activity, "readingVoiceSession");
+                @SuppressWarnings("unchecked")
+                List<Event> reports = (List<Event>) call(activity, "readingReports",
+                    new Class<?>[]{String.class}, session);
+                assertNotNull(session);
+                for (Event report : VoiceQuickReview.pending(activity, reports))
+                    if (report.word.page == 1 && report.word.surah == 1 && report.word.ayah == 3
+                        && VoiceCorrectionLevel.neutral(report)) { target.set(report); break; }
+                assertNotNull("A real skipped word from the omitted ayah is pending as neutral", target.get());
+            });
+            String id = JSONObject.quote(target.get().id);
+            assertRendered(screen, "readingQuickReview",
+                "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-style=neutral]'))"
+                    + ".some(e=>e.dataset.voiceIds.split(' ').includes(" + id + "))");
+            screen.onActivity(activity -> {
+                ((VoiceQuickReview) field(activity, "readingQuickReview")).onPageSwipe(1);
+                assertEquals("Without correction the next folio remains locked", 1, field(activity, "page"));
+                ((VoiceQuickReview) field(activity, "readingQuickReview")).close();
+            });
+            screen.recreate();
+            awaitPage(screen);
+            screen.onActivity(activity -> {
+                assertEquals("Restart preserves the evaluated folio", 1, field(activity, "page"));
+                activity.onPageSwipe(1);
+                assertEquals("Restart cannot bypass the actual pending correction", 1, field(activity, "page"));
+            });
+            awaitReviewState(screen, "readingQuickReview", "The actual report reopens after a blocked swipe",
+                VoiceQuickReview::open);
+            assertRendered(screen, "readingQuickReview",
+                "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-style=neutral]'))"
+                    + ".some(e=>e.dataset.voiceIds.split(' ').includes(" + id + "))");
+        } finally {
+            Files.deleteIfExists(ready.toPath());
+            Files.deleteIfExists(ended.toPath());
+        }
+    }
+
     @Test public void actualLearnerScreensBlockAndRedrawAfterCorrection() throws Exception {
         Context app = ApplicationProvider.getApplicationContext();
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
