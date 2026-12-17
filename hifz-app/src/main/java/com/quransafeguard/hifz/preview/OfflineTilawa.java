@@ -60,7 +60,6 @@ final class OfflineTilawa {
     private long startMs,engineMs;
     private long firstEventMs,lastEventMs,endDispatchedMs;
     private volatile long inputEndedMs;
-    private boolean hardwareOpened;
     private volatile long micMs;
     private volatile int peakQueued;
     private long dispatchedBytes,acknowledgedBytes;
@@ -275,7 +274,7 @@ final class OfflineTilawa {
         if(!recordEnded){fail("MIC_DRAIN");return;}
         generation++;active=true;inFlight=false;endSent=false;recordStarted=false;engineStarted=false;captureFailed=false;captureFailureCode="PCM";frames.clear();
         startMs=android.os.SystemClock.elapsedRealtime();engineMs=-1;micMs=-1;peakQueued=0;dispatchedBytes=0;acknowledgedBytes=0;inFlightBytes=0;
-        firstEventMs=-1;lastEventMs=-1;inputEndedMs=-1;endDispatchedMs=-1;hardwareOpened=false;
+        firstEventMs=-1;lastEventMs=-1;inputEndedMs=-1;endDispatchedMs=-1;
         abortCapture=false;capturedBytes=0;maxCaptureWriteMs=0;maxEventDeliveryMs=0;maxEventHandlingMs=0;maxQueueWaitMs=0;
         pauseRequested=false;capturePaused=false;pausedCallback=null;
         pauseDrained=false;resumeInFlight=false;resumeWanted=false;
@@ -290,9 +289,9 @@ final class OfflineTilawa {
             main.postDelayed(()->{if(current(id)&&!engineStarted&&!pauseRequested&&!endSent)fail("START_TIMEOUT");},95000);
             return;
         }
-        // The user has explicitly requested capture and permission is granted.
-        // Open the microphone independently; PCM waits in order for the official session.
-        startRecording(id);
+        // Carryover starts acquisition after the native session acknowledgement.
+        // This keeps model preparation out of the PCM transport queue.
+        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER)startRecording(id);
         if(!current(id))return;
         try{
             if(BuildConfig.AL_HEEKMA_ENABLED||BuildConfig.TAJWEEDFORMER_ENABLED){if(inference==null)createInference();}
@@ -319,7 +318,7 @@ final class OfflineTilawa {
             if(current(id)&&!endSent&&!engineStarted){engineStarted=true;engineMs=android.os.SystemClock.elapsedRealtime()-startMs;diagnostic("engine-ready");
                 if(BuildConfig.AL_HEEKMA_ENABLED){capturing=true;recordStarted=true;recordEnded=false;listener.onStarted();nativePump();}
                 else{
-                    if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&hardwareOpened)listener.onStarted();
+                    if(BuildConfig.TAJWEEDFORMER_CARRYOVER)startRecording(id);
                     main.post(pump);
                 }
             }
@@ -447,11 +446,7 @@ final class OfflineTilawa {
                     if(record.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)
                         throw new IllegalStateException("Microphone not recording");
                     if(micMs<0)micMs=android.os.SystemClock.elapsedRealtime()-startMs;
-                    main.post(()->{
-                        if(!current(id))return;
-                        hardwareOpened=true;
-                        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER||engineStarted)listener.onStarted();
-                    });
+                    main.post(()->{if(current(id))listener.onStarted();});
                 }
                 byte[] frame=new byte[bytes];
                 captureFailureCode="MIC_READ";

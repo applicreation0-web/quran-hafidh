@@ -230,6 +230,18 @@ public final class CarryoverPcmInstrumentedTest {
                 }
                 int expectedWords = 0;
                 for (int i = 0; i < verses.length(); i++) expectedWords += verses.getJSONObject(i).getInt("words");
+                int finalWordNativeEvents = 0;
+                int finalWordNativeSkips = 0;
+                JSONArray diagnostics = finalBatch.get().getJSONArray("diagnostics");
+                for (int i = 0; i < diagnostics.length(); i++) {
+                    JSONObject event = diagnostics.getJSONObject(i);
+                    JSONObject word = event.getJSONObject("location");
+                    if (word.getInt("surah") != last.getInt("surah")
+                            || word.getInt("ayah") != last.getInt("ayah")
+                            || word.getInt("word") != last.getInt("words")) continue;
+                    finalWordNativeEvents++;
+                    if ("skipped".equals(event.getString("verdict"))) finalWordNativeSkips++;
+                }
                 long drainMs = SystemClock.elapsedRealtime() - inputEnded.get();
                 Bundle result = new Bundle();
                 result.putLong("haafidh_carryover_pcm_ms", pcm.length / 32);
@@ -237,6 +249,8 @@ public final class CarryoverPcmInstrumentedTest {
                 result.putInt("haafidh_carryover_words", visible.length());
                 result.putInt("haafidh_carryover_expected", expectedWords);
                 result.putInt("haafidh_carryover_live_ayah_27", liveAyahs.contains(27) ? 1 : 0);
+                result.putInt("haafidh_carryover_last_word_native_events", finalWordNativeEvents);
+                result.putInt("haafidh_carryover_last_word_native_skips", finalWordNativeSkips);
                 result.putInt("haafidh_carryover_last_word", lastObserved ? 1 : 0);
                 InstrumentationRegistry.getInstrumentation().sendStatus(0, result);
                 verifyLedger(finalBatch.get(), visible, expectedWords, 5);
