@@ -36,6 +36,8 @@ Point de départ GitHub vérifié : `b0e9d752f0f57c27e6305742e6f9d34b4b9c7072`. 
 - L’atelier historique présente un écran de connexion distinct. Le flux Actions et connecteur reste utilisable sans intervention propriétaire. Les ressources et fichiers de secours sont conservés dans le stockage existant.
 - Le pack historique est distribué par verset. Une fenêtre audio exacte de ±5 mots nécessite des horodatages appariés à cette édition Husary, ainsi que leur validation. L’écoute du verset entier continue d’exister. La fenêtre exacte reste non reçue.
 
+- [50028914510](https://github.com/applicreation0-web/quran-hafidh/actions/runs/50028914510), `cb4daf23` : erreur de compilation dans la chaîne Java du rendu des pointillés et du double soulignement. Les retours à la ligne ont été échappés et le JavaScript résultant a passé le contrôle syntaxique. La variante suivante est le seul essai applicable à ce rendu corrigé.
+
 ## Statut de réception
 
 | Scénario | Statut | Portée |

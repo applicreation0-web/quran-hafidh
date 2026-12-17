@@ -19,7 +19,7 @@ permissions:
   contents: read
 concurrency:
   group: haafidh-code75-functional-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   android-carryover-assembly:
     runs-on: ubuntu-latest
