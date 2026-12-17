@@ -95,7 +95,7 @@ final class OfflineTilawa {
 
     OfflineTilawa(Activity activity,FrameLayout host,Listener listener,boolean ephemeralCorrection,
                   java.util.function.ToIntFunction<byte[]> debugPcm){
-        if(debugPcm!=null&&(!BuildConfig.DEBUG||!BuildConfig.TAJWEEDFORMER_CARRYOVER||!ephemeralCorrection))
+        if(debugPcm!=null&&(!BuildConfig.CARRYOVER_PCM_FIXTURE||!ephemeralCorrection))
             throw new IllegalArgumentException("PCM fixture requires the internal Carryover build");
         this.activity=activity;this.host=host;this.listener=listener;
         this.takeStore=new VoiceTakeStore(activity);this.ephemeralCorrection=ephemeralCorrection;

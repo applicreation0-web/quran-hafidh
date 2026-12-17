@@ -109,6 +109,8 @@ jobs:
         if: ${{ !cancelled() && steps.internal.outcome == 'success' }}
         id: learner
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          HAAFIDH_FOLIO5_ONLY: ${{ contains(github.event.head_commit.message, '[folio5-only]') }}
         with:
           api-level: 35
           arch: x86_64

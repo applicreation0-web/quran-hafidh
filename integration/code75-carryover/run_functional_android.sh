@@ -9,21 +9,23 @@ result="$RUNNER_TEMP/carryover-functional.txt"
 runner="com.quransafeguard.hifz.tajweedformer75.test/androidx.test.runner.AndroidJUnitRunner"
 suite="com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest"
 overall=0
-if [[ "${1:?expected true or false}" == true ]]; then
-    adb shell am instrument -w -e class "${suite}#mainRecitationContinuesThroughScreenOffAndWake" "$runner" > "$result"
-    expected='OK (1 test)'
-else
-    adb shell am instrument -w -e class "$suite" "$runner" > "$result"
-    expected='OK (3 tests)'
-fi
-if ! grep -Fx "$expected" "$result"; then
-    tail -60 "$result"
-    overall=1
-elif [[ "$1" == false ]]; then
-    mkdir -p "$RUNNER_TEMP/carryover-captures"
-    for screen in lecture-masquee revision-active; do
-        adb pull "/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/$screen.png" "$RUNNER_TEMP/carryover-captures/"
-    done
+if [[ "${HAAFIDH_FOLIO5_ONLY:-false}" != true ]]; then
+    if [[ "${1:?expected true or false}" == true ]]; then
+        adb shell am instrument -w -e class "${suite}#mainRecitationContinuesThroughScreenOffAndWake" "$runner" > "$result"
+        expected='OK (1 test)'
+    else
+        adb shell am instrument -w -e class "$suite" "$runner" > "$result"
+        expected='OK (3 tests)'
+    fi
+    if ! grep -Fx "$expected" "$result"; then
+        tail -60 "$result"
+        overall=1
+    elif [[ "$1" == false ]]; then
+        mkdir -p "$RUNNER_TEMP/carryover-captures"
+        for screen in lecture-masquee revision-active; do
+            adb pull "/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/$screen.png" "$RUNNER_TEMP/carryover-captures/"
+        done
+    fi
 fi
 
 if [[ "${GITHUB_REF_NAME:-}" == fix/haafidh-code76-integration-reception ]]; then

@@ -507,6 +507,7 @@ android {
         buildConfigField("boolean", "AL_HEEKMA_ENABLED", heekmaEnabled.toString())
         buildConfigField("boolean", "TAJWEEDFORMER_ENABLED", v4Enabled.toString())
         buildConfigField("boolean", "TAJWEEDFORMER_CARRYOVER", carryoverEnabled.toString())
+        buildConfigField("boolean", "CARRYOVER_PCM_FIXTURE", (carryoverEnabled && v4SdkProbe).toString())
         if (v4Enabled) {
             buildConfigField("String", "QURANLAB_KEY", "\"$v4Key\"")
             buildConfigField("boolean", "QURANLAB_OFFLINE_INJECTION", v4OfflineStaging.toString())
