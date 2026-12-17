@@ -86,8 +86,10 @@ jobs:
           mkdir -p "$HAAFIDH_CARRYOVER_TEST_ASSETS/functional"
           if [[ "$GITHUB_REF_NAME" == fix/haafidh-code76-integration-reception ]]; then
             command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; }
-            if [[ "${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') }}" == true ]]; then
+            if [[ "${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') || contains(github.event.head_commit.message, '[android-pcm-ui]') }}" == true ]]; then
               HAAFIDH_MICROPHONE_OMISSION=1:3 python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 1
+            fi
+            if [[ "${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') }}" == true ]]; then
               if ! command -v pulseaudio >/dev/null || ! command -v paplay >/dev/null; then
                 sudo apt-get update -qq
                 sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
@@ -99,7 +101,7 @@ jobs:
               printf '%s\n' 'PULSE_SOURCE=haafidh_ci.monitor' >> "$GITHUB_ENV"
             elif [[ "${{ contains(github.event.head_commit.message, '[boundaries-only]') }}" == true ]]; then
               python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 48 604
-            elif [[ "${{ contains(github.event.head_commit.message, '[handoff-only]') }}" != true ]]; then
+            elif [[ "${{ contains(github.event.head_commit.message, '[handoff-only]') || contains(github.event.head_commit.message, '[android-pcm-ui]') }}" != true ]]; then
               python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 5
             fi
           fi
@@ -125,6 +127,7 @@ jobs:
         id: learner
         uses: reactivecircus/android-emulator-runner@v2
         env:
+          HAAFIDH_ANDROID_PCM_UI: ${{ contains(github.event.head_commit.message, '[android-pcm-ui]') }}
           HAAFIDH_VIRTUAL_MIC_E2E: ${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') }}
           HAAFIDH_HANDOFF_ONLY: ${{ contains(github.event.head_commit.message, '[handoff-only]') }}
           HAAFIDH_BOUNDARIES_ONLY: ${{ contains(github.event.head_commit.message, '[boundaries-only]') }}
@@ -137,7 +140,7 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect ${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') && '-allow-host-audio' || '-no-audio' }}
           script: bash integration/code75-carryover/run_functional_android.sh "${{ contains(github.event.head_commit.message, '[veille-only]') }}"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') && !contains(github.event.head_commit.message, '[virtual-mic-e2e]') }}
+        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') && !contains(github.event.head_commit.message, '[virtual-mic-e2e]') && !contains(github.event.head_commit.message, '[android-pcm-ui]') }}
         with:
           name: haafidh75-ecrans-fonctionnels
           path: ${{ runner.temp }}/carryover-captures/*.png

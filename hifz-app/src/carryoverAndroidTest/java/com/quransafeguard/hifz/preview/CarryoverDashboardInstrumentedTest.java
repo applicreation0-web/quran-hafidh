@@ -145,6 +145,16 @@ public final class CarryoverDashboardInstrumentedTest {
         Files.deleteIfExists(ended.toPath());
         var target = new AtomicReference<Event>();
         boolean gap = !"false".equals(InstrumentationRegistry.getArguments().getString("expectGap"));
+        boolean direct = "true".equals(InstrumentationRegistry.getArguments().getString("directUiPcm"));
+        final byte[] pcm;
+        if (direct) {
+            String name = gap ? "folio-1-omit-1-3.pcm" : "folio-1.pcm";
+            try (InputStream input = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open(name)) {
+                pcm = input.readAllBytes();
+            }
+            assertTrue("The checksum-staged public recitation is present", pcm.length > 32_000);
+        } else pcm = null;
+        var fed = new java.util.concurrent.atomic.AtomicInteger();
         try (ActivityScenario<StudyReaderActivity> screen = ActivityScenario.launch(
                 new Intent(app, StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE, 1))) {
             awaitPage(screen);
@@ -156,30 +166,57 @@ public final class CarryoverDashboardInstrumentedTest {
             awaitPage(screen);
             screen.onActivity(activity -> {
                 if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                if (direct) {
+                    // Internal build only: inject reference samples at the recorder's existing test seam.
+                    // Keep the Activity's real controller, inference, coordinate mapping and review.
+                    call(activity, "ensureReadingVoiceController", new Class<?>[0]);
+                    var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                    var old = (OfflineTilawa) field(controller, "runtime");
+                    var host = (android.widget.FrameLayout) field(old, "host");
+                    long[] started = {-1};
+                    setField(controller, "runtime", new OfflineTilawa(activity, host, controller, true, frame -> {
+                        if (started[0] < 0) started[0] = android.os.SystemClock.elapsedRealtime();
+                        int at = fed.get(), count = Math.min(frame.length, pcm.length - at);
+                        if (count == 0) return 0;
+                        System.arraycopy(pcm, at, frame, 0, count);
+                        long delay = started[0] + (at + count) / 32
+                            - android.os.SystemClock.elapsedRealtime();
+                        if (delay > 0) android.os.SystemClock.sleep(delay);
+                        fed.set(at + count);
+                        return count;
+                    }));
+                }
                 assertTrue(((Button) field(activity, "readingMic")).performClick());
             });
-            var microphoneReady = new java.util.concurrent.atomic.AtomicBoolean();
-            for (int attempt = 0; attempt < 180 && !microphoneReady.get(); attempt++) {
-                screen.onActivity(activity -> {
-                    var controller = (ActiveVoiceController) field(activity, "readingVoice");
-                    var recorder = controller == null ? null : (OfflineTilawa) field(controller, "runtime");
-                    microphoneReady.set(recorder != null && recorder.microphoneAcknowledged());
-                });
-                if (!microphoneReady.get()) android.os.SystemClock.sleep(300);
-            }
-            assertTrue("Android microphone opens before starting the recitation", microphoneReady.get());
-            assertTrue(ready.createNewFile());
-            long deadline = android.os.SystemClock.elapsedRealtime() + 130_000;
-            while (!ended.isFile() && android.os.SystemClock.elapsedRealtime() < deadline)
-                android.os.SystemClock.sleep(250);
-            assertTrue("Host streamed the verified reference audio through the virtual microphone", ended.isFile());
-            screen.onActivity(activity -> {
-                ActiveVoiceController controller = (ActiveVoiceController) field(activity, "readingVoice");
-                if (controller.busy()) {
-                    if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
-                    assertTrue(((Button) field(activity, "readingStop")).performClick());
+            if (direct) {
+                long deadline = android.os.SystemClock.elapsedRealtime() + 130_000;
+                while (fed.get() < pcm.length && android.os.SystemClock.elapsedRealtime() < deadline)
+                    android.os.SystemClock.sleep(250);
+                assertEquals("Verified PCM is fed through the production capture queue", pcm.length, fed.get());
+            } else {
+                var microphoneReady = new java.util.concurrent.atomic.AtomicBoolean();
+                for (int attempt = 0; attempt < 180 && !microphoneReady.get(); attempt++) {
+                    screen.onActivity(activity -> {
+                        var controller = (ActiveVoiceController) field(activity, "readingVoice");
+                        var recorder = controller == null ? null : (OfflineTilawa) field(controller, "runtime");
+                        microphoneReady.set(recorder != null && recorder.microphoneAcknowledged());
+                    });
+                    if (!microphoneReady.get()) android.os.SystemClock.sleep(300);
                 }
-            });
+                assertTrue("Android microphone opens before starting the recitation", microphoneReady.get());
+                assertTrue(ready.createNewFile());
+                long deadline = android.os.SystemClock.elapsedRealtime() + 130_000;
+                while (!ended.isFile() && android.os.SystemClock.elapsedRealtime() < deadline)
+                    android.os.SystemClock.sleep(250);
+                assertTrue("Host streamed the verified reference audio through the virtual microphone", ended.isFile());
+                screen.onActivity(activity -> {
+                    ActiveVoiceController controller = (ActiveVoiceController) field(activity, "readingVoice");
+                    if (controller.busy()) {
+                        if (!(Boolean) field(activity, "controlsVisible")) activity.onSurfaceTap();
+                        assertTrue(((Button) field(activity, "readingStop")).performClick());
+                    }
+                });
+            }
             try {
                 awaitReviewState(screen, "readingQuickReview", "Automatic real final-page review",
                     review -> review.open() && !(Boolean) field(review, "activePageUnassessed"));

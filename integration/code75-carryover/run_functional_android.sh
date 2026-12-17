@@ -68,6 +68,29 @@ if [[ "${HAAFIDH_VIRTUAL_MIC_E2E:-false}" == true ]]; then
     run_virtual_mic folio-1-omit-1-3.pcm true || overall=1
     exit "$overall"
 fi
+if [[ "${HAAFIDH_ANDROID_PCM_UI:-false}" == true ]]; then
+    test_app=com.quransafeguard.hifz.tajweedformer75
+    run_pcm_case() {
+        local method="$1"
+        shift
+        adb shell am force-stop "$test_app" || return 1
+        adb shell pm clear "$test_app" >/dev/null || return 1
+        adb logcat -c || return 1
+        adb shell am instrument -w -r -e class "$method" "$@" "$runner" > "$result" || true
+        grep -E '^INSTRUMENTATION_STATUS: haafidh_(e2e|carryover)_[a-z0-9_]+=-?[0-9]+$' "$result" || true
+        adb logcat -d -s HaafidhVoice:I | grep -E 'Voice (engine-ready|finished|failure-)[a-zA-Z0-9_-]* micMs=' || true
+        grep -Fx 'OK (1 test)' "$result" || { tail -35 "$result"; return 1; }
+    }
+    printf '%s\n' 'Identical complete folio 1: SDK transport control'
+    run_pcm_case 'com.quransafeguard.hifz.preview.CarryoverPcmInstrumentedTest#continuousFatihaReachesOrderedDrain' \
+        -e folio 1 -e preset normal || overall=1
+    for gap in false true; do
+        printf 'Real reader UI with PCM fixture; expect_gap=%s\n' "$gap"
+        run_pcm_case "${suite}#virtualMicrophoneProducesAndPreservesARealPageReview" \
+            -e directUiPcm true -e expectGap "$gap" || overall=1
+    done
+    exit "$overall"
+fi
 if [[ "${HAAFIDH_HANDOFF_ONLY:-false}" == true ]]; then
     adb shell am instrument -w -e class "${suite}#actualLearnerScreensBlockAndRedrawAfterCorrection" \
         -e checkHandoff true "$runner" > "$result"
@@ -100,7 +123,8 @@ if [[ "${HAAFIDH_FOLIO5_ONLY:-false}" != true ]]; then
         adb shell am instrument -w -e class "${suite}#mainRecitationContinuesThroughScreenOffAndWake" "$runner" > "$result"
         expected='OK (1 test)'
     else
-        adb shell am instrument -w -e class "$suite" "$runner" > "$result"
+        standard="$suite#opensAndClearsTheSameFinalReportsInBothModes,$suite#actualLearnerScreensBlockAndRedrawAfterCorrection,$suite#mainRecitationContinuesThroughScreenOffAndWake"
+        adb shell am instrument -w -e class "$standard" "$runner" > "$result"
         expected='OK (3 tests)'
     fi
     if ! grep -Fx "$expected" "$result"; then
