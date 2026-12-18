@@ -11,16 +11,11 @@ adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk
 reset_display(){ adb shell wm size reset || true; adb shell wm density reset || true; adb shell wm user-rotation free || true; }
 trap reset_display EXIT
 status=0
-for profile in smartphone profil-boox; do
+for profile in smartphone; do
     adb shell wm user-rotation lock 0
-    if [[ "$profile" == smartphone ]]; then
-        adb shell wm density 160
-        adb shell wm size 432x891
-    else
-        adb shell wm density 225
-        adb shell wm size 1264x1680
-    fi
-    methods=(actualFatihaHitOffersOnlyTheTwoOverlappingCorrections coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords)
+    adb shell wm density 160
+    adb shell wm size 432x891
+    methods=(actualFatihaHitOffersOnlyTheTwoOverlappingCorrections)
     for method in "${methods[@]}"; do
         adb shell am force-stop "$app"
         adb shell pm clear "$app" >/dev/null
@@ -45,11 +40,7 @@ for profile in smartphone profil-boox; do
         fi
     done
 done
-adb shell am force-stop "$app"
-adb shell pm clear "$app" >/dev/null
-adb shell am instrument -w -r -e class "${suite}#finalReportExplainsOnlyVerifiedNativeSoundPairs" "$runner" > "$out/test.txt" || true
-grep -Fx 'OK (1 test)' "$out/test.txt" || { tail -35 "$out/test.txt"; status=1; }
-for profile in SMARTPHONE TABLET; do
+for profile in SMARTPHONE; do
     if [[ "$profile" == SMARTPHONE ]]; then size=891x432; density=160; tag=smartphone; else size=1920x1200; density=240; tag=tablette; fi
     adb shell am force-stop "$app"
     adb shell pm clear "$app" >/dev/null

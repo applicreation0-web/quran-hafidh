@@ -18,4 +18,6 @@ for lang in ("values","values-en","values-wo"):
     values = {s.attrib["name"]: s.text for s in labels.getroot()}
     assert "QuranHive" not in values["voice_quranhive_listen"], "No source brand in accessible button name"
     assert "QuranHive" in values["voice_quranhive_attribution"], "Retain the complete credit"
+assert "width>=720&&height>=320" in review, "Landscape phone keeps controls beside the Mushaf"
+assert "Ui.dp(activity,48+visibleChoices*48+3)" in review, "Two overlapping words fit at full touch height"
 print("Correction presentation guard passed in French, English and Wolof")

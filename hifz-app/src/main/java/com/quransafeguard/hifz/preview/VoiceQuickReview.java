@@ -88,14 +88,22 @@ final class VoiceQuickReview implements MushafView.Listener {
         // CDC §21.5: follow the historical Tafsir breakpoint on sufficiently wide
         // BOOX/tablet portrait and landscape, with a compact 250–300dp panel.
         var profile=HaafidhActivity.appliedDisplayProfile(activity);
-        if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&(width<=height
-                ||profile==HaafidhActivity.DisplayProfile.SMARTPHONE))return false;
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+            if(width<=height)return false;
+            if(profile==HaafidhActivity.DisplayProfile.SMARTPHONE)
+                // A short, wide phone is still a phone; only correction docks beside the page.
+                return width>=720&&height>=320&&width-phoneCorrectionPanelWidthDp(width)>=350;
+        }
         if(width<=height&&profile==HaafidhActivity.DisplayProfile.SMARTPHONE)return false;
         return DisplayLayout.sideConsultation(width,height)&&width-sidePanelWidthDp(width)>=350;
     }
 
     private static int sidePanelWidthDp(int width){
         return Math.max(250,Math.min(300,width/3));
+    }
+
+    private static int phoneCorrectionPanelWidthDp(int width){
+        return Math.max(224,Math.min(264,width/3));
     }
 
     private int bodyHeight() {
@@ -110,7 +118,11 @@ final class VoiceQuickReview implements MushafView.Listener {
         originalContextualParams=host.getLayoutParams();
         if(side&&originalContextualParams instanceof LinearLayout.LayoutParams){
             LinearLayout.LayoutParams compact=new LinearLayout.LayoutParams((LinearLayout.LayoutParams)originalContextualParams);
-            compact.width=Ui.dp(activity,sidePanelWidthDp(Ui.windowWidthDp(activity)));compact.weight=0;
+            int width=Ui.windowWidthDp(activity);
+            compact.width=Ui.dp(activity,BuildConfig.TAJWEEDFORMER_CARRYOVER
+                &&HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE
+                ?phoneCorrectionPanelWidthDp(width):sidePanelWidthDp(width));
+            compact.weight=0;
             host.setLayoutParams(compact);
         }
         sessionMicrophone=microphone;
@@ -1111,14 +1123,19 @@ final class VoiceQuickReview implements MushafView.Listener {
         panel.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
         inlineIndex=panel;inlineRail=false;
         if(contextualHost!=null){
-            // Overlay the existing detail, never request additional page space.
+            // Keep two full-size choices visible instead of cropping the second line.
+            // Larger lists scroll in the same detail area. The action strip stays in place.
             detailScroll.setVisibility(View.INVISIBLE);
             panel.setPadding(0,0,0,0);
-            // MATCH_PARENT in a wrap-content host can itself inflate the host.
-            // Keep at least one whole choice below the heading on short screens.
-            int height=lineChoice?Math.max(detailScroll.getHeight(),Ui.dp(activity,104)):detailScroll.getHeight();
+            int visibleChoices=Math.min(2,items.size());
+            boolean twoWordPreview=lineChoice&&BuildConfig.TAJWEEDFORMER_CARRYOVER;
+            int minimum=twoWordPreview?Ui.dp(activity,48+visibleChoices*48+3):Ui.dp(activity,104);
+            int height=lineChoice?Math.max(detailScroll.getHeight(),minimum):detailScroll.getHeight();
+            if(sidePanel&&detailHost.getHeight()>0)height=Math.min(height,detailHost.getHeight());
             detailHost.addView(panel,new FrameLayout.LayoutParams(-1,height));
-            int checked=items.indexOf(selected);if(checked>=0)list.setSelection(checked);
+            int checked=items.indexOf(selected);
+            if(twoWordPreview&&items.size()<=2)list.setSelection(0);
+            else if(checked>=0)list.setSelection(checked);
             paint();
             return;
         }

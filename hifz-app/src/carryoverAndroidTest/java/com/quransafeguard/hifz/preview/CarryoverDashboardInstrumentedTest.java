@@ -816,6 +816,10 @@ public final class CarryoverDashboardInstrumentedTest {
             Event initial=seeded.get().get(0);
             awaitReviewState(screen,"readingQuickReview","The first marked word selects its own canonical position",
                 review->{Event selected=(Event)field(review,"selected");return selected!=null&&selected.word.equals(initial.word);});
+            assertRendered(screen,"readingQuickReview",
+                "(()=>{const t=[...document.querySelectorAll('#voice-word-hit-targets [data-voice-ids]')]"
+                +".find(e=>e.dataset.voiceIds.split(' ').includes("+id+"));if(!t)return false;const b=t.getBoundingClientRect();"
+                +"return document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===t;})()");
             tapExactMushafWord(screen,"readingQuickReview",chosen.get().id);
             awaitReviewState(screen,"readingQuickReview","Tapping the word opens that exact correction without a frieze",
                 review->{Event selected=(Event)field(review,"selected");return selected!=null&&selected.word.equals(chosen.get().word);});
@@ -825,8 +829,8 @@ public final class CarryoverDashboardInstrumentedTest {
             boolean compactPhone="SMARTPHONE".equals(requestedProfile);
             if(!requestedProfile.isEmpty())screen.onActivity(a->{
                 var review=(VoiceQuickReview)field(a,"readingQuickReview");
-                assertEquals("Only the wide landscape tablet docks the detail for these profiles",
-                    "TABLET".equals(requestedProfile),field(review,"sidePanel"));
+                assertEquals("Landscape docks only the correction panel, without reclassifying the phone",
+                    "landscape".equals(orientation),field(review,"sidePanel"));
                 var detail=(android.widget.TextView)field(review,"nativeDetail");
                 assertEquals(android.view.View.VISIBLE,detail.getVisibility());
                 String expectedShape=chosen.get().category==Category.NATIVE_VOWEL?"▲":"◆";
@@ -924,6 +928,12 @@ public final class CarryoverDashboardInstrumentedTest {
                 android.view.View index=(android.view.View)field(review,"inlineIndex");
                 return index!=null&&wordChoices(index)!=null;
             });
+            awaitReviewState(screen,"readingQuickReview","Both 48dp choices fit at once",
+                review->{
+                    var menu=wordChoices((android.view.View)field(review,"inlineIndex"));
+                    return menu!=null&&menu.getChildCount()==2&&menu.getChildAt(0).getHeight()>0
+                        &&menu.getChildAt(1).getBottom()<=menu.getHeight();
+                });
             auditCapture("01-fatiha-choix-des-mots");
             screen.onActivity(activity->{
                 VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");

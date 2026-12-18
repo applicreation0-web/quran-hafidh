@@ -1,5 +1,5 @@
 # Isolated visual QA: no release stage and no APK artifacts.
-name: Haafidh 76 — finition des corrections
+name: Haafidh 76 — deux choix et téléphone paysage
 on:
   push:
     branches: [verify/haafidh-76-captures-audit]
