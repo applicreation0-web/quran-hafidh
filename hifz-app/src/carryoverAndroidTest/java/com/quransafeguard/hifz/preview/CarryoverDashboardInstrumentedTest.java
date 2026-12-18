@@ -1068,8 +1068,34 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertFalse("Tapping the start of playback is not enough",((Button)field(review,"ack")).isEnabled());
                 assertNull("Listening never starts the corrective recorder",field(review,"reread"));
             });
-            awaitReviewState(screen,"readingQuickReview","A completed local playback enables finishing without recording",
-                review->((Button)field(review,"ack")).isEnabled());
+            var durationMs=new java.util.concurrent.atomic.AtomicInteger();
+            awaitReviewState(screen,"readingQuickReview","The installed 2:17 reference actually starts in Android MediaPlayer",review->{
+                HifzAudioDialog audio=(HifzAudioDialog)field(review,"audio");
+                MediaPlayer player=audio==null?null:(MediaPlayer)field(audio,"player");
+                if(player==null||(Boolean)field(audio,"preparing")||!player.isPlaying())return false;
+                durationMs.set(player.getDuration());
+                return durationMs.get()>0;
+            });
+            assertTrue("The staged reference should last less than two minutes",durationMs.get()<120000);
+            final long deadline=android.os.SystemClock.elapsedRealtime()+durationMs.get()+8000;
+            var completed=new java.util.concurrent.atomic.AtomicBoolean();
+            var state=new AtomicReference<String>();
+            do{
+                screen.onActivity(activity->{
+                    VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                    HifzAudioDialog audio=(HifzAudioDialog)field(review,"audio");
+                    Event chosen=(Event)field(review,"selected");
+                    Object listened=field(review,"listenedCorrectionWord");
+                    Verdict verdict=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts.get(target.get().id);
+                    state.set("duration="+durationMs.get()+" ms, player="+(audio!=null&&field(audio,"player")!=null)
+                        +", sameTarget="+(chosen!=null&&chosen.word.equals(target.get().word))
+                        +", ackOfExpectedWord="+target.get().word.equals(listened)
+                        +", painted="+field(review,"painted")+", verdict="+verdict);
+                    completed.set(((Button)field(review,"ack")).isEnabled());
+                });
+                if(!completed.get())android.os.SystemClock.sleep(250);
+            }while(!completed.get()&&android.os.SystemClock.elapsedRealtime()<deadline);
+            assertTrue("A completed local playback enables finishing without recording: "+state.get(),completed.get());
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 assertNull("No corrective microphone",field(review,"reread"));
