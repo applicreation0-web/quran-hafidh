@@ -813,8 +813,12 @@ public final class CarryoverDashboardInstrumentedTest {
                 +".find(e=>e.dataset.voiceIds.split(' ').includes("+id+"));"
                 +"if(!target||document.querySelector('#voice-anomaly-margin')||document.body.dataset.voiceRail)return false;"
                 +"const b=target.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;"
-                +"if(b.width<=0||b.height<=0||document.elementFromPoint(x,y)!==target)return false;"
-                +"target.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y}));return true;})()");
+                +"return b.width>0&&b.height>0&&document.elementFromPoint(x,y)===target;})()");
+            tapExactMushafWord(screen,"readingQuickReview",seeded.get().get(0).id);
+            Event initial=seeded.get().get(0);
+            awaitReviewState(screen,"readingQuickReview","The first marked word selects its own canonical position",
+                review->{Event selected=(Event)field(review,"selected");return selected!=null&&selected.word.equals(initial.word);});
+            tapExactMushafWord(screen,"readingQuickReview",chosen.get().id);
             awaitReviewState(screen,"readingQuickReview","Tapping the word opens that exact correction without a frieze",
                 review->{Event selected=(Event)field(review,"selected");return selected!=null&&selected.word.equals(chosen.get().word);});
             assertRendered(screen,"readingQuickReview",
@@ -1519,6 +1523,35 @@ public final class CarryoverDashboardInstrumentedTest {
 
     private static <T extends Activity> void awaitPage(ActivityScenario<T> screen) {
         HifzAndMapRuntimeSmokeInstrumentedTest.awaitMushafPage(screen, "mushaf", "Code 75");
+    }
+
+    private static <T extends Activity> void tapExactMushafWord(ActivityScenario<T> screen,
+            String reviewField,String eventId) throws Exception {
+        String id=JSONObject.quote(eventId);
+        AtomicReference<int[]> coordinates=new AtomicReference<>();
+        CountDownLatch returned=new CountDownLatch(1);
+        screen.onActivity(activity->{
+            MushafView view=(MushafView)field(field(activity,reviewField),"pageView");
+            int[] where=new int[2];
+            view.getLocationOnScreen(where);
+            int webWidth=view.getWidth();
+            view.evaluateJavascript("(()=>{const t=[...document.querySelectorAll('#voice-word-hit-targets [data-voice-ids]')]"
+                +".find(e=>e.dataset.voiceIds.split(' ').includes("+id+"));if(!t)return null;"
+                +"const b=t.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;"
+                +"return document.elementFromPoint(x,y)===t?[x,y,window.innerWidth]:null;})()",value->{
+                    try{
+                        JSONArray pos=new JSONArray(value);
+                        double cssToScreen=webWidth/pos.getDouble(2);
+                        coordinates.set(new int[]{where[0]+(int)Math.round(pos.getDouble(0)*cssToScreen),
+                            where[1]+(int)Math.round(pos.getDouble(1)*cssToScreen)});
+                    }catch(JSONException|NullPointerException invalid){/* unavailable touch target */}
+                    finally{returned.countDown();}
+                });
+        });
+        assertTrue("Real word position is returned by WebView",returned.await(3,TimeUnit.SECONDS));
+        int[] point=coordinates.get();
+        assertNotNull("The selected word has an unobstructed touch target",point);
+        shell("input tap "+point[0]+" "+point[1]);
     }
 
     private static <T extends Activity> void assertRendered(ActivityScenario<T> screen, String reviewField,
