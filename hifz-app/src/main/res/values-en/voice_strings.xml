@@ -111,4 +111,7 @@
     <string name="voice_words_on_line">Words on this line</string>
     <string name="voice_carryover_detected_label">Detected</string>
     <string name="voice_carryover_sound_unknown">Sound not identified</string>
+    <string name="voice_carryover_optional_short">Uncertain: reread optional</string>
+    <string name="voice_carryover_correct_first_short">Correct before turning</string>
+    <string name="voice_carryover_page_ready_short">Page ready</string>
 </resources>

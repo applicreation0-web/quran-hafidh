@@ -575,9 +575,18 @@ final class VoiceQuickReview implements MushafView.Listener {
         int neutralCount=rows.size()-faultCount;
         String number=faultCount==0&&(provisional||activePageUnassessed)?"":
             activity.getResources().getQuantityString(R.plurals.voice_hikma_report_count,faultCount,faultCount);
+        List<Event> blockers=blockingRows(rows);
+        // Keep the action visible independently of the number of readings on small screens.
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&activePageReview&&contextualHost!=null&&!provisional){
+            StringBuilder compact=new StringBuilder(heading);
+            if(!number.isEmpty())compact.append('\n').append(number);
+            if(neutralCount>0)compact.append('\n').append(activity.getString(R.string.voice_carryover_optional_short));
+            int state=blockers.isEmpty()?(activePageUnassessed?R.string.voice_v4_page_unassessed:
+                R.string.voice_carryover_page_ready_short):R.string.voice_carryover_correct_first_short;
+            return compact.append('\n').append(activity.getString(state)).toString();
+        }
         if(neutralCount>0)number+=(number.isEmpty()?"":" · ")+(BuildConfig.TAJWEEDFORMER_CARRYOVER
             ?activity.getString(R.string.voice_page_optional_marks):activity.getString(R.string.voice_page_verify_count,neutralCount));
-        List<Event> blockers=blockingRows(rows);
         if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&blockers.size()>1){
             long words=blockers.stream().map(event->event.word).distinct().count();
             if(words<blockers.size())number+=" · "+activity.getString(R.string.voice_v4_pending_word_count,words);
