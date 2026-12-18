@@ -72,6 +72,10 @@ if [[ "${HAAFIDH_DENSE_RAIL_ONLY:-false}" == true ]]; then
     adb logcat -c
     adb shell am instrument -w -r -e class "${suite}#denseRailChoosesExactWordBeforeOpeningMicrophone" "$runner" > "$result" || true
     grep -Fx 'OK (1 test)' "$result" || { tail -45 "$result"; exit 1; }
+    if [[ -n "${RUNNER_TEMP:-}" ]]; then
+        mkdir -p "$RUNNER_TEMP/carryover-captures"
+        adb pull "/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/frise-contraste-portrait.png" "$RUNNER_TEMP/carryover-captures/"
+    fi
     exit 0
 fi
 if [[ "${HAAFIDH_NEUTRAL_POLICY_ONLY:-false}" == true ]]; then

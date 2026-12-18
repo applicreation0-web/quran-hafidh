@@ -726,6 +726,7 @@ public final class CarryoverDashboardInstrumentedTest {
                     for(int i=1;i<=5;i++)
                         reports.add(report(session,"MASKED_READING",new Word(5,2,27,i),
                             i%2==1?"normal":"tashkeel",i%2==1?Category.NATIVE_PRONUNCIATION:Category.NATIVE_VOWEL));
+                    reports.add(report(session,"MASKED_READING",new Word(5,2,27,6),null,Category.NATIVE_PRONUNCIATION));
                 }catch(JSONException bad){throw new AssertionError(bad);}
                 seeded.set(reports);
                 assertTrue(new RecitationJournalStore(activity).append(reports));
@@ -784,6 +785,26 @@ public final class CarryoverDashboardInstrumentedTest {
                 "window.__denseFixtureLine.includes("+id+")&&"
                 +"Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-selected=true]'))"
                 +".some(e=>e.dataset.voiceIds.split(' ').includes("+id+"))");
+            // A DOM flag alone is not visible on e-ink. Require real monochrome paths,
+            // separate shape vocabularies, no opaque painting over Arabic, and one focused word.
+            String neutralId=JSONObject.quote(seeded.get().get(seeded.get().size()-1).id);
+            assertRendered(screen,"readingQuickReview",
+                "(function(){const root=document.querySelector('#voice-anomaly-highlights');if(!root)return false;"
+                +"const neutral=Array.from(root.querySelectorAll('[data-voice-style=neutral]'))"
+                +".find(e=>e.dataset.voiceIds.split(' ').includes("+neutralId+"));"
+                +"const n=neutral&&neutral.querySelector('[data-voice-mark=neutral]');"
+                +"const consonants=root.querySelectorAll('[data-voice-mark=consonant]');"
+                +"const vowels=root.querySelectorAll('[data-voice-mark=vowel]');"
+                +"const focus=root.querySelectorAll('[data-voice-focus]');"
+                +"const blackUnfilled=e=>e&&e.getAttribute('stroke')==='#000'&&e.getAttribute('fill')==='none'"
+                +"&&Number(e.getAttribute('stroke-width'))>0;"
+                +"return blackUnfilled(n)&&!!n.getAttribute('stroke-dasharray')"
+                +"&&consonants.length>0&&vowels.length>0"
+                +"&&Array.from(consonants).every(blackUnfilled)&&Array.from(vowels).every(blackUnfilled)"
+                +"&&consonants[0].getAttribute('d')!==vowels[0].getAttribute('d')"
+                +"&&focus.length===1&&blackUnfilled(focus[0])"
+                +"&&focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+");})()");
+            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("frise-contraste-portrait.png");
             screen.onActivity(activity->{
                 VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 Button mic=(Button)field(review,"rereadButton");
