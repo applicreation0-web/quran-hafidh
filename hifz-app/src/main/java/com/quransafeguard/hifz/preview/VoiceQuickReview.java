@@ -46,6 +46,15 @@ final class VoiceQuickReview implements MushafView.Listener {
     private Button nextButton;
     private HifzAudioDialog audio;
     private Word listenedCorrectionWord;
+    private Button wordListenButton;
+    private TextView selectedWordLabel,wordAudioStatus;
+    private QuranHiveWordReference wordReference;
+    private android.media.MediaPlayer wordPlayer;
+    private volatile long wordPlaybackGeneration;
+    private static final java.util.concurrent.ExecutorService WORD_INDEX =
+        java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final java.util.concurrent.ExecutorService WORD_DOWNLOAD =
+        java.util.concurrent.Executors.newSingleThreadExecutor();
     private Event selected;
     private int painted=-1;
     private String session;
@@ -370,6 +379,14 @@ final class VoiceQuickReview implements MushafView.Listener {
             if(!BuildConfig.TAJWEEDFORMER_CARRYOVER)faultRail=new FrameLayout(activity);
             workspace.addView(pageHost,sidePanel?new LinearLayout.LayoutParams(0,-1,58f):new LinearLayout.LayoutParams(-1,0,1f));
             }
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+                selectedWordLabel=Ui.text(activity,"",26f,false);
+                selectedWordLabel.setTypeface(android.graphics.Typeface.DEFAULT);
+                selectedWordLabel.setGravity(Gravity.CENTER);
+                selectedWordLabel.setTextDirection(View.TEXT_DIRECTION_RTL);
+                selectedWordLabel.setVisibility(View.GONE);
+                correctionBody.addView(selectedWordLabel,new LinearLayout.LayoutParams(-1,-2));
+            }
             correctionBody.addView(nativeDetail,new LinearLayout.LayoutParams(-1,-2));
             comparison=Ui.row(activity);
             comparison.setGravity(Gravity.CENTER);
@@ -381,6 +398,13 @@ final class VoiceQuickReview implements MushafView.Listener {
             audioScope=Ui.text(activity,"",12f,false);
             audioScope.setGravity(Gravity.CENTER);
             correctionBody.addView(audioScope,new LinearLayout.LayoutParams(-1,-2));
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+                wordAudioStatus=Ui.text(activity,"",13f,false);
+                wordAudioStatus.setGravity(Gravity.CENTER);
+                wordAudioStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+                wordAudioStatus.setVisibility(View.GONE);
+                correctionBody.addView(wordAudioStatus,new LinearLayout.LayoutParams(-1,-2));
+            }
             correctionExplanation=Ui.text(activity,"",14f,false);
             correctionExplanation.setTextDirection(View.TEXT_DIRECTION_LTR);
             correctionExplanation.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
@@ -393,7 +417,13 @@ final class VoiceQuickReview implements MushafView.Listener {
         listenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio,activity.getString(VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
         bar.addView(listenButton);
         rereadButton=Ui.iconButton(activity,R.drawable.ic_ui_voice_mic,activity.getString(R.string.voice_microphone),v->reread());
-        bar.addView(rereadButton);
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+            wordListenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio,
+                activity.getString(R.string.voice_quranhive_listen),v->listenWord());
+            wordListenButton.setEnabled(false);
+            Ui.quietDisabledIcon(wordListenButton);
+            bar.addView(wordListenButton,0);
+        }else bar.addView(rereadButton);
         ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(
             BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_carryover_practised_without_recording:
             VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_acknowledge:R.string.voice_retain),v->acknowledge());
@@ -496,6 +526,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     void closeAudio(){
+        stopWordAudio();
         HifzAudioDialog previous=audio;audio=null;
         if(previous!=null)previous.close();
         if(VoiceCorrectionLevel.nativeDashboard()&&listenButton!=null){
@@ -527,6 +558,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(previousPage!=null)previousPage.setListener(null);
         cleanup(this::cancelReread);
         cleanup(this::closeAudio);
+        selectedWordLabel=null;wordAudioStatus=null;wordListenButton=null;wordReference=null;
         cleanup(this::closeInlineIndex);
         cleanup(this::dismissUnlocated);
         android.app.AlertDialog previousIndex=index;index=null;
@@ -547,6 +579,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         title.setText(label);
         title.setContentDescription(title.getText()+" · "+activity.getString(R.string.voice_review_remaining));
         updateNativeDetail();
+        bindWordReference(null);
         navigate(Math.max(1,Math.min(604,page)));
     }
     private void select(Event e){
@@ -572,6 +605,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             title.setContentDescription(heading+" · "+label+" · "+activity.getString(R.string.voice_review_remaining));
         }else title.setText(label+" · "+detail);
         updateNativeDetail();
+        bindWordReference(e);
         navigate(e.word.page);
     }
 
@@ -671,7 +705,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         detectedUnit.setTextSize(unknownSound?14f:25f);
         detectedUnit.setMaxLines(unknownSound?2:1);
         detectedUnit.setText(detected.isEmpty()?"—":detected);
-        audioScope.setText(R.string.voice_hikma_hussary_whole_verse);
+        audioScope.setText(BuildConfig.TAJWEEDFORMER_CARRYOVER?
+            R.string.voice_quranhive_credit:R.string.voice_hikma_hussary_whole_verse);
         audioScope.setVisibility(selected==null?View.GONE:View.VISIBLE);
         if(correctionExplanation!=null){
             // Explain only the native diagnostic actually provided by Hikma.
@@ -1115,7 +1150,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(sessionMicrophone!=null)sessionMicrophone.setEnabled(mainCaptureBusy.getAsBoolean());
         if(nextButton!=null)nextButton.setEnabled(!covered&&!rows.isEmpty()&&(selected==null||rows.size()>1));
         if(selected==null||painted!=selected.word.page||covered){
-            listenButton.setEnabled(false);ack.setEnabled(false);rereadButton.setEnabled(false);return;
+            listenButton.setEnabled(false);ack.setEnabled(false);rereadButton.setEnabled(false);
+            if(wordListenButton!=null)wordListenButton.setEnabled(false);
+            return;
         }
         boolean captureBusy=mainCaptureBusy.getAsBoolean();
         listenButton.setEnabled(reread==null&&(!VoiceCorrectionLevel.nativeDashboard()||!captureBusy));
@@ -1130,7 +1167,9 @@ final class VoiceQuickReview implements MushafView.Listener {
             activePageReview,failedNativeRetries.contains(selected.id)));
         boolean eligible=!VoiceCorrectionLevel.nativeDashboard()||CARRYOVER_ENGINE.equals(selected.engine)
             ||priority(selected)==NativeDiagnosticPedagogy.Priority.MAJOR;
-        rereadButton.setEnabled(reread!=null||eligible&&finalized&&!mainCaptureBusy.getAsBoolean());
+        rereadButton.setEnabled(!BuildConfig.TAJWEEDFORMER_CARRYOVER
+            &&(reread!=null||eligible&&finalized&&!mainCaptureBusy.getAsBoolean()));
+        if(wordListenButton!=null)wordListenButton.setEnabled(wordReference!=null&&finalized&&!captureBusy);
     }
     private static CharSequence styledRailLabel(String label){
         android.text.SpannableString styled=new android.text.SpannableString(label);
@@ -1274,6 +1313,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(selected==null||painted!=selected.word.page||reread!=null
                 ||VoiceCorrectionLevel.nativeDashboard()&&mainCaptureBusy.getAsBoolean())return;
         if(audio!=null){audio.toggleCorrectionPlayback();return;}
+        stopWordAudio();
         if(!new HifzAudioGate(activity).installed()){Toast.makeText(activity,R.string.session_feedback_install_audio,Toast.LENGTH_LONG).show();return;}
         List<VerseRef> verses=correctionVerses(selected,rows);
         HifzAudioPack pack=new HifzAudioPack(activity);
@@ -1283,16 +1323,107 @@ final class VoiceQuickReview implements MushafView.Listener {
             Toast.makeText(activity,activity.getString(R.string.audio_missing_verse,verses.get(0)),Toast.LENGTH_LONG).show();
             return;
         }
-        final Word target=selected.word;
         final HifzAudioDialog player=new HifzAudioDialog(activity,pageView,verses);
         audio=player;
-        player.attachCorrectionControl(listenButton,BuildConfig.TAJWEEDFORMER_CARRYOVER?()->{
-            if(open()&&audio==player&&selected!=null&&selected.word.equals(target)&&painted==target.page){
-                listenedCorrectionWord=target;
-                paint();
-            }
-        }:null);
+        player.attachCorrectionControl(listenButton,null);
     }
+
+    private void bindWordReference(Event event){
+        if(selectedWordLabel==null)return;
+        wordReference=null;
+        wordListenButton.setEnabled(false);
+        selectedWordLabel.setText("");
+        selectedWordLabel.setVisibility(View.GONE);
+        setWordStatus(0);
+        if(event==null)return;
+        final Word target=event.word;
+        WORD_INDEX.execute(()->{
+            QuranHiveWordReference result=null;
+            try{result=QuranHiveWordStore.shared(activity).lookup(target);}
+            catch(java.io.IOException unavailable){}
+            final QuranHiveWordReference ready=result;
+            activity.runOnUiThread(()->{
+                if(!open()||selected!=event||selectedWordLabel==null)return;
+                wordReference=ready;
+                if(ready!=null){
+                    selectedWordLabel.setText(ready.text);
+                    selectedWordLabel.setVisibility(View.VISIBLE);
+                }else setWordStatus(R.string.voice_quranhive_no_match);
+                paint();
+            });
+        });
+    }
+
+    private void setWordStatus(int resource){
+        if(wordAudioStatus==null)return;
+        wordAudioStatus.setVisibility(resource==0?View.GONE:View.VISIBLE);
+        if(resource!=0)wordAudioStatus.setText(resource);
+    }
+
+    private void stopWordAudio(){
+        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER)return;
+        wordPlaybackGeneration++;
+        android.media.MediaPlayer old=wordPlayer;
+        wordPlayer=null;
+        if(old!=null)old.release();
+        setWordStatus(0);
+    }
+
+    private boolean wordPlaybackIsCurrent(long generation,Word target){
+        return generation==wordPlaybackGeneration&&open()&&selected!=null&&selected.word.equals(target)
+            &&painted==target.page&&!mainCaptureBusy.getAsBoolean();
+    }
+
+    private void listenWord(){
+        if(wordListenButton==null||!wordListenButton.isEnabled()||selected==null||wordReference==null
+                ||painted!=selected.word.page||mainCaptureBusy.getAsBoolean())return;
+        closeAudio();
+        final long generation=wordPlaybackGeneration;
+        final Word target=selected.word;
+        final QuranHiveWordReference reference=wordReference;
+        setWordStatus(R.string.voice_quranhive_loading);
+        WORD_DOWNLOAD.execute(()->{
+            if(generation!=wordPlaybackGeneration)return;
+            java.io.File file=null;
+            try{file=QuranHiveWordStore.shared(activity).playable(reference);}
+            catch(java.io.IOException|SecurityException unavailable){}
+            final java.io.File playable=file;
+            activity.runOnUiThread(()->{
+                if(!wordPlaybackIsCurrent(generation,target))return;
+                if(playable==null){setWordStatus(R.string.voice_quranhive_unavailable);return;}
+                android.media.MediaPlayer player=new android.media.MediaPlayer();
+                wordPlayer=player;
+                try{
+                    player.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                    player.setDataSource(playable.getPath());
+                    player.setOnPreparedListener(p->{
+                        if(wordPlayer!=p||!wordPlaybackIsCurrent(generation,target))return;
+                        p.start();setWordStatus(0);
+                    });
+                    player.setOnCompletionListener(p->{
+                        if(wordPlayer!=p||!wordPlaybackIsCurrent(generation,target))return;
+                        stopWordAudio();
+                        listenedCorrectionWord=target;
+                        setWordStatus(R.string.voice_quranhive_listened);
+                        paint();
+                    });
+                    player.setOnErrorListener((p,what,extra)->{
+                        if(wordPlayer==p&&wordPlaybackIsCurrent(generation,target)){
+                            stopWordAudio();setWordStatus(R.string.voice_quranhive_unavailable);
+                        }
+                        return true;
+                    });
+                    player.prepareAsync();
+                }catch(java.io.IOException|RuntimeException unavailable){
+                    stopWordAudio();
+                    setWordStatus(R.string.voice_quranhive_unavailable);
+                }
+            });
+        });
+    }
+
     /** Use whole, consecutive ayahs containing nearby reports, never speculative
      * intra-ayah timestamps. The same canonical segment is used for listening and rereading. */
     static List<VerseRef> correctionVerses(Event selected,List<Event> rows){
@@ -1310,6 +1441,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         return result;
     }
     private void reread(){
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER)return;
         if(reread!=null){
             if(!rereadFinishing){rereadFinishing=true;rereadButton.setEnabled(false);
                 Ui.setIconDescription(rereadButton,activity.getString(R.string.voice_state_finishing));reread.stop();

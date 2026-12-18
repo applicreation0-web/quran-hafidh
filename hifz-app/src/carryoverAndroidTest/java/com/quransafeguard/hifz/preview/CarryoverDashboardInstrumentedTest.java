@@ -1079,31 +1079,42 @@ public final class CarryoverDashboardInstrumentedTest {
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 call(review,"select",new Class<?>[]{Event.class},target.get());
+                assertNull("No corrective microphone in the controls",
+                    ((Button)field(review,"rereadButton")).getParent());
+            });
+            awaitReviewState(screen,"readingQuickReview","Load the exact local QuranHive Arabic word",
+                review->((Button)field(review,"wordListenButton")).isEnabled());
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                String arabic=((android.widget.TextView)field(review,"selectedWordLabel")).getText().toString();
+                assertEquals("Visible canonical QuranHive word at 2:17:1","مثلهم",arabic.replaceAll("\\p{M}",""));
+                assertEquals("Exact coordinate, not whole verse","002_017_001.mp3",
+                    ((QuranHiveWordReference)field(review,"wordReference")).clip);
                 assertFalse("Opening a report does not count as listening",((Button)field(review,"ack")).isEnabled());
-                assertTrue("Start the actual local reference",((Button)field(review,"listenButton")).performClick());
+                assertTrue("Start just that word",((Button)field(review,"wordListenButton")).performClick());
                 assertFalse("Tapping the start of playback is not enough",((Button)field(review,"ack")).isEnabled());
                 assertNull("Listening never starts the corrective recorder",field(review,"reread"));
             });
             var durationMs=new java.util.concurrent.atomic.AtomicInteger();
-            awaitReviewState(screen,"readingQuickReview","The installed 2:17 reference actually starts in Android MediaPlayer",review->{
-                HifzAudioDialog audio=(HifzAudioDialog)field(review,"audio");
-                MediaPlayer player=audio==null?null:(MediaPlayer)field(audio,"player");
-                if(player==null||(Boolean)field(audio,"preparing")||!player.isPlaying())return false;
-                durationMs.set(player.getDuration());
+            awaitReviewState(screen,"readingQuickReview","The exact isolated reference starts in Android MediaPlayer",review->{
+                MediaPlayer player=(MediaPlayer)field(review,"wordPlayer");
+                if(player==null)return false;
+                try{if(!player.isPlaying())return false;durationMs.set(player.getDuration());}
+                catch(IllegalStateException preparing){return false;}
                 return durationMs.get()>0;
             });
-            assertTrue("The staged reference should last less than two minutes",durationMs.get()<120000);
+            assertTrue("An isolated word must not play the verse",durationMs.get()<8000);
             final long deadline=android.os.SystemClock.elapsedRealtime()+durationMs.get()+8000;
             var completed=new java.util.concurrent.atomic.AtomicBoolean();
             var state=new AtomicReference<String>();
             do{
                 screen.onActivity(activity->{
                     VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
-                    HifzAudioDialog audio=(HifzAudioDialog)field(review,"audio");
+                    MediaPlayer audio=(MediaPlayer)field(review,"wordPlayer");
                     Event chosen=(Event)field(review,"selected");
                     Object listened=field(review,"listenedCorrectionWord");
                     Verdict verdict=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts.get(target.get().id);
-                    state.set("duration="+durationMs.get()+" ms, player="+(audio!=null&&field(audio,"player")!=null)
+                    state.set("duration="+durationMs.get()+" ms, player="+(audio!=null)
                         +", sameTarget="+(chosen!=null&&chosen.word.equals(target.get().word))
                         +", ackOfExpectedWord="+target.get().word.equals(listened)
                         +", painted="+field(review,"painted")+", verdict="+verdict);
@@ -1111,7 +1122,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 });
                 if(!completed.get())android.os.SystemClock.sleep(250);
             }while(!completed.get()&&android.os.SystemClock.elapsedRealtime()<deadline);
-            assertTrue("A completed local playback enables finishing without recording: "+state.get(),completed.get());
+            assertTrue("A completed isolated word enables finishing without recording: "+state.get(),completed.get());
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 assertNull("No corrective microphone",field(review,"reread"));

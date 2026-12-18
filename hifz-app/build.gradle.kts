@@ -442,6 +442,19 @@ val v4SdkProbe = providers.environmentVariable("HAAFIDH_V4_SDK_PROBE").orNull ==
 val v4OfflineStaging = System.getenv("HAAFIDH_V4_OFFLINE_STAGING") == "1"
 val v4Enabled = v4SdkProbe || v4PrivateTest || v4OfflineStaging
 val carryoverEnabled = !providers.environmentVariable("HAAFIDH_CARRYOVER_REPO").orNull.isNullOrBlank()
+val quranHiveAssets = layout.buildDirectory.dir("generated/quranHiveAssets")
+val prepareQuranHiveWordIndex by tasks.registering(Exec::class) {
+    val generator = rootProject.file("scripts/generate_quranhive_index.py")
+    val stager = rootProject.file("scripts/prepare_quranhive_index.py")
+    val geometry = file("src/main/word-source/quran-ws-v1.1.2")
+    inputs.files(generator,stager)
+    inputs.dir(geometry)
+    outputs.dir(quranHiveAssets)
+    workingDir(rootProject.projectDir)
+    commandLine("python3",stager,"--geometry",geometry,
+        "--input-cache",layout.buildDirectory.dir("quranHivePinnedInputs").get().asFile,
+        "--output",quranHiveAssets.get().dir("quranhive").asFile)
+}
 check(!carryoverEnabled || v4Enabled) {
     "Carryover transport requires either the SDK qualification or the personal V4 test variant."
 }
@@ -547,6 +560,7 @@ android {
         sourceSets.getByName("main").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_HEEKMA_TRANSPORT")))
     }
     if (carryoverEnabled) {
+        sourceSets.getByName("main").assets.srcDir(quranHiveAssets)
         sourceSets.getByName("main").java.srcDir("src/carryover/java")
         sourceSets.getByName("debug").manifest.srcFile("src/carryover/AndroidManifest.xml")
         if (v4OfflineStaging) {
@@ -766,6 +780,7 @@ tasks.matching { it.name == "packageRelease" }.configureEach {
 }
 
 tasks.named("preBuild").configure {
+    if (carryoverEnabled) dependsOn(prepareQuranHiveWordIndex)
     dependsOn(prepareHifzAssets)
     dependsOn(verifyHifzProductBoundary)
     dependsOn(verifyHifzCosmeticContract)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_quranhive_listen">Écouter le mot (QuranHive)</string>
+    <string name="voice_quranhive_loading">Chargement du mot…</string>
+    <string name="voice_quranhive_unavailable">Audio du mot indisponible. Connecte-toi puis réessaie.</string>
+    <string name="voice_quranhive_no_match">Pas de référence audio exacte pour ce mot.</string>
+    <string name="voice_quranhive_listened">Mot écouté. Réécoute ou valide.</string>
+    <string name="voice_quranhive_credit">Mot : QuranHive (CC BY 4.0) · Verset : Al-Husary</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_quranhive_listen">Déglul baat bi (QuranHive)</string>
+    <string name="voice_quranhive_loading">Mi ngi yeb baat bi…</string>
+    <string name="voice_quranhive_unavailable">Déginug baat bi amul. Jokkoo ci internet te jéemaat.</string>
+    <string name="voice_quranhive_no_match">Amul dégin bu dëppoo ak baat bii.</string>
+    <string name="voice_quranhive_listened">Dégg nga baat bi. Dégluwaat walla dëggal.</string>
+    <string name="voice_quranhive_credit">Baat: QuranHive (CC BY 4.0) · Aaya: Al-Husary</string>
+</resources>
