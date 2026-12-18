@@ -601,6 +601,26 @@ function showFinalVoiceInkSafeMarks(){
 }
 // Secondary marks are no longer hidden simply because a 5 px glyph will not fit.
 // Seek thin, readable ink-free space along one of the selected word's edges.
+function voiceAyahSignBoxes(svg,sx,sy){
+  const root=svg.getScreenCTM();if(!root||!(sx>0&&sy>0))return [];
+  const inverse=root.inverse(),out=[];
+  // Verse medallions are original artwork, not word boxes. Give them their
+  // own space, plus one screen pixel for the stroke around the decoration.
+  for(const sign of svg.querySelectorAll('#ayah_markers > g')){
+    const m=sign.getScreenCTM();if(!m)continue;
+    const b=sign.getBBox();if(!(b.width>0&&b.height>0))continue;
+    const fill=inverse.multiply(m),pts=[];
+    for(const x of [b.x,b.x+b.width])for(const y of [b.y,b.y+b.height]){
+      const p=svg.createSVGPoint();p.x=x;p.y=y;pts.push(p.matrixTransform(fill));
+    }
+    const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+    if(!xs.every(Number.isFinite)||!ys.every(Number.isFinite))continue;
+    out.push([Math.min(...xs)-1/sx,Math.min(...ys)-1/sy,
+      Math.max(...xs)+1/sx,Math.max(...ys)+1/sy]);
+  }
+  return out;
+}
+
 function safeVoiceFallback(b,preferTop,ink,vb,sx,sy,used){
   if(!(sx>0&&sy>0))return null;
   const occupied=ink.concat(used);

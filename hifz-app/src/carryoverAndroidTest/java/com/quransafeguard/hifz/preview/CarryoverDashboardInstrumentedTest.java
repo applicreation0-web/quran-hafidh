@@ -918,6 +918,65 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    @Test public void densePageTwelveKeepsVerseSignsAndOptionalDoubtsSeparate() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        setAuditProfile(app);
+        final int page=12;
+        String session="dense-folio-12";
+        List<Event> fixture=new ArrayList<>();
+        var words=WordGeometryRepository.shared(app).wordsForPage(page);
+        assertTrue("Full canonical page available",words.size()>40);
+        JSONArray exposed=new JSONArray();
+        for(var b:words)exposed.put(b.boxJson());
+        for(int i=0;i<40;i++){
+            var b=words.get((i*(words.size()-1))/39);
+            boolean neutral=i%5<3, vowel=i%5==4;
+            fixture.add(report(session,"MASKED_READING",new Word(page,b.surah,b.ayah,b.word),
+                neutral?null:(vowel?"tashkeel":"normal"),
+                vowel?Category.NATIVE_VOWEL:Category.NATIVE_PRONUNCIATION));
+        }
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                setField(activity,"readingVoiceSession",session);
+                setField(activity,"readingVoicePage",page);
+                setField(activity,"readingPageUnassessed",false);
+                assertTrue(VoiceCorrectionLevel.ESSENTIAL.save(activity));
+                assertTrue(new RecitationJournalStore(activity).append(fixture));
+                assertEquals(16,VoiceQuickReview.blockingPending(activity,fixture).size());
+                assertFalse("Confirmed entries still block the page",allowTurn(activity,page));
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                assertEquals("All reports remain available, optional ones included",40,
+                    ((java.util.List<?>)field(review,"rows")).size());
+                ((MushafView)field(activity,"mushaf")).setVoiceWordBoxes(page,exposed);
+            });
+            assertRendered(screen,"readingQuickReview",
+                "(()=>{const s=document.querySelector('#mushaf svg'),m=s.querySelector('#voice-anomaly-highlights');"
+                +"if(!m||m.querySelectorAll('g[data-voice-style=neutral]').length!==24)return false;"
+                +"const signs=[...s.querySelectorAll('#ayah_markers > g')].map(e=>e.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);"
+                +"const cues=[...m.querySelectorAll('[data-voice-mark]')].filter(e=>getComputedStyle(e).visibility==='visible');"
+                +"const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;"
+                +"return signs.length>0&&cues.some(e=>e.dataset.voiceMark==='neutral')"
+                +"&&cues.filter(e=>e.dataset.voiceMark==='neutral').every(e=>e.dataset.voiceShape==='split-fallback')"
+                +"&&cues.every(e=>signs.every(r=>!intersects(r,e.getBoundingClientRect())));})()");
+            auditCapture("05-page12-quarante-signalements");
+            screen.onActivity(activity->{
+                var journal=new RecitationJournalStore(activity);
+                java.util.Set<String> ids=new java.util.HashSet<>();
+                for(Event e:fixture)ids.add(e.id);
+                assertFalse("The display must not record any correction or progress credit",
+                    journal.events().stream().anyMatch(e->ids.contains(e.report)));
+                assertEquals(16,VoiceQuickReview.blockingPending(activity,fixture).size());
+            });
+        }
+    }
+
     @Test public void actualFatihaHitOffersOnlyTheTwoOverlappingCorrections() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
         setAuditProfile(app);

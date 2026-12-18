@@ -30,13 +30,12 @@ run_case(){
     adb pull "$p" "$out/"
   done <<< "$paths"
 }
-# Other device/profile/locale combinations passed in the prior campaign.
+method='CarryoverDashboardInstrumentedTest#densePageTwelveKeepsVerseSignsAndOptionalDoubtsSeparate'
 adb shell wm user-rotation lock 0
 adb shell wm density 160
-adb shell wm size 891x432
-for lang in fr en wo; do
-  run_case "smartphone-paysage-$lang" 'CarryoverDashboardInstrumentedTest#denseRailChoosesExactWordBeforeOpeningMicrophone' \
-    -e visual_profile SMARTPHONE -e visual_orientation landscape -e inter_locale "$lang"
-  mv "$out/frise-smartphone-landscape.png" "$out/07-correction-paysage-smartphone-$lang.png" || status=1
-done
+adb shell wm size 432x891
+run_case "page12-smartphone" "$method" -e auditVisual smartphone
+adb shell wm density 240
+adb shell wm size 1200x1600
+run_case "page12-boox" "$method" -e auditVisual profil-boox
 exit "$status"
