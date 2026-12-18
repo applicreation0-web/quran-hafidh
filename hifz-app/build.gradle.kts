@@ -560,7 +560,7 @@ android {
         sourceSets.getByName("main").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_HEEKMA_TRANSPORT")))
     }
     if (carryoverEnabled) {
-        sourceSets.getByName("main").assets.srcDir(quranHiveAssets)
+        sourceSets.getByName("main").assets.srcDir(quranHiveAssets.get().asFile)
         sourceSets.getByName("main").java.srcDir("src/carryover/java")
         sourceSets.getByName("debug").manifest.srcFile("src/carryover/AndroidManifest.xml")
         if (v4OfflineStaging) {
