@@ -2,6 +2,7 @@
 """Build a versioned word index from the pinned QuranHive and Madinah geometry inputs."""
 import argparse
 import collections
+from dataclasses import dataclass
 import csv
 import gzip
 import hashlib
@@ -51,6 +52,48 @@ def compatible_rows(geometry, mapping):
     assert excluded == EXPECTED_EXCLUSIONS
     return {k:v for k,v in mapping.items() if k[:2] not in excluded}, excluded
 
+@dataclass(frozen=True)
+class WordReference:
+    text: str
+    sources: tuple
+    # 0: exact same address; 1: same isolated word recorded elsewhere;
+    # 2: one printed unit using two clips; 3: one spoken unit written in two boxes.
+    scope: int = 0
+
+
+def reference_rows(geometry, mapping):
+    exact, excluded = compatible_rows(geometry, mapping)
+    result = {k: WordReference(text,(k,)) for k,text in exact.items()}
+    for (s,a),cut in { (2,181):3, (8,6):4, (13,37):8 }.items():
+        assert mapping[(s,a,cut)] == "بَعْدَمَا"
+        b,m=(2,164,27),(2,17,8)
+        assert mapping[b]=="بَعْدَ" and mapping[m]=="مَا"
+        for k in sorted(x for x in geometry if x[:2]==(s,a)):
+            w=k[-1]
+            source=b if w==cut else m if w==cut+1 else (s,a,w-(1 if w>cut+1 else 0))
+            result[k]=WordReference(mapping[source],(source,),1 if source in (b,m) else 0)
+    # The visual compound on this folio is covered by exactly two short
+    # adjacent clips. No other word from the verse is part of the reference.
+    s,a=15,7
+    first,second=(s,a,1),(s,a,2)
+    assert (mapping[first],mapping[second]) == ("لَّوْ","مَا")
+    result[first]=WordReference("لَّوْمَا",(first,second),2)
+    for k in sorted(x for x in geometry if x[:2]==(s,a) and x!=first):
+        source=(s,a,k[-1]+1)
+        result[k]=WordReference(mapping[source],(source,))
+    # Two printed targets share the spoken name. Preserve separate positions
+    # and display the precise word, with an explicit shared-audio caption.
+    s,a=37,130
+    assert mapping[(s,a,3)]=="إِلْيَاسِينَ"
+    for w in (1,2):
+        k=(s,a,w)
+        result[k]=WordReference(mapping[k],(k,))
+    result[(s,a,3)]=WordReference("إِلْ",((s,a,3),),3)
+    result[(s,a,4)]=WordReference("يَاسِينَ",((s,a,3),),3)
+    assert set(result)==geometry and {k[:2] for k in result.keys()-exact.keys()}==excluded
+    return result
+
+
 def zip_inventory(path):
     assert path.stat().st_size == CENTRAL_LENGTH
     # Sparse reconstruction: only the ZIP central directory, locator and EOCD are read.
@@ -81,22 +124,25 @@ def main():
         parser.add_argument("--"+name, required=True,type=Path)
     args = parser.parse_args()
     mapping = mapping_inventory(args.mapping)
-    compatible, excluded = compatible_rows(geometry_inventory(args.geometry), mapping)
+    refs = reference_rows(geometry_inventory(args.geometry), mapping)
     audio = zip_inventory(args.central)
     assert audio.keys() == mapping.keys()
     args.output.mkdir(parents=True,exist_ok=True)
     by_surah=collections.defaultdict(list)
-    for (s,a,w),word in sorted(compatible.items()):
-        key=(s,a,w)
-        if key in NEW_CLIPS or key[:2]==(1,1):
-            values=(-2 if key in NEW_CLIPS else -1,0,0,0,0)
-        else:
-            values=audio[key]
-        by_surah[s].append("\t".join(map(str,(a,w,word,*values))))
+    for (s,a,w),row in sorted(refs.items()):
+        entries=[]
+        for key in row.sources:
+            if key in NEW_CLIPS or key[:2]==(1,1):
+                values=(-2 if key in NEW_CLIPS else -1,0,0,0,0)
+            else:
+                values=audio[key]
+            entries.append(",".join(map(str,("%03d_%03d_%03d.mp3"%key,*values))))
+        by_surah[s].append("\t".join(map(str,(a,w,row.text,row.scope,*entries))))
+
     for s,lines in by_surah.items():
         data=("\n".join(lines)+"\n").encode()
         (args.output/("%03d.tsv.gz"%s)).write_bytes(gzip.compress(data,compresslevel=9,mtime=0))
-    print("verified",len(compatible),"references for 114 surahs; excluded",sorted(excluded))
+    print("indexed",len(refs),"QCF positions; explicit split/join alignment for",sorted(EXPECTED_EXCLUSIONS))
 
 if __name__ == "__main__":
     main()

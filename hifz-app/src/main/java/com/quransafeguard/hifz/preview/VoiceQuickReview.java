@@ -415,15 +415,24 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
         listenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio,activity.getString(VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
-        bar.addView(listenButton);
         rereadButton=Ui.iconButton(activity,R.drawable.ic_ui_voice_mic,activity.getString(R.string.voice_microphone),v->reread());
         if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
-            wordListenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio,
-                activity.getString(R.string.voice_quranhive_listen),v->listenWord());
+            wordListenButton=Ui.smallButton(activity,0,
+                activity.getString(R.string.voice_quranhive_action),v->listenWord());
+            wordListenButton.setContentDescription(activity.getString(R.string.voice_quranhive_listen));
             wordListenButton.setEnabled(false);
-            Ui.quietDisabledIcon(wordListenButton);
-            bar.addView(wordListenButton,0);
-        }else bar.addView(rereadButton);
+            bar.addView(wordListenButton,new LinearLayout.LayoutParams(-2,-2));
+            LinearLayout optionalVerse=Ui.row(activity);
+            optionalVerse.setGravity(Gravity.CENTER);
+            optionalVerse.addView(listenButton);
+            TextView verseLabel=Ui.text(activity,activity.getString(R.string.voice_review_listen_verse),13f,false);
+            verseLabel.setOnClickListener(v->{if(listenButton.isEnabled())listen();});
+            optionalVerse.addView(verseLabel,new LinearLayout.LayoutParams(-2,-2));
+            correctionBody.addView(optionalVerse,new LinearLayout.LayoutParams(-1,-2));
+        }else{
+            bar.addView(listenButton);
+            bar.addView(rereadButton);
+        }
         ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(
             BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_carryover_practised_without_recording:
             VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_acknowledge:R.string.voice_retain),v->acknowledge());
@@ -1348,9 +1357,28 @@ final class VoiceQuickReview implements MushafView.Listener {
                 if(ready!=null){
                     selectedWordLabel.setText(ready.text);
                     selectedWordLabel.setVisibility(View.VISIBLE);
+                    selectedWordLabel.setContentDescription(ready.text);
+                    updateAudioCredit();
                 }else setWordStatus(R.string.voice_quranhive_no_match);
                 paint();
             });
+        });
+    }
+
+    private void updateAudioCredit(){
+        if(audioScope==null||wordReference==null)return;
+        int scope=wordReference.scope;
+        int label=scope==1?R.string.voice_quranhive_other_occurrence:
+            scope==2?R.string.voice_quranhive_two_clips:scope==3?R.string.voice_quranhive_connected_name:0;
+        String credit=activity.getString(R.string.voice_quranhive_credit);
+        audioScope.setText(label==0?credit:activity.getString(label)+"\n"+credit);
+        audioScope.setOnClickListener(v->{
+            android.app.AlertDialog credits=new android.app.AlertDialog.Builder(activity)
+                .setTitle(R.string.voice_quranhive_source).setMessage(R.string.voice_quranhive_attribution)
+                .setPositiveButton(android.R.string.ok,null).show();
+            TextView detail=credits.findViewById(android.R.id.message);
+            if(detail!=null)android.text.util.Linkify.addLinks(detail,
+                android.text.util.Linkify.WEB_URLS|android.text.util.Linkify.EMAIL_ADDRESSES);
         });
     }
 
@@ -1384,44 +1412,63 @@ final class VoiceQuickReview implements MushafView.Listener {
         setWordStatus(R.string.voice_quranhive_loading);
         WORD_DOWNLOAD.execute(()->{
             if(generation!=wordPlaybackGeneration)return;
-            java.io.File file=null;
-            try{file=QuranHiveWordStore.shared(activity).playable(reference);}
-            catch(java.io.IOException|SecurityException unavailable){}
-            final java.io.File playable=file;
+            final List<java.io.File> parts=new ArrayList<>(2);
+            try{
+                QuranHiveWordStore store=QuranHiveWordStore.shared(activity);
+                parts.add(store.playable(reference));
+                if(reference.following!=null){
+                    if(generation!=wordPlaybackGeneration)return;
+                    parts.add(store.playable(reference.following));
+                }
+            }catch(java.io.IOException|SecurityException unavailable){parts.clear();}
             activity.runOnUiThread(()->{
                 if(!wordPlaybackIsCurrent(generation,target))return;
-                if(playable==null){setWordStatus(R.string.voice_quranhive_unavailable);return;}
-                android.media.MediaPlayer player=new android.media.MediaPlayer();
-                wordPlayer=player;
-                try{
-                    player.setAudioAttributes(new android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
-                    player.setDataSource(playable.getPath());
-                    player.setOnPreparedListener(p->{
-                        if(wordPlayer!=p||!wordPlaybackIsCurrent(generation,target))return;
-                        p.start();setWordStatus(0);
-                    });
-                    player.setOnCompletionListener(p->{
-                        if(wordPlayer!=p||!wordPlaybackIsCurrent(generation,target))return;
-                        stopWordAudio();
-                        listenedCorrectionWord=target;
-                        setWordStatus(R.string.voice_quranhive_listened);
-                        paint();
-                    });
-                    player.setOnErrorListener((p,what,extra)->{
-                        if(wordPlayer==p&&wordPlaybackIsCurrent(generation,target)){
-                            stopWordAudio();setWordStatus(R.string.voice_quranhive_unavailable);
-                        }
-                        return true;
-                    });
-                    player.prepareAsync();
-                }catch(java.io.IOException|RuntimeException unavailable){
-                    stopWordAudio();
-                    setWordStatus(R.string.voice_quranhive_unavailable);
-                }
+                if(parts.isEmpty()){setWordStatus(R.string.voice_quranhive_unavailable);return;}
+                playWordPart(parts,0,generation,target);
             });
         });
+    }
+
+    private void playWordPart(List<java.io.File> parts,int index,long generation,Word target){
+        if(!wordPlaybackIsCurrent(generation,target))return;
+        android.media.MediaPlayer player=new android.media.MediaPlayer();
+        wordPlayer=player;
+        try{
+            player.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            player.setDataSource(parts.get(index).getPath());
+            player.setOnPreparedListener(p->{
+                if(wordPlayer!=p||!wordPlaybackIsCurrent(generation,target))return;
+                try{p.start();setWordStatus(0);}
+                catch(IllegalStateException unavailable){
+                    stopWordAudio();setWordStatus(R.string.voice_quranhive_unavailable);
+                }
+            });
+            player.setOnCompletionListener(p->{
+                if(wordPlayer!=p||!wordPlaybackIsCurrent(generation,target))return;
+                if(index+1<parts.size()){
+                    wordPlayer=null;
+                    p.release();
+                    playWordPart(parts,index+1,generation,target);
+                    return;
+                }
+                stopWordAudio();
+                listenedCorrectionWord=target;
+                setWordStatus(R.string.voice_quranhive_listened);
+                paint();
+            });
+            player.setOnErrorListener((p,what,extra)->{
+                if(wordPlayer==p&&wordPlaybackIsCurrent(generation,target)){
+                    stopWordAudio();setWordStatus(R.string.voice_quranhive_unavailable);
+                }
+                return true;
+            });
+            player.prepareAsync();
+        }catch(java.io.IOException|RuntimeException unavailable){
+            stopWordAudio();
+            setWordStatus(R.string.voice_quranhive_unavailable);
+        }
     }
 
     /** Use whole, consecutive ayahs containing nearby reports, never speculative

@@ -26,18 +26,40 @@ final class QuranHiveWordReference {
 
     final String text, clip;
     final long offset, crc;
-    final int compressed, size, method;
+    final int compressed, size, method, scope;
+    final QuranHiveWordReference following;
 
     QuranHiveWordReference(int surah, int ayah, int index, String text, long offset,
             int compressed, int size, int method, long crc) {
-        this.clip = String.format(Locale.ROOT, "%03d_%03d_%03d.mp3",surah,ayah,index);
-        this.text = text;
-        this.offset = offset;
-        this.compressed = compressed;
-        this.size = size;
-        this.method = method;
-        this.crc = crc;
+        this(String.format(Locale.ROOT,"%03d_%03d_%03d.mp3",surah,ayah,index),text,offset,
+            compressed,size,method,crc,0,null);
     }
+
+    private QuranHiveWordReference(String clip,String text,long offset,int compressed,
+            int size,int method,long crc,int scope,QuranHiveWordReference following) {
+        this.clip=clip;
+        this.text=text;
+        this.offset=offset;
+        this.compressed=compressed;
+        this.size=size;
+        this.method=method;
+        this.crc=crc;
+        this.scope=scope;
+        this.following=following;
+    }
+
+    static QuranHiveWordReference parse(String text,int scope,String spec,
+            QuranHiveWordReference next) throws IOException {
+        String[] parts=spec.split(",",-1);
+        if(parts.length!=6||!parts[0].matches("[0-9]{3}_[0-9]{3}_[0-9]{3}\\.mp3")
+                ||scope<0||scope>3||text.isEmpty())throw new IOException("Malformed word reference");
+        try{
+            return new QuranHiveWordReference(parts[0],text,Long.parseLong(parts[1]),
+                Integer.parseInt(parts[2]),Integer.parseInt(parts[3]),Integer.parseInt(parts[4]),
+                Long.parseLong(parts[5]),scope,next);
+        }catch(NumberFormatException e){throw new IOException("Malformed word reference",e);}
+    }
+
 
     private static HttpURLConnection connect(String address, String range) throws IOException {
         URL url = new URL(address);

@@ -48,11 +48,11 @@ final class QuranHiveWordStore {
                 String line;
                 while((line=in.readLine())!=null){
                     String[] f=line.split("\t",-1);
-                    if(f.length!=8)throw new IOException("Malformed word index");
-                    int ayah=Integer.parseInt(f[0]),index=Integer.parseInt(f[1]);
-                    QuranHiveWordReference ref=new QuranHiveWordReference(word.surah,ayah,index,f[2],
-                        Long.parseLong(f[3]),Integer.parseInt(f[4]),Integer.parseInt(f[5]),
-                        Integer.parseInt(f[6]),Long.parseLong(f[7]));
+                    if(f.length!=5&&f.length!=6)throw new IOException("Malformed word index");
+                    int ayah=Integer.parseInt(f[0]),index=Integer.parseInt(f[1]),scope=Integer.parseInt(f[3]);
+                    if((scope==2)!=(f.length==6))throw new IOException("Malformed word sequence");
+                    QuranHiveWordReference next=f.length==6?QuranHiveWordReference.parse(f[2],0,f[5],null):null;
+                    QuranHiveWordReference ref=QuranHiveWordReference.parse(f[2],scope,f[4],next);
                     if(chapter.put(key(ayah,index),ref)!=null)throw new IOException("Duplicate word reference");
                 }
             }catch(NumberFormatException e){throw new IOException("Malformed word index",e);}

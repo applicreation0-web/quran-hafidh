@@ -922,7 +922,9 @@ public final class CarryoverDashboardInstrumentedTest {
             verifyUncertaintyDoesNotBlock(screen,"readingQuickReview","page","MASKED_READING");
         }
         verifyPreviousDoubtDoesNotRevealWordOnNewTake(app);
-        verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(app);
+        verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(app,4,17,1,2,"مثلهم",false);
+        verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(app,48,282,128,127,"عليم",true);
+        verifyQuranHiveCompoundPositions(app);
         verifyFolio515StartScopes(app);
         chooseAlHujuratOnTheActualFolio(app);
         var prefs=new HifzPrefs(app);
@@ -1047,12 +1049,8 @@ public final class CarryoverDashboardInstrumentedTest {
             continuous.contains(new Word(folio,48,29,1))&&continuous.contains(new Word(folio,49,1,1)));
     }
 
-    private static void verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(Context app) throws Exception {
-        File root=new File(app.getFilesDir(),"audio/husary-muallim");
-        if(!root.exists())stagePlaybackFixture(app);
-        // Use the fixture already staged by every functional Android campaign.
-        int folio=GeometryRepository.get(app).pageForVerse(new VerseRef(2,17));
-        assertTrue(new File(root,"002017.mp3").isFile());
+    private static void verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(Context app,int folio,
+            int ayah,int index,int otherIndex,String expectedArabic,boolean tapWord) throws Exception {
         var target=new AtomicReference<Event>();
         var next=new AtomicReference<Event>();
         try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
@@ -1068,17 +1066,18 @@ public final class CarryoverDashboardInstrumentedTest {
                 setField(activity,"readingVoiceSession",session);
                 setField(activity,"readingPageUnassessed",false);
                 try{
-                    target.set(report(session,"MASKED_READING",new Word(folio,2,17,1),"normal",Category.NATIVE_PRONUNCIATION));
-                    next.set(report(session,"MASKED_READING",new Word(folio,2,17,2),"normal",Category.NATIVE_PRONUNCIATION));
+                    target.set(report(session,"MASKED_READING",new Word(folio,2,ayah,index),"normal",Category.NATIVE_PRONUNCIATION));
+                    next.set(report(session,"MASKED_READING",new Word(folio,2,ayah,otherIndex),"normal",Category.NATIVE_PRONUNCIATION));
                 }catch(JSONException bad){throw new AssertionError(bad);}
                 assertTrue(new RecitationJournalStore(activity).append(List.of(target.get(),next.get())));
                 assertFalse("Confirmed reports initially hold the page",allowTurn(activity,folio));
             });
             awaitReviewState(screen,"readingQuickReview","Paint the real correction before listening",
                 review->review.open()&&(Integer)field(review,"painted")==folio);
+            if(tapWord)tapExactMushafWord(screen,"readingQuickReview",target.get().id);
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
-                call(review,"select",new Class<?>[]{Event.class},target.get());
+                if(!tapWord)call(review,"select",new Class<?>[]{Event.class},target.get());
                 assertNull("No corrective microphone in the controls",
                     ((Button)field(review,"rereadButton")).getParent());
             });
@@ -1087,8 +1086,8 @@ public final class CarryoverDashboardInstrumentedTest {
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 String arabic=((android.widget.TextView)field(review,"selectedWordLabel")).getText().toString();
-                assertEquals("Visible canonical QuranHive word at 2:17:1","مثلهم",arabic.replaceAll("\\p{M}",""));
-                assertEquals("Exact coordinate, not whole verse","002_017_001.mp3",
+                assertEquals("Visible canonical QuranHive word for selected token",expectedArabic,arabic.replaceAll("\\p{M}",""));
+                assertEquals("Exact coordinate, not whole verse",String.format(java.util.Locale.ROOT,"002_%03d_%03d.mp3",ayah,index),
                     ((QuranHiveWordReference)field(review,"wordReference")).clip);
                 assertFalse("Opening a report does not count as listening",((Button)field(review,"ack")).isEnabled());
                 assertTrue("Start just that word",((Button)field(review,"wordListenButton")).performClick());
@@ -1137,6 +1136,25 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertNull("Finishing never starts capture",field(review,"reread"));
             });
         }
+    }
+
+    private static void verifyQuranHiveCompoundPositions(Context app)throws Exception{
+        QuranHiveWordStore store=QuranHiveWordStore.shared(app);
+        var remapped=store.lookup(new Word(27,2,181,3));
+        assertEquals(1,remapped.scope);
+        assertEquals("002_164_027.mp3",remapped.clip);
+        var hinged=store.lookup(new Word(262,15,7,1));
+        assertEquals(2,hinged.scope);
+        assertEquals("015_007_001.mp3",hinged.clip);
+        assertEquals("015_007_002.mp3",hinged.following.clip);
+        assertEquals("015_007_003.mp3",store.lookup(new Word(262,15,7,2)).clip);
+        var first=store.lookup(new Word(451,37,130,3));
+        var last=store.lookup(new Word(451,37,130,4));
+        assertEquals(3,first.scope);
+        assertEquals(3,last.scope);
+        assertEquals("037_130_003.mp3",first.clip);
+        assertEquals(first.clip,last.clip);
+        assertNotEquals("Two boxes keep their distinct canonical label",first.text,last.text);
     }
 
     private static <T extends Activity> void verifyUncertaintyDoesNotBlock(ActivityScenario<T> screen,

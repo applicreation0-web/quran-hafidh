@@ -6,4 +6,10 @@
     <string name="voice_quranhive_no_match">No exact audio reference for this word.</string>
     <string name="voice_quranhive_listened">Word heard. Replay or confirm.</string>
     <string name="voice_quranhive_credit">Word: QuranHive (CC BY 4.0) · Verse: Al-Husary</string>
+    <string name="voice_quranhive_other_occurrence">Same word, from another verse</string>
+    <string name="voice_quranhive_two_clips">Two clips for this word</string>
+    <string name="voice_quranhive_connected_name">Name pronounced together: إِلْ يَاسِينَ</string>
+    <string name="voice_quranhive_source">Audio source</string>
+    <string name="voice_quranhive_attribution">QuranHive Word-by-Word Audio Dataset: © QuranHive\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/\nhttps://github.com/quranhive/quran-word-by-word-audio\nqh@quranhive.com</string>
+    <string name="voice_quranhive_action">Listen to word</string>
 </resources>
