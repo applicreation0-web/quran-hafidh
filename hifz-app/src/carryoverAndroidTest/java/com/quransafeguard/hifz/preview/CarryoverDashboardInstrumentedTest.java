@@ -749,6 +749,12 @@ public final class CarryoverDashboardInstrumentedTest {
     /** The on-screen rail must offer an explicit choice without moving the correction target. */
     @Test public void denseRailChoosesExactWordBeforeOpeningMicrophone() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
+        var args=InstrumentationRegistry.getArguments();
+        String requestedProfile=args.getString("visual_profile","");
+        String orientation=args.getString("visual_orientation","");
+        if(!requestedProfile.isEmpty()){
+            assertTrue(HaafidhActivity.setDisplayProfile(app,HaafidhActivity.DisplayProfile.valueOf(requestedProfile)));
+        }
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
             .grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
         var original=new AtomicReference<Event>();
@@ -792,6 +798,13 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertEquals("Every final observation has exact Mushaf geometry",reports.size(),exposed.length());
                 MushafView reader=(MushafView)field(activity,"mushaf");
                 reader.setVoiceWordBoxes(5,exposed);
+            });
+            if(!requestedProfile.isEmpty())screen.onActivity(activity->{
+                assertEquals(requestedProfile,HaafidhActivity.appliedDisplayProfile(activity).name());
+                int actual=activity.getResources().getConfiguration().orientation;
+                assertEquals("The viewport orientation is part of the evidence",
+                    "landscape".equals(orientation)?android.content.res.Configuration.ORIENTATION_LANDSCAPE:
+                        android.content.res.Configuration.ORIENTATION_PORTRAIT,actual);
             });
             String candidates=new JSONArray(seeded.get().stream().map(e->e.id).collect(java.util.stream.Collectors.toList())).toString();
             assertRendered(screen,"readingQuickReview",
@@ -863,7 +876,10 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"&&focus.length===1&&blackUnfilled(focus[0])"
                 +"&&focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+");})()");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("frise-contraste-portrait.png");
+            String captureName=requestedProfile.isEmpty()?"frise-contraste-portrait.png":
+                "frise-"+requestedProfile.toLowerCase(java.util.Locale.ROOT)+"-"+orientation+".png";
+            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(captureName);
+            if(!requestedProfile.isEmpty())return; // Visual profile run; exact mic target is proven by the standard route.
             screen.onActivity(activity->{
                 VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 Button mic=(Button)field(review,"rereadButton");
