@@ -699,6 +699,105 @@ public final class CarryoverDashboardInstrumentedTest {
         };
     }
 
+    /** The on-screen rail must offer an explicit choice without moving the correction target. */
+    @Test public void denseRailChoosesExactWordBeforeOpeningMicrophone() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            .grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
+        var original=new AtomicReference<Event>();
+        var chosen=new AtomicReference<Event>();
+        var seeded=new AtomicReference<List<Event>>();
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,5))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                String session="dense-line-"+UUID.randomUUID();
+                setField(activity,"readingVoiceSession",session);
+                setField(activity,"readingPageUnassessed",false);
+                assertTrue(VoiceCorrectionLevel.ESSENTIAL.save(activity));
+                List<Event> reports=new ArrayList<>();
+                try{
+                    for(int i=1;i<=5;i++)
+                        reports.add(report(session,"MASKED_READING",new Word(5,2,27,i),
+                            i%2==1?"normal":"tashkeel",i%2==1?Category.NATIVE_PRONUNCIATION:Category.NATIVE_VOWEL));
+                }catch(JSONException bad){throw new AssertionError(bad);}
+                seeded.set(reports);
+                assertTrue(new RecitationJournalStore(activity).append(reports));
+                assertFalse("Confirmed faults open the real on-page correction panel",allowTurn(activity,5));
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                assertTrue(review.open());
+                original.set((Event)field(review,"selected"));
+                assertNotNull(original.get());
+            });
+            String candidates=new JSONArray(seeded.get().stream().map(e->e.id).collect(java.util.stream.Collectors.toList())).toString();
+            assertRendered(screen,"readingQuickReview",
+                "(function(){const ids="+candidates+";"
+                +"const btn=Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-voice-ids]'))"
+                +".find(b=>b.dataset.voiceIds.split(' ').filter(id=>ids.includes(id)).length>1);"
+                +"if(!btn)return false;window.__denseFixtureLine=btn.dataset.voiceIds.split(' ');btn.click();return true;})()");
+            awaitReviewState(screen,"readingQuickReview","Tapping a dense line offers a word chooser instead of cycling the selection",
+                review->field(review,"inlineIndex")!=null);
+            screen.onActivity(activity->{
+                VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                assertEquals("The selected word cannot jump until the learner chooses",
+                    original.get().id,((Event)field(review,"selected")).id);
+                assertFalse("No corrective microphone while the word is undecided",
+                    ((Button)field(review,"rereadButton")).isEnabled());
+                android.widget.ListView choices=wordChoices((android.view.View)field(review,"inlineIndex"));
+                assertNotNull(choices);
+                assertTrue("There are at least two distinct words to choose",choices.getCount()>=2);
+                for(int pos=0;pos<choices.getCount();pos++){
+                    Event option=(Event)choices.getItemAtPosition(pos);
+                    if(option.word.equals(original.get().word))continue;
+                    chosen.set(option);
+                    android.view.View row=choices.getAdapter().getView(pos,null,choices);
+                    assertTrue("Word choices are at least 48 dp high",row.getMinimumHeight()>=Ui.dp(activity,48));
+                    assertTrue(choices.performItemClick(row,pos,choices.getItemIdAtPosition(pos)));
+                    break;
+                }
+                assertNotNull(chosen.get());
+                assertEquals(chosen.get().id,((Event)field(review,"selected")).id);
+            });
+            String id=JSONObject.quote(chosen.get().id);
+            assertRendered(screen,"readingQuickReview",
+                "window.__denseFixtureLine.includes("+id+")&&"
+                +"Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-selected=true]'))"
+                +".some(e=>e.dataset.voiceIds.split(' ').includes("+id+"))");
+            screen.onActivity(activity->{
+                VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                Button mic=(Button)field(review,"rereadButton");
+                assertTrue(mic.isEnabled());
+                assertTrue(mic.performClick());
+                OfflineTilawa capture=(OfflineTilawa)field(review,"reread");
+                assertNotNull(capture);
+                var passage=(JSONObject)field(capture,"passage");
+                assertNotNull(passage);
+                assertEquals("The actual capture starts at the word chosen from the line",
+                    chosen.get().word.index,passage.optInt("v4StartWord",-1));
+                assertEquals("Selecting and opening the microphone does not clear unrelated words",
+                    seeded.get().size(),VoiceQuickReview.pending(activity,seeded.get()).size());
+                review.close();
+            });
+        }
+    }
+
+    private static android.widget.ListView wordChoices(android.view.View view){
+        if(view instanceof android.widget.ListView)return (android.widget.ListView)view;
+        if(view instanceof android.view.ViewGroup){
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                android.widget.ListView match=wordChoices(group.getChildAt(i));
+                if(match!=null)return match;
+            }
+        }
+        return null;
+    }
+
     /** BOOX acceptance: uncertainty remains visible without becoming a reason to block. */
     @Test public void uncertainMarksStayVisibleButDoNotBlockEitherMode() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
