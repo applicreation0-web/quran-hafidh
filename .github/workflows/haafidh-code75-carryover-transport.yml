@@ -1,4 +1,4 @@
-# Code 76 reception checkpoint: exact private transfer, no Android re-run.
+# Code 76: qualify Android behaviour before exporting an encrypted staging input.
 name: Haafidh Carryover — parcours correctif Android
 on:
   push:
