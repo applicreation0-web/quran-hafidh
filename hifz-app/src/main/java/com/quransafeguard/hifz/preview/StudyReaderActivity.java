@@ -805,7 +805,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             readingQuickReview.contextualPageShown(page);return;
         }
         try{
-            VoiceQuickReview.markers(mushaf,page,VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview),null,VoiceCorrectionLevel.nativeDashboard(),Collections.emptyMap());
+            List<RecitationJournal.Event> markers=VoiceQuickReview.combined(this,
+                VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview);
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&readingAttemptInProgress())
+                markers.removeIf(VoiceCorrectionLevel::neutral);
+            VoiceQuickReview.markers(mushaf,page,markers,null,VoiceCorrectionLevel.nativeDashboard(),Collections.emptyMap());
         }catch(RuntimeException invalid){
             android.util.Log.w("HaafidhVoice","Reading marker refresh failed");
         }
@@ -981,6 +985,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 saveReadingReview();
             }
             readingVoiceBoxes="";
+            // Clear prior display holes before the recorder's first asynchronous frame.
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&freeActiveMask)
+                mushaf.setVoiceWordBoxes(folio,new org.json.JSONArray());
             refreshReadingVoiceReport();showControls();
             Toast.makeText(this,R.string.voice_preparing,Toast.LENGTH_SHORT).show();
             VoicePauseCheckpoint saved=recover?new VoiceTakeStore(this).recoveryCheckpoint(readingVoiceSession,folio,route,WordGeometryRepository.shared(this)):null;
@@ -1067,12 +1074,16 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         readingAutoFollow=true;
         try{setPage(page+1);}finally{readingAutoFollow=false;}
     }
+    private boolean readingAttemptInProgress(){
+        return readingPageUnassessed||readingVoice!=null&&readingVoice.busy();
+    }
     private void updateReadingVoiceDisplay(){
         if(!readingResumed||isFinishing()||isDestroyed()||mushaf==null||readingVoicePage!=page)return;
         if(!freeActiveMask||!freeActiveMaskPageReady||!mushaf.isPaintedFolio(page))return;
         try{
             org.json.JSONArray boxes=readingVoice==null?new org.json.JSONArray():readingVoice.visibleBoxes(page);
-            if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&readingVoiceSession!=null){
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&readingVoiceSession!=null
+                    &&!readingAttemptInProgress()){
                 java.util.Set<RecitationJournal.Word> verification=new java.util.HashSet<>();
                 for(RecitationJournal.Event entry:readingReports(readingVoiceSession))
                     if(entry.word.page==page&&VoiceCorrectionLevel.neutral(entry))verification.add(entry.word);
