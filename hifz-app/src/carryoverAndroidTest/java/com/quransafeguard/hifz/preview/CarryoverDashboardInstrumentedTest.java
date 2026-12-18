@@ -758,9 +758,7 @@ public final class CarryoverDashboardInstrumentedTest {
         }
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
             .grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
-        var original=new AtomicReference<Event>();
         var chosen=new AtomicReference<Event>();
-        var choicePosition=new java.util.concurrent.atomic.AtomicInteger(-1);
         var seeded=new AtomicReference<List<Event>>();
         try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
                 new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,5))){
@@ -789,8 +787,6 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertFalse("Confirmed faults open the real on-page correction panel",allowTurn(activity,5));
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 assertTrue(review.open());
-                original.set((Event)field(review,"selected"));
-                assertNotNull(original.get());
                 // This fixture supplies final diagnostics without a real recitation.
                 // Mirror only the exact observed/verified word boxes from a productive take.
                 JSONArray exposed=new JSONArray();
@@ -810,63 +806,19 @@ public final class CarryoverDashboardInstrumentedTest {
                     "landscape".equals(orientation)?android.content.res.Configuration.ORIENTATION_LANDSCAPE:
                         android.content.res.Configuration.ORIENTATION_PORTRAIT,actual);
             });
-            String candidates=new JSONArray(seeded.get().stream().map(e->e.id).collect(java.util.stream.Collectors.toList())).toString();
-            JSONObject railWords=new JSONObject();
-            for(Event row:seeded.get()) {
-                railWords.put(row.id,VoiceCorrectionLevel.neutral(row)?JSONObject.NULL:
-                    row.word.surah+":"+row.word.ayah+":"+row.word.index);
-            }
-            assertRendered(screen,"readingQuickReview",
-                "(function(){const ids="+candidates+", words="+railWords+";"
-                +"const buttons=Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-voice-ids]'));"
-                +"const members=b=>b.dataset.voiceIds.split(' ').filter(id=>ids.includes(id));"
-                +"const count=b=>new Set(members(b).map(id=>words[id])).size;"
-                +"if(!buttons.every(b=>members(b).every(id=>!!words[id])"
-                +"&&b.textContent.trim()===(count(b)===1?'●':String(count(b)))))return false;"
-                +"const btn=buttons.find(b=>count(b)>1&&members(b).length>count(b));"
-                +"if(!btn)return false;window.__denseFixtureLine=members(btn);btn.click();return true;})()");
-            awaitReviewState(screen,"readingQuickReview","Tapping a dense line offers a word chooser instead of cycling the selection",
-                review->field(review,"inlineIndex")!=null);
-            screen.onActivity(activity->{
-                VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
-                assertEquals("The selected word cannot jump until the learner chooses",
-                    original.get().id,((Event)field(review,"selected")).id);
-                assertFalse("No corrective microphone while the word is undecided",
-                    ((Button)field(review,"rereadButton")).isEnabled());
-                android.widget.ListView choices=wordChoices((android.view.View)field(review,"inlineIndex"));
-                assertNotNull(choices);
-                assertTrue("There are at least two distinct words to choose",choices.getCount()>=2);
-                for(int pos=0;pos<choices.getCount();pos++){
-                    Event option=(Event)choices.getItemAtPosition(pos);
-                    if(option.word.equals(original.get().word))continue;
-                    chosen.set(option);
-                    choicePosition.set(pos);
-                    choices.setSelectionFromTop(pos,0);
-                    break;
-                }
-                assertNotNull(chosen.get());
-            });
-            awaitReviewState(screen,"readingQuickReview","A complete 48 dp word choice is visible on the device",review->{
-                android.widget.ListView list=wordChoices((android.view.View)field(review,"inlineIndex"));
-                if(list==null)return false;
-                int offset=choicePosition.get()-list.getFirstVisiblePosition();
-                android.view.View row=offset>=0?list.getChildAt(offset):null;
-                android.graphics.Rect visible=new android.graphics.Rect();
-                return row!=null&&row.getLocalVisibleRect(visible)&&visible.height()>=Ui.dp(list.getContext(),48);
-            });
-            screen.onActivity(activity->{
-                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
-                var list=wordChoices((android.view.View)field(review,"inlineIndex"));
-                int pos=choicePosition.get();
-                var row=list.getChildAt(pos-list.getFirstVisiblePosition());
-                assertNotNull(row);
-                assertTrue(list.performItemClick(row,pos,list.getItemIdAtPosition(pos)));
-                assertEquals(chosen.get().id,((Event)field(review,"selected")).id);
-            });
+            chosen.set(seeded.get().get(1)); // A distinct vowel fault, next to other marked words.
             String id=JSONObject.quote(chosen.get().id);
             assertRendered(screen,"readingQuickReview",
-                "window.__denseFixtureLine.includes("+id+")&&"
-                +"Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-selected=true]'))"
+                "(()=>{const target=[...document.querySelectorAll('#voice-word-hit-targets [data-voice-ids]')]"
+                +".find(e=>e.dataset.voiceIds.split(' ').includes("+id+"));"
+                +"if(!target||document.querySelector('#voice-anomaly-margin')||document.body.dataset.voiceRail)return false;"
+                +"const b=target.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;"
+                +"if(b.width<=0||b.height<=0||document.elementFromPoint(x,y)!==target)return false;"
+                +"target.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y}));return true;})()");
+            awaitReviewState(screen,"readingQuickReview","Tapping the word opens that exact correction without a frieze",
+                review->{Event selected=(Event)field(review,"selected");return selected!=null&&selected.word.equals(chosen.get().word);});
+            assertRendered(screen,"readingQuickReview",
+                "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-selected=true]'))"
                 +".some(e=>e.dataset.voiceIds.split(' ').includes("+id+"))");
             boolean compactPhone="SMARTPHONE".equals(requestedProfile);
             if(!requestedProfile.isEmpty())screen.onActivity(a->{
@@ -929,20 +881,11 @@ public final class CarryoverDashboardInstrumentedTest {
                         && java.util.stream.IntStream.range(0,layout.getLineCount())
                             .allMatch(line->layout.getEllipsisCount(line)==0));
             });
-            if(!requestedProfile.isEmpty())return; // Visual profile run; exact mic target is proven by the standard route.
-            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(captureName);
+            if(requestedProfile.isEmpty())HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(captureName);
             screen.onActivity(activity->{
                 VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
-                Button mic=(Button)field(review,"rereadButton");
-                assertTrue(mic.isEnabled());
-                assertTrue(mic.performClick());
-                OfflineTilawa capture=(OfflineTilawa)field(review,"reread");
-                assertNotNull(capture);
-                var passage=(JSONObject)field(capture,"passage");
-                assertNotNull(passage);
-                assertEquals("The actual capture starts at the word chosen from the line",
-                    chosen.get().word.index,passage.optInt("v4StartWord",-1));
-                assertEquals("Selecting and opening the microphone does not clear unrelated words",
+                assertNull("Tapping a word never starts the microphone",field(review,"reread"));
+                assertEquals("Selecting a word does not clear unrelated words",
                     seeded.get().size(),VoiceQuickReview.pending(activity,seeded.get()).size());
                 review.close();
             });
