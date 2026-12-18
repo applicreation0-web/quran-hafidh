@@ -876,6 +876,17 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"&&focus.length===1&&blackUnfilled(focus[0])"
                 +"&&focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+");})()");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            if(!requestedProfile.isEmpty())screen.onActivity(a->{
+                var review=field(a,"readingQuickReview");
+                var heading=(android.widget.TextView)field(review,"title");
+                var layout=heading.getLayout();
+                assertNotNull("The actual correction heading is laid out",layout);
+                int last=layout.getLineCount()-1;
+                assertTrue("Correction guidance must fit without truncation on "+requestedProfile,
+                    last>=0 && layout.getLineEnd(last)==heading.length()
+                        && java.util.stream.IntStream.range(0,layout.getLineCount())
+                            .allMatch(line->layout.getEllipsisCount(line)==0));
+            });
             String captureName=requestedProfile.isEmpty()?"frise-contraste-portrait.png":
                 "frise-"+requestedProfile.toLowerCase(java.util.Locale.ROOT)+"-"+orientation+".png";
             HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(captureName);
