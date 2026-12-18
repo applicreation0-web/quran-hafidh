@@ -18,9 +18,7 @@ const svg={
  createSVGPoint(){return {x:0,y:0,matrixTransform(m){return {x:this.x+m.x,y:this.y+m.y}}};},
 };
 assert.deepEqual(JSON.parse(JSON.stringify(ctx.boxes(svg,1,1))),[[13,17,20,27]]);
-assert.ok(voice.includes('ink.push(...verseSigns)'));
-assert.ok(voice.includes("if(denseDoubts&&!selected)fallbackBar(style,true)"));
-assert.ok(voice.includes("if(consonant)glyph('consonant','diamond',false)"));
-assert.ok(voice.includes("if(vowel)glyph('vowel','triangle',consonant)"));
-assert.ok(voice.includes("rectMinus([b],neighbors.concat(verseSigns))"));
-console.log('Original verse ornaments protected; dense doubts use only a discreet cue.');
+assert.ok(voice.includes("data-voice-mark':'highlight'"),'The word has one plain highlight, not a diagnosis glyph');
+assert.ok(voice.includes('rectMinus([b],neighbors.concat(verseSigns))'));
+assert.ok(!voice.includes('denseDoubts'),'Do not pile uncertainty cues on printed words');
+console.log('Original verse ornaments protected; correction uses one plain word highlight.');

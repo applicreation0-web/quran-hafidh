@@ -829,7 +829,6 @@ public final class CarryoverDashboardInstrumentedTest {
             assertRendered(screen,"readingQuickReview",
                 "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-selected=true]'))"
                 +".some(e=>e.dataset.voiceIds.split(' ').includes("+id+"))");
-            boolean compactPhone="SMARTPHONE".equals(requestedProfile);
             if(!requestedProfile.isEmpty()){
                 awaitReviewState(screen,"readingQuickReview","The exact Arabic target has loaded above its correction",
                     review->{
@@ -853,41 +852,17 @@ public final class CarryoverDashboardInstrumentedTest {
             String captureName=requestedProfile.isEmpty()?"frise-contraste-portrait.png":
                 "frise-"+requestedProfile.toLowerCase(java.util.Locale.ROOT)+"-"+orientation+".png";
             if(!requestedProfile.isEmpty())HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(captureName);
-            // A DOM flag alone is not visible on e-ink. Require real monochrome paths,
-            // separate shape vocabularies, no opaque painting over Arabic, and one focused word.
+            // Real paint and exact tapping, without diagnosis glyphs over the original letters.
             String neutralId=JSONObject.quote(seeded.get().get(seeded.get().size()-1).id);
             assertRendered(screen,"readingQuickReview",
-                "(function(){const root=document.querySelector('#voice-anomaly-highlights');if(!root)return false;"
-                +"const neutral=Array.from(root.querySelectorAll('[data-voice-style=neutral]'))"
+                "(()=>{const root=document.querySelector('#voice-anomaly-highlights');"
+                +"if(!root||root.querySelector('path,circle,[stroke-dasharray]'))return false;"
+                +"const selected=[...root.querySelectorAll('g[data-voice-selected=true]')]"
+                +".find(e=>e.dataset.voiceIds.split(' ').includes("+id+"));"
+                +"const neutral=[...root.querySelectorAll('g[data-voice-style=neutral]')]"
                 +".find(e=>e.dataset.voiceIds.split(' ').includes("+neutralId+"));"
-                +"const n=neutral&&neutral.querySelector('[data-voice-mark=neutral]');"
-                +"const consonants=root.querySelectorAll('[data-voice-mark=consonant]');"
-                +"const vowels=root.querySelectorAll('[data-voice-mark=vowel]');"
-                +"const focus=root.querySelectorAll('[data-voice-mark=focus]');"
-                +"const blackUnfilled=e=>e&&e.getAttribute('stroke')==='#000'&&e.getAttribute('fill')==='none'"
-                +"&&Number(e.getAttribute('stroke-width'))>0&&e.parentNode.dataset.voiceVisible==='true'"
-                +"&&getComputedStyle(e).visibility==='visible'&&e.getBoundingClientRect().width>0;"
-                +"const visibleFill=(e,shape)=>{if(!e||e.getAttribute('fill')!=='#000'||getComputedStyle(e).visibility!=='visible')return false;"
-                +"const size=e.getBoundingClientRect(),kind=e.dataset.voiceShape;"
-                +"return kind===shape?size.width>=4&&size.height>=4:"
-                +"(kind===(shape==='diamond'?'solid-fallback':'split-fallback')&&size.width>0&&size.height>0);};"
-                +"const compact="+compactPhone+";"
-                +"const shapeCoverage=compact||(blackUnfilled(n)&&n.dataset.voiceShape==='ring'&&!n.getAttribute('stroke-dasharray')"
-                +"&&consonants.length>0&&vowels.length>0);"
-                +"return shapeCoverage&&(!n||(blackUnfilled(n)&&n.dataset.voiceShape==='ring'))"
-                +"&&Array.from(consonants).every(e=>visibleFill(e,'diamond'))"
-                +"&&Array.from(vowels).every(e=>visibleFill(e,'triangle'))"
-                +"&&(!consonants.length||!vowels.length||consonants[0].dataset.voiceShape!==vowels[0].dataset.voiceShape)"
-                +"&&focus.length<=1&&(!focus.length||focus[0].getAttribute('fill')==='#000')"
-                +"&&(!focus.length||focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+"));})()");
-            if(!requestedProfile.isEmpty())assertRendered(screen,"readingQuickReview",
-                "(function(){const paths=document.querySelectorAll('#voice-anomaly-highlights [data-voice-mark=consonant],"
-                +"#voice-anomaly-highlights [data-voice-mark=vowel]');if(paths.length===0)return "+compactPhone+";"
-                +"return Array.from(paths).every(e=>{const m=e.getScreenCTM();if(!m||m.a<=0||m.d<=0)return false;"
-                +"const b=e.parentNode.dataset.voiceBox.split(',').map(Number),p=e.getBBox();"
-                +"const gap=(e.dataset.voiceShape.endsWith('fallback')?.20:.45)+Number(e.getAttribute('stroke-width'))/2;"
-                +"return (p.y-b[3])*m.d>=gap||(b[1]-p.y-p.height)*m.d>=gap"
-                +"||(p.x-b[2])*m.a>=gap||(b[0]-p.x-p.width)*m.a>=gap;});})()");
+                +"return !!selected&&!!selected.querySelector('[data-voice-mark=highlight]')"
+                +"&&!!neutral&&!neutral.querySelector('[data-voice-mark]');})()");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             if(!requestedProfile.isEmpty())screen.onActivity(a->{
                 var review=field(a,"readingQuickReview");
@@ -962,9 +937,10 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"const signs=[...s.querySelectorAll('#ayah_markers > g')].map(e=>e.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);"
                 +"const cues=[...m.querySelectorAll('[data-voice-mark]')].filter(e=>getComputedStyle(e).visibility==='visible');"
                 +"const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;"
-                +"return signs.length>0&&cues.some(e=>e.dataset.voiceMark==='neutral')"
-                +"&&cues.filter(e=>e.dataset.voiceMark==='neutral').every(e=>e.dataset.voiceShape==='split-fallback')"
-                +"&&cues.every(e=>signs.every(r=>!intersects(r,e.getBoundingClientRect())));})()");
+                +"return signs.length>0&&cues.length>0&&!m.querySelector('path,circle,[stroke-dasharray]')"
+                +"&&!m.querySelector('g[data-voice-style=neutral][data-voice-selected=false] [data-voice-mark]')"
+                +"&&cues.every(e=>e.dataset.voiceMark==='highlight'&&e.getAttribute('stroke')==='none'"
+                +"&&signs.every(r=>!intersects(r,e.getBoundingClientRect())));})()");
             auditCapture("05-page12-quarante-signalements");
             screen.onActivity(activity->{
                 var journal=new RecitationJournalStore(activity);

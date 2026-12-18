@@ -10,7 +10,7 @@ settings = (java / "SettingsActivity.java").read_text()
 deferred = reader.split("function markDeferredVoiceReferences(", 1)[-1].split("function safeVoiceFallback(", 1)[0] if "function markDeferredVoiceReferences(" in reader else ""
 assert "var outline=" not in review and "var focus='M'" not in review, "No closed contour or corner frame around a word"
 assert "createElementNS" not in deferred, "A deferred word must not acquire a frame"
-assert "safeVoiceFallback(" in review, "Keep ink-safe symbols and touch geometry"
+assert "data-voice-mark':'highlight'" in review and "voiceHitChoices(" in review, "One simple wash and exact touch geometry"
 assert "R.string.voice_quranhive_credit" not in review, "No source credit in the correction panel"
 assert "R.string.voice_quranhive_attribution" in settings, "Licensing remains reachable in About"
 for lang in ("values","values-en","values-wo"):
