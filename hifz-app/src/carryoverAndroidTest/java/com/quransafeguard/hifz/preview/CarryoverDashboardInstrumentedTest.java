@@ -974,6 +974,7 @@ public final class CarryoverDashboardInstrumentedTest {
             awaitPage(screen);
             verifyUncertaintyDoesNotBlock(screen,"readingQuickReview","page","MASKED_READING");
         }
+        verifyPreviousDoubtDoesNotRevealWordOnNewTake(app);
         var prefs=new HifzPrefs(app);
         var geometry=GeometryRepository.get(app);
         var start=new VerseRef(2,27); // The actual exercise starts halfway through folio 5.
@@ -986,6 +987,46 @@ public final class CarryoverDashboardInstrumentedTest {
                     .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE,"2026-10-30"))){
             awaitPage(screen);
             verifyUncertaintyDoesNotBlock(screen,"voiceQuickReview","currentPage","ACTIVE_REVIEW");
+        }
+    }
+
+    private static void verifyPreviousDoubtDoesNotRevealWordOnNewTake(Context app) throws Exception {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+            .grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,5))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                String session="previous-doubt-"+UUID.randomUUID();
+                setField(activity,"readingVoiceSession",session);
+                setField(activity,"readingVoicePage",5);
+                setField(activity,"readingPageUnassessed",false);
+                Event earlier;
+                try{
+                    earlier=report(session,"MASKED_READING",new Word(5,2,27,2),null,
+                        Category.NATIVE_PRONUNCIATION);
+                }catch(JSONException bad){throw new AssertionError(bad);}
+                assertTrue(new RecitationJournalStore(activity).append(List.of(earlier)));
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue("Start the new masked take with the primary microphone",
+                    ((Button)field(activity,"readingMic")).performClick());
+                assertEquals("The new take must have started on the same exercise",
+                    session,field(activity,"readingVoiceSession"));
+                assertTrue("The new take is not yet evaluated",(Boolean)field(activity,"readingPageUnassessed"));
+                ActiveVoiceController controller=(ActiveVoiceController)field(activity,"readingVoice");
+                assertNotNull(controller);
+                call(activity,"updateReadingVoiceDisplay",new Class<?>[0]);
+                assertEquals("A previous doubt must not add a word to the live mask holes",
+                    controller.visibleBoxes(5).toString(),field(activity,"readingVoiceBoxes"));
+                assertTrue("The doubt remains in the previous review, not erased to pass the test",
+                    new RecitationJournalStore(activity).events().stream().anyMatch(e->earlier.id.equals(e.id)));
+                assertTrue(VoiceQuickReview.blockingPending(activity,List.of(earlier)).isEmpty());
+            });
         }
     }
 
