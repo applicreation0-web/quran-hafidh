@@ -109,7 +109,7 @@ jobs:
               HAAFIDH_MICROPHONE_OMISSION=1:3 HAAFIDH_MASKED_CORRECTION_WITNESS=1:3 python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 1
             elif [[ "${{ contains(github.event.head_commit.message, '[neutral-policy-only]') }}" == true ]]; then
               echo 'Neutral policy fixture uses exact local Mushaf geometry only.'
-            elif [[ "${{ contains(github.event.head_commit.message, '[dense-rail-only]') }}" == true ]]; then
+            elif [[ "${{ contains(github.event.head_commit.message, '[dense-rail-only]') || contains(github.event.head_commit.message, '[sound-pair-only]') }}" == true ]]; then
               echo 'Dense line fixture uses local Mushaf geometry and the installed correction engine.'
             elif [[ "${{ contains(github.event.head_commit.message, '[boundaries-only]') }}" == true ]]; then
               python3 integration/code75-carryover/stage_public_pages.py "$HAAFIDH_CARRYOVER_TEST_ASSETS" 48 604
@@ -139,6 +139,7 @@ jobs:
         id: learner
         uses: reactivecircus/android-emulator-runner@v2
         env:
+          HAAFIDH_SOUND_PAIR_ONLY: ${{ contains(github.event.head_commit.message, '[sound-pair-only]') }}
           HAAFIDH_DENSE_RAIL_ONLY: ${{ contains(github.event.head_commit.message, '[dense-rail-only]') }}
           HAAFIDH_NEUTRAL_POLICY_ONLY: ${{ contains(github.event.head_commit.message, '[neutral-policy-only]') }}
           HAAFIDH_LATENCY_E2E: ${{ contains(github.event.head_commit.message, '[latency-only]') }}

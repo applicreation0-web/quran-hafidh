@@ -699,6 +699,53 @@ public final class CarryoverDashboardInstrumentedTest {
         };
     }
 
+    /** Only display real, unambiguous native phonetic contrasts, never a guessed word. */
+    @Test public void finalReportExplainsOnlyVerifiedNativeSoundPairs() throws Exception {
+        try(ActivityScenario<SettingsActivity> screen=ActivityScenario.launch(SettingsActivity.class)){
+            screen.onActivity(activity->{
+                assertTrue(VoiceCorrectionLevel.ESSENTIAL.save(activity));
+                String session="sound-pairs-"+UUID.randomUUID();
+                List<Event> rows;
+                try{
+                    rows=List.of(
+                        soundReport(session,1,"normal",Category.NATIVE_PRONUNCIATION,"يa","تa"),
+                        soundReport(session,2,"tashkeel",Category.NATIVE_VOWEL,"بa","بu"),
+                        soundReport(session,3,"normal",Category.NATIVE_PRONUNCIATION,"سaa","unknown-token"));
+                }catch(JSONException invalid){throw new AssertionError(invalid);}
+                assertTrue(new RecitationJournalStore(activity).append(rows));
+                VoiceQuickReview review=new VoiceQuickReview(activity,()->{});
+                assertTrue(review.show(rows,5,rows.get(0).id,List.of(),session));
+                try{
+                    var expected=(android.widget.TextView)field(review,"expectedUnit");
+                    var detected=(android.widget.TextView)field(review,"detectedUnit");
+                    var comparison=(android.view.View)field(review,"comparison");
+                    assertEquals("The actual expected consonant is rendered in Arabic","يَ",expected.getText().toString());
+                    assertEquals("Only the native detected consonant is shown","تَ",detected.getText().toString());
+                    assertEquals(android.view.View.VISIBLE,comparison.getVisibility());
+                    call(review,"select",new Class<?>[]{Event.class},rows.get(1));
+                    assertEquals("بَ",expected.getText().toString());
+                    assertEquals("بُ",detected.getText().toString());
+                    assertEquals(android.view.View.VISIBLE,comparison.getVisibility());
+                    call(review,"select",new Class<?>[]{Event.class},rows.get(2));
+                    int unknown=activity.getResources().getIdentifier("voice_carryover_sound_unknown","string",activity.getPackageName());
+                    assertNotEquals("A visible, localized unknown-sound fallback is required",0,unknown);
+                    assertEquals(activity.getString(unknown),detected.getText().toString());
+                    assertEquals(android.view.View.VISIBLE,comparison.getVisibility());
+                }finally{review.close();}
+            });
+        }
+    }
+
+    private static Event soundReport(String session,int index,String kind,Category category,String expected,String detected)
+            throws JSONException {
+        Word word=new Word(5,2,27,index);
+        JSONObject detail=new JSONObject().put("source","quran_tarteel").put("kind",kind)
+            .put("category",kind).put("operation","replace").put("expectedPh",expected).put("predictedPh",detected)
+            .put("location",new JSONObject().put("surah",2).put("ayah",27).put("word",index));
+        return Event.voice(UUID.randomUUID().toString(),session,"MASKED_READING",Instant.now(),word,category,false,false)
+            .sessionOnlyVoice().withVoiceEngine(CARRYOVER_ENGINE).withNativeDiagnostics(new JSONArray().put(detail).toString(),1);
+    }
+
     /** The on-screen rail must offer an explicit choice without moving the correction target. */
     @Test public void denseRailChoosesExactWordBeforeOpeningMicrophone() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
