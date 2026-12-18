@@ -1034,14 +1034,13 @@ public final class CarryoverDashboardInstrumentedTest {
     private static void verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(Context app) throws Exception {
         File root=new File(app.getFilesDir(),"audio/husary-muallim");
         if(!root.exists())stagePlaybackFixture(app);
-        try(InputStream source=InstrumentationRegistry.getInstrumentation().getContext()
-                .getAssets().open("functional/001003.mp3")){
-            Files.copy(source,new File(root,"001003.mp3").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
+        // Use the fixture already staged by every functional Android campaign.
+        int folio=GeometryRepository.get(app).pageForVerse(new VerseRef(2,17));
+        assertTrue(new File(root,"002017.mp3").isFile());
         var target=new AtomicReference<Event>();
         var next=new AtomicReference<Event>();
         try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
-                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,1))){
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,folio))){
             awaitPage(screen);
             screen.onActivity(activity->{
                 if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
@@ -1053,14 +1052,14 @@ public final class CarryoverDashboardInstrumentedTest {
                 setField(activity,"readingVoiceSession",session);
                 setField(activity,"readingPageUnassessed",false);
                 try{
-                    target.set(report(session,"MASKED_READING",new Word(1,1,3,1),"normal",Category.NATIVE_PRONUNCIATION));
-                    next.set(report(session,"MASKED_READING",new Word(1,1,3,2),"normal",Category.NATIVE_PRONUNCIATION));
+                    target.set(report(session,"MASKED_READING",new Word(folio,2,17,1),"normal",Category.NATIVE_PRONUNCIATION));
+                    next.set(report(session,"MASKED_READING",new Word(folio,2,17,2),"normal",Category.NATIVE_PRONUNCIATION));
                 }catch(JSONException bad){throw new AssertionError(bad);}
                 assertTrue(new RecitationJournalStore(activity).append(List.of(target.get(),next.get())));
-                assertFalse("Confirmed reports initially hold the page",allowTurn(activity,1));
+                assertFalse("Confirmed reports initially hold the page",allowTurn(activity,folio));
             });
             awaitReviewState(screen,"readingQuickReview","Paint the real correction before listening",
-                review->review.open()&&(Integer)field(review,"painted")==1);
+                review->review.open()&&(Integer)field(review,"painted")==folio);
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 call(review,"select",new Class<?>[]{Event.class},target.get());
