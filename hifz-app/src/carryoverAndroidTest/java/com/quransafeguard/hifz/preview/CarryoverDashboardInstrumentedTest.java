@@ -975,6 +975,7 @@ public final class CarryoverDashboardInstrumentedTest {
             verifyUncertaintyDoesNotBlock(screen,"readingQuickReview","page","MASKED_READING");
         }
         verifyPreviousDoubtDoesNotRevealWordOnNewTake(app);
+        verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(app);
         var prefs=new HifzPrefs(app);
         var geometry=GeometryRepository.get(app);
         var start=new VerseRef(2,27); // The actual exercise starts halfway through folio 5.
@@ -1026,6 +1027,62 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue("The doubt remains in the previous review, not erased to pass the test",
                     new RecitationJournalStore(activity).events().stream().anyMatch(e->earlier.id.equals(e.id)));
                 assertTrue(VoiceQuickReview.blockingPending(activity,List.of(earlier)).isEmpty());
+            });
+        }
+    }
+
+    private static void verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(Context app) throws Exception {
+        File root=new File(app.getFilesDir(),"audio/husary-muallim");
+        if(!root.exists())stagePlaybackFixture(app);
+        try(InputStream source=InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("functional/001003.mp3")){
+            Files.copy(source,new File(root,"001003.mp3").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        var target=new AtomicReference<Event>();
+        var next=new AtomicReference<Event>();
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,1))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                String session="listen-before-finish-"+UUID.randomUUID();
+                setField(activity,"readingVoiceSession",session);
+                setField(activity,"readingPageUnassessed",false);
+                try{
+                    target.set(report(session,"MASKED_READING",new Word(1,1,3,1),"normal",Category.NATIVE_PRONUNCIATION));
+                    next.set(report(session,"MASKED_READING",new Word(1,1,3,2),"normal",Category.NATIVE_PRONUNCIATION));
+                }catch(JSONException bad){throw new AssertionError(bad);}
+                assertTrue(new RecitationJournalStore(activity).append(List.of(target.get(),next.get())));
+                assertFalse("Confirmed reports initially hold the page",allowTurn(activity,1));
+            });
+            awaitReviewState(screen,"readingQuickReview","Paint the real correction before listening",
+                review->review.open()&&(Integer)field(review,"painted")==1);
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                call(review,"select",new Class<?>[]{Event.class},target.get());
+                assertFalse("Opening a report does not count as listening",((Button)field(review,"ack")).isEnabled());
+                assertTrue("Start the actual local reference",((Button)field(review,"listenButton")).performClick());
+                assertFalse("Tapping the start of playback is not enough",((Button)field(review,"ack")).isEnabled());
+                assertNull("Listening never starts the corrective recorder",field(review,"reread"));
+            });
+            awaitReviewState(screen,"readingQuickReview","A completed local playback enables finishing without recording",
+                review->((Button)field(review,"ack")).isEnabled());
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                assertNull("No corrective microphone",field(review,"reread"));
+                assertTrue(((Button)field(review,"ack")).performClick());
+                var verdicts=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts;
+                assertEquals("Practice without recording is not acoustic validation",
+                    Verdict.ACKNOWLEDGED,verdicts.get(target.get().id));
+                assertEquals("A distinct word in this same verse is not silently cleared",
+                    Verdict.SIGNALLED,verdicts.get(next.get().id));
+                assertFalse("A different target requires its own reference",
+                    ((Button)field(review,"ack")).isEnabled());
+                assertNull("Finishing never starts capture",field(review,"reread"));
             });
         }
     }
