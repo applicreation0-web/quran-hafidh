@@ -924,6 +924,7 @@ public final class CarryoverDashboardInstrumentedTest {
         verifyPreviousDoubtDoesNotRevealWordOnNewTake(app);
         verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(app);
         verifyFolio515StartScopes(app);
+        chooseAlHujuratOnTheActualFolio(app);
         var prefs=new HifzPrefs(app);
         var geometry=GeometryRepository.get(app);
         var start=new VerseRef(2,27); // The actual exercise starts halfway through folio 5.
@@ -976,6 +977,53 @@ public final class CarryoverDashboardInstrumentedTest {
                     new RecitationJournalStore(activity).events().stream().anyMatch(e->earlier.id.equals(e.id)));
                 assertTrue(VoiceQuickReview.blockingPending(activity,List.of(earlier)).isEmpty());
             });
+        }
+    }
+
+    private static void chooseAlHujuratOnTheActualFolio(Context app)throws Exception{
+        var ui=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        ui.grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,515))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue("Start from the real reading toolbar",((Button)field(activity,"readingMic")).performClick());
+            });
+            android.graphics.Rect choice=null;
+            for(int i=0;i<30&&choice==null;i++){
+                var root=ui.getRootInActiveWindow();
+                if(root!=null){
+                    for(var row:root.findAccessibilityNodeInfosByText("49:1")){
+                        String label=row.getText()==null?"":row.getText().toString().trim();
+                        if(!label.startsWith("49:1"))continue;
+                        var bounds=new android.graphics.Rect();
+                        row.getBoundsInScreen(bounds);
+                        if(!bounds.isEmpty()){choice=bounds;break;}
+                    }
+                }
+                if(choice==null)android.os.SystemClock.sleep(120);
+            }
+            assertNotNull("Offer the actual 49:1 start, even when Al-Fath is earlier on the same folio",choice);
+            shell("input tap "+choice.centerX()+" "+choice.centerY());
+            var selectedScope=new AtomicReference<ActiveVoicePassage>();
+            for(int i=0;i<30&&selectedScope.get()==null;i++){
+                screen.onActivity(activity->{
+                    Object controller=field(activity,"readingVoice");
+                    if(controller!=null)selectedScope.set((ActiveVoicePassage)field(controller,"passage"));
+                });
+                if(selectedScope.get()==null)android.os.SystemClock.sleep(120);
+            }
+            assertNotNull("The selected start reaches the real reading controller",selectedScope.get());
+            var words=selectedScope.get().scope.wordsOnPage(515);
+            assertTrue(words.contains(new Word(515,49,1,1)));
+            assertTrue("The real take starts at 49:1 and never sends Al-Fath as missing words",
+                words.stream().allMatch(w->w.surah==49));
         }
     }
 
