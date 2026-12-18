@@ -128,6 +128,50 @@ final class NativeDiagnosticPedagogy {
         if(decoded.isEmpty()||decoded.equals(other)&&!raw.equals(otherRaw))return raw;
         return decoded;
     }
+    /** Carryover reports raw aligned phoneme spans, not a recording or a word transcript.
+     * Only render a pair when the pinned engine's category agrees with two simple tokens. */
+    static String[] carryoverSoundPair(JSONObject d){
+        if(!isCarryoverSoundSubstitution(d))return null;
+        String kind=d.optString("kind");
+        String e=d.optString("expectedPh",""),a=d.optString("predictedPh","");
+        if(e.isEmpty()||a.isEmpty()||e.length()>2||a.length()>2)return null;
+        char expectedBase=carryoverBase(e),actualBase=carryoverBase(a);
+        char expectedVowel=carryoverVowel(e,expectedBase),actualVowel=carryoverVowel(a,actualBase);
+        if(expectedVowel=='?'||actualVowel=='?')return null;
+        if("normal".equals(kind)){
+            if(expectedBase==0||actualBase==0||expectedBase==actualBase)return null;
+        }else if(expectedBase!=actualBase||expectedVowel==0||actualVowel==0||expectedVowel==actualVowel){
+            return null;
+        }
+        return new String[]{carryoverUnit(expectedBase,expectedVowel),carryoverUnit(actualBase,actualVowel)};
+    }
+
+    static boolean isCarryoverSoundSubstitution(JSONObject d){
+        return d!=null&&"quran_tarteel".equals(d.optString("source"))&&"replace".equals(d.optString("operation"))
+            &&("normal".equals(d.optString("kind"))||"tashkeel".equals(d.optString("kind")));
+    }
+
+    private static char carryoverBase(String span){
+        char first=span.charAt(0);
+        return "ءبتثجحخدذرزسشصضطظعغفقكلمنهوي".indexOf(first)>=0?first:0;
+    }
+
+    private static char carryoverVowel(String span,char base){
+        int start=base==0?0:1;
+        if(span.length()==start)return 0;
+        if(span.length()!=start+1)return '?';
+        switch(span.charAt(start)){
+            case 'a': return 'َ';
+            case 'i': return 'ِ';
+            case 'u': return 'ُ';
+            default: return '?';
+        }
+    }
+
+    private static String carryoverUnit(char consonant,char vowel){
+        return (consonant==0?"◌":String.valueOf(consonant))+(vowel==0?"":String.valueOf(vowel));
+    }
+
     static boolean wordSupportsExpected(JSONObject d){
         JSONObject r=d==null?null:d.optJSONObject("referenceEvidence");
         return r!=null&&r.optBoolean("expectedUnitInWord")&&!r.optString("word","").isEmpty();

@@ -109,4 +109,6 @@
     <string name="voice_page_optional_marks">Mots incertains, relecture facultative</string>
     <string name="voice_page_optional_word">Mot non reconnu avec certitude. Il ne compte pas comme une faute. Tu peux continuer.</string>
     <string name="voice_words_on_line">Mots sur cette ligne</string>
+    <string name="voice_carryover_detected_label">Détecté</string>
+    <string name="voice_carryover_sound_unknown">Son non identifié</string>
 </resources>

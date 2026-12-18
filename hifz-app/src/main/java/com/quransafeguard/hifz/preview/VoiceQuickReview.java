@@ -359,7 +359,8 @@ final class VoiceQuickReview implements MushafView.Listener {
             comparison.setGravity(Gravity.CENTER);
             comparison.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             expectedUnit=addComparisonColumn(R.string.voice_hikma_expected);
-            detectedUnit=addComparisonColumn(R.string.voice_hikma_detected);
+            detectedUnit=addComparisonColumn(BuildConfig.TAJWEEDFORMER_CARRYOVER
+                ?R.string.voice_carryover_detected_label:R.string.voice_hikma_detected);
             correctionBody.addView(comparison,new LinearLayout.LayoutParams(-1,-2));
             audioScope=Ui.text(activity,"",12f,false);
             audioScope.setGravity(Gravity.CENTER);
@@ -620,10 +621,23 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         nativeDetail.setText(detail);
         nativeDetail.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
-        String expected=lexical?NativeDiagnosticPedagogy.referenceWord(diagnostic):NativeDiagnosticPedagogy.displayedUnit(diagnostic,true);
-        String detected=NativeDiagnosticPedagogy.displayedUnit(diagnostic,false);
+        boolean carryoverSounds=selected!=null&&CARRYOVER_ENGINE.equals(selected.engine)
+            &&NativeDiagnosticPedagogy.isCarryoverSoundSubstitution(diagnostic);
+        String expected,detected;
+        boolean unknownSound=false;
+        if(carryoverSounds){
+            String[] pair=NativeDiagnosticPedagogy.carryoverSoundPair(diagnostic);
+            unknownSound=pair==null;
+            expected=unknownSound?"":pair[0];
+            detected=unknownSound?activity.getString(R.string.voice_carryover_sound_unknown):pair[1];
+        }else{
+            expected=lexical?NativeDiagnosticPedagogy.referenceWord(diagnostic):NativeDiagnosticPedagogy.displayedUnit(diagnostic,true);
+            detected=NativeDiagnosticPedagogy.displayedUnit(diagnostic,false);
+        }
         comparison.setVisibility(selected!=null&&(!expected.isEmpty()||!lexical&&!detected.isEmpty())?View.VISIBLE:View.GONE);
         expectedUnit.setText(expected.isEmpty()?"—":expected);
+        detectedUnit.setTextSize(unknownSound?14f:25f);
+        detectedUnit.setMaxLines(unknownSound?2:1);
         detectedUnit.setText(detected.isEmpty()?"—":detected);
         audioScope.setText(R.string.voice_hikma_hussary_whole_verse);
         audioScope.setVisibility(selected==null?View.GONE:View.VISIBLE);
