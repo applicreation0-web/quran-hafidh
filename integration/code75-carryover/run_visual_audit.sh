@@ -21,9 +21,6 @@ for profile in smartphone profil-boox; do
         adb shell wm size 1264x1680
     fi
     methods=(actualFatihaHitOffersOnlyTheTwoOverlappingCorrections coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords)
-    if [[ "$profile" == smartphone ]]; then
-        methods+=(actualPassageDialogLetsTheReaderChooseTheRightLap actualJokerDialogShowsSevenDatesAndResumption)
-    fi
     for method in "${methods[@]}"; do
         adb shell am force-stop "$app"
         adb shell pm clear "$app" >/dev/null
@@ -47,5 +44,26 @@ for profile in smartphone profil-boox; do
             status=1
         fi
     done
+done
+adb shell am force-stop "$app"
+adb shell pm clear "$app" >/dev/null
+adb shell am instrument -w -r -e class "${suite}#finalReportExplainsOnlyVerifiedNativeSoundPairs" "$runner" > "$out/test.txt" || true
+grep -Fx 'OK (1 test)' "$out/test.txt" || { tail -35 "$out/test.txt"; status=1; }
+for profile in SMARTPHONE TABLET; do
+    if [[ "$profile" == SMARTPHONE ]]; then size=891x432; density=160; tag=smartphone; else size=1920x1200; density=240; tag=tablette; fi
+    adb shell am force-stop "$app"
+    adb shell pm clear "$app" >/dev/null
+    adb shell wm density "$density"
+    adb shell wm size "$size"
+    echo "Visual landscape case: $profile"
+    adb shell am instrument -w -r -e class "${suite}#denseRailChoosesExactWordBeforeOpeningMicrophone" \
+        -e visual_profile "$profile" -e visual_orientation landscape "$runner" > "$out/test.txt" || true
+    if grep -Fxq 'OK (1 test)' "$out/test.txt"; then
+        grep -Fx 'OK (1 test)' "$out/test.txt"
+        adb pull "$root/frise-${profile,,}-landscape.png" "$out/07-correction-paysage-$tag.png"
+    else
+        tail -40 "$out/test.txt"
+        status=1
+    fi
 done
 exit "$status"

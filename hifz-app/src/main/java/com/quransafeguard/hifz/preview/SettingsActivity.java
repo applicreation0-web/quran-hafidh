@@ -291,6 +291,11 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         advanced.addView(Ui.settingRow(this,getString(R.string.settings_about),"",v->showScreen(about)));advanced.addView(Ui.divider(this));
         advanced.addView(Ui.settingRow(this,getString(R.string.settings_reset_action),getString(R.string.settings_reset_hint),v->confirmReset()));
 
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+            about.addView(Ui.settingRow(this,getString(R.string.voice_quranhive_source),"",v->showAudioCredits()));
+            about.addView(Ui.divider(this));
+        }
+
         // Read-only technical definitions: no new mode, scheduler, Hifz event or credit.
         section(about,getString(R.string.settings_glossary));
         addGlossaryTerm(about,getString(R.string.settings_glossary_sabaq),
@@ -324,6 +329,14 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
             showScreen(parcours);
             jokerRow.post(()->showJokerSettings(jokerRow));
         }
+    }
+
+    private void showAudioCredits(){
+        AlertDialog credits=new AlertDialog.Builder(this).setTitle(R.string.voice_quranhive_source)
+            .setMessage(R.string.voice_quranhive_attribution).setPositiveButton(R.string.ui_close,null).show();
+        TextView detail=credits.findViewById(android.R.id.message);
+        if(detail!=null)android.text.util.Linkify.addLinks(detail,
+            android.text.util.Linkify.WEB_URLS|android.text.util.Linkify.EMAIL_ADDRESSES);
     }
 
     /** Surface-only pedagogical term; never interacts with the Hifz engine. */

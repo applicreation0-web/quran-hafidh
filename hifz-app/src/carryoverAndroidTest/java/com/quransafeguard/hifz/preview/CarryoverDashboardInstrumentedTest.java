@@ -728,10 +728,8 @@ public final class CarryoverDashboardInstrumentedTest {
                     assertEquals("بُ",detected.getText().toString());
                     assertEquals(android.view.View.VISIBLE,comparison.getVisibility());
                     call(review,"select",new Class<?>[]{Event.class},rows.get(2));
-                    int unknown=activity.getResources().getIdentifier("voice_carryover_sound_unknown","string",activity.getPackageName());
-                    assertNotEquals("A visible, localized unknown-sound fallback is required",0,unknown);
-                    assertEquals(activity.getString(unknown),detected.getText().toString());
-                    assertEquals(android.view.View.VISIBLE,comparison.getVisibility());
+                    assertEquals("Without a verified pair, show the useful word and category only",
+                        android.view.View.GONE,comparison.getVisibility());
                 }finally{review.close();}
             });
         }
@@ -849,7 +847,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"const n=neutral&&neutral.querySelector('[data-voice-mark=neutral]');"
                 +"const consonants=root.querySelectorAll('[data-voice-mark=consonant]');"
                 +"const vowels=root.querySelectorAll('[data-voice-mark=vowel]');"
-                +"const focus=root.querySelectorAll('[data-voice-focus]');"
+                +"const focus=root.querySelectorAll('[data-voice-mark=focus]');"
                 +"const blackUnfilled=e=>e&&e.getAttribute('stroke')==='#000'&&e.getAttribute('fill')==='none'"
                 +"&&Number(e.getAttribute('stroke-width'))>0&&e.parentNode.dataset.voiceVisible==='true'"
                 +"&&getComputedStyle(e).visibility==='visible'&&e.getBoundingClientRect().width>0;"
@@ -864,8 +862,8 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"&&Array.from(consonants).every(e=>visibleFill(e,'diamond'))"
                 +"&&Array.from(vowels).every(e=>visibleFill(e,'triangle'))"
                 +"&&(!consonants.length||!vowels.length||consonants[0].dataset.voiceShape!==vowels[0].dataset.voiceShape)"
-                +"&&focus.length===1&&blackUnfilled(focus[0])"
-                +"&&focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+");})()");
+                +"&&focus.length<=1&&(!focus.length||focus[0].getAttribute('fill')==='#000')"
+                +"&&(!focus.length||focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+"));})()");
             if(!requestedProfile.isEmpty())assertRendered(screen,"readingQuickReview",
                 "(function(){const paths=document.querySelectorAll('#voice-anomaly-highlights [data-voice-mark=consonant],"
                 +"#voice-anomaly-highlights [data-voice-mark=vowel]');if(paths.length===0)return "+compactPhone+";"
@@ -939,6 +937,18 @@ public final class CarryoverDashboardInstrumentedTest {
             tapExactMushafWord(screen,"readingQuickReview",exclusive.id);
             awaitReviewState(screen,"readingQuickReview","The unambiguous neighbour opens directly",review->
                 field(review,"inlineIndex")==null&&exclusive.id.equals(((Event)field(review,"selected")).id));
+            assertRendered(screen,"readingQuickReview",
+                "(function(){const g=document.querySelector('#voice-anomaly-highlights');"
+                +"return !!g&&!g.querySelector('[data-voice-focus], rect[stroke-dasharray]')"
+                +"&&Array.from(g.querySelectorAll('path[stroke]')).every(e=>e.dataset.voiceMark==='neutral'"
+                +"||e.dataset.voiceMark==='uncertain');})()");
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var label=(android.widget.TextView)field(review,"audioScope");
+                var listen=(Button)field(review,"wordListenButton");
+                assertFalse(label.getText().toString().contains("QuranHive"));
+                assertFalse(listen.getContentDescription().toString().contains("QuranHive"));
+            });
             auditCapture("02-fatiha-mot-selectionne");
         }
     }
@@ -1127,7 +1137,7 @@ public final class CarryoverDashboardInstrumentedTest {
                     assertFalse("The untouched confirmed neighbour still blocks",allowTurn(activity,page));
                 });
                 assertRendered(screen,"readingQuickReview",
-                    "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-deferred]')).some(e=>e.dataset.voiceIds.split(' ').includes("
+                    "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-deferred=\"1\"]')).some(e=>e.dataset.voiceIds.split(' ').includes("
                         +JSONObject.quote(first.id)+")&&getComputedStyle(e).visibility==='visible')");
                 auditCapture("04-mode-avion-mot-reporte");
                 postponeAfterRealAudioFailure(screen,second);

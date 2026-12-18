@@ -83,7 +83,7 @@
     <string name="voice_review_reread_verse">Reread the verse</string>
     <string name="voice_review_remaining">Diagnostics left to review</string>
     <string name="voice_review_partial">Partial take</string>
-    <string name="voice_review_listen_verse">Listen to the verse with Al-Husary</string>
+    <string name="voice_review_listen_verse">Listen to the verse</string>
     <string name="voice_hikma_reports">Hikma reports</string>
     <string name="voice_hikma_provisional">Interim</string>
     <string name="voice_hikma_sound_delete">Missing letter or sound</string>

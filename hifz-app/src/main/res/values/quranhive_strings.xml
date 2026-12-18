@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="voice_quranhive_listen">Écouter le mot (QuranHive)</string>
-    <string name="voice_quranhive_loading">Chargement du mot…</string>
-    <string name="voice_quranhive_unavailable">Audio du mot indisponible. Connecte-toi puis réessaie.</string>
-    <string name="voice_quranhive_no_match">Pas de référence audio exacte pour ce mot.</string>
-    <string name="voice_quranhive_listened">Mot écouté. Réécoute ou valide.</string>
-    <string name="voice_quranhive_credit">Mot : QuranHive (CC BY 4.0) · Verset : Al-Husary</string>
+    <string name="voice_quranhive_listen">Écouter le mot</string>
+    <string name="voice_quranhive_loading">Chargement…</string>
+    <string name="voice_quranhive_unavailable">Audio indisponible.</string>
+    <string name="voice_quranhive_no_match">Pas d’audio pour ce mot.</string>
+    <string name="voice_quranhive_listened">Tu peux valider ou réécouter.</string>
     <string name="voice_quranhive_other_occurrence">Même mot, dans un autre verset</string>
     <string name="voice_quranhive_two_clips">Deux extraits pour ce mot</string>
     <string name="voice_quranhive_connected_name">Nom prononcé ensemble : إِلْ يَاسِينَ</string>
-    <string name="voice_quranhive_source">Source audio</string>
+    <string name="voice_quranhive_source">Sources audio</string>
     <string name="voice_quranhive_attribution">QuranHive Word-by-Word Audio Dataset: © QuranHive\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/\nhttps://github.com/quranhive/quran-word-by-word-audio\nqh@quranhive.com</string>
     <string name="voice_quranhive_action">Écouter le mot</string>
     <string name="voice_quranhive_postpone">Réécouter plus tard</string>
     <string name="voice_quranhive_deferred_detail">À réécouter</string>
-    <string name="voice_quranhive_choose_word">Quel mot veux-tu corriger ?</string>
+    <string name="voice_quranhive_choose_word">Choisis le mot à revoir</string>
 </resources>

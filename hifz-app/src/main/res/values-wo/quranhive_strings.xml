@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="voice_quranhive_listen">Déglul baat bi (QuranHive)</string>
-    <string name="voice_quranhive_loading">Mi ngi yeb baat bi…</string>
-    <string name="voice_quranhive_unavailable">Déginug baat bi amul. Jokkoo ci internet te jéemaat.</string>
-    <string name="voice_quranhive_no_match">Amul dégin bu dëppoo ak baat bii.</string>
-    <string name="voice_quranhive_listened">Dégg nga baat bi. Dégluwaat walla dëggal.</string>
-    <string name="voice_quranhive_credit">Baat: QuranHive (CC BY 4.0) · Aaya: Al-Husary</string>
+    <string name="voice_quranhive_listen">Déglul baat bi</string>
+    <string name="voice_quranhive_loading">Mi ngi yeb…</string>
+    <string name="voice_quranhive_unavailable">Dégin bi amul.</string>
+    <string name="voice_quranhive_no_match">Baat bii amul dégin.</string>
+    <string name="voice_quranhive_listened">Dëggal walla dégluwaat.</string>
     <string name="voice_quranhive_other_occurrence">Baat boobu ci aaya bu wuute</string>
     <string name="voice_quranhive_two_clips">Ñaari dégin ngir baat bii</string>
     <string name="voice_quranhive_connected_name">Tur wi ñuy wax boole: إِلْ يَاسِينَ</string>
-    <string name="voice_quranhive_source">Cosaanu dégin bi</string>
+    <string name="voice_quranhive_source">Cosaanu dégin yi</string>
     <string name="voice_quranhive_attribution">QuranHive Word-by-Word Audio Dataset: © QuranHive\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/\nhttps://github.com/quranhive/quran-word-by-word-audio\nqh@quranhive.com</string>
     <string name="voice_quranhive_action">Déglul baat bi</string>
     <string name="voice_quranhive_postpone">Déglu ko beneen yoon</string>
     <string name="voice_quranhive_deferred_detail">Lu ñuy déglu beneen yoon</string>
-    <string name="voice_quranhive_choose_word">Ban baat nga bëgg a seetaat ?</string>
+    <string name="voice_quranhive_choose_word">Tànnal baat bi ngay seetaat</string>
 </resources>

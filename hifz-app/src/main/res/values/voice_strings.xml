@@ -83,7 +83,7 @@
     <string name="voice_review_reread_verse">Relire le verset</string>
     <string name="voice_review_remaining">Diagnostics restant à examiner</string>
     <string name="voice_review_partial">Prise partielle</string>
-    <string name="voice_review_listen_verse">Écouter le verset avec Al-Husary</string>
+    <string name="voice_review_listen_verse">Écouter le verset</string>
     <string name="voice_hikma_reports">Signalements Hikma</string>
     <string name="voice_hikma_provisional">Provisoire</string>
     <string name="voice_hikma_sound_delete">Lettre ou son manquant</string>
@@ -112,6 +112,6 @@
     <string name="voice_carryover_detected_label">Détecté</string>
     <string name="voice_carryover_sound_unknown">Son non identifié</string>
     <string name="voice_carryover_optional_short">Doutes : relecture facultative</string>
-    <string name="voice_carryover_correct_first_short">À corriger avant de tourner</string>
+    <string name="voice_carryover_correct_first_short">Corrige avant de tourner</string>
     <string name="voice_carryover_page_ready_short">Page prête</string>
 </resources>

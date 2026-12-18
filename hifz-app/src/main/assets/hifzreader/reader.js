@@ -584,7 +584,7 @@ function refreshVoiceDiagnosticVisibility(svg){
     const b=g.dataset.voiceBox.split(',').map(Number);
     const visible=!masked||revealed.some(r=>r.every((v,i)=>Math.abs(v-b[i])<0.01));
     g.dataset.voiceVisible=String(visible);
-    // Omissions erase the cell; deferred outlines can show without revealing the word.
+    // Omissions erase the cell; small deferred marks can show without revealing the word.
     g.style.visibility=g.dataset.voiceStyle==='omission'||g.dataset.voiceDeferred==='1'
       ||g.dataset.voiceFinalInkSafe==='1'||visible?'visible':'hidden';
   });
@@ -596,24 +596,6 @@ function showFinalVoiceInkSafeMarks(){
   svg.querySelectorAll('#voice-anomaly-highlights > g[data-voice-style="phonetic"]').forEach(g=>{
     if(g.querySelector('[data-voice-mark="consonant"],[data-voice-mark="vowel"]'))
       g.dataset.voiceFinalInkSafe='1';
-  });
-  refreshVoiceDiagnosticVisibility(svg);
-}
-// A deferred reference keeps a visible outline but does not pierce the Mushaf mask.
-function markDeferredVoiceReferences(ids){
-  const svg=document.querySelector('#mushaf svg');if(!svg)return;
-  const keys=new Set(ids);
-  svg.querySelectorAll('#voice-anomaly-highlights > g[data-voice-ids]').forEach(g=>{
-    if(!g.dataset.voiceIds.split(' ').some(id=>keys.has(id)))return;
-    g.dataset.voiceDeferred='1';
-    const b=g.dataset.voiceBox.split(',').map(Number);
-    const edge=document.createElementNS(NS,'rect');
-    edge.setAttribute('x',b[0]+.4);edge.setAttribute('y',b[1]+.4);
-    edge.setAttribute('width',Math.max(.5,b[2]-b[0]-.8));
-    edge.setAttribute('height',Math.max(.5,b[3]-b[1]-.8));
-    edge.setAttribute('fill','none');edge.setAttribute('stroke','#222');
-    edge.setAttribute('stroke-dasharray','2.3 1.4');edge.setAttribute('stroke-width','1');
-    edge.setAttribute('vector-effect','non-scaling-stroke');g.appendChild(edge);
   });
   refreshVoiceDiagnosticVisibility(svg);
 }
