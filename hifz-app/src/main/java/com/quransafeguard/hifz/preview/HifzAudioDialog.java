@@ -38,6 +38,7 @@ final class HifzAudioDialog {
     private boolean lifecycleRegistered;
     private boolean backgrounded;
     private boolean correctionControl;
+    private Runnable correctionCompleted;
 
     private final Application.ActivityLifecycleCallbacks lifecycle = new Application.ActivityLifecycleCallbacks() {
         @Override public void onActivityCreated(Activity a, Bundle b) {}
@@ -111,14 +112,16 @@ final class HifzAudioDialog {
     }
 
     /** Reuse the existing correction button; never create a second toolbar. */
-    void attachCorrectionControl(Button control){
+    void attachCorrectionControl(Button control){attachCorrectionControl(control,null);}
+    void attachCorrectionControl(Button control,Runnable completed){
         if(control==null||queue.isEmpty())return;
-        detachInline();correctionControl=true;playPause=control;registerLifecycle();toggle();
+        detachInline();correctionControl=true;correctionCompleted=completed;
+        playPause=control;registerLifecycle();toggle();
     }
     void toggleCorrectionPlayback(){toggle();}
 
     void detachInline() {
-        releasePlayerOnly();correctionControl=false;
+        releasePlayerOnly();correctionControl=false;correctionCompleted=null;
         mushaf.setAudioVerse(null);
         LinearLayout currentHost = host;
         host = null;
@@ -223,8 +226,10 @@ final class HifzAudioDialog {
                     if(backgrounded){updateIdentity();mushaf.setAudioVerse(null);}
                     else playCurrent(true);
                 } else {
+                    Runnable completed=correctionControl?correctionCompleted:null;
                     if(correctionControl)index=0;
                     mushaf.setAudioVerse(null);
+                    if(completed!=null)completed.run();
                 }
             }, (failed, what, extra) -> {
                 if (player == candidate) {

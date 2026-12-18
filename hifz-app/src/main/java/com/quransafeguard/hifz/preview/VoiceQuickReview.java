@@ -45,6 +45,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     private Button ack;
     private Button nextButton;
     private HifzAudioDialog audio;
+    private Word listenedCorrectionWord;
     private Event selected;
     private int painted=-1;
     private String session;
@@ -393,7 +394,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         bar.addView(listenButton);
         rereadButton=Ui.iconButton(activity,R.drawable.ic_ui_voice_mic,activity.getString(R.string.voice_microphone),v->reread());
         bar.addView(rereadButton);
-        ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_acknowledge:R.string.voice_retain),v->acknowledge());
+        ack=Ui.iconButton(activity,R.drawable.ic_ui_validate,activity.getString(
+            BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_carryover_practised_without_recording:
+            VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_acknowledge:R.string.voice_retain),v->acknowledge());
         bar.addView(ack);
         nextButton=Ui.iconButton(activity,R.drawable.ic_ui_jump_next,activity.getString(R.string.fragility_next),v->next());
         bar.addView(nextButton);
@@ -499,6 +502,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
     }
     void close(){
+        listenedCorrectionWord=null;
         if(overlay==null)return;
         FrameLayout old=overlay;overlay=null;
         MushafView previousPage=contextualHost==null?pageView:null;
@@ -547,6 +551,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(!open()||e==null)return;
         boolean keepRail=inlineRail||reopenRail;
         reopenRail=false;
+        if(selected==null||!selected.word.equals(e.word))listenedCorrectionWord=null;
         closeInlineIndex();cancelReread();closeAudio();selected=e;
         reopenRail=keepRail;
         int category=category(e);
@@ -1117,7 +1122,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         Verdict verdict=verdicts.get(selected.id);
         // A live preview is view-only until Tilawa has finalized the take.
         boolean finalized=verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN;
-        ack.setEnabled(VoicePageReviewPolicy.canAcknowledge(finalized,reread!=null,captureBusy,
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
+            ack.setEnabled(finalized&&reread==null&&!captureBusy&&selected.word.equals(listenedCorrectionWord));
+        }else ack.setEnabled(VoicePageReviewPolicy.canAcknowledge(finalized,reread!=null,captureBusy,
             activePageReview,failedNativeRetries.contains(selected.id)));
         boolean eligible=!VoiceCorrectionLevel.nativeDashboard()||CARRYOVER_ENGINE.equals(selected.engine)
             ||priority(selected)==NativeDiagnosticPedagogy.Priority.MAJOR;
@@ -1228,7 +1235,8 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     private void acknowledge(){
         if(!open()||!ack.isEnabled()||selected==null
-                ||painted!=selected.word.page)return;
+                ||painted!=selected.word.page
+                ||BuildConfig.TAJWEEDFORMER_CARRYOVER&&!selected.word.equals(listenedCorrectionWord))return;
         Event e=selected;RecitationJournalStore journal=new RecitationJournalStore(activity);
         Instant now=Instant.now();Verdict v=journal.snapshot(now).verdicts.get(e.id);
         try{
@@ -1242,8 +1250,10 @@ final class VoiceQuickReview implements MushafView.Listener {
                 decisions.add(Event.decision(UUID.randomUUID().toString(),row.session,row.mode,now,row.id,resolution));
                 if(CARRYOVER_ENGINE.equals(row.engine)&&VoiceCorrectionLevel.diagnosticFor(row)!=null)confirmed.add(row);
             }
-            if(!journal.appendWithNativeReviewSchedule(decisions,confirmed))
-                throw new IllegalStateException("Cannot persist acknowledgement");
+            // A completed reference and a manual acknowledgement prove practice, not acoustic success.
+            boolean saved=BuildConfig.TAJWEEDFORMER_CARRYOVER?journal.append(decisions)
+                :journal.appendWithNativeReviewSchedule(decisions,confirmed);
+            if(!saved)throw new IllegalStateException("Cannot persist acknowledgement");
             int i=rows.indexOf(e);
             boolean keepRail=inlineRail;closeInlineIndex();
             rows.removeAll(resolved);changed.run();
@@ -1271,8 +1281,15 @@ final class VoiceQuickReview implements MushafView.Listener {
             Toast.makeText(activity,activity.getString(R.string.audio_missing_verse,verses.get(0)),Toast.LENGTH_LONG).show();
             return;
         }
-        audio=new HifzAudioDialog(activity,pageView,verses);
-        audio.attachCorrectionControl(listenButton);
+        final Word target=selected.word;
+        final HifzAudioDialog player=new HifzAudioDialog(activity,pageView,verses);
+        audio=player;
+        player.attachCorrectionControl(listenButton,BuildConfig.TAJWEEDFORMER_CARRYOVER?()->{
+            if(open()&&audio==player&&selected!=null&&selected.word.equals(target)&&painted==target.page){
+                listenedCorrectionWord=target;
+                paint();
+            }
+        }:null);
     }
     /** Use whole, consecutive ayahs containing nearby reports, never speculative
      * intra-ayah timestamps. The same canonical segment is used for listening and rereading. */
