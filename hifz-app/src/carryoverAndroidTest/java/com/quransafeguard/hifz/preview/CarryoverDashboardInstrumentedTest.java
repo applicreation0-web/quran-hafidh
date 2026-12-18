@@ -923,6 +923,7 @@ public final class CarryoverDashboardInstrumentedTest {
         }
         verifyPreviousDoubtDoesNotRevealWordOnNewTake(app);
         verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(app);
+        verifyFolio515StartScopes(app);
         var prefs=new HifzPrefs(app);
         var geometry=GeometryRepository.get(app);
         var start=new VerseRef(2,27); // The actual exercise starts halfway through folio 5.
@@ -976,6 +977,26 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue(VoiceQuickReview.blockingPending(activity,List.of(earlier)).isEmpty());
             });
         }
+    }
+
+    private static void verifyFolio515StartScopes(Context activity)throws Exception{
+        int folio=515;
+        var geometry=GeometryRepository.get(activity);
+        var boxes=WordGeometryRepository.shared(activity);
+        var alFath=new VerseRef(48,29);
+        var alHujurat=new VerseRef(49,1);
+        assertEquals(folio,geometry.pageForVerse(alFath));
+        assertEquals(folio,geometry.pageForVerse(alHujurat));
+        var route=ActiveVoicePassage.readingRoute(geometry,folio);
+        int start=route.indexOf(alHujurat);
+        assertTrue("The exact boundary must expose a start at 49:1",start>0);
+        assertEquals(alFath,route.get(start-1));
+        var direct=ActiveVoicePassage.createPageAt(geometry,boxes,route,start,folio).scope.wordsOnPage(folio);
+        assertTrue(direct.contains(new Word(folio,49,1,1)));
+        assertTrue("Starting directly at 49:1 never evaluates words of Al-Fath",direct.stream().allMatch(w->w.surah==49));
+        var continuous=ActiveVoicePassage.createPageAt(geometry,boxes,route,start-1,folio).scope.wordsOnPage(folio);
+        assertTrue("A continuous same-folio take includes both surahs",
+            continuous.contains(new Word(folio,48,29,1))&&continuous.contains(new Word(folio,49,1,1)));
     }
 
     private static void verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(Context app) throws Exception {
