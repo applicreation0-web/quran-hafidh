@@ -1079,8 +1079,9 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
     private void paint(){
         if(!open()||painted<1||pageView==null||!pageView.isPaintedFolio(painted))return;
-        markers(pageView,painted,rows,selected==null?null:selected.id,true,
-            new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts,
+        // Markers and buttons describe the same frame, so project the journal just once.
+        Map<String,Verdict> verdicts=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts;
+        markers(pageView,painted,rows,selected==null?null:selected.id,true,verdicts,
             faultRail==null?null:railCallback());
         if(reopenRail&&inlineIndex==null&&!rows.isEmpty()){
             reopenRail=false;showInlineIndex(new ArrayList<>(rows),true);return;
@@ -1095,7 +1096,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         listenButton.setEnabled(reread==null&&(!VoiceCorrectionLevel.nativeDashboard()||!captureBusy));
         if(VoiceCorrectionLevel.nativeDashboard()&&audio==null)
             Ui.setIconDescription(listenButton,activity.getString(R.string.voice_review_listen_verse));
-        Verdict verdict=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts.get(selected.id);
+        Verdict verdict=verdicts.get(selected.id);
         // A live preview is view-only until Tilawa has finalized the take.
         boolean finalized=verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN;
         ack.setEnabled(VoicePageReviewPolicy.canAcknowledge(finalized,reread!=null,captureBusy,

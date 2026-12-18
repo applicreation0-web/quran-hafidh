@@ -495,6 +495,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 ((Runnable) field(controller, "stopFromNotification")).run();
             });
         }
+        if(latencyMode())measureJournalProjectionReuse(app);
     }
 
     /** Actual Révision active: long page, native neutral omission, Husary and native retry. */
@@ -1254,6 +1255,40 @@ public final class CarryoverDashboardInstrumentedTest {
             byte[] buffer = new byte[512];
             while (stream.read(buffer) != -1) { }
         }
+    }
+
+    private static void measureJournalProjectionReuse(Context app) throws Exception {
+        String key="haafidh_synthetic_projection_"+UUID.randomUUID();
+        try {
+            var prefs=app.getSharedPreferences(key,Context.MODE_PRIVATE);
+            var store=new RecitationJournalStore(prefs,RecitationJournalStore.wordValidator(app));
+            List<Event> reports=new ArrayList<>();
+            for(int i=0;i<240;i++)reports.add(report("synthetic-"+i,"MASKED_READING",
+                new Word(5,2,27,1+i%6),"normal",Category.NATIVE_PRONUNCIATION));
+            assertTrue(store.append(reports));
+            String selected=reports.get(0).id;
+            Instant now=Instant.now();
+            long[] one=new long[9],two=new long[9];
+            for(int i=-4;i<one.length;i++){
+                for(int pass=0;pass<2;pass++){
+                    boolean duplicate=((i+pass)&1)==0;
+                    long t=android.os.SystemClock.elapsedRealtimeNanos();
+                    var marks=store.snapshot(now).verdicts;
+                    var controls=duplicate?store.snapshot(now).verdicts:marks;
+                    Verdict verdict=controls.get(selected);
+                    long dt=android.os.SystemClock.elapsedRealtimeNanos()-t;
+                    assertEquals(240,marks.size());
+                    assertEquals(marks.get(selected),verdict);
+                    if(i>=0)(duplicate?two:one)[i]=dt;
+                }
+            }
+            java.util.Arrays.sort(one);java.util.Arrays.sort(two);
+            var result=new android.os.Bundle();
+            result.putInt("haafidh_latency_ledger_fixture_events",reports.size());
+            result.putLong("haafidh_latency_ledger_two_projections_median_us",two[4]/1_000);
+            result.putLong("haafidh_latency_ledger_one_projection_median_us",one[4]/1_000);
+            InstrumentationRegistry.getInstrumentation().sendStatus(0,result);
+        }finally{app.deleteSharedPreferences(key);}
     }
 
     private static boolean latencyMode() {
