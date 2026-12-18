@@ -117,6 +117,16 @@ final class VoiceQuickReview implements MushafView.Listener {
     static List<Event> pending(Activity a,List<Event> candidates){
         return VoiceCorrectionLevel.actionable(a,rawPending(a,candidates));
     }
+    // An uncertain Carryover observation is visible for optional review, not a correction gate.
+    static List<Event> blockingPending(Activity a,List<Event> candidates){
+        return blockingRows(pending(a,candidates));
+    }
+    private static List<Event> blockingRows(List<Event> rows){
+        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER)return rows;
+        List<Event> blockers=new ArrayList<>(rows.size());
+        for(Event row:rows)if(!VoiceCorrectionLevel.neutral(row))blockers.add(row);
+        return blockers;
+    }
     private static List<Event> rawPending(Activity a,List<Event> candidates){
         Snapshot snapshot=new RecitationJournalStore(a).snapshot(Instant.now());
         List<Event> result=new ArrayList<>();
@@ -156,9 +166,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         int count=reports.size();
         long verify=reports.stream().filter(VoiceCorrectionLevel::neutral).count();
         long faults=count-verify;
-        String label=countLabel(reports)+(verify>0?" · "+verify+(BuildConfig.TAJWEEDFORMER_CARRYOVER?"?":"□"):"");
+        String label=countLabel(reports);
+        if(verify>0)label+=BuildConfig.TAJWEEDFORMER_CARRYOVER?" · □":" · "+verify+"□";
         if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&!evaluated&&faults==0)
-            label=verify>0?verify+"?":"";
+            label=verify>0?"□":"";
         boolean visible=busy||count>0;
         b.setVisibility(visible?View.VISIBLE:View.GONE);
         b.setEnabled(visible);
@@ -172,7 +183,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
                 if(evaluated||faults>0)description+=" · "+b.getResources().getQuantityString(
                     R.plurals.voice_hikma_report_count,(int)faults,faults);
-                if(verify>0)description+=" · "+b.getContext().getString(R.string.voice_page_verify_count,verify);
+                if(verify>0)description+=" · "+b.getContext().getString(R.string.voice_page_optional_marks);
             }else description+=" "+label;
         }
         Ui.setIconDescription(b,description);
@@ -563,13 +574,17 @@ final class VoiceQuickReview implements MushafView.Listener {
         int neutralCount=rows.size()-faultCount;
         String number=faultCount==0&&(provisional||activePageUnassessed)?"":
             activity.getResources().getQuantityString(R.plurals.voice_hikma_report_count,faultCount,faultCount);
-        if(neutralCount>0)number+=(number.isEmpty()?"":" · ")+activity.getString(R.string.voice_page_verify_count,neutralCount);
-        if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&rows.size()>1){
-            long words=rows.stream().map(event->event.word).distinct().count();
-            if(words<rows.size())number+=" · "+activity.getString(R.string.voice_v4_pending_word_count,words);
+        if(neutralCount>0)number+=(number.isEmpty()?"":" · ")+(BuildConfig.TAJWEEDFORMER_CARRYOVER
+            ?activity.getString(R.string.voice_page_optional_marks):activity.getString(R.string.voice_page_verify_count,neutralCount));
+        List<Event> blockers=blockingRows(rows);
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&blockers.size()>1){
+            long words=blockers.stream().map(event->event.word).distinct().count();
+            if(words<blockers.size())number+=" · "+activity.getString(R.string.voice_v4_pending_word_count,words);
         }
         return heading+"\n"+number+(word==null?"":" · "+word.surah+":"+word.ayah)
-            +(activePageReview&&!provisional?"\n"+activity.getString(rows.isEmpty()?R.string.voice_page_corrections_complete:R.string.voice_page_corrections_required):"");
+            +(activePageReview&&!provisional?"\n"+activity.getString(
+                blockers.isEmpty()&&activePageUnassessed&&BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_v4_page_unassessed:
+                blockers.isEmpty()?R.string.voice_page_corrections_complete:R.string.voice_page_corrections_required):"");
     }
 
     private TextView addComparisonColumn(int label){
@@ -617,7 +632,7 @@ final class VoiceQuickReview implements MushafView.Listener {
                 ?ConsonantPedagogy.explain(activity,selected)
                 :diagnostic==null||lexical?"":compactNativeExplanation(diagnostic);
             if(VoiceCorrectionLevel.neutral(selected))explanation=activity.getString(BuildConfig.TAJWEEDFORMER_CARRYOVER
-                ?R.string.voice_v4_gap_explanation:VoiceCorrectionLevel.skipped(selected)
+                ?R.string.voice_page_optional_word:VoiceCorrectionLevel.skipped(selected)
                     ?R.string.voice_v4_skipped_word:R.string.voice_page_verify_word);
             if(VoiceCorrectionLevel.nativeDashboard()&&selected==null&&partialTake&&!activePageReview&&!mainCaptureBusy.getAsBoolean())
                 explanation=activity.getString(R.string.voice_review_unrecognized);

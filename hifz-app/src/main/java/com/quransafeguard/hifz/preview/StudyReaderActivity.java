@@ -631,7 +631,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         boolean hasExercise=readingVoiceSession!=null;
         VoicePageReviewPolicy.Turn decision=VoicePageReviewPolicy.pageTurn(readingPageFinalizing,
             readingVoice!=null&&readingVoice.busy(),
-            ()->hasExercise&&!VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())).isEmpty(),
+            ()->hasExercise&&!VoiceQuickReview.blockingPending(this,readingReports(currentReadingReportSession())).isEmpty(),
             hasExercise&&readingPageUnassessed);
         if(decision==VoicePageReviewPolicy.Turn.WAIT)return false;
         if(decision==VoicePageReviewPolicy.Turn.FINISH_CAPTURE){finalizeReadingPage(true);return false;}
@@ -897,7 +897,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 :ActiveVoicePassage.completeVerses(geometry,geometry.lineIdsOnPage(folio));
             if(route.isEmpty()){readingVoiceError();return;}
             final String recoverySession=currentReadingReportSession();
-            if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&!VoiceQuickReview.pending(this,readingReports(recoverySession)).isEmpty()){
+            if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&!VoiceQuickReview.blockingPending(this,readingReports(recoverySession)).isEmpty()){
                 openReadingQuickReview(null);
                 return;
             }

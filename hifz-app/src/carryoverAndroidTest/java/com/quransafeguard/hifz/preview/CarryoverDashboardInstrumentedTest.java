@@ -49,7 +49,7 @@ public final class CarryoverDashboardInstrumentedTest {
                     assertTrue(VoiceCorrectionLevel.skipped(pending.get(2)));
                     Button counter = new Button(activity);
                     VoiceQuickReview.counter(counter, pending, false);
-                    assertEquals("2 · 1?", counter.getText().toString());
+                    assertEquals("2 · □", counter.getText().toString());
 
                     VoiceQuickReview review = new VoiceQuickReview(activity, () -> {});
                     review.setActivePageReview(true);
@@ -320,22 +320,29 @@ public final class CarryoverDashboardInstrumentedTest {
                 "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-style=neutral]'))"
                     + ".some(e=>e.dataset.voiceIds.split(' ').includes(" + id + "))");
             screen.onActivity(activity -> {
-                ((VoiceQuickReview) field(activity, "readingQuickReview")).onPageSwipe(1);
-                assertEquals("Without correction the next folio remains locked", 1, field(activity, "page"));
-                ((VoiceQuickReview) field(activity, "readingQuickReview")).close();
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                review.close();
             });
             screen.recreate();
             awaitPage(screen);
             screen.onActivity(activity -> {
                 assertEquals("Restart preserves the evaluated folio", 1, field(activity, "page"));
-                activity.onPageSwipe(1);
-                assertEquals("Restart cannot bypass the actual pending correction", 1, field(activity, "page"));
+                call(activity,"openReadingQuickReview",new Class<?>[]{String.class},(Object)null);
             });
-            awaitReviewState(screen, "readingQuickReview", "The actual report reopens after a blocked swipe",
+            awaitReviewState(screen,"readingQuickReview","The actual report can reopen after restart",
                 VoiceQuickReview::open);
             assertRendered(screen, "readingQuickReview",
                 "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-style=neutral]'))"
                     + ".some(e=>e.dataset.voiceIds.split(' ').includes(" + id + "))");
+            screen.onActivity(activity->{
+                String session=(String)field(activity,"readingVoiceSession");
+                @SuppressWarnings("unchecked")
+                List<Event> reports=(List<Event>)call(activity,"readingReports",new Class<?>[]{String.class},session);
+                // The exact fixture regression checks the unconditional neutral-only behavior.
+                // This audio fixture can also legitimately contain a real confirmed error.
+                boolean hasFault=VoiceQuickReview.pending(activity,reports).stream().anyMatch(e->!VoiceCorrectionLevel.neutral(e));
+                assertEquals(!hasFault,allowTurn(activity,1));
+            });
         } finally {
             Files.deleteIfExists(ready.toPath());
             Files.deleteIfExists(ended.toPath());
@@ -414,7 +421,8 @@ public final class CarryoverDashboardInstrumentedTest {
                     if (row.word.page == 1 && row.word.surah == 1 && reportTargets.stream().noneMatch(r ->
                             r.word.ayah == row.word.ayah && r.word.index == row.word.index)) reportTargets.add(row);
                 assertTrue("The short control has a bounded set of corrections", reportTargets.size() <= 7);
-                assertFalse("A pending word holds the folio", allowTurn(activity, 1));
+                assertEquals("Only a confirmed error holds this evaluated folio",
+                    rows.stream().allMatch(VoiceCorrectionLevel::neutral),allowTurn(activity,1));
                 call(review, "select", new Class<?>[]{Event.class}, first);
                 assertTrue(((Button) field(review, "listenButton")).performClick());
             });
@@ -580,7 +588,9 @@ public final class CarryoverDashboardInstrumentedTest {
                     }
                 assertNotNull("A real skipped word from 2:27 is marked for neutral verification", target.get());
                 assertTrue("Other words remain to correct after this retry", rows.size() > 1);
-                assertFalse("A pending correction locks this real active session", allowTurn(activity, 5));
+                assertEquals("Neutral reports are not required corrections",
+                    rows.stream().filter(e->!VoiceCorrectionLevel.neutral(e)).count(),
+                    (long)VoiceQuickReview.blockingPending(activity,rows).size());
                 call(review, "select", new Class<?>[]{Event.class}, target.get());
             });
             String id = JSONObject.quote(target.get().id);
@@ -630,7 +640,11 @@ public final class CarryoverDashboardInstrumentedTest {
                 status.putInt("haafidh_active_retry_cleared", cleared ? 1 : 0);
                 InstrumentationRegistry.getInstrumentation().sendStatus(0, status);
                 assertTrue("The SDK clears only the actual reread word, without a manual check", cleared);
-                assertFalse("Other pending words still prevent turning the page", allowTurn(activity, 5));
+                @SuppressWarnings("unchecked")
+                List<Event> remaining=(List<Event>)field(field(activity,"voiceQuickReview"),"rows");
+                assertEquals("Neutral reports are not required corrections after retry",
+                    remaining.stream().filter(e->!VoiceCorrectionLevel.neutral(e)).count(),
+                    (long)VoiceQuickReview.blockingPending(activity,remaining).size());
                 var controller = (ActiveVoiceController) field(activity, "voiceController");
                 var mainRecorder = (OfflineTilawa) field(controller, "runtime");
                 assertSame("The finished retry returns the original loaded model to reading",
@@ -746,8 +760,13 @@ public final class CarryoverDashboardInstrumentedTest {
             call(review,"applyNativeRetry",new Class<?>[]{Word.class},fault.get().word);
             assertTrue("An untreated uncertainty still has its exact location",
                 VoiceQuickReview.pending(activity,List.of(neutral.get())).stream().anyMatch(e->e.id.equals(neutral.get().id)));
-            assertTrue("Zero faults: a neutral mark must never require another tap or reread",
-                allowTurn(activity,5));
+            Button counter=new Button(activity);
+            VoiceQuickReview.counter(counter,List.of(neutral.get()),false,true);
+            assertEquals("The unconfirmed words do not add a number to the fault counter","0 · □",counter.getText().toString());
+            if(activity instanceof StudyReaderActivity)
+                assertTrue("Zero faults: a neutral mark must never require another tap or reread",allowTurn(activity,5));
+            assertTrue("No required correction remains",
+                VoiceQuickReview.blockingPending(activity,List.of(neutral.get(),fault.get())).isEmpty());
         });
         assertRendered(screen,reviewField,
             "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-style=neutral]'))"
@@ -918,12 +937,13 @@ public final class CarryoverDashboardInstrumentedTest {
             List<Event> remaining = VoiceQuickReview.pending(activity, List.of(target, neutral.get()));
             assertEquals(1, remaining.size());
             assertEquals(neutral.get().id, remaining.get(0).id);
-            assertFalse(allowTurn(activity, target.word.page));
-            call(review, "applyNativeRetry", new Class<?>[]{Word.class}, neutral.get().word);
+            assertTrue("The remaining mark is informational",
+                VoiceQuickReview.blockingPending(activity,List.of(target,neutral.get())).isEmpty());
         });
         assertRendered(screen, reviewField,
-            "document.querySelectorAll('#voice-anomaly-highlights [data-voice-ids],"
-            +"#voice-anomaly-margin [data-voice-ids]').length===0");
+            "(function(){const h=Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-ids]'));"
+            +"return h.some(e=>e.dataset.voiceStyle==='neutral'&&e.dataset.voiceIds.split(' ').includes("+neutralId+"))"
+            +"&&!h.some(e=>e.dataset.voiceIds.split(' ').includes("+id+"));})()");
         screen.onActivity(activity -> {
             int page = fault.get().word.page;
             ((VoiceQuickReview) field(activity, reviewField)).onPageSwipe(1);

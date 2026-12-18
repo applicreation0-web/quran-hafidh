@@ -106,4 +106,6 @@
         <item quantity="other">%d signalements</item>
     </plurals>
     <string name="voice_review_unrecognized">Ferme le bilan et reprends les mots restés masqués. Un mot non reconnu ne compte pas comme une faute confirmée.</string>
+    <string name="voice_page_optional_marks">Mots incertains, relecture facultative</string>
+    <string name="voice_page_optional_word">Mot non reconnu avec certitude. Il ne compte pas comme une faute. Tu peux continuer.</string>
 </resources>

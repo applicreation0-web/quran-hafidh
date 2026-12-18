@@ -857,6 +857,12 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         return false;
     }
 
+    private boolean currentPageHasBlockingVoiceCorrections(){
+        for(RecitationJournal.Event event:VoiceQuickReview.blockingPending(this,voiceReports))
+            if(event.word.page==currentPage)return true;
+        return false;
+    }
+
     private void finalizeVoicePage(boolean requestedPageEnd){
         if(voicePageFinalizing||voiceController==null||!voiceController.busy())return;
         voicePageFinalizing=true;
@@ -875,7 +881,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         VoicePageReviewPolicy.Turn decision;
         try{
             decision=VoicePageReviewPolicy.pageTurn(voicePageFinalizing,voiceController!=null&&voiceController.busy(),
-                ()->{reloadVoiceReports();return currentPageHasVoiceCorrections();},voicePageUnassessed);
+                ()->{reloadVoiceReports();return currentPageHasBlockingVoiceCorrections();},voicePageUnassessed);
         }catch(RuntimeException invalid){voiceNotice();return false;}
         if(decision==VoicePageReviewPolicy.Turn.WAIT)return false;
         if(decision==VoicePageReviewPolicy.Turn.FINISH_CAPTURE){finalizeVoicePage(true);return false;}
@@ -3515,8 +3521,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             if(voicePageFinalizing)return;
             if(voiceController!=null&&voiceController.busy()){finalizeVoicePage(false);return;}
             try{reloadVoiceReports();}catch(RuntimeException invalid){voiceNotice();return;}
-            if(currentPageHasVoiceCorrections()){openQuickVoiceReview(null);return;}
-            List<RecitationJournal.Event> pending=VoiceQuickReview.pending(this,voiceReports);
+            List<RecitationJournal.Event> pending=VoiceQuickReview.blockingPending(this,voiceReports);
+            if(pending.stream().anyMatch(event->event.word.page==currentPage)){openQuickVoiceReview(null);return;}
             if(!pending.isEmpty()){
                 Toast.makeText(this,getString(R.string.voice_page_pending_elsewhere,pending.get(0).word.page),Toast.LENGTH_LONG).show();
                 return;
