@@ -25,23 +25,18 @@ public final class InterUiInstrumentedTest {
             "tablette".equals(profile)?HaafidhActivity.DisplayProfile.TABLET:HaafidhActivity.DisplayProfile.SMARTPHONE;
         assertTrue(HaafidhActivity.setLanguage(app,language));
         assertTrue(HaafidhActivity.setDisplayProfile(app,mode));
-        // pm clear starts the first-run wizard. Deliberately create a synthetic completed profile
-        // through the production setup store, rather than looking for Home inside onboarding.
-        HifzPrefs profilePrefs=new HifzPrefs(app,true);
-        if(profilePrefs.universalSetupPending()){
-            var from=new com.quransafeguard.hifz.core.VerseRef(2,1);
-            var to=new com.quransafeguard.hifz.core.VerseRef(2,20);
-            var range=new com.quransafeguard.hifz.core.VerseRange(from,to);
-            assertTrue(profilePrefs.configureNewProfile(java.util.List.of(range),java.util.List.of(),
-                java.util.List.of(),false,false,3,GeometryRepository.get(app)));
-        }
-        assertFalse("Synthetic setup must be complete before exercising Home",profilePrefs.universalSetupPending());
+        // Initialise the synthetic existing profile like the app's migration and UI tests.
+        // This is test-only data, never the owner's progress; no manually chosen QCF range.
+        HifzPrefs profilePrefs=new HifzPrefs(app);
+        assertFalse("Existing test profile must bypass onboarding",profilePrefs.universalSetupPending());
         String displayTag=args.getString("inter_display_tag","");
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             capture("11-accueil-"+tag+displayTag);
             scenario.onActivity(activity->{
                 assertEquals(lang,activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
                 assertEquals(mode,HaafidhActivity.appliedDisplayProfile(activity));
+                if("-grand".equals(displayTag))
+                    assertEquals(1.3f,activity.getResources().getConfiguration().fontScale,.04f);
                 assertLabel(activity.getWindow().getDecorView(),"Quran Haafidh");
                 TextView text=Ui.text(activity,"Écouter · ñëw · Ŋ · œ",17,false);
                 assertEquals(activity.getResources().getFont(R.font.inter_ui),text.getTypeface());
@@ -77,6 +72,7 @@ public final class InterUiInstrumentedTest {
         }
         try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
                 new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,1))) {
+            capture("14-lecture-"+tag+displayTag);
             final MushafView[] mushaf={null};
             scenario.onActivity(activity->mushaf[0]=findMushaf(activity.getWindow().getDecorView()));
             assertNotNull(mushaf[0]);
@@ -93,7 +89,6 @@ public final class InterUiInstrumentedTest {
                 if(!"true".equals(proof[0])) android.os.SystemClock.sleep(300);
             }
             assertEquals("Real QCF SVG preserved; only the outer folio uses Inter","true",proof[0]);
-            capture("14-lecture-"+tag+displayTag);
         }
     }
 

@@ -932,6 +932,7 @@ public final class CarryoverDashboardInstrumentedTest {
             });
             assertRendered(screen,"readingQuickReview",
                 "document.querySelectorAll('#voice-word-hit-targets [data-voice-ids]').length>=3");
+            auditCapture("00-fatiha-avant-choix");
             tapMushafWordCenter(screen,"readingQuickReview",left.id,false);
             awaitReviewState(screen,"readingQuickReview","The real overlap opens its two-item choice list",review->{
                 android.view.View index=(android.view.View)field(review,"inlineIndex");
@@ -1919,9 +1920,6 @@ public final class CarryoverDashboardInstrumentedTest {
         CountDownLatch returned=new CountDownLatch(1);
         screen.onActivity(activity->{
             MushafView view=(MushafView)field(field(activity,reviewField),"pageView");
-            int[] where=new int[2];
-            view.getLocationOnScreen(where);
-            int webWidth=view.getWidth();
             view.evaluateJavascript("(()=>{const t=[...document.querySelectorAll('#voice-word-hit-targets [data-voice-ids]')]"
                 +".find(e=>e.dataset.voiceIds.split(' ').includes("+id+"));if(!t)return null;"
                 +"const b=t.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;"
@@ -1929,7 +1927,9 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"return top&&(exact?top===t:top.closest('#voice-word-hit-targets')!==null)?[x,y,window.innerWidth]:null;})()",value->{
                     try{
                         JSONArray pos=new JSONArray(value);
-                        double cssToScreen=webWidth/pos.getDouble(2);
+                        int[] where=new int[2];
+                        view.getLocationOnScreen(where);
+                        double cssToScreen=view.getWidth()/pos.getDouble(2);
                         coordinates.set(new int[]{where[0]+(int)Math.round(pos.getDouble(0)*cssToScreen),
                             where[1]+(int)Math.round(pos.getDouble(1)*cssToScreen)});
                     }catch(JSONException|NullPointerException invalid){/* unavailable touch target */}

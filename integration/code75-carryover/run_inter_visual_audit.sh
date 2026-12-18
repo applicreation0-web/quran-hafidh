@@ -30,7 +30,6 @@ run_case(){
     adb pull "$p" "$out/"
   done <<< "$paths"
 }
-adb shell settings put system font_scale 1.0
 adb shell wm user-rotation lock 0
 adb shell wm density 240
 adb shell wm size 1200x1600
@@ -39,9 +38,6 @@ for lang in fr en wo; do
   run_case "boox-correction-$lang" 'CarryoverDashboardInstrumentedTest#actualFatihaHitOffersOnlyTheTwoOverlappingCorrections' \
    -e auditVisual profil-boox -e inter_locale "$lang"
 done
-adb shell settings put system font_scale 1.3
-run_case "boox-ui-wo-grand" InterUiInstrumentedTest -e inter_profile boox -e inter_locale wo -e inter_display_tag -grand
-adb shell settings put system font_scale 1.0
 adb shell wm density 160
 adb shell wm size 432x891
 run_case "smartphone-ui-wo" InterUiInstrumentedTest -e inter_profile smartphone -e inter_locale wo
@@ -54,4 +50,9 @@ mv "$out/frise-smartphone-landscape.png" "$out/07-correction-paysage-smartphone.
 adb shell wm density 240
 adb shell wm size 1920x1200
 run_case "tablette-ui-en" InterUiInstrumentedTest -e inter_profile tablette -e inter_locale en
+adb shell wm user-rotation lock 0
+adb shell wm density 240
+adb shell wm size 1200x1600
+adb shell settings put system font_scale 1.3
+run_case "boox-ui-wo-grand" InterUiInstrumentedTest -e inter_profile boox -e inter_locale wo -e inter_display_tag -grand
 exit "$status"

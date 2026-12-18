@@ -90,10 +90,12 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/haafidh-visual"
-          compgen -G '*.png' >/dev/null || exit 1
+          shopt -s nullglob
+          proofs=(*.png *.log)
+          test "${#proofs[@]}" -gt 0
           git -C "$GITHUB_WORKSPACE" rev-parse HEAD > source-commit.txt
-          sha256sum -- *.png > SHA256SUMS
-          zip -q "$RUNNER_TEMP/haafidh-ecrans.zip" -- *.png *.log SHA256SUMS source-commit.txt
+          sha256sum -- "${proofs[@]}" > SHA256SUMS
+          zip -q "$RUNNER_TEMP/haafidh-ecrans.zip" -- "${proofs[@]}" SHA256SUMS source-commit.txt
           openssl cms -encrypt -binary -aes-256-cbc -outform DER \
             -in "$RUNNER_TEMP/haafidh-ecrans.zip" -out "$RUNNER_TEMP/haafidh-ecrans.cms" \
             "$GITHUB_WORKSPACE/integration/code75-carryover/inter-audit-recipient.pem"
