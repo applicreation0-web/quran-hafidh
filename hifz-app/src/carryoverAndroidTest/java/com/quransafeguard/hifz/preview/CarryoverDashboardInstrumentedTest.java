@@ -735,6 +735,16 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue(review.open());
                 original.set((Event)field(review,"selected"));
                 assertNotNull(original.get());
+                // This fixture supplies final diagnostics without a real recitation.
+                // Mirror only the exact observed/verified word boxes from a productive take.
+                JSONArray exposed=new JSONArray();
+                for(var box:WordGeometryRepository.shared(activity).wordsForPage(5)){
+                    if(reports.stream().anyMatch(e->e.word.surah==box.surah&&e.word.ayah==box.ayah
+                            &&e.word.index==box.word))exposed.put(box.boxJson());
+                }
+                assertEquals("Every final observation has exact Mushaf geometry",reports.size(),exposed.length());
+                MushafView reader=(MushafView)field(activity,"mushaf");
+                reader.setVoiceWordBoxes(5,exposed);
             });
             String candidates=new JSONArray(seeded.get().stream().map(e->e.id).collect(java.util.stream.Collectors.toList())).toString();
             assertRendered(screen,"readingQuickReview",
@@ -797,13 +807,15 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"const vowels=root.querySelectorAll('[data-voice-mark=vowel]');"
                 +"const focus=root.querySelectorAll('[data-voice-focus]');"
                 +"const blackUnfilled=e=>e&&e.getAttribute('stroke')==='#000'&&e.getAttribute('fill')==='none'"
-                +"&&Number(e.getAttribute('stroke-width'))>0;"
+                +"&&Number(e.getAttribute('stroke-width'))>0&&e.parentNode.dataset.voiceVisible==='true'"
+                +"&&getComputedStyle(e).visibility==='visible'&&e.getBoundingClientRect().width>0;"
                 +"return blackUnfilled(n)&&!!n.getAttribute('stroke-dasharray')"
                 +"&&consonants.length>0&&vowels.length>0"
                 +"&&Array.from(consonants).every(blackUnfilled)&&Array.from(vowels).every(blackUnfilled)"
                 +"&&consonants[0].getAttribute('d')!==vowels[0].getAttribute('d')"
                 +"&&focus.length===1&&blackUnfilled(focus[0])"
                 +"&&focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+");})()");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot("frise-contraste-portrait.png");
             screen.onActivity(activity->{
                 VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
