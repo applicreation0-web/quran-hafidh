@@ -1252,12 +1252,20 @@ public final class CarryoverDashboardInstrumentedTest {
             long saved=controller.fixtureJournalReadyMs,shown=draw.get();
             assertTrue("Chronological trace of last native word through first review draw",
                 tail>0&&tail<=verdict&&verdict<=saved&&saved<=shown);
+            var runtime=(OfflineTilawa)field(controller,"runtime");
+            long inputEnd=(Long)field(runtime,"inputEndedMs"), dispatch=(Long)field(runtime,"endDispatchedMs");
+            // Tail can be observed in the final drain. It is not the time of the last sound.
+            assertTrue("The input stop/end and native dispatch both precede the final verdict",
+                inputEnd>0&&inputEnd<=dispatch&&dispatch<=verdict);
             var bundle=new android.os.Bundle();
             String pre="haafidh_latency_"+mode+"_";
             bundle.putLong(pre+"tail_to_verdict_ms",verdict-tail);
             bundle.putLong(pre+"verdict_to_saved_ms",saved-verdict);
             bundle.putLong(pre+"saved_to_draw_ms",shown-saved);
             bundle.putLong(pre+"tail_to_draw_ms",shown-tail);
+            bundle.putLong(pre+"stop_or_capture_end_to_dispatch_ms",dispatch-inputEnd);
+            bundle.putLong(pre+"dispatch_to_verdict_ms",verdict-dispatch);
+            bundle.putLong(pre+"stop_or_capture_end_to_draw_ms",shown-inputEnd);
             InstrumentationRegistry.getInstrumentation().sendStatus(0,bundle);
         });
     }
