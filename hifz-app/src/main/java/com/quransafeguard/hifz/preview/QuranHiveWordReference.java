@@ -54,19 +54,25 @@ final class QuranHiveWordReference {
     }
 
 
-    static byte[] readAtMost(InputStream in, int max) throws IOException {
+    static byte[] readAtMost(InputStream in,int max) throws IOException {
+        return readAtMost(in,max,null);
+    }
+
+    static byte[] readAtMost(InputStream in,int max,QuranHiveAudioRequest request) throws IOException {
         ByteArrayOutputStream data=new ByteArrayOutputStream(Math.min(max,16384));
         byte[] buffer=new byte[4096];
-        int n;
-        while((n=in.read(buffer))!=-1) {
+        while(true){
+            if(request!=null)request.checkActive();
+            int n=in.read(buffer);
+            if(n==-1)break;
             if(n>max-data.size())throw new IOException("Audio resource too large");
             data.write(buffer,0,n);
         }
         return data.toByteArray();
     }
 
-    byte[] download() throws IOException {
-        return QuranHiveClipSource.download(this);
+    byte[] download(QuranHiveAudioRequest request) throws IOException {
+        return QuranHiveClipSource.download(this,request);
     }
 
     byte[] fromZipEntry(byte[] range) throws IOException {

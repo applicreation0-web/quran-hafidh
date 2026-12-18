@@ -166,4 +166,6 @@
   <string name="review_tap_passage_end">Tap the final verse of this passage first (%1$s).</string>
   <string name="review_variable_duration">Variable duration</string>
   <string name="review_duration_minutes">%1$d min</string>
+  <string name="session_feedback_review_choose_occurrence">Which pass did you stop on?</string>
+  <string name="session_feedback_review_occurrence">Pass %1$d</string>
 </resources>

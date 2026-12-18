@@ -166,4 +166,6 @@
   <string name="review_tap_passage_end">Laalal jëkk aaya bu mujj ci xaaj bii (%1$s).</string>
   <string name="review_variable_duration">Diir bi mën na soppiku</string>
   <string name="review_duration_minutes">%1$d simili</string>
+  <string name="session_feedback_review_choose_occurrence">Ci ban yoon nga taxaw?</string>
+  <string name="session_feedback_review_occurrence">Yoon %1$d</string>
 </resources>

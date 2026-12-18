@@ -853,16 +853,17 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"const blackUnfilled=e=>e&&e.getAttribute('stroke')==='#000'&&e.getAttribute('fill')==='none'"
                 +"&&Number(e.getAttribute('stroke-width'))>0&&e.parentNode.dataset.voiceVisible==='true'"
                 +"&&getComputedStyle(e).visibility==='visible'&&e.getBoundingClientRect().width>0;"
-                +"const visibleFill=(e,shape)=>e&&e.dataset.voiceShape===shape&&e.getAttribute('fill')==='#000'"
-                +"&&e.parentNode.dataset.voiceVisible==='true'&&getComputedStyle(e).visibility==='visible'"
-                +"&&e.getBoundingClientRect().width>=4&&e.getBoundingClientRect().height>=4;"
+                +"const visibleFill=(e,shape)=>{if(!e||e.getAttribute('fill')!=='#000'||getComputedStyle(e).visibility!=='visible')return false;"
+                +"const size=e.getBoundingClientRect(),kind=e.dataset.voiceShape;"
+                +"return kind===shape?size.width>=4&&size.height>=4:"
+                +"(kind===(shape==='diamond'?'solid-fallback':'split-fallback')&&size.width>0&&size.height>0);};"
                 +"const compact="+compactPhone+";"
                 +"const shapeCoverage=compact||(blackUnfilled(n)&&n.dataset.voiceShape==='ring'&&!n.getAttribute('stroke-dasharray')"
                 +"&&consonants.length>0&&vowels.length>0);"
                 +"return shapeCoverage&&(!n||(blackUnfilled(n)&&n.dataset.voiceShape==='ring'))"
                 +"&&Array.from(consonants).every(e=>visibleFill(e,'diamond'))"
                 +"&&Array.from(vowels).every(e=>visibleFill(e,'triangle'))"
-                +"&&(!consonants.length||!vowels.length||consonants[0].getAttribute('d')!==vowels[0].getAttribute('d'))"
+                +"&&(!consonants.length||!vowels.length||consonants[0].dataset.voiceShape!==vowels[0].dataset.voiceShape)"
                 +"&&focus.length===1&&blackUnfilled(focus[0])"
                 +"&&focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+");})()");
             if(!requestedProfile.isEmpty())assertRendered(screen,"readingQuickReview",
@@ -870,7 +871,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"#voice-anomaly-highlights [data-voice-mark=vowel]');if(paths.length===0)return "+compactPhone+";"
                 +"return Array.from(paths).every(e=>{const m=e.getScreenCTM();if(!m||m.a<=0||m.d<=0)return false;"
                 +"const b=e.parentNode.dataset.voiceBox.split(',').map(Number),p=e.getBBox();"
-                +"const gap=.45+Number(e.getAttribute('stroke-width'))/2;"
+                +"const gap=(e.dataset.voiceShape.endsWith('fallback')?.20:.45)+Number(e.getAttribute('stroke-width'))/2;"
                 +"return (p.y-b[3])*m.d>=gap||(b[1]-p.y-p.height)*m.d>=gap"
                 +"||(p.x-b[2])*m.a>=gap||(b[0]-p.x-p.width)*m.a>=gap;});})()");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -893,6 +894,49 @@ public final class CarryoverDashboardInstrumentedTest {
                     seeded.get().size(),VoiceQuickReview.pending(activity,seeded.get()).size());
                 review.close();
             });
+        }
+    }
+
+    @Test public void actualFatihaHitOffersOnlyTheTwoOverlappingCorrections() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        String session="overlapping-word-test-"+UUID.randomUUID();
+        Event exclusive=report(session,"READING",new Word(1,1,1,2),"normal",Category.NATIVE_PRONUNCIATION);
+        Event left=report(session,"READING",new Word(1,1,1,3),"normal",Category.NATIVE_PRONUNCIATION);
+        Event right=report(session,"READING",new Word(1,1,1,4),"tashkeel",Category.NATIVE_VOWEL);
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,1))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                setField(activity,"readingVoiceSession",session);
+                setField(activity,"readingVoicePage",1);
+                setField(activity,"readingPageUnassessed",false);
+                assertTrue(new RecitationJournalStore(activity).append(List.of(exclusive,left,right)));
+                assertFalse(allowTurn(activity,1));
+            });
+            assertRendered(screen,"readingQuickReview",
+                "document.querySelectorAll('#voice-word-hit-targets [data-voice-ids]').length>=3");
+            tapMushafWordCenter(screen,"readingQuickReview",left.id,false);
+            awaitReviewState(screen,"readingQuickReview","The real overlap opens its two-item choice list",review->{
+                android.view.View index=(android.view.View)field(review,"inlineIndex");
+                return index!=null&&wordChoices(index)!=null;
+            });
+            screen.onActivity(activity->{
+                VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var list=wordChoices((android.view.View)field(review,"inlineIndex"));
+                assertEquals(2,list.getAdapter().getCount());
+                assertEquals(left.id,((Event)list.getAdapter().getItem(0)).id);
+                assertEquals(right.id,((Event)list.getAdapter().getItem(1)).id);
+                assertTrue(list.performItemClick(null,1,list.getAdapter().getItemId(1)));
+                assertEquals(right.id,((Event)field(review,"selected")).id);
+            });
+            tapExactMushafWord(screen,"readingQuickReview",exclusive.id);
+            awaitReviewState(screen,"readingQuickReview","The unambiguous neighbour opens directly",review->
+                field(review,"inlineIndex")==null&&exclusive.id.equals(((Event)field(review,"selected")).id));
         }
     }
 
@@ -940,6 +984,97 @@ public final class CarryoverDashboardInstrumentedTest {
             awaitPage(screen);
             verifyUncertaintyDoesNotBlock(screen,"voiceQuickReview","currentPage","ACTIVE_REVIEW");
         }
+    }
+
+    /** Disposable emulator only. Exercise a real cache miss and failed audio request, never just a mock error. */
+    @Test public void coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        int oldAirplane=android.provider.Settings.Global.getInt(app.getContentResolver(),"airplane_mode_on",0);
+        int oldWifi=android.provider.Settings.Global.getInt(app.getContentResolver(),"wifi_on",0);
+        var network=app.getSystemService(android.net.ConnectivityManager.class);
+        int page=4;
+        String session="offline-word-"+UUID.randomUUID();
+        Event first=report(session,"READING",new Word(page,2,17,1),"normal",Category.NATIVE_PRONUNCIATION);
+        Event second=report(session,"READING",new Word(page,2,17,2),"normal",Category.NATIVE_PRONUNCIATION);
+        QuranHiveWordStore store=QuranHiveWordStore.shared(app);
+        for(Event event:List.of(first,second)){
+            QuranHiveWordReference ref=store.lookup(event.word);
+            assertNotNull(ref);
+            File clip=new File(store.cacheDir(),ref.clip);
+            assertTrue("Start with a cold cache for this word",!clip.exists()||clip.delete());
+        }
+        try{
+            shell("cmd connectivity airplane-mode enable");
+            shell("svc wifi disable");
+            for(int wait=0;wait<30&&network.getActiveNetwork()!=null;wait++)android.os.SystemClock.sleep(200);
+            assertNull("No Android network route before requesting uncached audio",network.getActiveNetwork());
+            try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
+                awaitPage(screen);
+                screen.onActivity(activity->{
+                    if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                    assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+                });
+                awaitPage(screen);
+                screen.onActivity(activity->{
+                    setField(activity,"readingVoiceSession",session);
+                    setField(activity,"readingVoicePage",page);
+                    setField(activity,"readingPageUnassessed",false);
+                    assertTrue(new RecitationJournalStore(activity).append(List.of(first,second)));
+                    assertFalse("Both confirmed reports initially block",allowTurn(activity,page));
+                });
+                postponeAfterRealAudioFailure(screen,first);
+                screen.onActivity(activity->{
+                    var snapshot=new RecitationJournalStore(activity).snapshot(Instant.now());
+                    assertEquals(Verdict.SIGNALLED,snapshot.verdicts.get(first.id));
+                    assertEquals(Verdict.SIGNALLED,snapshot.verdicts.get(second.id));
+                    assertTrue(VoiceQuickReview.deferred(activity,first));
+                    assertFalse(VoiceQuickReview.deferred(activity,second));
+                    assertEquals(List.of(second),VoiceQuickReview.blockingPending(activity,List.of(first,second)));
+                    assertFalse("The untouched confirmed neighbour still blocks",allowTurn(activity,page));
+                });
+                assertRendered(screen,"readingQuickReview",
+                    "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-deferred]')).some(e=>e.dataset.voiceIds.split(' ').includes("
+                        +JSONObject.quote(first.id)+")&&getComputedStyle(e).visibility==='visible')");
+                postponeAfterRealAudioFailure(screen,second);
+                screen.onActivity(activity->{
+                    var journal=new RecitationJournalStore(activity);
+                    assertFalse("No correction decision or credit exists for either report",
+                        journal.events().stream().anyMatch(e->first.id.equals(e.report)||second.id.equals(e.report)));
+                    assertTrue("Only explicit deferrals remove the navigation lock",allowTurn(activity,page));
+                    var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                    review.close();
+                    setField(activity,"readingVoiceSession","new-reading-review-"+UUID.randomUUID());
+                    activity.onVoiceMarkerTap(first.id);
+                    review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                    assertTrue("An earlier deferred mark opens even from a new review on that folio",review.open());
+                    assertEquals(first.id,((Event)field(review,"selected")).id);
+                    assertEquals(Verdict.SIGNALLED,journal.snapshot(Instant.now()).verdicts.get(first.id));
+                });
+            }
+        }finally{
+            shell("cmd connectivity airplane-mode "+(oldAirplane==1?"enable":"disable"));
+            shell("svc wifi "+(oldWifi!=0?"enable":"disable"));
+        }
+    }
+
+    private static void postponeAfterRealAudioFailure(ActivityScenario<StudyReaderActivity> screen,Event event){
+        awaitReviewState(screen,"readingQuickReview","The exact word can be tried",review->{
+            Event selected=(Event)field(review,"selected");
+            return selected!=null&&event.id.equals(selected.id)&&((Button)field(review,"wordListenButton")).isEnabled();
+        });
+        screen.onActivity(activity->{
+            var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+            assertEquals(android.view.View.GONE,((Button)field(review,"wordPostponeButton")).getVisibility());
+            assertTrue(((Button)field(review,"wordListenButton")).performClick());
+        });
+        awaitReviewState(screen,"readingQuickReview","Unavailable exact audio offers a separate postponement",
+            review->((Button)field(review,"wordPostponeButton")).getVisibility()==android.view.View.VISIBLE);
+        screen.onActivity(activity->{
+            var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+            assertFalse("Audio failure cannot be acknowledged",((Button)field(review,"ack")).isEnabled());
+            assertTrue(((Button)field(review,"wordPostponeButton")).performClick());
+        });
     }
 
     private static void verifyPreviousDoubtDoesNotRevealWordOnNewTake(Context app) throws Exception {
@@ -1647,6 +1782,11 @@ public final class CarryoverDashboardInstrumentedTest {
 
     private static <T extends Activity> void tapExactMushafWord(ActivityScenario<T> screen,
             String reviewField,String eventId) throws Exception {
+        tapMushafWordCenter(screen,reviewField,eventId,true);
+    }
+
+    private static <T extends Activity> void tapMushafWordCenter(ActivityScenario<T> screen,
+            String reviewField,String eventId,boolean requireExclusive) throws Exception {
         String id=JSONObject.quote(eventId);
         AtomicReference<int[]> coordinates=new AtomicReference<>();
         CountDownLatch returned=new CountDownLatch(1);
@@ -1658,7 +1798,8 @@ public final class CarryoverDashboardInstrumentedTest {
             view.evaluateJavascript("(()=>{const t=[...document.querySelectorAll('#voice-word-hit-targets [data-voice-ids]')]"
                 +".find(e=>e.dataset.voiceIds.split(' ').includes("+id+"));if(!t)return null;"
                 +"const b=t.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;"
-                +"return document.elementFromPoint(x,y)===t?[x,y,window.innerWidth]:null;})()",value->{
+                +"const top=document.elementFromPoint(x,y);const exact="+requireExclusive+";"
+                +"return top&&(exact?top===t:top.closest('#voice-word-hit-targets')!==null)?[x,y,window.innerWidth]:null;})()",value->{
                     try{
                         JSONArray pos=new JSONArray(value);
                         double cssToScreen=webWidth/pos.getDouble(2);

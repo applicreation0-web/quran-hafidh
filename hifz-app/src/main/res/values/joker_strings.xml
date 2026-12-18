@@ -14,6 +14,6 @@
     <string name="joker_full_week">Semaine entière (depuis lundi)</string>
     <string name="joker_from_date">7 jours à partir du %1$s</string>
     <string name="joker_actual_range">Du %1$s au %2$s inclus.</string>
-    <string name="joker_sunday_normal">Le dimanche conserve son programme habituel.</string>
+    <string name="joker_sunday_normal">Un Joker ne peut pas commencer le dimanche.</string>
     <string name="joker_resume_date">Reprise le %1$s</string>
 </resources>

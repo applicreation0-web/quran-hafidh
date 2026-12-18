@@ -690,6 +690,11 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     &&e.session.equals(session))result.add(e);
         return result;
     }
+    private List<RecitationJournal.Event> readingFeedbackReports(String session){
+        List<RecitationJournal.Event> reports=readingReports(session);
+        return readingVoice!=null&&readingVoice.busy()?reports:
+            VoiceQuickReview.withDeferred(this,reports,page,"READING");
+    }
     private String currentReadingReportSession(){
         return readingVoiceSession!=null?readingVoiceSession:nativeReadingPageReview()?null:readingSession(page);
     }
@@ -706,7 +711,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         try{
             String session=currentReadingReportSession();
             if(!BuildConfig.PHONETIC_ENABLED){
-                List<RecitationJournal.Event> reports=readingReports(session);
+                List<RecitationJournal.Event> reports=readingFeedbackReports(session);
                 List<RecitationJournal.Event> pending=VoiceQuickReview.combined(this,VoiceQuickReview.pending(this,reports),readingPreview);
                 boolean busy=readingVoice!=null&&readingVoice.busy();
                 VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||busy
@@ -746,7 +751,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         openReadingQuickReview(null,VoiceCorrectionLevel.nativeDashboard());
     }
     private void pauseReadingForBilan(String id){pauseReadingForBilan(id,false);}
-    private void pauseReadingForBilan(String id,boolean index){
+    private void pauseReadingForBilan(String id,boolean index){pauseReadingForBilan(id,index,null);}
+    private void pauseReadingForBilan(String id,boolean index,org.json.JSONArray choices){
         if(readingVoice==null||!readingVoice.busy()) {openReadingQuickReview(id,index);return;}
         if(!readingVoice.pauseForReview(()->{
             if(!readingResumed||isFinishing()||isDestroyed())return;
@@ -755,6 +761,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             Ui.setIconDescription(readingMic,getString(R.string.voice_resume));
             try{readingPreview=readingVoice.interimReports();}catch(Exception invalid){android.util.Log.w("HaafidhVoice","Drained interim report unavailable",invalid);}
             refreshReadingVoiceReport();showControls();openReadingQuickReview(id,index);
+            if(choices!=null&&readingQuickReview!=null&&readingQuickReview.open())readingQuickReview.onVoiceRailTap(choices);
         }))readingVoiceError();
     }
     private void finishReadingQuickVoice(boolean review){
@@ -784,7 +791,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 nativeReviewRestore=null;
             }
             boolean side=VoiceQuickReview.sidePanel(this);
-            List<RecitationJournal.Event> reports=readingReports(session);
+            List<RecitationJournal.Event> reports=readingFeedbackReports(session);
             boolean shown=VoiceCorrectionLevel.nativeDashboard()
                 ?readingQuickReview.showContextual(reports,page,id,readingPreview,session,
                     side?sideTafsir:bottomCorrection,mushaf,readingMic,side)
@@ -806,9 +813,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         }
         try{
             List<RecitationJournal.Event> markers=VoiceQuickReview.combined(this,
-                VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())),readingPreview);
+                VoiceQuickReview.pending(this,readingFeedbackReports(currentReadingReportSession())),readingPreview);
             if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&readingAttemptInProgress())
-                markers.removeIf(VoiceCorrectionLevel::neutral);
+                markers.removeIf(e->VoiceCorrectionLevel.neutral(e)||VoiceQuickReview.deferred(this,e));
             VoiceQuickReview.markers(mushaf,page,markers,null,VoiceCorrectionLevel.nativeDashboard(),Collections.emptyMap());
         }catch(RuntimeException invalid){
             android.util.Log.w("HaafidhVoice","Reading marker refresh failed");
@@ -817,7 +824,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     @Override public void onVoiceRailTap(org.json.JSONArray ids){
         if(!BuildConfig.TAJWEEDFORMER_CARRYOVER||!(freeActiveMask&&readingVoiceReview!=null&&!BuildConfig.PHONETIC_ENABLED))return;
         if(readingQuickReview==null||!readingQuickReview.open()){
-            if(readingVoice!=null&&readingVoice.busy()){onVoiceMarkerTap(ids.optString(0));return;}
+            if(readingVoice!=null&&readingVoice.busy()){pauseReadingForBilan(null,false,ids);return;}
             openReadingQuickReview(null);
         }
         if(readingQuickReview!=null&&readingQuickReview.open())readingQuickReview.onVoiceRailTap(ids);
@@ -834,7 +841,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 if(e.id.equals(id)&&e.word.page==page){pauseReadingForBilan(id);return;}
             return;
         }
-        for(RecitationJournal.Event e:VoiceQuickReview.pending(this,readingReports(currentReadingReportSession())))
+        for(RecitationJournal.Event e:VoiceQuickReview.pending(this,readingFeedbackReports(currentReadingReportSession())))
             if(e.id.equals(id)&&e.word.page==page){openReadingQuickReview(id);return;}
     }
     private void closeReadingAudio(){

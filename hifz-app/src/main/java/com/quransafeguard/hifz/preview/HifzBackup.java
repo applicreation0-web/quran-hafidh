@@ -479,7 +479,8 @@ final class HifzBackup {
             Iterator<String> keys=values.keys();
             while(keys.hasNext()){
                 String key=keys.next();
-                boolean coverage=key.startsWith(ActiveReviewCoverage.KEY+"|");
+                boolean occurrence=key.startsWith(ActiveReviewCoverage.OCCURRENCE_KEY+"|");
+                boolean coverage=key.startsWith(ActiveReviewCoverage.KEY+"|")||occurrence;
                 boolean draft=key.startsWith(ActiveReviewSlots.DRAFT+"|");
                 boolean correction=key.equals(ActiveReviewCorrectionStore.KEY_STATE)
                     ||key.startsWith(ActiveReviewCorrectionStore.KEY_STATE+"|");
@@ -522,12 +523,21 @@ final class HifzBackup {
                             throw new IllegalArgumentException("Invalid correction scope");
                         ActiveReviewSlots.Slot.valueOf(parts[1]);
                         JSONObject proof = values.optJSONObject(ActiveReviewCoverage.KEY + "|" + suffix);
-                        if (proof != null)
-                            ActiveReviewCoverage.restoreTraversal(proof.getString("v"), state.start, state.end);
+                        JSONObject precise = values.optJSONObject(ActiveReviewCoverage.OCCURRENCE_KEY + "|" + suffix);
+                        String stored = ActiveReviewCoverage.resolveStoredProof(
+                            proof == null ? null : proof.getString("v"),
+                            precise == null ? null : precise.getString("v"));
+                        if (stored != null)
+                            ActiveReviewCoverage.restoreTraversal(stored, state.start, state.end);
                     }
                 }else{
-                    ActiveReviewCoverage.decode(raw);
-                    String suffix=key.substring(ActiveReviewCoverage.KEY.length()+1);
+                    String prefix=occurrence ? ActiveReviewCoverage.OCCURRENCE_KEY : ActiveReviewCoverage.KEY;
+                    String suffix=key.substring(prefix.length()+1);
+                    JSONObject old = values.optJSONObject(ActiveReviewCoverage.KEY+"|"+suffix);
+                    String selected = occurrence
+                        ? ActiveReviewCoverage.resolveStoredProof(old == null ? null : old.getString("v"), raw)
+                        : ActiveReviewCoverage.resolveStoredProof(raw, null);
+                    ActiveReviewCoverage.decode(selected);
                     String[] parts=suffix.split("\\|",-1);
                     if(parts.length!=2)throw new IllegalArgumentException("Invalid coverage scope");
                     java.time.LocalDate.parse(parts[0]);

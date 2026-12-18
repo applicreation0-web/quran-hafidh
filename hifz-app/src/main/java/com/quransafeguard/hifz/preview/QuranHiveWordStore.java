@@ -64,30 +64,48 @@ final class QuranHiveWordStore {
 
     File cacheDir(){return new File(app.getCacheDir(),"quranhive-word-8577ea2");}
 
-    File playable(QuranHiveWordReference ref) throws IOException {
+    File playable(QuranHiveWordReference ref,QuranHiveAudioRequest request) throws IOException {
+        request.checkActive();
         File dir=cacheDir();
         if(!dir.isDirectory()&&!dir.mkdirs()&&!dir.isDirectory())throw new IOException("Word cache unavailable");
         File target=new File(dir,ref.clip);
-        if(target.isFile()&&target.length()<=QuranHiveWordReference.MAX_CLIP){
-            byte[] data=new byte[(int)target.length()];
-            int pos=0;
-            try(FileInputStream in=new FileInputStream(target)){
-                int n;
-                while(pos<data.length&&(n=in.read(data,pos,data.length-pos))>0)pos+=n;
-            }
-            if(pos==data.length&&ref.validClip(data)){target.setLastModified(System.currentTimeMillis());return target;}
+        if(cachedClipIsValid(target,ref)){
+            request.checkActive();
+            target.setLastModified(System.currentTimeMillis());return target;
         }
-        byte[] clip=ref.download();
+        byte[] clip=ref.download(request);
+        request.checkActive();
         File tmp=File.createTempFile("clip-",".tmp",dir);
         try{
             try(FileOutputStream out=new FileOutputStream(tmp)){out.write(clip);}
-            if(!tmp.renameTo(target)&&!target.isFile())throw new IOException("Word cache write failed");
+            publish(dir,target,tmp,ref,request);
         }finally{tmp.delete();}
-        trim(dir,target);
+        request.checkActive();
         return target;
     }
 
-    private static synchronized void trim(File dir, File keep) {
+    private static boolean cachedClipIsValid(File target,QuranHiveWordReference ref) throws IOException {
+        long size=target.length();
+        if(size<=0||size>QuranHiveWordReference.MAX_CLIP)return false;
+        byte[] data=new byte[(int)size];
+        int pos=0;
+        try(FileInputStream in=new FileInputStream(target)){
+            int n;
+            while(pos<data.length&&(n=in.read(data,pos,data.length-pos))>0)pos+=n;
+        }catch(java.io.FileNotFoundException evicted){return false;}
+        return pos==data.length&&ref.validClip(data);
+    }
+
+    private static synchronized void publish(File dir,File target,File tmp,QuranHiveWordReference ref,
+            QuranHiveAudioRequest request) throws IOException {
+        request.checkActive();
+        // Copy into unique temporaries outside this lock. Publish only validated
+        // bytes atomically; simultaneous requests never expose a partial clip.
+        if(!tmp.renameTo(target)&&!cachedClipIsValid(target,ref))throw new IOException("Word cache write failed");
+        trim(dir,target);
+    }
+
+    private static void trim(File dir, File keep) {
         File[] files=dir.listFiles(f->f.isFile()&&f.getName().endsWith(".mp3"));
         if(files==null)return;
         long total=0;

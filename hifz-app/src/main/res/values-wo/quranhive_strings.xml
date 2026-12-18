@@ -12,4 +12,7 @@
     <string name="voice_quranhive_source">Cosaanu dégin bi</string>
     <string name="voice_quranhive_attribution">QuranHive Word-by-Word Audio Dataset: © QuranHive\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/\nhttps://github.com/quranhive/quran-word-by-word-audio\nqh@quranhive.com</string>
     <string name="voice_quranhive_action">Déglul baat bi</string>
+    <string name="voice_quranhive_postpone">Déglu ko beneen yoon</string>
+    <string name="voice_quranhive_deferred_detail">Lu ñuy déglu beneen yoon</string>
+    <string name="voice_quranhive_choose_word">Ban baat nga bëgg a seetaat ?</string>
 </resources>

@@ -96,8 +96,9 @@ public final class ItqanFullOnlyPostNasSourceContractTest {
         assertTrue("Visible Maintien subtitle is adjacent to Stabiliser, never overwritten onResume",
             main.contains("itqanCard.addView(maintienCue, 1);")
             && !main.contains("Ui.settingValue(itqanCard)"));
-        assertTrue("Post-Nas summary gives the whole-juz protocol",
-            main.contains("prefs.itqanPostNasMaintenance() ? getString(R.string.programme_feedback_juz_visible)"));
+        assertTrue("The menu describes the selected juki or historical hizb regime",
+            main.contains("if (prefs.usesJuzMaintenance()) return getString(R.string.programme_feedback_juz_visible);")
+                && main.contains("prefs.itqanEntretienActive() ? getString(R.string.programme_feedback_hizb_visible)"));
         assertTrue("Both weekly menu goals are expressed in pages, without session counts",
             main.contains(": getString(R.string.programme_feedback_page_week)")
                 && main.contains("pathTile(learningModes, PathDestination.LEARNING, getString(R.string.programme_feedback_page_week)"));

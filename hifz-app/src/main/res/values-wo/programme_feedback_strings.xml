@@ -14,6 +14,7 @@
   <string name="programme_feedback_rotation_saved">Ndorteelu wërngal bi denc na. Fi nga tollu léegi soppikuwul.</string>
   <string name="programme_feedback_page_week">1 xët ci ayubés</string>
   <string name="programme_feedback_juz_visible">1 jukki · wone ko, ba noppi nëbb ko</string>
+  <string name="programme_feedback_hizb_visible">1 hizb · wone ko, ba noppi nëbb ko ak tegtal</string>
   <string name="programme_feedback_later_maintenance">Gannaaw loolu · sàmm gannaaw An-Nās</string>
   <string name="programme_feedback_not_started">Nas bi tàmbaliwul</string>
   <string name="programme_feedback_unavailable">Nas bi jàppandiwul</string>

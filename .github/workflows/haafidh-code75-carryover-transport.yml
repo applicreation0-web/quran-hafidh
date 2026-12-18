@@ -5,6 +5,7 @@ on:
     branches:
       - work/haafidh-code75-8-quran-tarteel-carryover
       - fix/haafidh-code76-integration-reception
+      - fix/haafidh-76-corrections-audit
     paths:
       - 'integration/code75-carryover/**'
       - 'hifz-app/src/main/res/**'
@@ -143,6 +144,7 @@ jobs:
           HAAFIDH_SOUND_PAIR_ONLY: ${{ contains(github.event.head_commit.message, '[sound-pair-only]') }}
           HAAFIDH_DENSE_RAIL_ONLY: ${{ contains(github.event.head_commit.message, '[dense-rail-only]') }}
           HAAFIDH_NEUTRAL_POLICY_ONLY: ${{ contains(github.event.head_commit.message, '[neutral-policy-only]') }}
+          HAAFIDH_POST_AUDIT_ONLY: ${{ github.ref_name == 'fix/haafidh-76-corrections-audit' }}
           HAAFIDH_LATENCY_E2E: ${{ contains(github.event.head_commit.message, '[latency-only]') }}
           HAAFIDH_ENDURANCE_E2E: ${{ contains(github.event.head_commit.message, '[endurance-only]') }}
           HAAFIDH_ACTIVE_CORRECTION_E2E: ${{ contains(github.event.head_commit.message, '[active-correction-e2e]') }}
@@ -160,14 +162,14 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect ${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') && '-allow-host-audio' || '-no-audio' }}
           script: bash integration/code75-carryover/run_functional_android.sh "${{ contains(github.event.head_commit.message, '[veille-only]') }}"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[contracts-only]') && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') && !contains(github.event.head_commit.message, '[virtual-mic-e2e]') && !contains(github.event.head_commit.message, '[android-pcm-ui]') && !contains(github.event.head_commit.message, '[active-correction-e2e]') && !contains(github.event.head_commit.message, '[masked-correction-e2e]') && !contains(github.event.head_commit.message, '[neutral-policy-only]') }}
+        if: ${{ !cancelled() && github.ref_name != 'fix/haafidh-76-corrections-audit' && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[contracts-only]') && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') && !contains(github.event.head_commit.message, '[virtual-mic-e2e]') && !contains(github.event.head_commit.message, '[android-pcm-ui]') && !contains(github.event.head_commit.message, '[active-correction-e2e]') && !contains(github.event.head_commit.message, '[masked-correction-e2e]') && !contains(github.event.head_commit.message, '[neutral-policy-only]') }}
         with:
           name: haafidh75-ecrans-fonctionnels
           path: ${{ runner.temp }}/carryover-captures/*.png
           if-no-files-found: warn
           retention-days: 7
       - name: Préparer le transfert chiffré sans clé SDK ni ressources privées
-        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[contracts-only]') && !contains(github.event.head_commit.message, '[android-only]') && ((steps.internal.outcome == 'success' && steps.learner.outcome == 'success') || contains(github.event.head_commit.message, '[staging-only]')) }}
+        if: ${{ !cancelled() && github.ref_name != 'fix/haafidh-76-corrections-audit' && !contains(github.event.head_commit.message, '[contracts-only]') && !contains(github.event.head_commit.message, '[android-only]') && ((steps.internal.outcome == 'success' && steps.learner.outcome == 'success') || contains(github.event.head_commit.message, '[staging-only]')) }}
         id: transfer
         env:
           AYAH_THEMES_PRIVATE_114: '1'

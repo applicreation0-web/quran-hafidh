@@ -73,7 +73,7 @@ final class ActiveAidSession {
             LocalDate date=LocalDate.parse(parts[1]);
             ActiveReviewSlots.Slot slot=ActiveReviewSlots.Slot.valueOf(parts[2]);
             if(slots.receipt(date,slot)==null)continue;
-            String proof=prefs.getString(ActiveReviewCoverage.KEY+"|"+date+"|"+slot.name(),null);
+            String proof=ActiveReviewCoverage.readStoredProof(prefs,date,slot);
             if(proof==null)continue;
             BitSet covered=ActiveReviewCoverage.decode(proof);
             List<Event> valid=new ArrayList<>();

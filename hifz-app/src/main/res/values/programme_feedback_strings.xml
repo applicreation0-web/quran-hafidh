@@ -13,7 +13,8 @@
   <string name="programme_feedback_rotation_verse_outside">Ce verset n’appartient à aucune plage de Stabilisation.</string>
   <string name="programme_feedback_rotation_saved">Début de rotation enregistré. Les positions actuelles restent inchangées.</string>
   <string name="programme_feedback_page_week">1 page par semaine</string>
-  <string name="programme_feedback_juz_visible">1 juz · visible puis masqué</string>
+  <string name="programme_feedback_juz_visible">1 juki · visible puis masqué</string>
+  <string name="programme_feedback_hizb_visible">1 hizb · visible puis masqué avec ancrages</string>
   <string name="programme_feedback_later_maintenance">Ensuite : maintien après An-Nās</string>
   <string name="programme_feedback_not_started">Parcours non démarré</string>
   <string name="programme_feedback_unavailable">Parcours indisponible</string>

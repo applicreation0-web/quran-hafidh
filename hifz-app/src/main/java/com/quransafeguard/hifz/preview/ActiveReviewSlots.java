@@ -46,12 +46,13 @@ final class ActiveReviewSlots {
 
     static final class Draft {
         final VerseRef start, end;
-        final int page, targetMinutes;
+        final int page, targetMinutes, endIndex;
         final long elapsedMs, revision;
         final boolean paused;
         final List<VerseRef> traversal;
         Draft(VerseRef start, VerseRef end, int page, long elapsedMs, long revision, boolean paused, int targetMinutes,
-                List<VerseRef> traversal) {
+                List<VerseRef> traversal, int endIndex) {
+            this.endIndex = endIndex;
             this.targetMinutes = targetMinutes;
             this.start = start;
             this.end = end;
@@ -118,8 +119,11 @@ final class ActiveReviewSlots {
                         || end != null && !traversal.contains(end))
                     throw new IllegalArgumentException("Invalid frozen active-review plan");
             }
+            int endIndex = doc.has("endIndex") ? Math.toIntExact(integral(doc.get("endIndex"))) : -1;
+            if (!validEndIndex(traversal, end, endIndex))
+                throw new IllegalArgumentException("Invalid frozen active-review occurrence");
             return new Draft(start, end, page, elapsed, revision, doc.getBoolean("paused"), minutes,
-                Collections.unmodifiableList(traversal));
+                Collections.unmodifiableList(traversal), endIndex);
         } catch (JSONException | RuntimeException invalid) {
             throw new IllegalStateException("État du créneau de révision à vérifier.", invalid);
         }
@@ -292,6 +296,11 @@ final class ActiveReviewSlots {
 
     boolean checkpoint(LocalDate date, Slot slot, VerseRef start, VerseRef end, int page, long elapsed,
             boolean paused, int proposedMinutes, List<VerseRef> traversal) {
+        return checkpoint(date, slot, start, end, page, elapsed, paused, proposedMinutes, traversal, Integer.MIN_VALUE);
+    }
+
+    boolean checkpoint(LocalDate date, Slot slot, VerseRef start, VerseRef end, int page, long elapsed,
+            boolean paused, int proposedMinutes, List<VerseRef> traversal, int endIndex) {
         synchronized (LOCK) {
             if (receipt(date, slot) != null || !canOpen(date, slot)) return false;
             Draft saved = draft(date, slot);
@@ -306,13 +315,20 @@ final class ActiveReviewSlots {
             if (!frozen.isEmpty() && (!start.equals(frozen.get(0))
                     || end != null && !frozen.contains(end)
                     || !traversal.isEmpty() && !frozen.equals(traversal))) return false;
+            if (endIndex == Integer.MIN_VALUE)
+                endIndex = saved != null && java.util.Objects.equals(saved.end, end) ? saved.endIndex : -1;
+            if (!validEndIndex(frozen, end, endIndex)) return false;
             return save(date, slot, start, end, page, Math.max(elapsed, savedElapsed),
-                checkpointRevision, paused, saved == null ? proposedMinutes : saved.targetMinutes, frozen);
+                checkpointRevision, paused, saved == null ? proposedMinutes : saved.targetMinutes, frozen, endIndex);
         }
     }
 
+    private static boolean validEndIndex(List<VerseRef> traversal, VerseRef end, int index) {
+        return index == -1 || index >= 0 && index < traversal.size() && end != null && end.equals(traversal.get(index));
+    }
+
     private JSONObject encode(VerseRef start, VerseRef end, int page, long elapsed, long revision,
-            boolean paused, int minutes, List<VerseRef> traversal)
+            boolean paused, int minutes, List<VerseRef> traversal, int endIndex)
             throws JSONException {
         JSONObject doc = new JSONObject().put("start", start.toString())
             .put("end", end == null ? "" : end.toString()).put("page", page)
@@ -324,15 +340,16 @@ final class ActiveReviewSlots {
             for (VerseRef verse : traversal) verses.put(verse.toString());
             doc.put("traversal", verses);
         }
+        if (endIndex >= 0) doc.put("endIndex", endIndex);
         return doc;
     }
 
     private boolean save(LocalDate date, Slot slot, VerseRef start, VerseRef end, int page,
-            long elapsed, long revision, boolean paused, int minutes, List<VerseRef> traversal) {
+            long elapsed, long revision, boolean paused, int minutes, List<VerseRef> traversal, int endIndex) {
         if (!ActiveReviewDurationPolicy.validPersistedMinutes(minutes)) return false;
         if (start == null || page < 1 || page > 604 || elapsed < 0L) return false;
         try {
-            JSONObject doc = encode(start, end, page, elapsed, revision, paused, minutes, traversal);
+            JSONObject doc = encode(start, end, page, elapsed, revision, paused, minutes, traversal, endIndex);
             return prefs.edit().putString(DRAFT + scope(date, slot), doc.toString()).commit();
         } catch (JSONException invalid) {
             throw new IllegalStateException("Impossible d’enregistrer le créneau de révision.", invalid);
@@ -378,7 +395,7 @@ final class ActiveReviewSlots {
     List<VerseRef> confirmedTraversal(LocalDate date, Slot slot, VerseRef start, VerseRef end) {
         if (receipt(date, slot) == null) return Collections.emptyList();
         return ActiveReviewCoverage.restoreTraversal(
-            prefs.getString(ActiveReviewCoverage.KEY + scope(date, slot), null), start, end);
+            ActiveReviewCoverage.readStoredProof(prefs, date, slot), start, end);
     }
 
     boolean correctionPending(LocalDate date, Slot slot) {
@@ -411,8 +428,11 @@ final class ActiveReviewSlots {
     }
 
     private boolean matchesFrozenProof(Draft draft, String proof) {
-        return draft.traversal.isEmpty() || ActiveReviewCoverage.encode(
-            ActiveReviewCoverage.through(draft.traversal, draft.end)).equals(proof);
+        if (draft.traversal.isEmpty()) return true;
+        String expected = draft.endIndex >= 0
+            ? ActiveReviewCoverage.confirm(draft.traversal, draft.end, draft.endIndex)
+            : ActiveReviewCoverage.encode(ActiveReviewCoverage.through(draft.traversal, draft.end));
+        return expected.equals(proof);
     }
 
     boolean complete(LocalDate date, Slot slot, VerseRef start, VerseRef next, String label) {

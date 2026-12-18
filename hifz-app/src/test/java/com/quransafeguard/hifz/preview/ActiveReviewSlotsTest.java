@@ -60,6 +60,30 @@ public final class ActiveReviewSlotsTest {
         assertTrue(reopened.complete(SUNDAY, slot, FIRST, NEXT, "confirmé", full));
     }
 
+    @Test public void confirmedOccurrenceSurvivesMidnightAndRejectsFirstTourProof() {
+        ActiveReviewSlots.Slot slot = ActiveReviewSlots.Slot.MORNING;
+        var traversal = java.util.Arrays.asList(FIRST, END, NEXT, FIRST, END);
+        assertTrue(store.checkpoint(SUNDAY, slot, FIRST, END, 2, 2_400_000L,
+            false, 40, traversal, 4));
+        LocalDate monday = SUNDAY.plusDays(1);
+        setDay(monday);
+        ActiveReviewSlots resumed = new ActiveReviewSlots(disk);
+        assertTrue(resumed.carryForward(SUNDAY, slot, monday, slot));
+        assertNull(resumed.receipt(SUNDAY, slot));
+        assertEquals(4, resumed.draft(monday, slot).endIndex);
+        String first = ActiveReviewCoverage.confirm(traversal, END, 1);
+        String second = ActiveReviewCoverage.confirm(traversal, END, 4);
+        assertFalse(resumed.complete(monday, slot, FIRST, NEXT, "incorrect", first));
+        assertFalse(disk.contains("activeMurajaahCursor"));
+        assertTrue(resumed.complete(monday, slot, FIRST, NEXT, "validated", second));
+        assertFalse(resumed.complete(monday, slot, FIRST, NEXT, "duplicate", second));
+        assertEquals(traversal, resumed.confirmedTraversal(monday, slot, FIRST, END));
+        String keySuffix = "|" + monday + "|" + slot.name();
+        assertEquals(first, disk.getString(ActiveReviewCoverage.KEY+keySuffix, null));
+        assertEquals(second, disk.getString(ActiveReviewCoverage.OCCURRENCE_KEY+keySuffix, null));
+        assertEquals(NEXT.toString(), disk.getString("activeMurajaahCursor", ""));
+    }
+
     @Test public void expiredCorrectionKeepsUnresolvedPagesWithoutChangingCursor() {
         ActiveReviewSlots.Slot slot = ActiveReviewSlots.Slot.EVENING;
         assertTrue(store.checkpoint(SUNDAY, slot, FIRST, null, 2, 540_000L));

@@ -12,4 +12,7 @@
     <string name="voice_quranhive_source">Audio source</string>
     <string name="voice_quranhive_attribution">QuranHive Word-by-Word Audio Dataset: © QuranHive\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/\nhttps://github.com/quranhive/quran-word-by-word-audio\nqh@quranhive.com</string>
     <string name="voice_quranhive_action">Listen to word</string>
+    <string name="voice_quranhive_postpone">Listen again later</string>
+    <string name="voice_quranhive_deferred_detail">Pending listening</string>
+    <string name="voice_quranhive_choose_word">Which word do you want to review?</string>
 </resources>

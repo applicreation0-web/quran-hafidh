@@ -18,6 +18,13 @@ final class VoicePageReviewPolicy {
         return finalized&&!retryBusy&&!mainCaptureBusy
             &&(!activePageReview||unsuccessfulAttemptOrTechnicalFailure);
     }
+    static boolean canPostponeWord(boolean carryover,boolean confirmedPending,boolean exactAudioFailed,
+            boolean captureBusy,boolean listened){
+        return carryover&&confirmedPending&&exactAudioFailed&&!captureBusy&&!listened;
+    }
+    static boolean blocksOnWord(boolean carryover,boolean neutral,boolean postponed){
+        return !carryover||!neutral&&!postponed;
+    }
     static boolean eligibleVerification(int wordIndex,int lastObservedIndex,boolean requestedPageEnd){
         return wordIndex>=0&&(requestedPageEnd||wordIndex<=lastObservedIndex);
     }

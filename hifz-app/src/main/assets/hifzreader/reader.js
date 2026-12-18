@@ -584,9 +584,101 @@ function refreshVoiceDiagnosticVisibility(svg){
     const b=g.dataset.voiceBox.split(',').map(Number);
     const visible=!masked||revealed.some(r=>r.every((v,i)=>Math.abs(v-b[i])<0.01));
     g.dataset.voiceVisible=String(visible);
-    // Omissions are an opaque paper eraser; all other marks are hidden on hidden text.
-    g.style.visibility=g.dataset.voiceStyle==='omission'||visible?'visible':'hidden';
+    // Omissions erase the cell; deferred outlines can show without revealing the word.
+    g.style.visibility=g.dataset.voiceStyle==='omission'||g.dataset.voiceDeferred==='1'
+      ||g.dataset.voiceFinalInkSafe==='1'||visible?'visible':'hidden';
   });
+}
+// In the final review only, a safe phonetic mark can show beside a still
+// masked word. This toggles the diagnostic layer, never the source mask.
+function showFinalVoiceInkSafeMarks(){
+  const svg=document.querySelector('#mushaf svg');if(!svg)return;
+  svg.querySelectorAll('#voice-anomaly-highlights > g[data-voice-style="phonetic"]').forEach(g=>{
+    if(g.querySelector('[data-voice-mark="consonant"],[data-voice-mark="vowel"]'))
+      g.dataset.voiceFinalInkSafe='1';
+  });
+  refreshVoiceDiagnosticVisibility(svg);
+}
+// A deferred reference keeps a visible outline but does not pierce the Mushaf mask.
+function markDeferredVoiceReferences(ids){
+  const svg=document.querySelector('#mushaf svg');if(!svg)return;
+  const keys=new Set(ids);
+  svg.querySelectorAll('#voice-anomaly-highlights > g[data-voice-ids]').forEach(g=>{
+    if(!g.dataset.voiceIds.split(' ').some(id=>keys.has(id)))return;
+    g.dataset.voiceDeferred='1';
+    const b=g.dataset.voiceBox.split(',').map(Number);
+    const edge=document.createElementNS(NS,'rect');
+    edge.setAttribute('x',b[0]+.4);edge.setAttribute('y',b[1]+.4);
+    edge.setAttribute('width',Math.max(.5,b[2]-b[0]-.8));
+    edge.setAttribute('height',Math.max(.5,b[3]-b[1]-.8));
+    edge.setAttribute('fill','none');edge.setAttribute('stroke','#222');
+    edge.setAttribute('stroke-dasharray','2.3 1.4');edge.setAttribute('stroke-width','1');
+    edge.setAttribute('vector-effect','non-scaling-stroke');g.appendChild(edge);
+  });
+  refreshVoiceDiagnosticVisibility(svg);
+}
+// Secondary marks are no longer hidden simply because a 5 px glyph will not fit.
+// Seek thin, readable ink-free space along one of the selected word's edges.
+function safeVoiceFallback(b,preferTop,ink,vb,sx,sy,used){
+  if(!(sx>0&&sy>0))return null;
+  const occupied=ink.concat(used);
+  const order=preferTop?['top','bottom','right','left']:['bottom','top','right','left'];
+  let best=null;
+  for(const distance of [.35,1.35,2.7,4.2,6.2,8.5,12]){
+    for(const side of order){
+      const horizontal=side==='top'||side==='bottom';
+      const primary=horizontal?sx:sy,cross=horizontal?sy:sx;
+      const i=horizontal?0:1,j=horizontal?1:0;
+      const outward=side==='bottom'||side==='right';
+      const origin=outward?b[j+2]:b[j];
+      const edge=origin+(outward?distance:-distance)/cross;
+      const thickness=1.1/cross;
+      const c0=outward?edge:edge-thickness,c1=outward?edge+thickness:edge;
+      const v0=horizontal?vb.x:vb.y,v1=v0+(horizontal?vb.width:vb.height);
+      const w0=horizontal?vb.y:vb.x,w1=w0+(horizontal?vb.height:vb.width);
+      if(c0<w0||c1>w1)continue;
+      const extent=distance>4?2/primary:0;
+      const start=Math.max(v0,b[i]-extent),end=Math.min(v1,b[i+2]+extent);
+      let segments=[[start,end]];
+      for(const q of occupied){
+        const trimCross=.24/cross,trimPrimary=.24/primary;
+        if(c0>=q[j+2]+trimCross||c1<=q[j]-trimCross)continue;
+        const lo=q[i]-trimPrimary,hi=q[i+2]+trimPrimary;
+        if(lo>=end||hi<=start)continue;
+        segments=segments.flatMap(([l,r])=>{
+          if(lo>=r||hi<=l)return [[l,r]];
+          const part=[];
+          if(lo>l)part.push([l,lo]);
+          if(hi<r)part.push([hi,r]);
+          return part;
+        });
+      }
+      for(const [l,r] of segments){
+        const pixels=(r-l)*primary;
+        if(pixels<1.6||best&&pixels<=best.pixels)continue;
+        const middle=Math.max(l+Math.min(r-l,7/primary)/2,
+          Math.min(r-Math.min(r-l,7/primary)/2,(b[i]+b[i+2])/2));
+        const half=Math.min(r-l,7/primary)/2;
+        const range=[middle-half,middle+half];
+        const box=horizontal?[range[0],c0,range[1],c1]:[c0,range[0],c1,range[1]];
+        const result={box,horizontal,pixels};
+        if(pixels>=4)return result;
+        best=result;
+      }
+    }
+  }
+  return best;
+}
+
+// Several diagnostics on the same physical word are one tap choice. A
+// neighbouring word is offered only if the actual touch is in both boxes.
+function voiceHitChoices(targets,x,y){
+  if(!Number.isFinite(x)||!Number.isFinite(y))return [];
+  const hits=new Map();
+  for(const {box,wordKey,ids} of targets)
+    if(x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3]&&!hits.has(wordKey)&&ids.length)
+      hits.set(wordKey,ids[0]);
+  return Array.from(hits.values());
 }
 function rectMinus(rects,cutters){
   let out=rects;

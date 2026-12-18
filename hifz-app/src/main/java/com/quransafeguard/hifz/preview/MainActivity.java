@@ -794,7 +794,9 @@ public final class MainActivity extends HaafidhNavigationActivity {
 
     /** Describes the selected weekly plan, never a stale fixed 22-line budget. */
     private String stabilizationProgramCue() {
-        return prefs.itqanPostNasMaintenance() ? getString(R.string.programme_feedback_juz_visible)
+        if (prefs.usesJuzMaintenance()) return getString(R.string.programme_feedback_juz_visible);
+        if (prefs.universalProfile()) return getString(R.string.programme_feedback_page_week);
+        return prefs.itqanEntretienActive() ? getString(R.string.programme_feedback_hizb_visible)
             : getString(R.string.programme_feedback_page_week);
     }
 
@@ -806,10 +808,12 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // Position, cursor, repetitions and block geometry stay inside Itqan.
         cue.setText(stabilizationProgramCue());
         // Keep the full live programme accessible without overcrowding the visible subtitle.
+        boolean maintenance = prefs.usesJuzMaintenance()
+            || !prefs.universalProfile() && prefs.itqanEntretienActive();
         itqanCard.setContentDescription(
-            getString(prefs.itqanPostNasMaintenance() ? R.string.path_maintain : R.string.session_feedback_stabilisation)
+            getString(maintenance ? R.string.path_maintain : R.string.session_feedback_stabilisation)
                 + " · " + cue.getText()
-                + (prefs.itqanPostNasMaintenance() ? "" : " · " + getString(R.string.programme_feedback_later_maintenance)));
+                + (maintenance ? "" : " · " + getString(R.string.programme_feedback_later_maintenance)));
     }
 
     /**

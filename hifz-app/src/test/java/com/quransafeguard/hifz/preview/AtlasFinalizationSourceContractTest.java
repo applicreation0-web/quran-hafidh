@@ -30,8 +30,8 @@ public final class AtlasFinalizationSourceContractTest {
         String home=read(ROOT+"MainActivity.java");
         assertTrue(home.contains("pathTile(learningModes, PathDestination.LEARNING, getString(R.string.programme_feedback_page_week)"));
         assertTrue(home.contains(": getString(R.string.programme_feedback_page_week);"));
-        assertTrue("Post-Nas maintenance remains distinct",
-            home.contains("prefs.itqanPostNasMaintenance() ? getString(R.string.programme_feedback_juz_visible)"));
+        assertTrue("Only the selected juki regime advertises a full juki",
+            home.contains("if (prefs.usesJuzMaintenance()) return getString(R.string.programme_feedback_juz_visible);"));
         assertFalse(home.contains("pathTile(learningModes, PathDestination.LEARNING, \"5 lignes\""));
         assertFalse(home.contains("2 pages / 4 séances"));
     }

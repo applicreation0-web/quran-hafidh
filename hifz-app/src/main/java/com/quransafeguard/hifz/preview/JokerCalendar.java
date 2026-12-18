@@ -89,33 +89,35 @@ final class JokerCalendar {
 
     boolean isJoker(LocalDate date) { return activeStart(date)!=null; }
 
-    JokerCalendar reserve(LocalDate selectedDate, LocalDate today) {
-        return reserveFrom(monday(selectedDate), today, true);
-    }
-
-    /** Explicit seven-day choice: no retroactivity; resume on the same weekday. */
-    JokerCalendar reserveRemaining(LocalDate start, LocalDate today) {
+    /** New reservations keep their actual selected start, even in a later ISO week. */
+    JokerCalendar reserve(LocalDate start, LocalDate today) {
         Objects.requireNonNull(start);
         Objects.requireNonNull(today);
-        if (start.isBefore(today) || !monday(start).equals(monday(today)))
-            throw new IllegalArgumentException("Start must be in the remaining current week");
-        return reserveFrom(start, today, false);
-    }
-
-    private JokerCalendar reserveFrom(LocalDate start, LocalDate today, boolean fullWeek) {
-        Objects.requireNonNull(today);
-        LocalDate week = monday(start);
+        if (start.isBefore(today))
+            throw new IllegalArgumentException("Past Joker start");
         if (start.getDayOfWeek() == DayOfWeek.SUNDAY)
-            throw new IllegalArgumentException("Sunday is not a Joker day");
-        LocalDate currentWeek = monday(today);
-        if (week.isBefore(currentWeek)) throw new IllegalArgumentException("Past Joker week");
+            throw new IllegalArgumentException("Sunday is not a Joker start day");
+        LocalDate week = monday(start);
         if (weeks.containsKey(week)) return this;
         if (remaining(isoYear(week)) == 0) throw new IllegalStateException("Joker quota exhausted");
         Map<LocalDate, LocalDate> next = new TreeMap<>(weeks);
-        next.put(week, fullWeek ? week : start);
-        Map<LocalDate,LocalDate> nextEnds=new TreeMap<>(ends);
-        nextEnds.put(week,fullWeek?week.plusDays(5):start.plusDays(6));
+        next.put(week, start);
+        Map<LocalDate,LocalDate> nextEnds = new TreeMap<>(ends);
+        nextEnds.put(week, endForNewStart(start));
         return new JokerCalendar(quota, next, nextEnds);
+    }
+
+    /** Explicit seven-day choice from a remaining day in the current week. */
+    JokerCalendar reserveRemaining(LocalDate start, LocalDate today) {
+        Objects.requireNonNull(start);
+        Objects.requireNonNull(today);
+        if (!monday(start).equals(monday(today)))
+            throw new IllegalArgumentException("Start must be in the remaining current week");
+        return reserve(start, today);
+    }
+
+    static LocalDate endForNewStart(LocalDate start) {
+        return start.plusDays(6);
     }
 
     JokerCalendar cancel(LocalDate selectedDate, LocalDate today) {

@@ -14,9 +14,30 @@ final class QuranHiveClipSource {
         + "8577ea2d867ee70602c31c592bba5b17c5427830/";
     private static final String ARCHIVE = "qh-quran-word-audio-files.zip";
     private static final long ARCHIVE_SIZE = 1571986326L;
-    private static HttpURLConnection connect(String address, String range) throws IOException {
+    private static final class ConnectionLease implements AutoCloseable {
+        final HttpURLConnection connection;
+        private final QuranHiveAudioRequest request;
+        private final Runnable disconnect;
+        ConnectionLease(HttpURLConnection c,QuranHiveAudioRequest request) throws IOException {
+            connection=c;this.request=request;
+            var closed=new java.util.concurrent.atomic.AtomicBoolean();
+            disconnect=()->{
+                if(closed.compareAndSet(false,true))try{c.disconnect();}
+                catch(RuntimeException ignored){/* cleanup must not replace the request outcome */}
+            };
+            request.bind(disconnect);
+        }
+
+        @Override public void close(){
+            request.unbind(disconnect);
+            disconnect.run();
+        }
+    }
+
+    private static ConnectionLease connect(String address,String range,QuranHiveAudioRequest request) throws IOException {
         URL url = new URL(address);
         for (int redirects=0; redirects<4; redirects++) {
+            request.checkActive();
             String host=url.getHost();
             if (!"https".equals(url.getProtocol()) || url.getUserInfo()!=null
                     || url.getPort()!=-1 || !(host.equals("huggingface.co")
@@ -29,48 +50,53 @@ final class QuranHiveClipSource {
             c.setReadTimeout(6000);
             c.setRequestProperty("Accept-Encoding","identity");
             if(range!=null)c.setRequestProperty("Range",range);
-            int code;
-            try { code=c.getResponseCode(); }
-            catch(IOException failed) {c.disconnect();throw failed;}
-            if(code==301 || code==302 || code==303 || code==307 || code==308){
-                String next=c.getHeaderField("Location");c.disconnect();
+            ConnectionLease lease=new ConnectionLease(c,request);
+            try{
+                int code=c.getResponseCode();
+                request.checkActive();
+                if(code!=301&&code!=302&&code!=303&&code!=307&&code!=308)return lease;
+                String next=c.getHeaderField("Location");
                 if(next==null)throw new IOException("Missing audio redirect");
                 url=new URL(url,next);
-            }else return c;
+            }catch(IOException|RuntimeException failed){lease.close();throw failed;}
+            lease.close();
         }
         throw new IOException("Too many redirects for audio");
     }
 
-    static byte[] download(QuranHiveWordReference ref) throws IOException {
+    static byte[] download(QuranHiveWordReference ref,QuranHiveAudioRequest request) throws IOException {
+        request.checkActive();
         if(ref.offset<0){
             String path=ref.offset==-2?"fixes/"+ref.clip:ref.clip;
-            HttpURLConnection c=connect(ROOT+path,null);
-            try {
+            try(ConnectionLease lease=connect(ROOT+path,null,request)) {
+                HttpURLConnection c=lease.connection;
                 if(c.getResponseCode()!=200)throw new IOException("Word clip unavailable");
                 try(InputStream in=c.getInputStream()){
-                    byte[] data=readAtMost(in,MAX_CLIP);
+                    byte[] data=readAtMost(in,MAX_CLIP,request);
+                    request.checkActive();
                     if(!ref.validClip(data))throw new IOException("Invalid standalone audio");
                     return data;
                 }
-            }finally{c.disconnect();}
+            }
         }
         if(ref.compressed<=0||ref.compressed>MAX_CLIP||ref.size<=0||ref.size>MAX_CLIP)
             throw new IOException("Invalid audio index sizes");
         long end=ref.offset+ref.compressed+4095L;
         if(ref.offset<0||end>=ARCHIVE_SIZE)throw new IOException("Invalid audio index position");
-        HttpURLConnection c=connect(ROOT+ARCHIVE+"?download=true&range_probe="+ref.offset+"-"+end,
-            "bytes="+ref.offset+"-"+end);
-        try {
+        try(ConnectionLease lease=connect(ROOT+ARCHIVE+"?download=true&range_probe="+ref.offset+"-"+end,
+                "bytes="+ref.offset+"-"+end,request)) {
+            HttpURLConnection c=lease.connection;
             if(c.getResponseCode()!=206 || !("bytes "+ref.offset+"-"+end+"/"+ARCHIVE_SIZE)
                     .equals(c.getHeaderField("Content-Range")))
                 throw new IOException("Audio host did not honor the byte range");
             try(InputStream in=c.getInputStream()){
                 int len=ref.compressed+4096;
-                byte[] data=readAtMost(in,len);
+                byte[] data=readAtMost(in,len,request);
+                request.checkActive();
                 if(data.length!=len)throw new IOException("Truncated audio range");
                 return ref.fromZipEntry(data);
             }
-        }finally{c.disconnect();}
+        }
     }
 
 }

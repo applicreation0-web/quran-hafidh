@@ -166,4 +166,6 @@
   <string name="review_tap_passage_end">Touchez d’abord le dernier verset de ce passage (%1$s).</string>
   <string name="review_variable_duration">Durée variable</string>
   <string name="review_duration_minutes">%1$d min</string>
+  <string name="session_feedback_review_choose_occurrence">À quel tour t’es-tu arrêté ?</string>
+  <string name="session_feedback_review_occurrence">Tour %1$d</string>
 </resources>

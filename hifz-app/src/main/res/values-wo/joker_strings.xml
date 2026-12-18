@@ -14,6 +14,6 @@
     <string name="joker_full_week">Ayubés bi yépp (dale ko altine)</string>
     <string name="joker_from_date">7 fan dale ko %1$s</string>
     <string name="joker_actual_range">Dale ko %1$s ba %2$s.</string>
-    <string name="joker_sunday_normal">Dibéer topp na tëralin wi njëkk.</string>
+    <string name="joker_sunday_normal">Joker du tàmbali dibéer.</string>
     <string name="joker_resume_date">Tambaliwaat ci %1$s</string>
 </resources>

@@ -46,7 +46,11 @@ public final class PhoneProgrammeSourceContractTest {
         int jokerEnd=settings.indexOf("private void applyJokerChange(",jokerStart);
         assertTrue(jokerStart>=0 && jokerEnd>jokerStart);
         String joker=settings.substring(jokerStart,jokerEnd);
-        assertTrue(joker.contains("prefs.reserveJoker(selected)"));
+        assertTrue(joker.contains("LocalDate start=LocalDate.of(y,m+1,day)"));
+        assertTrue(joker.contains("JokerCalendar.endForNewStart(start)"));
+        assertTrue(joker.contains("prefs.reserveJoker(start)"));
+        assertFalse("Do not backdate the selected day to Monday",
+            joker.contains("LocalDate start=JokerCalendar.monday("));
         assertTrue(joker.contains("new android.app.DatePickerDialog(this,"));
         assertFalse("No misleading dated Itqan switch remains",
             (settings.substring(0,jokerStart)+settings.substring(jokerEnd))

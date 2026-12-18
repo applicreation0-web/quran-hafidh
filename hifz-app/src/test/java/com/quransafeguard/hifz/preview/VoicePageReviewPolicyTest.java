@@ -25,4 +25,28 @@ public final class VoicePageReviewPolicyTest {
         assertTrue(VoicePageReviewPolicy.eligibleVerification(3,2,true));
         assertFalse(VoicePageReviewPolicy.eligibleVerification(-1,2,true));
     }
+    @Test public void postponementRequiresTheCurrentConfirmedWordToHaveFailed() {
+        assertEquals(true,VoicePageReviewPolicy.canPostponeWord(true,true,true,false,false));
+        assertEquals(false,VoicePageReviewPolicy.canPostponeWord(false,true,true,false,false)); // Other engines.
+        assertEquals(false,VoicePageReviewPolicy.canPostponeWord(true,false,true,false,false)); // Provisional or doubtful.
+        assertEquals(false,VoicePageReviewPolicy.canPostponeWord(true,true,false,false,false)); // Not attempted or different word.
+        assertEquals(false,VoicePageReviewPolicy.canPostponeWord(true,true,true,true,false)); // Still capturing.
+        assertEquals(false,VoicePageReviewPolicy.canPostponeWord(true,true,true,false,true)); // Already listened.
+    }
+
+    @Test public void theDeferredReportRemainsPendingAndOnlyOtherConfirmedWordsBlock() {
+        boolean deferred=VoicePageReviewPolicy.blocksOnWord(true,false,true);
+        boolean otherConfirmed=VoicePageReviewPolicy.blocksOnWord(true,false,false);
+        boolean doubtful=VoicePageReviewPolicy.blocksOnWord(true,true,false);
+        assertFalse(deferred);
+        assertTrue(otherConfirmed);
+        assertFalse(doubtful);
+        assertEquals(true,VoicePageReviewPolicy.blocksOnWord(false,false,true)); // Legacy gate unchanged.
+        assertEquals(VoicePageReviewPolicy.Turn.TREAT_WORDS,
+            VoicePageReviewPolicy.pageTurn(false,false,()->deferred||otherConfirmed,false));
+        assertEquals(VoicePageReviewPolicy.Turn.ALLOW,
+            VoicePageReviewPolicy.pageTurn(false,false,()->deferred||doubtful,false));
+        assertEquals(VoicePageReviewPolicy.Turn.REPEAT_PASSAGE,
+            VoicePageReviewPolicy.pageTurn(false,false,()->deferred,true));
+    }
 }

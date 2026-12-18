@@ -14,6 +14,7 @@
   <string name="programme_feedback_rotation_saved">Rotation start saved. Current positions are preserved.</string>
   <string name="programme_feedback_page_week">1 page per week</string>
   <string name="programme_feedback_juz_visible">1 juz · visible, then hidden</string>
+  <string name="programme_feedback_hizb_visible">1 hizb · visible, then hidden with cues</string>
   <string name="programme_feedback_later_maintenance">Then: maintenance after An-Nās</string>
   <string name="programme_feedback_not_started">Plan not started</string>
   <string name="programme_feedback_unavailable">Plan unavailable</string>

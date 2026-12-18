@@ -424,10 +424,11 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         choices.add(getString(R.string.joker_schedule));
         choices.add(getString(R.string.joker_quota));
         java.util.ArrayList<LocalDate> future=new java.util.ArrayList<>();
+        java.time.format.DateTimeFormatter date=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
         for(LocalDate week:calendar.reservations().keySet())
             if(week.isAfter(JokerCalendar.monday(today))){
                 future.add(week);
-                choices.add(getString(R.string.joker_cancel_week,week.toString()));
+                choices.add(getString(R.string.joker_cancel_week,calendar.reservations().get(week).format(date)));
             }
         new AlertDialog.Builder(this).setTitle(getString(R.string.joker_title)+" · "+jokerSummary())
             .setItems(choices.toArray(new String[0]),(dialog,index)->{
@@ -436,14 +437,27 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                 }else if(index==1){
                     LocalDate earliest=JokerCalendar.monday(today).plusWeeks(1);
                     android.app.DatePickerDialog picker=new android.app.DatePickerDialog(this,(view,y,m,day)->{
-                        LocalDate selected=LocalDate.of(y,m+1,day);
-                        LocalDate start=JokerCalendar.monday(selected),end=start.plusDays(5);
-                        java.time.format.DateTimeFormatter date=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                        LocalDate start=LocalDate.of(y,m+1,day);
+                        if (start.getDayOfWeek()==java.time.DayOfWeek.SUNDAY) {
+                            Toast.makeText(this,R.string.joker_sunday_normal,Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        LocalDate end=JokerCalendar.endForNewStart(start);
+                        LocalDate duplicate=calendar.reservations().get(JokerCalendar.monday(start));
+                        if (duplicate!=null) {
+                            // A saved reservation (including legacy six-day records) is never rebooked.
+                            LocalDate savedEnd=calendar.endForWeek(JokerCalendar.monday(duplicate));
+                            new AlertDialog.Builder(this).setTitle(R.string.joker_title)
+                                .setMessage(getString(R.string.joker_actual_range,duplicate.format(date),savedEnd.format(date))
+                                    +"\n"+getString(R.string.joker_resume_date,savedEnd.plusDays(1).format(date)))
+                                .setPositiveButton(R.string.ui_close,null).show();
+                            return;
+                        }
                         new AlertDialog.Builder(this).setTitle(R.string.joker_schedule)
                             .setMessage(getString(R.string.joker_actual_range,start.format(date),end.format(date))
                                 +"\n"+getString(R.string.joker_resume_date,end.plusDays(1).format(date))
                                 +"\n\n"+getString(R.string.joker_suspended))
-                            .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.reserveJoker(selected)))
+                            .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.reserveJoker(start)))
                             .setNegativeButton(R.string.voice_cancel,null).show();
                     },earliest.getYear(),earliest.getMonthValue()-1,earliest.getDayOfMonth());
                     picker.getDatePicker().setMinDate(earliest.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
@@ -456,7 +470,9 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
                         .setNegativeButton(R.string.voice_cancel,null).show();
                 }else{
                     LocalDate week=future.get(index-3);
-                    new AlertDialog.Builder(this).setTitle(getString(R.string.joker_cancel_week,week.toString()))
+                    LocalDate start=calendar.reservations().get(week), end=calendar.endForWeek(week);
+                    new AlertDialog.Builder(this).setTitle(getString(R.string.joker_cancel_week,start.format(date)))
+                        .setMessage(getString(R.string.joker_actual_range,start.format(date),end.format(date)))
                         .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.cancelJoker(week)))
                         .setNegativeButton(R.string.voice_cancel,null).show();
                 }
@@ -485,23 +501,20 @@ public final class SettingsActivity extends HaafidhNavigationActivity {
         }
         java.util.ArrayList<LocalDate> starts=new java.util.ArrayList<>();
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
-        starts.add(monday);
-        labels.add(getString(R.string.joker_full_week));
         for(LocalDate day=today;!day.isAfter(saturday);day=day.plusDays(1)){
-            if(day.equals(monday))continue;
             starts.add(day);
-            labels.add(getString(R.string.joker_from_date,day.format(date)));
+            labels.add(day.equals(monday) ? getString(R.string.joker_full_week)
+                : getString(R.string.joker_from_date,day.format(date)));
         }
         new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
             .setItems(labels.toArray(new String[0]),(dialog,index)->{
                 LocalDate start=starts.get(index);
-                LocalDate end=index==0?saturday:start.plusDays(6);
+                LocalDate end=JokerCalendar.endForNewStart(start);
                 new AlertDialog.Builder(this).setTitle(R.string.joker_activate)
                     .setMessage(getString(R.string.joker_actual_range,start.format(date),end.format(date))
                         +"\n"+getString(R.string.joker_resume_date,end.plusDays(1).format(date))
                         +"\n\n"+getString(R.string.joker_suspended))
-                    .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->
-                        index==0?prefs.reserveJoker(today):prefs.reserveRemainingJoker(start)))
+                    .setPositiveButton(R.string.joker_confirm,(d,w)->applyJokerChange(row,()->prefs.reserveRemainingJoker(start)))
                     .setNegativeButton(R.string.voice_cancel,null).show();
             }).setNegativeButton(R.string.voice_cancel,null).show();
     }
