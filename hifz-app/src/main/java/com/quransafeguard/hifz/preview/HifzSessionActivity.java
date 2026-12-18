@@ -694,6 +694,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         reviewAfterExplicitVoiceStop=!BuildConfig.PHONETIC_ENABLED;
         voiceStatus.setText(R.string.voice_state_finishing);voiceController.stop();
     }
+    @Override public void onVoiceRailTap(org.json.JSONArray ids){
+        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER||!(nativeActivePageReview()&&!BuildConfig.PHONETIC_ENABLED))return;
+        if(voiceQuickReview==null||!voiceQuickReview.open()){
+            if(voiceController!=null&&voiceController.busy()){onVoiceMarkerTap(ids.optString(0));return;}
+            openQuickVoiceReview(null);
+        }
+        if(voiceQuickReview!=null&&voiceQuickReview.open())voiceQuickReview.onVoiceRailTap(ids);
+    }
     @Override public void onVoiceMarkerTap(String id){
         if(VoiceCorrectionLevel.nativeDashboard()&&voiceQuickReview!=null&&voiceQuickReview.open()){
             voiceQuickReview.onVoiceMarkerTap(id);return;

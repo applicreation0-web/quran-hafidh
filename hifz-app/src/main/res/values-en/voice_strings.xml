@@ -108,4 +108,5 @@
     <string name="voice_review_unrecognized">Close the report and reread the masked words. An unrecognized word is not a confirmed fault.</string>
     <string name="voice_page_optional_marks">Uncertain words, optional reread</string>
     <string name="voice_page_optional_word">Word not recognized with certainty. It does not count as a mistake. You can continue.</string>
+    <string name="voice_words_on_line">Words on this line</string>
 </resources>

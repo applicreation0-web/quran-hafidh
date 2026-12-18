@@ -37,6 +37,7 @@ public final class MushafView extends WebView {
         void onPageShown(int page);
         default void onSurfaceTap() {}
         default void onVoiceMarkerTap(String id) {}
+        default void onVoiceRailTap(JSONArray ids) {}
         /** Explicit outside-gutter Atlas marker; other Hifz modes ignore it. */
         default void onAtlasDiscriminantTap(VerseRef verse) {}
         /** Exact read-only correspondence outside the QCF folio. */
@@ -745,6 +746,21 @@ public final class MushafView extends WebView {
         @JavascriptInterface public void voiceMarkerTap(String id,int page,long generation) {
             post(()->{if(listener!=null&&pageShown&&page==requestedPage&&generation==renderGeneration
                     &&id!=null&&id.length()<=256)listener.onVoiceMarkerTap(id);});
+        }
+        @JavascriptInterface public void voiceRailTap(String encodedIds,int page,long generation) {
+            if(encodedIds==null||encodedIds.length()>24576)return;
+            post(()->{
+                if(listener==null||!pageShown||page!=requestedPage||generation!=renderGeneration)return;
+                try{
+                    JSONArray ids=new JSONArray(encodedIds);
+                    if(ids.length()<1||ids.length()>128)return;
+                    for(int i=0;i<ids.length();i++){
+                        Object id=ids.opt(i);
+                        if(!(id instanceof String)||((String)id).isEmpty()||((String)id).length()>256)return;
+                    }
+                    listener.onVoiceRailTap(ids);
+                }catch(org.json.JSONException malformed){/* Ignore malformed payloads. */}
+            });
         }
         @JavascriptInterface public void surfaceTap() { post(() -> { if (listener != null) listener.onSurfaceTap(); }); }
         @JavascriptInterface public void error(String message) { showFailure(getContext().getString(R.string.mushaf_render_error, message)); }

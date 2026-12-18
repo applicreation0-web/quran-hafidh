@@ -810,6 +810,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             android.util.Log.w("HaafidhVoice","Reading marker refresh failed");
         }
     }
+    @Override public void onVoiceRailTap(org.json.JSONArray ids){
+        if(!BuildConfig.TAJWEEDFORMER_CARRYOVER||!(freeActiveMask&&readingVoiceReview!=null&&!BuildConfig.PHONETIC_ENABLED))return;
+        if(readingQuickReview==null||!readingQuickReview.open()){
+            if(readingVoice!=null&&readingVoice.busy()){onVoiceMarkerTap(ids.optString(0));return;}
+            openReadingQuickReview(null);
+        }
+        if(readingQuickReview!=null&&readingQuickReview.open())readingQuickReview.onVoiceRailTap(ids);
+    }
     @Override public void onVoiceMarkerTap(String id){
         if(VoiceCorrectionLevel.nativeDashboard()&&!freeActiveMask)return;
         if(BuildConfig.TAJWEEDFORMER_ENABLED&&!freeActiveMask)return;
