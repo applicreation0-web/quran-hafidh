@@ -19,7 +19,7 @@ grep -Fq android.permission.INTERNET "$out/permissions.txt"
 grep -Fq android.permission.ACCESS_NETWORK_STATE "$out/permissions.txt"
 if grep -Fq android.permission.QUERY_ALL_PACKAGES "$out/permissions.txt"; then exit 1; fi
 if "$sdk_tools/apksigner" verify "$apk" >/dev/null 2>&1; then exit 1; fi
-python3 - "$apk" <<'PYCODE'
+python3 - "$apk" "$code" <<'PYCODE'
 import sys
 import zipfile
 from pathlib import Path
@@ -27,6 +27,13 @@ from pathlib import Path
 with zipfile.ZipFile(sys.argv[1]) as apk:
     names = apk.namelist()
     assert len(names) == len(set(names)) and apk.testzip() is None
+    if sys.argv[2] == "76":
+        expected = {f"assets/quranhive/{s:03d}.qhw" for s in range(1,115)}
+        actual = {name for name in names if name.startswith("assets/quranhive/") and not name.endswith("/")}
+        assert actual == expected, "The Code 76 stage must carry all 114 QuranHive word indexes"
+        for name in expected:
+            with apk.open(name) as index:
+                assert index.read(2) == bytes((31,139)), "Expected a gzip-compressed word index"
     blocked = ("assets/atlas_private/", "assets/ayah_themes_private/",
                "assets/reading_packs/", "assets/reading_review/", "assets/quranlab/",
                "assets/tafsir/al_jalalayn_", "assets/alheekma/", "assets/voice/", "assets/phonetic/")

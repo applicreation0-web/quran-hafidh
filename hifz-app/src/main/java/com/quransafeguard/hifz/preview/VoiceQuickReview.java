@@ -1349,7 +1349,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         WORD_INDEX.execute(()->{
             QuranHiveWordReference result=null;
             try{result=QuranHiveWordStore.shared(activity).lookup(target);}
-            catch(java.io.IOException unavailable){}
+            catch(java.io.IOException unavailable){
+                android.util.Log.w("HaafidhQuranHive","Word index unavailable: "+unavailable.getClass().getSimpleName());
+            }
             final QuranHiveWordReference ready=result;
             activity.runOnUiThread(()->{
                 if(!open()||selected!=event||selectedWordLabel==null)return;

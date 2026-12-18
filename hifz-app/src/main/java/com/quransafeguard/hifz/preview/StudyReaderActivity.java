@@ -919,7 +919,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 WordGeometryRepository.shared(this));
             if(recovered>=0){
                 starts.add(recovered);
-                labels.add(getString(R.string.voice_resume_verse,route.get(recovered).toString()));
+                labels.add(getString(R.string.voice_resume_verse,readingStartLabel(route.get(recovered))));
             }
             for(int i=0;i<route.size();){
                 if(nativeReadingPageReview()&&geometry.pageForVerse(route.get(i))!=folio)break;
@@ -927,14 +927,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     ?VoiceSegmentPlan.atPage(route,i,folio,geometry::pageForVerse)
                     :VoiceSegmentPlan.at(route,i);
                 starts.add(i);
-                labels.add(route.get(i)+" — "+route.get(segment.last));
+                labels.add(readingStartLabel(route.get(i))+" · "+route.get(segment.last));
                 // A folio review can continue across surahs, but the learner may
                 // also start at the next surah on this same page.
                 if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&nativeReadingPageReview()){
                     for(int next=i+1;next<=segment.last;next++){
                         if(route.get(next).getSurah()==route.get(next-1).getSurah())continue;
                         starts.add(next);
-                        labels.add(route.get(next)+" — "+route.get(segment.last));
+                        labels.add(readingStartLabel(route.get(next))+" · "+route.get(segment.last));
                     }
                 }
                 i=segment.last+1;
@@ -948,6 +948,9 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                         startReadingVoice(route,starts.get(index),folio,recovered>=0&&index==0);
                 }).setNegativeButton(R.string.voice_cancel,null).show();
         }catch(RuntimeException invalid){readingVoiceError();}
+    }
+    private String readingStartLabel(VerseRef verse){
+        return verse+" "+QuranSurahNames.name(verse.getSurah());
     }
     private org.json.JSONArray readingMaskCues(int folio){
         return ayahThemesCues==null?new org.json.JSONArray():ayahThemesCues.forPage(folio);

@@ -1003,7 +1003,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 if(root!=null){
                     for(var row:root.findAccessibilityNodeInfosByText("49:1")){
                         String label=row.getText()==null?"":row.getText().toString().trim();
-                        if(!label.startsWith("49:1"))continue;
+                        if(!label.startsWith("49:1")||!label.contains("الحجرات"))continue;
                         var bounds=new android.graphics.Rect();
                         row.getBoundsInScreen(bounds);
                         if(!bounds.isEmpty()){choice=bounds;break;}
@@ -1051,6 +1051,8 @@ public final class CarryoverDashboardInstrumentedTest {
 
     private static void verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(Context app,int folio,
             int ayah,int index,int otherIndex,String expectedArabic,boolean tapWord) throws Exception {
+        QuranHiveWordReference packaged=QuranHiveWordStore.shared(app).lookup(new Word(folio,2,ayah,index));
+        assertNotNull("The installed Android app can resolve the packaged word index",packaged);
         var target=new AtomicReference<Event>();
         var next=new AtomicReference<Event>();
         try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
@@ -1081,8 +1083,17 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertNull("No corrective microphone in the controls",
                     ((Button)field(review,"rereadButton")).getParent());
             });
-            awaitReviewState(screen,"readingQuickReview","Load the exact local QuranHive Arabic word",
-                review->((Button)field(review,"wordListenButton")).isEnabled());
+            var readyForWord=new AtomicReference<String>();
+            try{
+                awaitReviewState(screen,"readingQuickReview","Enable playback for the exact QuranHive word",review->{
+                    Event chosen=(Event)field(review,"selected");
+                    var snapshot=new RecitationJournalStore(app).snapshot(Instant.now());
+                    readyForWord.set("index="+(field(review,"wordReference")!=null)
+                        +", page="+field(review,"painted")+", selected="+(chosen==null?"none":chosen.word.index)
+                        +", verdict="+(chosen==null?"none":snapshot.verdicts.get(chosen.id)));
+                    return ((Button)field(review,"wordListenButton")).isEnabled();
+                });
+            }catch(AssertionError timeout){throw new AssertionError(readyForWord.get(),timeout);}
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 String arabic=((android.widget.TextView)field(review,"selectedWordLabel")).getText().toString();

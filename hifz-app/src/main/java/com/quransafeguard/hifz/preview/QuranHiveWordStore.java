@@ -41,7 +41,7 @@ final class QuranHiveWordStore {
         if(word.surah<1||word.surah>114||word.ayah<1||word.index<1)return null;
         Map<Long,QuranHiveWordReference> chapter=chapters.get(word.surah);
         if(chapter==null){
-            String path=String.format(Locale.ROOT,"quranhive/%03d.tsv.gz",word.surah);
+            String path=String.format(Locale.ROOT,"quranhive/%03d.qhw",word.surah);
             chapter=new LinkedHashMap<>();
             try(BufferedReader in=new BufferedReader(new InputStreamReader(new GZIPInputStream(
                     app.getAssets().open(path)),StandardCharsets.UTF_8))){

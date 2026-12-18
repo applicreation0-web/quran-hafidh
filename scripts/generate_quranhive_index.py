@@ -139,9 +139,10 @@ def main():
             entries.append(",".join(map(str,("%03d_%03d_%03d.mp3"%key,*values))))
         by_surah[s].append("\t".join(map(str,(a,w,row.text,row.scope,*entries))))
 
+    # AAPT treats .gz specially; the private suffix preserves the gzip bytes.
     for s,lines in by_surah.items():
         data=("\n".join(lines)+"\n").encode()
-        (args.output/("%03d.tsv.gz"%s)).write_bytes(gzip.compress(data,compresslevel=9,mtime=0))
+        (args.output/("%03d.qhw"%s)).write_bytes(gzip.compress(data,compresslevel=9,mtime=0))
     print("indexed",len(refs),"QCF positions; explicit split/join alignment for",sorted(EXPECTED_EXCLUSIONS))
 
 if __name__ == "__main__":

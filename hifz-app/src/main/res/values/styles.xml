@@ -2,10 +2,25 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">@font/patrick_hand</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:alertDialogTheme">@style/HaafidhAlertDialog</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:colorAccent">#000000</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:statusBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="HaafidhAlertDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:fontFamily">@font/patrick_hand</item>
+        <item name="android:colorAccent">#000000</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:buttonBarButtonStyle">@style/HaafidhDialogButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/HaafidhDialogButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/HaafidhDialogButton</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/HaafidhDialogButton</item>
+    </style>
+    <style name="HaafidhDialogButton" parent="android:style/Widget.Material.Button.Borderless.Colored">
+        <item name="android:fontFamily">@font/patrick_hand</item>
+        <item name="android:textAllCaps">false</item>
     </style>
 </resources>

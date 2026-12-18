@@ -119,7 +119,10 @@ fi
 if [[ "${HAAFIDH_NEUTRAL_POLICY_ONLY:-false}" == true ]]; then
     adb logcat -c
     adb shell am instrument -w -r -e class "${suite}#uncertainMarksStayVisibleButDoNotBlockEitherMode" "$runner" > "$result" || true
-    grep -Fx 'OK (1 test)' "$result" || { tail -45 "$result"; exit 1; }
+    grep -Fx 'OK (1 test)' "$result" || {
+        adb logcat -d -s HaafidhQuranHive:W | grep -F 'Word index unavailable:' || true
+        tail -45 "$result"; exit 1;
+    }
     exit 0
 fi
 if [[ "${HAAFIDH_ENDURANCE_E2E:-false}" == true || "${HAAFIDH_LATENCY_E2E:-false}" == true ]]; then
