@@ -868,6 +868,21 @@ public final class CarryoverDashboardInstrumentedTest {
                 "window.__denseFixtureLine.includes("+id+")&&"
                 +"Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-selected=true]'))"
                 +".some(e=>e.dataset.voiceIds.split(' ').includes("+id+"))");
+            boolean compactPhone="SMARTPHONE".equals(requestedProfile);
+            if(!requestedProfile.isEmpty())screen.onActivity(a->{
+                var review=(VoiceQuickReview)field(a,"readingQuickReview");
+                assertEquals("Only the wide landscape tablet docks the detail for these profiles",
+                    "TABLET".equals(requestedProfile),field(review,"sidePanel"));
+                var detail=(android.widget.TextView)field(review,"nativeDetail");
+                assertEquals(android.view.View.VISIBLE,detail.getVisibility());
+                String expectedShape=chosen.get().category==Category.NATIVE_VOWEL?"▲":"◆";
+                assertTrue("The exact selected word has a written label with a contrasting shape, even when the folio has no safe gap",
+                    detail.getText().toString().startsWith(expectedShape+"  "));
+            });
+            // Save even if a later visual assertion fails, for diagnosis rather than guessing.
+            String captureName=requestedProfile.isEmpty()?"frise-contraste-portrait.png":
+                "frise-"+requestedProfile.toLowerCase(java.util.Locale.ROOT)+"-"+orientation+".png";
+            if(!requestedProfile.isEmpty())HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(captureName);
             // A DOM flag alone is not visible on e-ink. Require real monochrome paths,
             // separate shape vocabularies, no opaque painting over Arabic, and one focused word.
             String neutralId=JSONObject.quote(seeded.get().get(seeded.get().size()-1).id);
@@ -885,16 +900,18 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"const visibleFill=(e,shape)=>e&&e.dataset.voiceShape===shape&&e.getAttribute('fill')==='#000'"
                 +"&&e.parentNode.dataset.voiceVisible==='true'&&getComputedStyle(e).visibility==='visible'"
                 +"&&e.getBoundingClientRect().width>=4&&e.getBoundingClientRect().height>=4;"
-                +"return blackUnfilled(n)&&n.dataset.voiceShape==='ring'&&!n.getAttribute('stroke-dasharray')"
-                +"&&consonants.length>0&&vowels.length>0"
+                +"const compact="+compactPhone+";"
+                +"const shapeCoverage=compact||(blackUnfilled(n)&&n.dataset.voiceShape==='ring'&&!n.getAttribute('stroke-dasharray')"
+                +"&&consonants.length>0&&vowels.length>0);"
+                +"return shapeCoverage&&(!n||(blackUnfilled(n)&&n.dataset.voiceShape==='ring'))"
                 +"&&Array.from(consonants).every(e=>visibleFill(e,'diamond'))"
                 +"&&Array.from(vowels).every(e=>visibleFill(e,'triangle'))"
-                +"&&consonants[0].getAttribute('d')!==vowels[0].getAttribute('d')"
+                +"&&(!consonants.length||!vowels.length||consonants[0].getAttribute('d')!==vowels[0].getAttribute('d'))"
                 +"&&focus.length===1&&blackUnfilled(focus[0])"
                 +"&&focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+");})()");
             if(!requestedProfile.isEmpty())assertRendered(screen,"readingQuickReview",
                 "(function(){const paths=document.querySelectorAll('#voice-anomaly-highlights [data-voice-mark=consonant],"
-                +"#voice-anomaly-highlights [data-voice-mark=vowel]');if(paths.length===0)return false;"
+                +"#voice-anomaly-highlights [data-voice-mark=vowel]');if(paths.length===0)return "+compactPhone+";"
                 +"return Array.from(paths).every(e=>{const m=e.getScreenCTM();if(!m||m.a<=0||m.d<=0)return false;"
                 +"const b=e.parentNode.dataset.voiceBox.split(',').map(Number),p=e.getBBox();"
                 +"const gap=.45+Number(e.getAttribute('stroke-width'))/2;"
@@ -912,10 +929,8 @@ public final class CarryoverDashboardInstrumentedTest {
                         && java.util.stream.IntStream.range(0,layout.getLineCount())
                             .allMatch(line->layout.getEllipsisCount(line)==0));
             });
-            String captureName=requestedProfile.isEmpty()?"frise-contraste-portrait.png":
-                "frise-"+requestedProfile.toLowerCase(java.util.Locale.ROOT)+"-"+orientation+".png";
-            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(captureName);
             if(!requestedProfile.isEmpty())return; // Visual profile run; exact mic target is proven by the standard route.
+            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(captureName);
             screen.onActivity(activity->{
                 VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 Button mic=(Button)field(review,"rereadButton");

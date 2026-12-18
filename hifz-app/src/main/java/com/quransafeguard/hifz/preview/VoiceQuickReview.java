@@ -77,7 +77,10 @@ final class VoiceQuickReview implements MushafView.Listener {
         int width=Ui.windowWidthDp(activity), height=Ui.windowHeightDp(activity);
         // CDC §21.5: follow the historical Tafsir breakpoint on sufficiently wide
         // BOOX/tablet portrait and landscape, with a compact 250–300dp panel.
-        if(width<=height&&HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE)return false;
+        var profile=HaafidhActivity.appliedDisplayProfile(activity);
+        if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&(width<=height
+                ||profile==HaafidhActivity.DisplayProfile.SMARTPHONE))return false;
+        if(width<=height&&profile==HaafidhActivity.DisplayProfile.SMARTPHONE)return false;
         return DisplayLayout.sideConsultation(width,height)&&width-sidePanelWidthDp(width)>=350;
     }
 
@@ -247,6 +250,18 @@ final class VoiceQuickReview implements MushafView.Listener {
         String symbol=marker(event);
         return uncertain&&!VoiceCorrectionLevel.neutral(event)&&!symbol.endsWith("?")?symbol+"?":symbol;
     }
+    /** A shape never replaces the written diagnostic, including when a tight folio has no safe room. */
+    static String carryoverShape(Event event){
+        if(event==null||!CARRYOVER_ENGINE.equals(event.engine))return "";
+        if(VoiceCorrectionLevel.neutral(event))return "○";
+        if(event.category==Category.OMITTED_WORD||event.category==Category.SKIPPED_PASSAGE)return "⊟";
+        JSONObject detail=VoiceCorrectionLevel.diagnosticFor(event);
+        if(detail==null||!CarryoverReview.selected(detail,false))return "";
+        if(event.category==Category.NATIVE_PRONUNCIATION)return "◆";
+        if(event.category==Category.NATIVE_VOWEL)return "▲";
+        return "";
+    }
+
     private int reportTitle() {
         return BuildConfig.AL_HEEKMA_ENABLED ? R.string.voice_hikma_reports : R.string.voice_report;
     }
@@ -622,7 +637,8 @@ final class VoiceQuickReview implements MushafView.Listener {
             String categoryLabel=BuildConfig.TAJWEEDFORMER_CARRYOVER&&VoiceCorrectionLevel.neutral(selected)
                 ?activity.getString(R.string.voice_v4_gap_title)
                 :diagnostic==null||lexical?activity.getString(category(selected)):diagnosticKind(diagnostic);
-            detail=categoryLabel+" · "+(BuildConfig.TAJWEEDFORMER_CARRYOVER
+            String shape=BuildConfig.TAJWEEDFORMER_CARRYOVER?carryoverShape(selected):"";
+            detail=(shape.isEmpty()?"":shape+"  ")+categoryLabel+" · "+(BuildConfig.TAJWEEDFORMER_CARRYOVER
                 ?activity.getString(R.string.voice_word_reference,selected.word.page,selected.word.surah,selected.word.ayah,selected.word.index)
                 :selected.word.surah+":"+selected.word.ayah);
             if(displayUncertain(activity,selected,selected.verdict)&&!VoiceCorrectionLevel.neutral(selected))
@@ -963,11 +979,13 @@ final class VoiceQuickReview implements MushafView.Listener {
             @Override public View getView(int position,View recycled,ViewGroup parent){
                 Event e=items.get(position);
                 TextView row=recycled instanceof TextView?(TextView)recycled:Ui.text(activity,"",14f,false);
-                String signal=displayMarker(e,displayUncertain(activity,e,e.verdict));
+                String signal=BuildConfig.TAJWEEDFORMER_CARRYOVER?carryoverShape(e):
+                    displayMarker(e,displayUncertain(activity,e,e.verdict));
                 row.setTextDirection(View.TEXT_DIRECTION_LTR);
                 String full=signal+" "+activity.getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index)
                     +" · "+activity.getString(category(e));
-                row.setText(inlineRail?e.word.page+"\n"+(position+1)+signal:full);
+                row.setText(inlineRail?e.word.page+"\n"+(position+1)
+                    +(BuildConfig.TAJWEEDFORMER_CARRYOVER?"":signal):full);
                 row.setContentDescription(full);
                 row.setGravity(inlineRail?Gravity.CENTER:Gravity.CENTER_VERTICAL);
                 int targetHeight=Ui.dp(activity,48);

@@ -78,7 +78,7 @@ if [[ "${HAAFIDH_DISPLAY_PROFILES_ONLY:-false}" == true ]]; then
     trap reset_profile_display EXIT
     capture_dir="${RUNNER_TEMP:?}/carryover-captures"
     mkdir -p "$capture_dir"
-    for spec in "BOOX portrait 1264x1680 225" "TABLET landscape 1920x1200 240" "SMARTPHONE landscape 891x432 160"; do
+    for spec in "BOOX portrait 1264x1680 225" "TABLET landscape 1920x1200 240" "SMARTPHONE portrait 432x891 160" "SMARTPHONE landscape 891x432 160"; do
         read -r profile orientation size density <<< "$spec"
         adb shell am force-stop com.quransafeguard.hifz.tajweedformer75
         adb shell pm clear com.quransafeguard.hifz.tajweedformer75 >/dev/null
@@ -88,8 +88,14 @@ if [[ "${HAAFIDH_DISPLAY_PROFILES_ONLY:-false}" == true ]]; then
         echo "Display case: $profile $orientation $size @ $density"
         adb shell am instrument -w -r -e class "${suite}#denseRailChoosesExactWordBeforeOpeningMicrophone" \
             -e visual_profile "$profile" -e visual_orientation "$orientation" "$runner" > "$result" || true
-        grep -Fx 'OK (1 test)' "$result" || { tail -45 "$result"; exit 1; }
         screen="frise-${profile,,}-$orientation.png"
+        test_succeeded=0
+        grep -Fx 'OK (1 test)' "$result" && test_succeeded=1
+        if [[ "$test_succeeded" == 0 ]]; then
+            adb pull "/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/$screen" "$capture_dir/" || true
+            tail -45 "$result"
+            exit 1
+        fi
         adb pull "/sdcard/Android/data/com.quransafeguard.hifz.tajweedformer75/files/$screen" "$capture_dir/"
     done
     exit 0
