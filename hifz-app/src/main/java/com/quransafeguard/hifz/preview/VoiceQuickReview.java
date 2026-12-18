@@ -1524,7 +1524,20 @@ final class VoiceQuickReview implements MushafView.Listener {
         android.media.MediaPlayer old=wordPlayer;
         wordPlayer=null;
         HifzAudioDialog.releaseLocalPlayer(old);
+        refreshWordAudioAction();
         setWordStatus(0);
+    }
+
+    private boolean wordAudioActive(){
+        return wordRequest!=null||wordPlayer!=null;
+    }
+
+    private void refreshWordAudioAction(){
+        if(wordListenButton==null)return;
+        String label=activity.getString(wordAudioActive()
+            ?R.string.voice_quranhive_stop:R.string.voice_quranhive_action);
+        wordListenButton.setText(label);
+        wordListenButton.setContentDescription(label);
     }
 
     private boolean wordPlaybackIsCurrent(long generation,Word target){
@@ -1534,7 +1547,8 @@ final class VoiceQuickReview implements MushafView.Listener {
 
     private void listenWord(){
         if(wordListenButton==null||!wordListenButton.isEnabled()||selected==null||!wordLookupFinished
-                ||painted!=selected.word.page||mainCaptureBusy.getAsBoolean()||wordRequest!=null)return;
+                ||painted!=selected.word.page||mainCaptureBusy.getAsBoolean())return;
+        if(wordAudioActive()){stopWordAudio();return;}
         closeAudio();
         if(wordReference==null){setWordStatus(R.string.voice_quranhive_unavailable);return;}
         final long generation=wordPlaybackGeneration;
@@ -1543,6 +1557,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         setWordStatus(R.string.voice_quranhive_loading);
         final QuranHiveAudioRequest request=new QuranHiveAudioRequest();
         wordRequest=request;
+        refreshWordAudioAction();
         request.start(()->{
             final List<java.io.File> parts=new ArrayList<>(2);
             try{
@@ -1553,8 +1568,12 @@ final class VoiceQuickReview implements MushafView.Listener {
             activity.runOnUiThread(()->{
                 if(wordRequest!=request)return;
                 wordRequest=null;
-                if(!wordPlaybackIsCurrent(generation,target))return;
-                if(parts.isEmpty()){setWordStatus(R.string.voice_quranhive_unavailable);return;}
+                if(!wordPlaybackIsCurrent(generation,target)){refreshWordAudioAction();return;}
+                if(parts.isEmpty()){
+                    refreshWordAudioAction();
+                    setWordStatus(R.string.voice_quranhive_unavailable);
+                    return;
+                }
                 playWordPart(parts,0,generation,target);
             });
         });

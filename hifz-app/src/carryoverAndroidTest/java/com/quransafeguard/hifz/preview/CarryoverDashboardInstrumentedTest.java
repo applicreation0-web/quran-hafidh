@@ -1015,6 +1015,32 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertFalse(listen.getContentDescription().toString().contains("QuranHive"));
             });
             auditCapture("02-fatiha-mot-selectionne");
+            awaitReviewState(screen,"readingQuickReview","Word audio action ready",review->
+                ((Button)field(review,"wordListenButton")).isEnabled());
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var button=(Button)field(review,"wordListenButton");
+                long generation=(Long)field(review,"wordPlaybackGeneration");
+
+                // Seed the in-flight state on the UI thread; no network or timing dependency.
+                setField(review,"wordRequest",new QuranHiveAudioRequest());
+                assertTrue(button.performClick());
+                assertNull(field(review,"wordRequest"));
+                assertNull(field(review,"wordPlayer"));
+                assertNull(field(review,"listenedCorrectionWord"));
+                assertEquals(generation+1,(long)(Long)field(review,"wordPlaybackGeneration"));
+                assertEquals(activity.getString(R.string.voice_quranhive_action),button.getText().toString());
+
+                // Same transition for a player already allocated, including async preparation.
+                setField(review,"wordPlayer",new android.media.MediaPlayer());
+                assertTrue(button.performClick());
+                assertNull(field(review,"wordRequest"));
+                assertNull(field(review,"wordPlayer"));
+                assertNull(field(review,"listenedCorrectionWord"));
+                assertEquals(generation+2,(long)(Long)field(review,"wordPlaybackGeneration"));
+                assertEquals(exclusive.id,((Event)field(review,"selected")).id);
+                assertFalse(((Button)field(review,"ack")).isEnabled());
+            });
         }
     }
 

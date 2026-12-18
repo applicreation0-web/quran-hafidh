@@ -14,4 +14,5 @@
     <string name="voice_quranhive_postpone">Listen again later</string>
     <string name="voice_quranhive_deferred_detail">Pending listening</string>
     <string name="voice_quranhive_choose_word">Choose the word to review</string>
+    <string name="voice_quranhive_stop">Stop</string>
 </resources>

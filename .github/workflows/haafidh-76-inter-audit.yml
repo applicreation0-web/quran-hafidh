@@ -21,6 +21,7 @@ jobs:
           python3 -m pip install --quiet --disable-pip-version-check fonttools==4.59.2
           python3 integration/code75-carryover/check_inter_ui.py
           python3 integration/code75-carryover/check_quiet_review.py
+          python3 integration/code75-carryover/check_word_audio_stop.py
           node integration/code75-carryover/check_dense_voice_ink.cjs
       - uses: actions/setup-java@v4
         with:
