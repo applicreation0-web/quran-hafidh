@@ -751,6 +751,9 @@ public final class CarryoverDashboardInstrumentedTest {
         var args=InstrumentationRegistry.getArguments();
         String requestedProfile=args.getString("visual_profile","");
         String orientation=args.getString("visual_orientation","");
+        String visualLanguage=args.getString("inter_locale","");
+        if(!visualLanguage.isEmpty())assertTrue(HaafidhActivity.setLanguage(app,
+            "wo".equals(visualLanguage)?2:"en".equals(visualLanguage)?1:0));
         if(!requestedProfile.isEmpty()){
             assertTrue(HaafidhActivity.setDisplayProfile(app,HaafidhActivity.DisplayProfile.valueOf(requestedProfile)));
         }
@@ -892,6 +895,13 @@ public final class CarryoverDashboardInstrumentedTest {
                 var layout=heading.getLayout();
                 assertNotNull("The actual correction heading is laid out",layout);
                 int last=layout.getLineCount()-1;
+                if("SMARTPHONE".equals(requestedProfile)&&"landscape".equals(orientation)){
+                    String text=heading.getText().toString();
+                    String action=a.getString(R.string.voice_carryover_correct_first_short);
+                    String optional=a.getString(R.string.voice_carryover_optional_short);
+                    assertTrue("Mandatory correction appears before optional rereading",
+                        text.indexOf(action)>=0&&text.indexOf(optional)>text.indexOf(action));
+                }
                 assertTrue("Correction guidance must fit without truncation on "+requestedProfile,
                     last>=0 && layout.getLineEnd(last)==heading.length()
                         && java.util.stream.IntStream.range(0,layout.getLineCount())

@@ -381,12 +381,12 @@ final class VoiceQuickReview implements MushafView.Listener {
             };
             if(contextual)title.setOnClickListener(v->toggleIndex.run());
             else header.addView(Ui.iconButton(activity,R.drawable.ic_ui_voice_report,activity.getString(reportTitle()),v->toggleIndex.run()));
-            title.setMaxLines(activePageReview?4:2);
+            title.setMaxLines(activePageReview?(compactPhoneSide()?6:4):2);
             title.setTypeface(Ui.typeface(activity,android.graphics.Typeface.BOLD));
             title.setOnLongClickListener(v->{showNativeDetails();return true;});
         }
         header.addView(title,new LinearLayout.LayoutParams(0,contextual?-2:Ui.dp(activity,48),1f));
-        if(contextual){title.setTextSize(activePageReview?16f:13f);title.setIncludeFontPadding(false);title.setEllipsize(android.text.TextUtils.TruncateAt.END);}
+        if(contextual){title.setTextSize(activePageReview?(compactPhoneSide()?14f:16f):13f);title.setIncludeFontPadding(false);title.setEllipsize(android.text.TextUtils.TruncateAt.END);}
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
         // Use the existing Haafidh consultation convention: a fixed action strip,
         // with independently scrollable content. Portrait keeps the full page width.
@@ -680,6 +680,11 @@ final class VoiceQuickReview implements MushafView.Listener {
         catch(JSONException invalid){return new JSONArray();}
     }
 
+    private boolean compactPhoneSide() {
+        return BuildConfig.TAJWEEDFORMER_CARRYOVER&&sidePanel&&contextualHost!=null
+            &&HaafidhActivity.appliedDisplayProfile(activity)==HaafidhActivity.DisplayProfile.SMARTPHONE;
+    }
+
     private String nativeHeading(int page,Word word,boolean provisional){
         String heading=activity.getString(provisional?R.string.voice_hikma_interim_page:R.string.voice_hikma_final_page,page);
         if(!provisional&&activePageReview&&activePageUnassessed&&rows.isEmpty())
@@ -698,11 +703,15 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&activePageReview&&contextualHost!=null&&!provisional){
             StringBuilder compact=new StringBuilder(heading);
             if(!number.isEmpty())compact.append('\n').append(number);
-            if(neutralCount>0)compact.append('\n').append(activity.getString(R.string.voice_carryover_optional_short));
-            if(deferredCount>0)compact.append('\n').append(activity.getString(R.string.voice_quranhive_deferred_detail));
             int state=blockers.isEmpty()?(activePageUnassessed?R.string.voice_v4_page_unassessed:
                 R.string.voice_carryover_page_ready_short):R.string.voice_carryover_correct_first_short;
-            return compact.append('\n').append(activity.getString(state)).toString();
+            // Put the required action ahead of optional notes in the narrow side column.
+            boolean actionFirst=compactPhoneSide();
+            if(actionFirst)compact.append('\n').append(activity.getString(state));
+            if(neutralCount>0)compact.append('\n').append(activity.getString(R.string.voice_carryover_optional_short));
+            if(deferredCount>0)compact.append('\n').append(activity.getString(R.string.voice_quranhive_deferred_detail));
+            if(!actionFirst)compact.append('\n').append(activity.getString(state));
+            return compact.toString();
         }
         if(neutralCount>0)number+=(number.isEmpty()?"":" · ")+(BuildConfig.TAJWEEDFORMER_CARRYOVER
             ?activity.getString(R.string.voice_page_optional_marks):activity.getString(R.string.voice_page_verify_count,neutralCount));
