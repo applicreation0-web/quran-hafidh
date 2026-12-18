@@ -899,6 +899,7 @@ public final class CarryoverDashboardInstrumentedTest {
 
     @Test public void actualFatihaHitOffersOnlyTheTwoOverlappingCorrections() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
+        setAuditProfile(app);
         String session="overlapping-word-test-"+UUID.randomUUID();
         Event exclusive=report(session,"READING",new Word(1,1,1,2),"normal",Category.NATIVE_PRONUNCIATION);
         Event left=report(session,"READING",new Word(1,1,1,3),"normal",Category.NATIVE_PRONUNCIATION);
@@ -925,6 +926,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 android.view.View index=(android.view.View)field(review,"inlineIndex");
                 return index!=null&&wordChoices(index)!=null;
             });
+            auditCapture("01-fatiha-choix-des-mots");
             screen.onActivity(activity->{
                 VoiceQuickReview review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 var list=wordChoices((android.view.View)field(review,"inlineIndex"));
@@ -937,6 +939,89 @@ public final class CarryoverDashboardInstrumentedTest {
             tapExactMushafWord(screen,"readingQuickReview",exclusive.id);
             awaitReviewState(screen,"readingQuickReview","The unambiguous neighbour opens directly",review->
                 field(review,"inlineIndex")==null&&exclusive.id.equals(((Event)field(review,"selected")).id));
+            auditCapture("02-fatiha-mot-selectionne");
+        }
+    }
+
+    private static void auditCapture(String name) {
+        String suffix=InstrumentationRegistry.getArguments().getString("auditVisual","");
+        if(suffix.matches("smartphone|profil-boox")) {
+            HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(name+"-"+suffix+".png");
+        }
+    }
+
+    @Test public void actualJokerDialogShowsSevenDatesAndResumption() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        setAuditProfile(app);
+        assertTrue(HaafidhActivity.setLanguage(app,0));
+        HifzClock.setClockForTests(java.time.Clock.fixed(Instant.parse("2026-12-16T12:00:00Z"),
+            java.time.ZoneOffset.UTC));
+        try(ActivityScenario<SettingsActivity> screen=ActivityScenario.launch(
+                new Intent(app,SettingsActivity.class).putExtra(SettingsActivity.EXTRA_JOKER,true))){
+            assertTrue(awaitVisualText("Activer cette semaine",true));
+            assertTrue(awaitVisualText("16/12/2026",true));
+            assertTrue(awaitVisualText("Reprise le 23/12/2026",false));
+            auditCapture("06-joker-dates-et-reprise");
+        } finally { HifzClock.resetClockForTests(); }
+    }
+
+    private static boolean awaitVisualText(String text,boolean click) {
+        android.app.UiAutomation ui=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        for(int i=0;i<32;i++) {
+            android.view.accessibility.AccessibilityNodeInfo root=ui.getRootInActiveWindow();
+            if(root!=null) {
+                for(var node:root.findAccessibilityNodeInfosByText(text)) {
+                    if(!node.isVisibleToUser()) continue;
+                    if(!click) return true;
+                    for(var view=node; view!=null; view=view.getParent()) {
+                        if(view.isClickable()&&view.performAction(
+                            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true;
+                    }
+                }
+            }
+            android.os.SystemClock.sleep(250);
+        }
+        return false;
+    }
+
+    private static void setAuditProfile(Context context) {
+        String suffix=InstrumentationRegistry.getArguments().getString("auditVisual","");
+        if(suffix.equals("smartphone")||suffix.equals("profil-boox")){
+            assertTrue(HaafidhActivity.setLanguage(context,0));
+            assertTrue(HaafidhActivity.setDisplayProfile(context,suffix.equals("smartphone")
+                ?HaafidhActivity.DisplayProfile.SMARTPHONE:HaafidhActivity.DisplayProfile.BOOX));
+        }
+    }
+
+    @Test public void actualPassageDialogLetsTheReaderChooseTheRightLap() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        setAuditProfile(app);
+        assertTrue(HaafidhActivity.setLanguage(app,0));
+        var geometry=GeometryRepository.get(app);
+        var a=new VerseRef(2,94);
+        var b=new VerseRef(2,95);
+        var prefs=new HifzPrefs(app);
+        assertTrue(prefs.setV6AcquiredRanges(List.of(new VerseRange(a,b)),geometry));
+        prefs.setActiveMurajaahCursor(a);
+        try(ActivityScenario<HifzSessionActivity> screen=ActivityScenario.launch(
+                new Intent(app,HifzSessionActivity.class)
+                    .putExtra(HifzSessionActivity.EXTRA_MODE,HifzSessionActivity.MURAJAAH_ACTIVE)
+                    .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE,"2026-12-16"))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                setField(activity,"murajaahPlan",new GeometryRepository.EligibleLinePlan(a,b,3,List.of(a,b,a,b)));
+                setField(activity,"murajaahActualEnd",b);
+                setField(activity,"murajaahEndIndex",-1);
+                try {
+                    var m=HifzSessionActivity.class.getDeclaredMethod("chooseMurajaahOccurrence");
+                    m.setAccessible(true);
+                    assertEquals(true,m.invoke(activity));
+                } catch (ReflectiveOperationException e) {throw new AssertionError(e);}
+                var dialog=(android.app.AlertDialog)field(activity,"murajaahOccurrenceDialog");
+                assertTrue(dialog.isShowing());
+                assertEquals(2,dialog.getListView().getAdapter().getCount());
+            });
+            auditCapture("05-revision-choix-du-passage");
         }
     }
 
@@ -989,6 +1074,7 @@ public final class CarryoverDashboardInstrumentedTest {
     /** Disposable emulator only. Exercise a real cache miss and failed audio request, never just a mock error. */
     @Test public void coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
+        setAuditProfile(app);
         int oldAirplane=android.provider.Settings.Global.getInt(app.getContentResolver(),"airplane_mode_on",0);
         int oldWifi=android.provider.Settings.Global.getInt(app.getContentResolver(),"wifi_on",0);
         var network=app.getSystemService(android.net.ConnectivityManager.class);
@@ -1036,6 +1122,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertRendered(screen,"readingQuickReview",
                     "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-deferred]')).some(e=>e.dataset.voiceIds.split(' ').includes("
                         +JSONObject.quote(first.id)+")&&getComputedStyle(e).visibility==='visible')");
+                auditCapture("04-mode-avion-mot-reporte");
                 postponeAfterRealAudioFailure(screen,second);
                 screen.onActivity(activity->{
                     var journal=new RecitationJournalStore(activity);
@@ -1070,6 +1157,7 @@ public final class CarryoverDashboardInstrumentedTest {
         });
         awaitReviewState(screen,"readingQuickReview","Unavailable exact audio offers a separate postponement",
             review->((Button)field(review,"wordPostponeButton")).getVisibility()==android.view.View.VISIBLE);
+        if (event.word.equals(new Word(4,2,17,1))) auditCapture("03-mode-avion-reecouter-plus-tard");
         screen.onActivity(activity->{
             var review=(VoiceQuickReview)field(activity,"readingQuickReview");
             assertFalse("Audio failure cannot be acknowledged",((Button)field(review,"ack")).isEnabled());

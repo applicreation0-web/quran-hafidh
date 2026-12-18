@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+app=com.quransafeguard.hifz.tajweedformer75
+root="/sdcard/Android/data/$app/files"
+runner="$app.test/androidx.test.runner.AndroidJUnitRunner"
+suite=com.quransafeguard.hifz.preview.CarryoverDashboardInstrumentedTest
+out="${RUNNER_TEMP:?}/haafidh-visual"
+mkdir -p "$out"
+adb install -r "$(find hifz-app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+adb install -r "$(find hifz-app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
+reset_display(){ adb shell wm size reset || true; adb shell wm density reset || true; adb shell wm user-rotation free || true; }
+trap reset_display EXIT
+status=0
+for profile in smartphone profil-boox; do
+    adb shell wm user-rotation lock 0
+    if [[ "$profile" == smartphone ]]; then
+        adb shell wm density 160
+        adb shell wm size 432x891
+    else
+        adb shell wm density 225
+        adb shell wm size 1264x1680
+    fi
+    methods=(actualFatihaHitOffersOnlyTheTwoOverlappingCorrections coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords)
+    if [[ "$profile" == smartphone ]]; then
+        methods+=(actualPassageDialogLetsTheReaderChooseTheRightLap actualJokerDialogShowsSevenDatesAndResumption)
+    fi
+    for method in "${methods[@]}"; do
+        adb shell am force-stop "$app"
+        adb shell pm clear "$app" >/dev/null
+        printf 'Visual case: %s %s\n' "$profile" "$method"
+        adb shell am instrument -w -r -e class "${suite}#${method}" -e auditVisual "$profile" "$runner" > "$out/test.txt" || true
+        if grep -Fxq 'OK (1 test)' "$out/test.txt"; then
+            grep -Fx 'OK (1 test)' "$out/test.txt"
+            paths="$(adb shell "ls '$root'/*.png 2>/dev/null" | tr -d '\r')"
+            while IFS= read -r path; do
+                [[ "$path" =~ /[0-9][0-9]-[a-z0-9-]+\.png$ ]] || continue
+                adb pull "$path" "$out/"
+            done <<< "$paths"
+        else
+            tail -35 "$out/test.txt"
+            status=1
+        fi
+    done
+done
+exit "$status"
