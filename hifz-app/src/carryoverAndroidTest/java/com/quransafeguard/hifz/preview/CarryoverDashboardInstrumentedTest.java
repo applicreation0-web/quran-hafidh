@@ -57,7 +57,7 @@ public final class CarryoverDashboardInstrumentedTest {
                     assertTrue(review.open());
                     review.close();
                     assertTrue(VoiceQuickReview.heekmaMarkerScript(new JSONArray(),2,1,true,"Bilan")
-                        .endsWith(",false,true);"));
+                        .endsWith(",false,true,\"\");"));
 
                     List<Event> decisions = new ArrayList<>();
                     for (Event event : pending) {
