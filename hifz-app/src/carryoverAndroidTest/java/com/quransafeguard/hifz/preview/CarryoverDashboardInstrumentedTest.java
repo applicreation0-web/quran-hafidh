@@ -780,6 +780,8 @@ public final class CarryoverDashboardInstrumentedTest {
                     for(int i=1;i<=5;i++)
                         reports.add(report(session,"MASKED_READING",new Word(5,2,27,i),
                             i%2==1?"normal":"tashkeel",i%2==1?Category.NATIVE_PRONUNCIATION:Category.NATIVE_VOWEL));
+                    // Two diagnostics on the same word count as one correction target.
+                    reports.add(report(session,"MASKED_READING",new Word(5,2,27,1),"tashkeel",Category.NATIVE_VOWEL));
                     reports.add(report(session,"MASKED_READING",new Word(5,2,27,6),null,Category.NATIVE_PRONUNCIATION));
                 }catch(JSONException bad){throw new AssertionError(bad);}
                 seeded.set(reports);
@@ -796,7 +798,8 @@ public final class CarryoverDashboardInstrumentedTest {
                     if(reports.stream().anyMatch(e->e.word.surah==box.surah&&e.word.ayah==box.ayah
                             &&e.word.index==box.word))exposed.put(box.boxJson());
                 }
-                assertEquals("Every final observation has exact Mushaf geometry",reports.size(),exposed.length());
+                assertEquals("Every distinct final word has exact Mushaf geometry",
+                    reports.stream().map(e->e.word).distinct().count(),exposed.length());
                 MushafView reader=(MushafView)field(activity,"mushaf");
                 reader.setVoiceWordBoxes(5,exposed);
             });
@@ -808,11 +811,20 @@ public final class CarryoverDashboardInstrumentedTest {
                         android.content.res.Configuration.ORIENTATION_PORTRAIT,actual);
             });
             String candidates=new JSONArray(seeded.get().stream().map(e->e.id).collect(java.util.stream.Collectors.toList())).toString();
+            JSONObject railWords=new JSONObject();
+            for(Event row:seeded.get()) {
+                railWords.put(row.id,VoiceCorrectionLevel.neutral(row)?JSONObject.NULL:
+                    row.word.surah+":"+row.word.ayah+":"+row.word.index);
+            }
             assertRendered(screen,"readingQuickReview",
-                "(function(){const ids="+candidates+";"
-                +"const btn=Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-voice-ids]'))"
-                +".find(b=>b.dataset.voiceIds.split(' ').filter(id=>ids.includes(id)).length>1);"
-                +"if(!btn)return false;window.__denseFixtureLine=btn.dataset.voiceIds.split(' ');btn.click();return true;})()");
+                "(function(){const ids="+candidates+", words="+railWords+";"
+                +"const buttons=Array.from(document.querySelectorAll('#voice-anomaly-margin button[data-voice-ids]'));"
+                +"const members=b=>b.dataset.voiceIds.split(' ').filter(id=>ids.includes(id));"
+                +"const count=b=>new Set(members(b).map(id=>words[id])).size;"
+                +"if(!buttons.every(b=>members(b).every(id=>!!words[id])"
+                +"&&b.textContent.trim()===(count(b)===1?'●':String(count(b)))))return false;"
+                +"const btn=buttons.find(b=>count(b)>1&&members(b).length>count(b));"
+                +"if(!btn)return false;window.__denseFixtureLine=members(btn);btn.click();return true;})()");
             awaitReviewState(screen,"readingQuickReview","Tapping a dense line offers a word chooser instead of cycling the selection",
                 review->field(review,"inlineIndex")!=null);
             screen.onActivity(activity->{
