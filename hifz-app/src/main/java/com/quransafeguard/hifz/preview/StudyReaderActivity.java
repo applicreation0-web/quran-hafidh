@@ -928,6 +928,15 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                     :VoiceSegmentPlan.at(route,i);
                 starts.add(i);
                 labels.add(route.get(i)+" — "+route.get(segment.last));
+                // A folio review can continue across surahs, but the learner may
+                // also start at the next surah on this same page.
+                if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&nativeReadingPageReview()){
+                    for(int next=i+1;next<=segment.last;next++){
+                        if(route.get(next).getSurah()==route.get(next-1).getSurah())continue;
+                        starts.add(next);
+                        labels.add(route.get(next)+" — "+route.get(segment.last));
+                    }
+                }
                 i=segment.last+1;
             }
             // Single eligible passage needs no redundant selection. Multiple surahs still require a choice.
