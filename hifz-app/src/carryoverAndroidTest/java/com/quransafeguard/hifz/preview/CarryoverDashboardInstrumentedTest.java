@@ -706,6 +706,7 @@ public final class CarryoverDashboardInstrumentedTest {
             .grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
         var original=new AtomicReference<Event>();
         var chosen=new AtomicReference<Event>();
+        var choicePosition=new java.util.concurrent.atomic.AtomicInteger(-1);
         var seeded=new AtomicReference<List<Event>>();
         try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
                 new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,5))){
@@ -755,12 +756,27 @@ public final class CarryoverDashboardInstrumentedTest {
                     Event option=(Event)choices.getItemAtPosition(pos);
                     if(option.word.equals(original.get().word))continue;
                     chosen.set(option);
-                    android.view.View row=choices.getAdapter().getView(pos,null,choices);
-                    assertTrue("Word choices are at least 48 dp high",row.getMinimumHeight()>=Ui.dp(activity,48));
-                    assertTrue(choices.performItemClick(row,pos,choices.getItemIdAtPosition(pos)));
+                    choicePosition.set(pos);
+                    choices.setSelectionFromTop(pos,0);
                     break;
                 }
                 assertNotNull(chosen.get());
+            });
+            awaitReviewState(screen,"readingQuickReview","A complete 48 dp word choice is visible on the device",review->{
+                android.widget.ListView list=wordChoices((android.view.View)field(review,"inlineIndex"));
+                if(list==null)return false;
+                int offset=choicePosition.get()-list.getFirstVisiblePosition();
+                android.view.View row=offset>=0?list.getChildAt(offset):null;
+                android.graphics.Rect visible=new android.graphics.Rect();
+                return row!=null&&row.getLocalVisibleRect(visible)&&visible.height()>=Ui.dp(list.getContext(),48);
+            });
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var list=wordChoices((android.view.View)field(review,"inlineIndex"));
+                int pos=choicePosition.get();
+                var row=list.getChildAt(pos-list.getFirstVisiblePosition());
+                assertNotNull(row);
+                assertTrue(list.performItemClick(row,pos,list.getItemIdAtPosition(pos)));
                 assertEquals(chosen.get().id,((Event)field(review,"selected")).id);
             });
             String id=JSONObject.quote(chosen.get().id);

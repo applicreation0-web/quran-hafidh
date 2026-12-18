@@ -947,7 +947,9 @@ final class VoiceQuickReview implements MushafView.Listener {
                 row.setText(inlineRail?e.word.page+"\n"+(position+1)+signal:full);
                 row.setContentDescription(full);
                 row.setGravity(inlineRail?Gravity.CENTER:Gravity.CENTER_VERTICAL);
-                row.setMinHeight(Ui.dp(activity,48));
+                int targetHeight=Ui.dp(activity,48);
+                row.setMinimumHeight(targetHeight);
+                row.setMinHeight(targetHeight);
                 int pad=Ui.dp(activity,inlineRail?2:12);
                 row.setTextSize(inlineRail?12f:14f);
                 row.setPadding(pad,Ui.dp(activity,8),pad,Ui.dp(activity,8));
@@ -966,8 +968,9 @@ final class VoiceQuickReview implements MushafView.Listener {
             detailScroll.setVisibility(View.INVISIBLE);
             panel.setPadding(0,0,0,0);
             // MATCH_PARENT in a wrap-content host can itself inflate the host.
-            // Use the already measured body height; the list scrolls inside it.
-            detailHost.addView(panel,new FrameLayout.LayoutParams(-1,detailScroll.getHeight()));
+            // Keep at least one whole choice below the heading on short screens.
+            int height=lineChoice?Math.max(detailScroll.getHeight(),Ui.dp(activity,104)):detailScroll.getHeight();
+            detailHost.addView(panel,new FrameLayout.LayoutParams(-1,height));
             int checked=items.indexOf(selected);if(checked>=0)list.setSelection(checked);
             paint();
             return;
