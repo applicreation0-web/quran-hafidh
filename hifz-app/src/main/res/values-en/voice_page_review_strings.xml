@@ -15,7 +15,7 @@
     <string name="voice_v4_page_unassessed">Page not evaluated.</string>
     <string name="voice_v4_renewal_due">Connect to the internet to renew voice access.</string>
     <string name="voice_v4_connect_retry">Connect to the internet, then restart the microphone.</string>
-    <string name="voice_v4_activation_refused">Quran Lab refused voice activation.</string>
+    <string name="voice_v4_activation_refused">Voice correction could not be activated.</string>
     <string name="voice_v4_tolerance">Engine tolerance</string>
     <string name="voice_v4_easy">Easy</string>
     <string name="voice_v4_normal">Normal</string>

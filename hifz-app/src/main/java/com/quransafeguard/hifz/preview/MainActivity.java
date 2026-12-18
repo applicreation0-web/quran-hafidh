@@ -615,12 +615,10 @@ public final class MainActivity extends HaafidhNavigationActivity {
         // to distinguish Parcours / Progression / Lecture / Atlas.
         TextView caption = Ui.bookText(this, display, spaciousBooxHome() ? 16f : 13f, true);
         caption.setGravity(Gravity.CENTER);
-        caption.setSingleLine(wideBoox());
-        if (!wideBoox()) {
-            // The scrollable layout may grow to fit localized labels, including Wolof.
-            caption.setMaxLines(Integer.MAX_VALUE);
-            caption.setEllipsize(null);
-        }
+        // Inter labels may wrap on small or enlarged BOOX profiles (e.g. Tëralinu njàng).
+        // Keep the text whole; the fixed layout already lets the original icon flex above it.
+        caption.setSingleLine(false);
+        caption.setEllipsize(null);
         caption.setIncludeFontPadding(false);
         caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         caption.setPadding(0, Ui.dp(this, 2), 0, 0);
@@ -653,7 +651,7 @@ public final class MainActivity extends HaafidhNavigationActivity {
         TextView name = Ui.bookText(this, getString(destination.title), wideBoox()?19f:16f, true);
         if (wideBoox()) name.setTextSize(19f);
         name.setGravity(Gravity.CENTER);
-        name.setMaxLines(2);
+        // Let complete localized names wrap; the tile icon has its own sizing rule.
         // Intrinsic drawable size is only 24dp; explicit bounds keep it legible on BOOX.
         Drawable architectural = getDrawable(destination.icon).mutate();
         architectural.setBounds(0, 0, Ui.dp(this, sideDp), Ui.dp(this, sideDp));

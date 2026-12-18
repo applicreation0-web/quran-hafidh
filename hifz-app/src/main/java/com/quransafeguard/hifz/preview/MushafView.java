@@ -318,7 +318,7 @@ public final class MushafView extends WebView {
         lastMask = maskPercent;
         boolean contextFocus = lastContextFocus;
         try {
-            String html = readAssetText("hifzreader/index.html");
+            String html = readAssetText("hifzreader/index.html").replace("<!--INTER_FOLIO-->", folioFont());
             String javascript = readAssetText("hifzreader/reader.js");
             String svg = readPageSvg(page);
             boolean needsGeometry = !lineIds.isEmpty() || semanticCues.length() > 0;
@@ -637,6 +637,23 @@ public final class MushafView extends WebView {
 
     private String readAssetText(String path) throws Exception {
         try (InputStream input = getContext().getAssets().open(path)) { return readUtf8(input); }
+    }
+
+    // Inline the small numeric font only for the HTML folio, without changing its local origin or QCF SVG.
+    private static volatile String cachedFolioFont;
+    private String folioFont() {
+        String current = cachedFolioFont;
+        if (current != null) return current;
+        try (InputStream input = getContext().getAssets().open("hifzreader/inter-folio.ttf")) {
+            ByteArrayOutputStream data = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            for (int count; (count = input.read(buffer)) != -1; ) data.write(buffer, 0, count);
+            current = android.util.Base64.encodeToString(data.toByteArray(), android.util.Base64.NO_WRAP);
+            cachedFolioFont = current;
+            return current;
+        } catch (java.io.IOException unavailable) {
+            return ""; // A font must never block access to the Qur’an.
+        }
     }
 
     private String readPageSvg(int page) throws Exception {

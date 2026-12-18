@@ -211,7 +211,7 @@ public final class BooxPortraitHomeSourceContractTest {
         assertFalse("Unapproved Kalam titles must not be rendered on BOOX",
             ui.contains("createFromAsset(context.getAssets(), \"fonts/Kalam-Regular.ttf\")"));
         assertTrue("All French interface text must use one offline font family",
-            ui.contains("context.getResources().getFont(R.font.patrick_hand)")
+            ui.contains("context.getResources().getFont(R.font.inter_ui)")
             && ui.contains("view.setTypeface(typeface(context, bold ? Typeface.BOLD : Typeface.NORMAL))")
             && timeline.contains("Ui.typeface(getContext(), bold ? Typeface.BOLD : Typeface.NORMAL)"));
         assertFalse("No stray serif headings or sublines", ui.contains("Typeface.create(\"serif\""));

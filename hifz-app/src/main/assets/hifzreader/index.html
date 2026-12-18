@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'nonce-hifz-local'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'nonce-hifz-local'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <style>
 :root{--paper:#faf8f2;--sheet:#fffdf8;--sel:#000;--sel-op:.07;--audio:#000;--audio-op:.12;--weak:#171717;--sidemark:#171717;--mask:#e8e4da;--reveal-shift:0px;color-scheme:light}
 html{-webkit-tap-highlight-color:transparent;color-scheme:light}
@@ -54,7 +54,8 @@ body.eink #centermark .bead{width:6px;height:6px}
    Centralized here (not per-Activity) so every mode that shows a MushafView — Lecture,
    Mémorisation libre, Sabqi, Itqān, Consolidation, Renforcement, Révision — gets the exact same
    badge for free. */
-#pagebadge{position:absolute;display:none;align-items:center;justify-content:center;border-radius:50%;font-size:15px;font-weight:700;line-height:1;pointer-events:none;box-sizing:border-box}
+@font-face{font-family:HaafidhInter;src:url("data:font/ttf;base64,<!--INTER_FOLIO-->") format("truetype");font-weight:700;font-display:swap}
+#pagebadge{font-family:HaafidhInter,sans-serif;position:absolute;display:none;align-items:center;justify-content:center;border-radius:50%;font-size:15px;font-weight:700;line-height:1;pointer-events:none;box-sizing:border-box}
 #pagebadge.show{display:flex}
 #pagebadge.even{background:#000;color:#fff}
 #pagebadge.odd{background:#fff;color:#000;border:1.6px solid #000}

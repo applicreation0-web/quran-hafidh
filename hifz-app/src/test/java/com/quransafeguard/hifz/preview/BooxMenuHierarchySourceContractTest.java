@@ -39,7 +39,7 @@ public final class BooxMenuHierarchySourceContractTest {
     @Test public void menuLabelsAndValuesShareTypefaceAndKeepLiveUpdates() throws Exception {
         String ui = source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/Ui.java");
         assertTrue("One shared offline UI font, with separate weights for labels and values",
-            ui.contains("context.getResources().getFont(R.font.patrick_hand)")
+            ui.contains("context.getResources().getFont(R.font.inter_ui)")
             && ui.contains("secondary.setTypeface(typeface(context, Typeface.NORMAL))")
             && ui.contains("TextView name = bookText(context, label, 17f, true)"));
         assertFalse("No legacy serif-only menu subline", ui.contains("Typeface.create(\"serif\""));

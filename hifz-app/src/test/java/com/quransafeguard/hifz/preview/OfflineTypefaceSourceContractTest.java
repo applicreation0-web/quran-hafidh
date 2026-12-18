@@ -7,8 +7,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import static org.junit.Assert.*;
 
-/** The user's approved Patrick Hand is packaged locally, not fetched at runtime. */
-public final class PatrickHandOfflineTypefaceContractTest {
+/** The historical font stays local; the current UI uses bundled Inter. */
+public final class OfflineTypefaceSourceContractTest {
     private static Path locate(String file) {
         Path path = Paths.get(file);
         return Files.exists(path) ? path : Paths.get("..", file);
@@ -27,12 +27,12 @@ public final class PatrickHandOfflineTypefaceContractTest {
         assertTrue(license.contains("SIL OPEN FONT LICENSE Version 1.1"));
         assertTrue(license.contains("Patrick Wagesreiter"));
     }
-    @Test public void androidThemeAndHifdhCanvasSharePatrickHandWithoutTouchingQcf() throws Exception {
+    @Test public void androidThemeAndHifdhCanvasShareInterWithoutTouchingQcf() throws Exception {
         String theme = source("hifz-app/src/main/res/values/styles.xml");
         String ui = source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/Ui.java");
         String timeline = source("hifz-app/src/main/java/com/quransafeguard/hifz/preview/CapHifzTimelineView.java");
-        assertTrue(theme.contains("android:fontFamily\">@font/patrick_hand"));
-        assertTrue(ui.contains("context.getResources().getFont(R.font.patrick_hand)"));
+        assertTrue(theme.contains("android:fontFamily\">@font/inter_ui"));
+        assertTrue(ui.contains("context.getResources().getFont(R.font.inter_ui)"));
         assertTrue(ui.contains("static Typeface typeface(Context context, int style)"));
         assertTrue(ui.contains("private static volatile Typeface interfaceFont;"));
         assertTrue(timeline.contains("Ui.typeface(getContext(), bold ? Typeface.BOLD : Typeface.NORMAL)"));

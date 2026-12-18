@@ -858,7 +858,7 @@ final class CapHifzPanel extends LinearLayout {
     }
 
     /** BOOX: keep ONE 48dp navigation row but distinguish the YEAR pair
-     * from the SOURATE-FINISH step pair, using the same Patrick Hand family. */
+     * from the SOURATE-FINISH step pair, using the shared interface family. */
     private void labelNavigator(TextView view, String glyph, String kind) {
         String content = glyph + "\n" + kind;
         android.text.SpannableString marked = new android.text.SpannableString(content);

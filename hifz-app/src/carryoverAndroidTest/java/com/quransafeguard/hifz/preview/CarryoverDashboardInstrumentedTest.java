@@ -966,6 +966,8 @@ public final class CarryoverDashboardInstrumentedTest {
     private static void auditCapture(String name) {
         String suffix=InstrumentationRegistry.getArguments().getString("auditVisual","");
         if(suffix.matches("smartphone|profil-boox")) {
+            String language=InstrumentationRegistry.getArguments().getString("inter_locale","");
+            if(language.matches("fr|en|wo")) suffix+="-"+language;
             HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(name+"-"+suffix+".png");
         }
     }
@@ -1014,7 +1016,8 @@ public final class CarryoverDashboardInstrumentedTest {
     private static void setAuditProfile(Context context) {
         String suffix=InstrumentationRegistry.getArguments().getString("auditVisual","");
         if(suffix.equals("smartphone")||suffix.equals("profil-boox")){
-            assertTrue(HaafidhActivity.setLanguage(context,0));
+            String language=InstrumentationRegistry.getArguments().getString("inter_locale","fr");
+            assertTrue(HaafidhActivity.setLanguage(context,"wo".equals(language)?2:"en".equals(language)?1:0));
             assertTrue(HaafidhActivity.setDisplayProfile(context,suffix.equals("smartphone")
                 ?HaafidhActivity.DisplayProfile.SMARTPHONE:HaafidhActivity.DisplayProfile.BOOX));
         }

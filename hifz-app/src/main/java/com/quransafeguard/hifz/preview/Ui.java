@@ -27,7 +27,8 @@ final class Ui {
     static final int MUTED = 0xff524f49;
     static final int LINE = 0xff88847d; // visible on greyscale E-Ink, no subtle web hairline
 
-    /** Patrick Hand (SIL OFL 1.1), bundled offline; QCF Mushaf glyphs are untouched.
+    /** Inter (SIL OFL 1.1), bundled offline. No Arabic glyphs are in this family:
+     * mixed text keeps Android’s Arabic fallback; the QCF artwork and Arabic titles are untouched.
      * Context-lazy initialization avoids JVM source-contract regressions. */
     private static volatile Typeface interfaceFont;
     static Typeface typeface(Context context, int style) {
@@ -36,7 +37,7 @@ final class Ui {
             synchronized (Ui.class) {
                 base = interfaceFont;
                 if (base == null) {
-                    base = context.getResources().getFont(R.font.patrick_hand);
+                    base = context.getResources().getFont(R.font.inter_ui);
                     interfaceFont = base;
                 }
             }
@@ -267,8 +268,7 @@ final class Ui {
         TextView name = bookText(context, label, 17f, true);
         if (HaafidhActivity.displayUsesWideLayout(context, 600))
             name.setTextSize(21f);
-        name.setMaxLines(2);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        // The row expands vertically; its actionable title must not be truncated.
         copy.addView(name);
         TextView current = menuSubline(context, value);
         // Read-only values have no destination: never hide their full programme/speed.

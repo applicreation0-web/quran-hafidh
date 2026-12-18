@@ -468,6 +468,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
             wordListenButton=Ui.smallButton(activity,0,
                 activity.getString(R.string.voice_quranhive_action),v->listenWord());
+            wordListenButton.setTypeface(Ui.typeface(activity, android.graphics.Typeface.BOLD));
             wordListenButton.setContentDescription(activity.getString(R.string.voice_quranhive_action));
             Ui.quietDisabledIcon(wordListenButton);
             wordListenButton.setEnabled(false);
@@ -741,10 +742,10 @@ final class VoiceQuickReview implements MushafView.Listener {
             String categoryLabel=BuildConfig.TAJWEEDFORMER_CARRYOVER&&VoiceCorrectionLevel.neutral(selected)
                 ?activity.getString(R.string.voice_v4_gap_title)
                 :diagnostic==null||lexical?activity.getString(category(selected)):diagnosticKind(diagnostic);
-            String shape=BuildConfig.TAJWEEDFORMER_CARRYOVER?carryoverShape(selected):"";
-            detail=(shape.isEmpty()?"":shape+"  ")+categoryLabel+" · "+(BuildConfig.TAJWEEDFORMER_CARRYOVER
-                ?activity.getString(R.string.voice_word_reference,selected.word.page,selected.word.surah,selected.word.ayah,selected.word.index)
-                :selected.word.surah+":"+selected.word.ayah);
+            // The chosen Arabic word remains in context; coordinates belong to navigation,
+            // not the normal correction result. The previous report remains available on tap.
+            detail=BuildConfig.TAJWEEDFORMER_CARRYOVER
+                ?categoryLabel:categoryLabel+" · "+selected.word.surah+":"+selected.word.ayah;
             if(deferred(activity,selected))detail+=" · "+activity.getString(R.string.voice_quranhive_deferred_detail);
             if(displayUncertain(activity,selected,selected.verdict)&&!VoiceCorrectionLevel.neutral(selected))
                 detail+=" · "+activity.getString(R.string.voice_uncertain);
@@ -1090,8 +1091,10 @@ final class VoiceQuickReview implements MushafView.Listener {
                 String full=(word==null?"":"\u2067"+word+"\u2069 · ")+signal+" "
                     +activity.getString(R.string.voice_word_reference,e.word.page,e.word.surah,e.word.ayah,e.word.index)
                     +" · "+activity.getString(category(e));
+                String visibleChoice=BuildConfig.TAJWEEDFORMER_CARRYOVER&&lineChoice&&word!=null&&!word.isEmpty()
+                    ?"\u2067"+word+"\u2069 · "+activity.getString(category(e)):full;
                 row.setText(inlineRail?e.word.page+"\n"+(position+1)
-                    +(BuildConfig.TAJWEEDFORMER_CARRYOVER?"":signal):full);
+                    +(BuildConfig.TAJWEEDFORMER_CARRYOVER?"":signal):visibleChoice);
                 row.setContentDescription(full);
                 row.setGravity(inlineRail?Gravity.CENTER:Gravity.CENTER_VERTICAL);
                 int targetHeight=Ui.dp(activity,48);
