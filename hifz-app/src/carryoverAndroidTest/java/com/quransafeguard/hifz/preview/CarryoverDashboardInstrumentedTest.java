@@ -875,6 +875,14 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"&&consonants[0].getAttribute('d')!==vowels[0].getAttribute('d')"
                 +"&&focus.length===1&&blackUnfilled(focus[0])"
                 +"&&focus[0].parentNode.dataset.voiceIds.split(' ').includes("+id+");})()");
+            if(!requestedProfile.isEmpty())assertRendered(screen,"readingQuickReview",
+                "(function(){const paths=document.querySelectorAll('#voice-anomaly-highlights [data-voice-mark=consonant],"
+                +"#voice-anomaly-highlights [data-voice-mark=vowel]');if(paths.length===0)return false;"
+                +"return Array.from(paths).every(e=>{const m=e.getScreenCTM();if(!m||m.a<=0||m.d<=0)return false;"
+                +"const b=e.parentNode.dataset.voiceBox.split(',').map(Number),p=e.getBBox();"
+                +"const gap=.45+Number(e.getAttribute('stroke-width'))/2;"
+                +"return (p.y-b[3])*m.d>=gap||(b[1]-p.y-p.height)*m.d>=gap"
+                +"||(p.x-b[2])*m.a>=gap||(b[0]-p.x-p.width)*m.a>=gap;});})()");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             if(!requestedProfile.isEmpty())screen.onActivity(a->{
                 var review=field(a,"readingQuickReview");
