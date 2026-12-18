@@ -174,10 +174,12 @@ val verifyHifzProductBoundary by tasks.registering {
         check(!manifest.contains("QUERY_ALL_PACKAGES")) { "Quran Hifz must never request broad package visibility." }
         check(!manifest.contains("BIND_ACCESSIBILITY_SERVICE")) { "Quran Hifz must never request Safeguard blocking privileges." }
 
-        // Quran Hifz is fully offline: no network-capable API may be referenced anywhere in this
-        // module, and the manifest must never declare INTERNET/ACCESS_NETWORK_STATE.
+        // The standard Quran Hifz edition is offline. The shared source and offline stub
+        // cannot reference network APIs. Existing network-enabled Carryover uses its own
+        // explicitly selected source set for user-initiated public word-reference downloads.
         check(!manifest.contains("android.permission.INTERNET")) { "Quran Hifz must stay offline: no INTERNET permission." }
-        val sourceFiles = fileTree("src/main") { include("**/*.java", "**/*.kt", "**/*.xml") }.files
+        val sourceFiles = fileTree("src/main") { include("**/*.java", "**/*.kt", "**/*.xml") }.files +
+            fileTree("src/offlineWordAudio") { include("**/*.java", "**/*.kt", "**/*.xml") }.files
         val networkMarkers = listOf(
             "com.google.mlkit", "RemoteModelManager", "DigitalInkRecognition",
             "java.net.HttpURLConnection", "java.net.URLConnection", "okhttp", "Retrofit", "WebSocket"
@@ -558,6 +560,9 @@ android {
         sourceSets.getByName("main").java.srcDir("src/heekma/java")
         sourceSets.getByName("androidTest").java.srcDir("src/heekmaAndroidTest/java")
         sourceSets.getByName("main").assets.srcDir(requireNotNull(System.getenv("HAAFIDH_HEEKMA_TRANSPORT")))
+    }
+    if (!carryoverEnabled) {
+        sourceSets.getByName("main").java.srcDir("src/offlineWordAudio/java")
     }
     if (carryoverEnabled) {
         sourceSets.getByName("main").assets.srcDir(quranHiveAssets.get().asFile)
