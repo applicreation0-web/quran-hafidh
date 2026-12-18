@@ -25,7 +25,20 @@ public final class InterUiInstrumentedTest {
             "tablette".equals(profile)?HaafidhActivity.DisplayProfile.TABLET:HaafidhActivity.DisplayProfile.SMARTPHONE;
         assertTrue(HaafidhActivity.setLanguage(app,language));
         assertTrue(HaafidhActivity.setDisplayProfile(app,mode));
+        // pm clear starts the first-run wizard. Deliberately create a synthetic completed profile
+        // through the production setup store, rather than looking for Home inside onboarding.
+        HifzPrefs profilePrefs=new HifzPrefs(app,true);
+        if(profilePrefs.universalSetupPending()){
+            var from=new com.quransafeguard.hifz.core.VerseRef(2,1);
+            var to=new com.quransafeguard.hifz.core.VerseRef(2,20);
+            var range=new com.quransafeguard.hifz.core.VerseRange(from,to);
+            assertTrue(profilePrefs.configureNewProfile(java.util.List.of(range),java.util.List.of(),
+                java.util.List.of(),false,false,3,GeometryRepository.get(app)));
+        }
+        assertFalse("Synthetic setup must be complete before exercising Home",profilePrefs.universalSetupPending());
+        String displayTag=args.getString("inter_display_tag","");
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            capture("11-accueil-"+tag+displayTag);
             scenario.onActivity(activity->{
                 assertEquals(lang,activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
                 assertEquals(mode,HaafidhActivity.appliedDisplayProfile(activity));
@@ -40,7 +53,6 @@ public final class InterUiInstrumentedTest {
                 assertEquals("Canonical Arabic title retains its shaped advance",
                     old.measureText(title),text.getPaint().measureText(title),.15f);
             });
-            capture("11-accueil-"+tag);
             scenario.onActivity(activity->{
                 assertLabel(activity.getWindow().getDecorView(),activity.getString(R.string.nav_plan));
                 View tile=byDescription(activity.getWindow().getDecorView(),activity.getString(R.string.nav_plan));
@@ -53,15 +65,15 @@ public final class InterUiInstrumentedTest {
                 assertLabel(decor,activity.getString(R.string.nav_hifdh_plan));
                 assertLabel(decor,activity.getString(R.string.path_group_learning));
             });
-            capture("12-parcours-"+tag);
+            capture("12-parcours-"+tag+displayTag);
         }
         try(ActivityScenario<SettingsActivity> scenario=ActivityScenario.launch(SettingsActivity.class)) {
+            capture("13-reglages-"+tag+displayTag);
             scenario.onActivity(activity->{
                 assertLabel(activity.getWindow().getDecorView(),activity.getString(R.string.nav_settings));
                 assertLabel(activity.getWindow().getDecorView(),activity.getString(R.string.app_language));
                 assertLabel(activity.getWindow().getDecorView(),HaafidhActivity.LANGUAGE_LABELS[language]);
             });
-            capture("13-reglages-"+tag);
         }
         try(ActivityScenario<StudyReaderActivity> scenario=ActivityScenario.launch(
                 new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,1))) {
@@ -81,7 +93,7 @@ public final class InterUiInstrumentedTest {
                 if(!"true".equals(proof[0])) android.os.SystemClock.sleep(300);
             }
             assertEquals("Real QCF SVG preserved; only the outer folio uses Inter","true",proof[0]);
-            capture("14-lecture-"+tag);
+            capture("14-lecture-"+tag+displayTag);
         }
     }
 

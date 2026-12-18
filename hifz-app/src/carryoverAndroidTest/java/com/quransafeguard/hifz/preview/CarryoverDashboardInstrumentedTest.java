@@ -827,16 +827,25 @@ public final class CarryoverDashboardInstrumentedTest {
                 "Array.from(document.querySelectorAll('#voice-anomaly-highlights [data-voice-selected=true]'))"
                 +".some(e=>e.dataset.voiceIds.split(' ').includes("+id+"))");
             boolean compactPhone="SMARTPHONE".equals(requestedProfile);
-            if(!requestedProfile.isEmpty())screen.onActivity(a->{
-                var review=(VoiceQuickReview)field(a,"readingQuickReview");
-                assertEquals("Landscape docks only the correction panel, without reclassifying the phone",
-                    "landscape".equals(orientation),field(review,"sidePanel"));
-                var detail=(android.widget.TextView)field(review,"nativeDetail");
-                assertEquals(android.view.View.VISIBLE,detail.getVisibility());
-                String expectedShape=chosen.get().category==Category.NATIVE_VOWEL?"▲":"◆";
-                assertTrue("The exact selected word has a written label with a contrasting shape, even when the folio has no safe gap",
-                    detail.getText().toString().startsWith(expectedShape+"  "));
-            });
+            if(!requestedProfile.isEmpty()){
+                awaitReviewState(screen,"readingQuickReview","The exact Arabic target has loaded above its correction",
+                    review->{
+                        var word=(android.widget.TextView)field(review,"selectedWordLabel");
+                        return word!=null&&word.getVisibility()==android.view.View.VISIBLE
+                            &&word.getText().codePoints().anyMatch(c->Character.UnicodeScript.of(c)==Character.UnicodeScript.ARABIC);
+                    });
+                screen.onActivity(a->{
+                    var review=(VoiceQuickReview)field(a,"readingQuickReview");
+                    assertEquals("Landscape docks only the correction panel, without reclassifying the phone",
+                        "landscape".equals(orientation),field(review,"sidePanel"));
+                    var detail=(android.widget.TextView)field(review,"nativeDetail");
+                    assertEquals(android.view.View.VISIBLE,detail.getVisibility());
+                    String text=detail.getText().toString();
+                    assertFalse("A written correction category is visible",text.isBlank());
+                    assertFalse("The panel foregrounds the result, not a symbol or verse coordinates",
+                        text.startsWith("▲")||text.startsWith("◆")||text.contains("2:27"));
+                });
+            }
             // Save even if a later visual assertion fails, for diagnosis rather than guessing.
             String captureName=requestedProfile.isEmpty()?"frise-contraste-portrait.png":
                 "frise-"+requestedProfile.toLowerCase(java.util.Locale.ROOT)+"-"+orientation+".png";
