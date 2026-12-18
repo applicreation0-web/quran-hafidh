@@ -31,7 +31,13 @@ for profile in smartphone profil-boox; do
         adb shell am instrument -w -r -e class "${suite}#${method}" -e auditVisual "$profile" "$runner" > "$out/test.txt" || true
         if grep -Fxq 'OK (1 test)' "$out/test.txt"; then
             grep -Fx 'OK (1 test)' "$out/test.txt"
-            paths="$(adb shell "ls '$root'/*.png 2>/dev/null" | tr -d '\r')"
+            paths=""
+            for attempt in 1 2 3 4 5; do
+                timeout 12 adb wait-for-device || true
+                paths="$(adb shell "ls '$root'/*.png 2>/dev/null" | tr -d '\r')" && break
+                sleep 2
+            done
+            if [[ -z "$paths" ]]; then status=1; continue; fi
             while IFS= read -r path; do
                 [[ "$path" =~ /[0-9][0-9]-[a-z0-9-]+\.png$ ]] || continue
                 adb pull "$path" "$out/"

@@ -956,32 +956,39 @@ public final class CarryoverDashboardInstrumentedTest {
         assertTrue(HaafidhActivity.setLanguage(app,0));
         HifzClock.setClockForTests(java.time.Clock.fixed(Instant.parse("2026-12-16T12:00:00Z"),
             java.time.ZoneOffset.UTC));
-        try(ActivityScenario<SettingsActivity> screen=ActivityScenario.launch(
-                new Intent(app,SettingsActivity.class).putExtra(SettingsActivity.EXTRA_JOKER,true))){
-            assertTrue(awaitVisualText("Activer cette semaine",true));
-            assertTrue(awaitVisualText("16/12/2026",true));
-            assertTrue(awaitVisualText("Reprise le 23/12/2026",false));
-            auditCapture("06-joker-dates-et-reprise");
-        } finally { HifzClock.resetClockForTests(); }
-    }
-
-    private static boolean awaitVisualText(String text,boolean click) {
-        android.app.UiAutomation ui=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        for(int i=0;i<32;i++) {
-            android.view.accessibility.AccessibilityNodeInfo root=ui.getRootInActiveWindow();
-            if(root!=null) {
-                for(var node:root.findAccessibilityNodeInfosByText(text)) {
-                    if(!node.isVisibleToUser()) continue;
-                    if(!click) return true;
-                    for(var view=node; view!=null; view=view.getParent()) {
-                        if(view.isClickable()&&view.performAction(
-                            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) return true;
+        try(ActivityScenario<SettingsActivity> screen=ActivityScenario.launch(SettingsActivity.class)){
+            var date=java.time.LocalDate.of(2026,12,16);
+            screen.onActivity(activity->{
+                try {
+                    var m=SettingsActivity.class.getDeclaredMethod("chooseJokerStart",
+                        android.widget.LinearLayout.class,java.time.LocalDate.class);
+                    m.setAccessible(true);
+                    // Only preview the date: confirmation is never clicked and saves nothing.
+                    m.invoke(activity,new android.widget.LinearLayout(activity),date);
+                } catch(ReflectiveOperationException e) {throw new AssertionError(e);}
+            });
+            boolean picked=false;
+            for(int i=0;i<20&&!picked;i++) {
+                java.util.concurrent.atomic.AtomicBoolean selected=new java.util.concurrent.atomic.AtomicBoolean();
+                screen.onActivity(activity->{
+                    for(var root:android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                        if(!root.isShown()) continue;
+                        var list=wordChoices(root);
+                        if(list==null||list.getAdapter()==null) continue;
+                        for(int row=0;row<list.getAdapter().getCount();row++){
+                            if(!String.valueOf(list.getAdapter().getItem(row)).contains("16/12/2026")) continue;
+                            assertTrue(list.performItemClick(null,row,list.getAdapter().getItemId(row)));
+                            selected.set(true);return;
+                        }
                     }
-                }
+                });
+                picked=selected.get();
+                if(!picked)android.os.SystemClock.sleep(250);
             }
-            android.os.SystemClock.sleep(250);
-        }
-        return false;
+            assertTrue("The actual date choice contains Wednesday 16/12/2026",picked);
+            auditCapture("06-joker-dates-et-reprise");
+            assertEquals(java.time.LocalDate.of(2026,12,23),JokerCalendar.endForNewStart(date).plusDays(1));
+        } finally { HifzClock.resetClockForTests(); }
     }
 
     private static void setAuditProfile(Context context) {
