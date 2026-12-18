@@ -28,7 +28,10 @@ public final class HeekmaReviewNavigationTest {
         assertTrue(review.contains("cleanup(this::releaseProjection)"));
         assertTrue(review.contains("painted!=selected.word.page"));
         assertTrue(review.contains("detailScroll.setVisibility(View.INVISIBLE)"));
-        assertTrue(review.contains("detailHost.addView(panel,new FrameLayout.LayoutParams(-1,detailScroll.getHeight()))"));
+        // The ordinary index keeps the current height; a dense line can expose
+        // at least one complete target without moving it to a separate screen.
+        assertTrue(review.contains("lineChoice?Math.max(detailScroll.getHeight(),Ui.dp(activity,104)):detailScroll.getHeight()"));
+        assertTrue(review.contains("detailHost.addView(panel,new FrameLayout.LayoutParams(-1,height))"));
         assertFalse(review.contains("detailScroll.setVisibility(View.GONE)"));
         assertTrue(source("StudyReaderActivity").contains("side?sideTafsir:bottomCorrection,mushaf,readingMic,side"));
         assertTrue(source("HifzSessionActivity").contains("side?sideVoiceCorrection:bottomVoiceCorrection,mushaf,voiceMicButton,side"));

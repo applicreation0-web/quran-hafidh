@@ -135,7 +135,7 @@ jobs:
           gradle --no-daemon --no-build-cache --no-configuration-cache \
             --init-script scripts/synthetic_reading.init.gradle :hifz-app:testDebugUnitTest
       - name: Contrôler le tableau de bord partagé sur Android
-        if: ${{ !cancelled() && steps.internal.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[contracts-only]') }}
         id: learner
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -160,14 +160,14 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect ${{ contains(github.event.head_commit.message, '[virtual-mic-e2e]') && '-allow-host-audio' || '-no-audio' }}
           script: bash integration/code75-carryover/run_functional_android.sh "${{ contains(github.event.head_commit.message, '[veille-only]') }}"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') && !contains(github.event.head_commit.message, '[virtual-mic-e2e]') && !contains(github.event.head_commit.message, '[android-pcm-ui]') && !contains(github.event.head_commit.message, '[active-correction-e2e]') && !contains(github.event.head_commit.message, '[masked-correction-e2e]') && !contains(github.event.head_commit.message, '[neutral-policy-only]') }}
+        if: ${{ !cancelled() && steps.internal.outcome == 'success' && !contains(github.event.head_commit.message, '[contracts-only]') && !contains(github.event.head_commit.message, '[veille-only]') && !contains(github.event.head_commit.message, '[boundaries-only]') && !contains(github.event.head_commit.message, '[handoff-only]') && !contains(github.event.head_commit.message, '[virtual-mic-e2e]') && !contains(github.event.head_commit.message, '[android-pcm-ui]') && !contains(github.event.head_commit.message, '[active-correction-e2e]') && !contains(github.event.head_commit.message, '[masked-correction-e2e]') && !contains(github.event.head_commit.message, '[neutral-policy-only]') }}
         with:
           name: haafidh75-ecrans-fonctionnels
           path: ${{ runner.temp }}/carryover-captures/*.png
           if-no-files-found: warn
           retention-days: 7
       - name: Préparer le transfert chiffré sans clé SDK ni ressources privées
-        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[android-only]') && (steps.internal.outcome == 'success' || contains(github.event.head_commit.message, '[staging-only]')) }}
+        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[contracts-only]') && !contains(github.event.head_commit.message, '[android-only]') && (steps.internal.outcome == 'success' || contains(github.event.head_commit.message, '[staging-only]')) }}
         id: transfer
         env:
           AYAH_THEMES_PRIVATE_114: '1'
