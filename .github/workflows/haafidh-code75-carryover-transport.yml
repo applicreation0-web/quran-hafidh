@@ -167,7 +167,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Préparer le transfert chiffré sans clé SDK ni ressources privées
-        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[contracts-only]') && !contains(github.event.head_commit.message, '[android-only]') && (steps.internal.outcome == 'success' || contains(github.event.head_commit.message, '[staging-only]')) }}
+        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[contracts-only]') && !contains(github.event.head_commit.message, '[android-only]') && ((steps.internal.outcome == 'success' && steps.learner.outcome == 'success') || contains(github.event.head_commit.message, '[staging-only]')) }}
         id: transfer
         env:
           AYAH_THEMES_PRIVATE_114: '1'

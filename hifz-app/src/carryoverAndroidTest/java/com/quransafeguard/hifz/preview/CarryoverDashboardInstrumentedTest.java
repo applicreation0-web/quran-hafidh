@@ -1076,7 +1076,16 @@ public final class CarryoverDashboardInstrumentedTest {
             });
             awaitReviewState(screen,"readingQuickReview","Paint the real correction before listening",
                 review->review.open()&&(Integer)field(review,"painted")==folio);
-            if(tapWord)tapExactMushafWord(screen,"readingQuickReview",target.get().id);
+            if(tapWord){
+                // The preceding word is initially selected. Let its asynchronously loaded
+                // detail finish laying out the page before reading the real tap coordinates.
+                awaitReviewState(screen,"readingQuickReview","The neighbouring word settles before the real tap",review->{
+                    Event chosen=(Event)field(review,"selected");
+                    return chosen!=null&&chosen.id.equals(next.get().id)
+                        &&((Button)field(review,"wordListenButton")).isEnabled();
+                });
+                tapExactMushafWord(screen,"readingQuickReview",target.get().id);
+            }
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 if(!tapWord)call(review,"select",new Class<?>[]{Event.class},target.get());
@@ -1091,9 +1100,11 @@ public final class CarryoverDashboardInstrumentedTest {
                     readyForWord.set("index="+(field(review,"wordReference")!=null)
                         +", page="+field(review,"painted")+", selected="+(chosen==null?"none":chosen.word.index)
                         +", verdict="+(chosen==null?"none":snapshot.verdicts.get(chosen.id)));
-                    return ((Button)field(review,"wordListenButton")).isEnabled();
+                    return chosen!=null&&chosen.id.equals(target.get().id)
+                        &&((Button)field(review,"wordListenButton")).isEnabled();
                 });
-            }catch(AssertionError timeout){throw new AssertionError(readyForWord.get(),timeout);}
+            }catch(AssertionError timeout){throw new AssertionError(
+                "Expected touch/selection of word "+index+"; actual "+readyForWord.get(),timeout);}
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 String arabic=((android.widget.TextView)field(review,"selectedWordLabel")).getText().toString();
