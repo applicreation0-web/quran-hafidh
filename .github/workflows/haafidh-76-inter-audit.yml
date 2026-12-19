@@ -1,8 +1,8 @@
 # Isolated visual QA: no release stage and no APK artifacts.
-name: Haafidh 76 — preuves visuelles et vocales
+name: Haafidh 76 — preuve vocale complète Al-Hujurat
 on:
   push:
-    branches: [fix/haafidh-76-reception-proof]
+    branches: [fix/haafidh-76-reception-hujurat-next]
 permissions:
   contents: read
 concurrency:

@@ -1551,6 +1551,7 @@ public final class CarryoverDashboardInstrumentedTest {
         var geometry=GeometryRepository.get(app);
         var prefs=new HifzPrefs(app);
         var start=new VerseRef(49,1);
+        assertTrue("Disposable test profile clears default pending range",prefs.setV6StabilizationRanges(List.of(),geometry));
         assertTrue(prefs.setV6AcquiredRanges(List.of(new VerseRange(start,new VerseRef(49,18))),geometry));
         prefs.setActiveMurajaahCursor(start);
         try(ActivityScenario<HifzSessionActivity> screen=ActivityScenario.launch(
@@ -1573,14 +1574,29 @@ public final class CarryoverDashboardInstrumentedTest {
             java.util.concurrent.atomic.AtomicInteger fed) throws Exception {
         var confirmedStart=new AtomicReference<ActiveVoicePassage>();
         long deadline=android.os.SystemClock.elapsedRealtime()+reading.length/32+95_000;
-        while(fed.get()<reading.length*4/5&&android.os.SystemClock.elapsedRealtime()<deadline){
+        var finished=new java.util.concurrent.atomic.AtomicBoolean();
+        while(!finished.get()&&android.os.SystemClock.elapsedRealtime()<deadline){
             screen.onActivity(activity->{
                 var voice=(ActiveVoiceController)field(activity,voiceField);
-                if(voice!=null&&field(voice,"passage") instanceof ActiveVoicePassage)
+                if(voice!=null&&field(voice,"passage") instanceof ActiveVoicePassage){
                     confirmedStart.set((ActiveVoicePassage)field(voice,"passage"));
+                    // The production controller can stop at its recognized boundary before EOF.
+                    finished.set(fed.get()>=reading.length||fed.get()>=reading.length*4/5&&!voice.busy());
+                }
             });
-            android.os.SystemClock.sleep(250);
+            if(!finished.get()) android.os.SystemClock.sleep(250);
         }
+        screen.onActivity(activity->{
+            var controller=(ActiveVoiceController)field(activity,voiceField);
+            var review=(VoiceQuickReview)field(activity,reviewField);
+            var result=new android.os.Bundle();
+            result.putInt("haafidh_hujurat_expected_pcm_bytes",reading.length);
+            result.putInt("haafidh_hujurat_delivered_pcm_bytes",fed.get());
+            result.putBoolean("haafidh_hujurat_capture_busy",controller!=null&&controller.busy());
+            result.putBoolean("haafidh_hujurat_terminal_seen",controller!=null&&controller.nativePageTailObserved());
+            result.putBoolean("haafidh_hujurat_review_open",review!=null&&review.open());
+            InstrumentationRegistry.getInstrumentation().sendStatus(0,result);
+        });
         assertTrue("The paced PCM actually reached the production recorder",fed.get()>=reading.length*4/5);
         assertNotNull("Started scope obtained from the live controller",confirmedStart.get());
         var words=confirmedStart.get().scope.wordsOnPage(515);
