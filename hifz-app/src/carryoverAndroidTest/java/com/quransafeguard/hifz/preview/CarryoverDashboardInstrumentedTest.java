@@ -957,10 +957,14 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue(listAction.performClick());
                 var verifyTab=(Button)field(review,"atlasVerifyTab");
                 assertTrue(verifyTab.isShown()&&verifyTab.performClick());
+                assertEquals("Selected tab ink stays legible on cream",Ui.INK,verifyTab.getCurrentTextColor());
+                assertNull("Selected tab is not boxed",verifyTab.getBackground());
                 assertEquals(doubtWord,((Event)field(review,"selected")).word);
                 assertFalse("Changing tabs does not unlock acknowledgement",((Button)field(review,"ack")).isEnabled());
                 var faultsTab=(Button)field(review,"atlasFaultsTab");
                 assertTrue(faultsTab.performClick());
+                assertEquals("Selected tab ink stays dark on BOOX",Ui.INK,faultsTab.getCurrentTextColor());
+                assertNull(faultsTab.getBackground());
                 assertEquals(firstWord,((Event)field(review,"selected")).word);
             });
             auditCapture("10-atlas-deux-mots-avant");

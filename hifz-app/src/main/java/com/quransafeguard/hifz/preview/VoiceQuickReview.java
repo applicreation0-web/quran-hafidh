@@ -393,6 +393,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             float radius=Ui.dp(activity,12);
             shell.setCornerRadii(new float[]{radius,radius,radius,radius,0,0,0,0});
             overlay.setBackground(shell);
+            column.setBackgroundColor(android.graphics.Color.TRANSPARENT);
             View boundary=new View(activity);
             boundary.setBackgroundColor(0xffbdb29b);
             LinearLayout.LayoutParams edge=new LinearLayout.LayoutParams(-1,Ui.dp(activity,1));
@@ -442,7 +443,10 @@ final class VoiceQuickReview implements MushafView.Listener {
             for(Button tab:new Button[]{atlasFaultsTab,atlasVerifyTab}){
                 tab.setTextSize(13f);tab.setMaxLines(2);
                 tab.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
-                Ui.quietDisabledIcon(tab);
+                // The shared button's selected state draws a box and switches ink to paper.
+                // Tabs use only an underline and readable ink, even when focused on BOOX.
+                tab.setBackground(null);
+                tab.setTextColor(Ui.INK);
                 atlasTabStrip.addView(tab,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1));
             }
             column.addView(atlasTabStrip,new LinearLayout.LayoutParams(-1,-2));
@@ -461,6 +465,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             && DisplayLayout.sideConsultation(windowWidth,windowHeight);
         LinearLayout correctionPanel=contextual?column:Ui.column(activity);
         LinearLayout correctionBody=Ui.column(activity);
+        if(atlasWordReview())correctionBody.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if(contextual)correctionBody.setPadding(Ui.dp(activity,4),Ui.dp(activity,2),Ui.dp(activity,4),Ui.dp(activity,2));
         LinearLayout workspace=sidePanel&&!contextual?Ui.row(activity):column;
         if(sidePanel&&!contextual)column.addView(workspace,new LinearLayout.LayoutParams(-1,0,1f));
