@@ -2,7 +2,7 @@
 name: Haafidh 76 — navigation Atlas et état des mots
 on:
   push:
-    branches: [fix/haafidh-76-atlas-word-navigation]
+    branches: [fix/haafidh-76-atlas-compact-tray]
 permissions:
   contents: read
 concurrency:

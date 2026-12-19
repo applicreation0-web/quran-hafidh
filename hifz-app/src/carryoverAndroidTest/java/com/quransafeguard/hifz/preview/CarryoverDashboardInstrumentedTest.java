@@ -933,6 +933,19 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue(prev.isEnabled()&&prev.performClick());
                 assertEquals(firstWord,((Event)field(review,"selected")).word);
                 assertFalse("Navigation cannot acknowledge a word",((Button)field(review,"ack")).isEnabled());
+                var fold=(Button)field(review,"atlasFoldButton");
+                assertTrue("The word tray folds using its own visible action",fold.isShown()&&fold.performClick());
+                assertFalse(((android.view.View)field(review,"detailHost")).isShown());
+                assertEquals(firstWord,((Event)field(review,"selected")).word);
+                assertTrue(fold.isShown()&&fold.performClick());
+                assertTrue(((android.view.View)field(review,"detailHost")).isShown());
+                assertEquals(firstWord,((Event)field(review,"selected")).word);
+                var listAction=(Button)field(review,"reviewWordsButton");
+                assertTrue(listAction.performClick());
+                var list=wordChoices((android.view.View)field(review,"inlineIndex"));
+                assertNotNull(list);
+                assertEquals("One list row per exact word, including uncertainty",3,list.getAdapter().getCount());
+                assertTrue(listAction.performClick());
             });
             auditCapture("10-atlas-deux-mots-avant");
             screen.onActivity(activity->{
@@ -1018,8 +1031,8 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"const cues=[...m.querySelectorAll('[data-voice-mark]')].filter(e=>getComputedStyle(e).visibility==='visible');"
                 +"const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;"
                 +"return signs.length>0&&cues.length>0&&!m.querySelector('path,circle,[stroke-dasharray]')"
-                +"&&!m.querySelector('g[data-voice-style=neutral][data-voice-selected=false] [data-voice-mark]')"
-                +"&&cues.every(e=>e.dataset.voiceMark==='highlight'&&e.getAttribute('stroke')==='none'"
+                +"&&m.querySelectorAll('g[data-voice-style=neutral][data-voice-selected=false] [data-voice-mark]').length>=24"
+                +"&&cues.every(e=>e.dataset.voiceMark==='highlight'&&e.getAttribute('stroke')==='none'&&e.getAttribute('fill-opacity')==='.29'"
                 +"&&signs.every(r=>!intersects(r,e.getBoundingClientRect())));})()");
             auditCapture("05-page12-quarante-signalements");
             screen.onActivity(activity->{
@@ -1065,7 +1078,8 @@ public final class CarryoverDashboardInstrumentedTest {
             });
             assertRendered(screen,"readingQuickReview",
                 "(()=>{const g=document.querySelector('#voice-anomaly-highlights g[data-voice-style=neutral][data-voice-selected=true]');"
-                +"const light=g&&g.querySelector('[data-voice-mark]'), dark=[...document.querySelectorAll('#voice-anomaly-highlights [data-voice-mark]')].find(e=>e.getAttribute('fill-opacity')==='.29');return !!light&&!!dark&&Number(dark.getAttribute('fill-opacity'))-Number(light.getAttribute('fill-opacity'))>.17;})()");
+                +"const chosen=g&&g.querySelector('[data-voice-mark]');"
+                +"return !!chosen&&chosen.getAttribute('fill-opacity')==='.29'&&chosen.getAttribute('stroke')==='none';})()");
             auditCapture("07-page12-mot-a-verifier-selectionne");
             screen.onActivity(activity->{
                 var journal=new RecitationJournalStore(activity);

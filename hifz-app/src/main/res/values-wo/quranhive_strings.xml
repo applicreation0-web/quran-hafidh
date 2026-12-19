@@ -15,4 +15,8 @@
     <string name="voice_quranhive_deferred_detail">Lu ñuy déglu beneen yoon</string>
     <string name="voice_quranhive_choose_word">Tànnal baat bi ngay seetaat</string>
     <string name="voice_quranhive_stop">Taxawal</string>
+    <string name="voice_atlas_fold">Tëj</string>
+    <string name="voice_atlas_expand">Ubbi</string>
+    <string name="voice_atlas_fix_count">%1$d yu war a jubbanti</string>
+    <string name="voice_atlas_check_count">%1$d yu war a seet</string>
 </resources>

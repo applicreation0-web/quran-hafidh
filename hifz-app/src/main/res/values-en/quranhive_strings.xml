@@ -15,4 +15,8 @@
     <string name="voice_quranhive_deferred_detail">Pending listening</string>
     <string name="voice_quranhive_choose_word">Choose the word to review</string>
     <string name="voice_quranhive_stop">Stop</string>
+    <string name="voice_atlas_fold">Collapse</string>
+    <string name="voice_atlas_expand">Expand</string>
+    <string name="voice_atlas_fix_count">%1$d to correct</string>
+    <string name="voice_atlas_check_count">%1$d to check</string>
 </resources>

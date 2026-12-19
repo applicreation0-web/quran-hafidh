@@ -15,4 +15,8 @@
     <string name="voice_quranhive_deferred_detail">À réécouter</string>
     <string name="voice_quranhive_choose_word">Choisis le mot à revoir</string>
     <string name="voice_quranhive_stop">Arrêter</string>
+    <string name="voice_atlas_fold">Replier</string>
+    <string name="voice_atlas_expand">Déplier</string>
+    <string name="voice_atlas_fix_count">%1$d à corriger</string>
+    <string name="voice_atlas_check_count">%1$d à vérifier</string>
 </resources>

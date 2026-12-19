@@ -21,4 +21,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(ctx.boxes(svg,1,1))),[[13,17,20,27]])
 assert.ok(voice.includes("data-voice-mark':'highlight'"),'The word has one plain highlight, not a diagnosis glyph');
 assert.ok(voice.includes('rectMinus([b],neighbors.concat(verseSigns))'));
 assert.ok(!voice.includes('denseDoubts'),'Do not pile uncertainty cues on printed words');
+assert.ok(voice.includes("var alpha=atlasFinal?'.29'"),'Finished correction must use one opacity for every reported word');
+assert.ok(voice.includes('if(atlasFinal||confirmed.length||selected)'), 'Unselected uncertain words use the same final wash');
+assert.ok(voice.includes('setAtlasFolded(!atlasFolded)'), 'Fold without closing and discarding selection');
 console.log('Original verse ornaments protected; correction uses one plain word highlight.');
