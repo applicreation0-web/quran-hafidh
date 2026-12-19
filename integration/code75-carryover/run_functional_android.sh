@@ -215,6 +215,13 @@ if [[ "${HAAFIDH_BOUNDARIES_ONLY:-false}" == true ]]; then
             overall=1
         fi
     done
+    if [[ "${GITHUB_REF_NAME:-}" == fix/haafidh-76-reception-runtime ]]; then
+        echo 'Carryover screen off and wake in both modes'
+        adb shell am force-stop com.quransafeguard.hifz.tajweedformer75
+        adb shell pm clear com.quransafeguard.hifz.tajweedformer75 >/dev/null
+        adb shell am instrument -w -e class "${suite}#mainRecitationContinuesThroughScreenOffAndWake" "$runner" > "$result" || true
+        if ! grep -Fx 'OK (1 test)' "$result"; then tail -55 "$result"; overall=1; fi
+    fi
     exit "$overall"
 fi
 if [[ "${HAAFIDH_FOLIO5_ONLY:-false}" != true ]]; then
