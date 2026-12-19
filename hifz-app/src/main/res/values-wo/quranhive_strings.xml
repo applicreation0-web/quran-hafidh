@@ -19,4 +19,7 @@
     <string name="voice_atlas_expand">Ubbi</string>
     <string name="voice_atlas_fix_count">%1$d yu war a jubbanti</string>
     <string name="voice_atlas_check_count">%1$d yu war a seet</string>
+    <string name="voice_atlas_tray_title">Jubbanti</string>
+    <string name="voice_atlas_faults_tab">Jubbanti · %1$d</string>
+    <string name="voice_atlas_doubts_tab">Ràññeewuñu · %1$d</string>
 </resources>

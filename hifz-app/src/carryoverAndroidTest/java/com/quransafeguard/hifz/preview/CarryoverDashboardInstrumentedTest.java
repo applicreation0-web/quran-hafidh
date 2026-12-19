@@ -935,7 +935,10 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertEquals(firstWord,((Event)field(review,"selected")).word);
                 assertFalse("Navigation cannot acknowledge a word",((Button)field(review,"ack")).isEnabled());
                 var fold=(Button)field(review,"atlasFoldButton");
+                assertEquals("The tray uses an icon with no visible word","",fold.getText().toString());
+                assertEquals(activity.getString(R.string.voice_atlas_fold),fold.getContentDescription().toString());
                 assertTrue("The word tray folds using its own visible action",fold.isShown()&&fold.performClick());
+                assertEquals(activity.getString(R.string.voice_atlas_expand),fold.getContentDescription().toString());
                 assertFalse(((android.view.View)field(review,"detailHost")).isShown());
                 assertEquals(firstWord,((Event)field(review,"selected")).word);
             });
@@ -950,8 +953,15 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue(listAction.performClick());
                 var list=wordChoices((android.view.View)field(review,"inlineIndex"));
                 assertNotNull(list);
-                assertEquals("One list row per exact word, including uncertainty",3,list.getAdapter().getCount());
+                assertEquals("One list row per exact actionable word",2,list.getAdapter().getCount());
                 assertTrue(listAction.performClick());
+                var verifyTab=(Button)field(review,"atlasVerifyTab");
+                assertTrue(verifyTab.isShown()&&verifyTab.performClick());
+                assertEquals(doubtWord,((Event)field(review,"selected")).word);
+                assertFalse("Changing tabs does not unlock acknowledgement",((Button)field(review,"ack")).isEnabled());
+                var faultsTab=(Button)field(review,"atlasFaultsTab");
+                assertTrue(faultsTab.performClick());
+                assertEquals(firstWord,((Event)field(review,"selected")).word);
             });
             auditCapture("10-atlas-deux-mots-avant");
             screen.onActivity(activity->{
@@ -1032,16 +1042,25 @@ public final class CarryoverDashboardInstrumentedTest {
             });
             assertRendered(screen,"readingQuickReview",
                 "(()=>{const s=document.querySelector('#mushaf svg'),m=s.querySelector('#voice-anomaly-highlights');"
-                +"if(!m||m.querySelectorAll('g[data-voice-style=neutral]').length!==24)return false;"
+                +"if(!m||m.querySelectorAll('g[data-voice-style=neutral]').length!==0)return false;"
                 +"const spine=document.getElementById('centermark');if(!spine||getComputedStyle(spine).visibility!=='hidden')return false;"
                 +"const signs=[...s.querySelectorAll('#ayah_markers > g')].map(e=>e.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);"
                 +"const cues=[...m.querySelectorAll('[data-voice-mark]')].filter(e=>getComputedStyle(e).visibility==='visible');"
                 +"const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;"
                 +"return signs.length>0&&cues.length>0&&!m.querySelector('path,circle,[stroke-dasharray]')"
-                +"&&m.querySelectorAll('g[data-voice-style=neutral][data-voice-selected=false] [data-voice-mark]').length>=24"
+                +"&&m.querySelectorAll('g[data-voice-style=neutral] [data-voice-mark]').length===0"
                 +"&&cues.every(e=>e.dataset.voiceMark==='highlight'&&e.getAttribute('stroke')==='none'&&e.getAttribute('fill-opacity')==='.29'"
                 +"&&signs.every(r=>!intersects(r,e.getBoundingClientRect())));})()");
-            auditCapture("05-page12-quarante-signalements");
+            auditCapture("05-page12-onglet-fautes");
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                assertTrue(((Button)field(review,"atlasVerifyTab")).performClick());
+            });
+            assertRendered(screen,"readingQuickReview",
+                "(()=>{const m=document.querySelector('#voice-anomaly-highlights');"
+                +"return !!m&&m.querySelectorAll('g[data-voice-style=neutral]').length===24"
+                +"&&m.querySelectorAll('g[data-voice-style]:not([data-voice-style=neutral])').length===0;})()");
+            auditCapture("06-page12-onglet-non-reconnus");
             screen.onActivity(activity->{
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 var action=(android.widget.Button)field(review,"reviewWordsButton");

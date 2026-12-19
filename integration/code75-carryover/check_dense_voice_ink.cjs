@@ -24,4 +24,7 @@ assert.ok(!voice.includes('denseDoubts'),'Do not pile uncertainty cues on printe
 assert.ok(voice.includes("var alpha=atlasFinal?'.29'"),'Finished correction must use one opacity for every reported word');
 assert.ok(voice.includes('if(atlasFinal||confirmed.length||selected)'), 'Unselected uncertain words use the same final wash');
 assert.ok(voice.includes('setAtlasFolded(!atlasFolded)'), 'Fold without closing and discarding selection');
+assert.ok(voice.includes("atlasVerifyTab"),'The correction tray needs a separate optional word tab');
+assert.ok(voice.includes("markers(pageView,painted,atlasWordReview()?atlasPaintRows():rows"),'Filter only the correction render');
+assert.ok(voice.includes("atlasFoldButton=Ui.iconButton"),'The fold affordance is an icon, not a word');
 console.log('Original verse ornaments protected; correction uses one plain word highlight.');

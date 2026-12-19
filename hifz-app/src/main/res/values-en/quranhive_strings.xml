@@ -19,4 +19,7 @@
     <string name="voice_atlas_expand">Expand</string>
     <string name="voice_atlas_fix_count">%1$d to correct</string>
     <string name="voice_atlas_check_count">%1$d to check</string>
+    <string name="voice_atlas_tray_title">Correction</string>
+    <string name="voice_atlas_faults_tab">To correct · %1$d</string>
+    <string name="voice_atlas_doubts_tab">Not recognized · %1$d</string>
 </resources>

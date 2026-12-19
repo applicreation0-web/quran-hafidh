@@ -43,7 +43,10 @@ final class VoiceQuickReview implements MushafView.Listener {
     private LinearLayout correctionNavigation;
     private View atlasActions;
     private Button atlasFoldButton;
-    private boolean atlasFolded;
+    private boolean atlasFolded,atlasVerifyMode;
+    private LinearLayout atlasTabStrip;
+    private Button atlasFaultsTab,atlasVerifyTab;
+    private Word atlasLastFaultWord,atlasLastDoubtWord;
     private TextView nativeDetail, expectedUnit, detectedUnit, audioScope, correctionExplanation;
     private LinearLayout comparison;
     private List<VoiceTakeStore.UnlocatedDiagnostic> unlocated=Collections.emptyList();
@@ -373,10 +376,29 @@ final class VoiceQuickReview implements MushafView.Listener {
         boolean contextual=contextualHost!=null;
         FrameLayout root=activity.findViewById(android.R.id.content);
         if(root==null)return false;
+        if(atlasWordReview()){
+            List<Event> unique=atlasUniqueWords();
+            if(preferredId==null&&selected!=null&&VoiceCorrectionLevel.neutral(selected)){
+                for(Event e:unique)if(!VoiceCorrectionLevel.neutral(e)){selected=e;break;}
+            }
+            atlasVerifyMode=selected!=null&&VoiceCorrectionLevel.neutral(selected);
+        }
         overlay=new FrameLayout(activity);
         overlay.setBackgroundColor(Ui.PAPER);overlay.setClickable(true);overlay.setFocusableInTouchMode(true);
         LinearLayout column=Ui.column(activity);column.setGravity(Gravity.CENTER_HORIZONTAL);
         if(contextual)column.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
+        if(atlasWordReview()){
+            android.graphics.drawable.GradientDrawable shell=new android.graphics.drawable.GradientDrawable();
+            shell.setColor(0xffeee7d8);
+            float radius=Ui.dp(activity,12);
+            shell.setCornerRadii(new float[]{radius,radius,radius,radius,0,0,0,0});
+            overlay.setBackground(shell);
+            View boundary=new View(activity);
+            boundary.setBackgroundColor(0xffbdb29b);
+            LinearLayout.LayoutParams edge=new LinearLayout.LayoutParams(-1,Ui.dp(activity,1));
+            edge.setMarginStart(Ui.dp(activity,10));edge.setMarginEnd(Ui.dp(activity,10));
+            column.addView(boundary,edge);
+        }
         LinearLayout header=Ui.row(activity);header.setGravity(Gravity.CENTER_VERTICAL);
         if(!VoiceCorrectionLevel.nativeDashboard())
             header.addView(Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.reading_back),v->close()));
@@ -404,16 +426,27 @@ final class VoiceQuickReview implements MushafView.Listener {
         }
         header.addView(title,new LinearLayout.LayoutParams(0,contextual?-2:Ui.dp(activity,48),1f));
         if(atlasWordReview()){
-            atlasFoldButton=Ui.smallButton(activity,0,activity.getString(R.string.voice_atlas_fold),
+            atlasFoldButton=Ui.iconButton(activity,R.drawable.ic_ui_back,activity.getString(R.string.voice_atlas_fold),
                 v->setAtlasFolded(!atlasFolded));
-            atlasFoldButton.setTextSize(13f);
+            atlasFoldButton.setContentDescription(activity.getString(R.string.voice_atlas_fold));
+            atlasFoldButton.setRotation(-90f);
             Ui.quietDisabledIcon(atlasFoldButton);
-            atlasFoldButton.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
-            header.addView(atlasFoldButton,new LinearLayout.LayoutParams(-2,Ui.dp(activity,48)));
+            header.addView(atlasFoldButton,new LinearLayout.LayoutParams(Ui.dp(activity,48),Ui.dp(activity,48)));
         }
         if(contextual){title.setTextSize(activePageReview?(compactPhoneSide()?14f:16f):13f);title.setIncludeFontPadding(false);title.setEllipsize(android.text.TextUtils.TruncateAt.END);}
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
         if(atlasWordReview()){
+            atlasTabStrip=Ui.row(activity);
+            atlasFaultsTab=Ui.smallButton(activity,0,"",v->switchAtlasGroup(false));
+            atlasVerifyTab=Ui.smallButton(activity,0,"",v->switchAtlasGroup(true));
+            for(Button tab:new Button[]{atlasFaultsTab,atlasVerifyTab}){
+                tab.setTextSize(13f);tab.setMaxLines(2);
+                tab.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
+                Ui.quietDisabledIcon(tab);
+                atlasTabStrip.addView(tab,new LinearLayout.LayoutParams(0,Ui.dp(activity,48),1));
+            }
+            column.addView(atlasTabStrip,new LinearLayout.LayoutParams(-1,-2));
+            updateAtlasTabs();
             int width=sidePanel?-1:Math.min(Ui.dp(activity,424),Ui.dp(activity,Ui.windowWidthDp(activity)-12));
             LinearLayout.LayoutParams navigationParams=new LinearLayout.LayoutParams(width,-2);
             navigationParams.gravity=Gravity.CENTER_HORIZONTAL;
@@ -665,6 +698,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         cleanup(this::closeAudio);
         selectedWordLabel=null;wordAudioStatus=null;wordListenButton=null;wordPostponeButton=null;reviewWordsButton=null;correctionNavigation=null;correctionPosition=null;previousWord=null;nextWord=null;wordReference=null;
         atlasFolded=false;atlasActions=null;atlasFoldButton=null;
+        atlasVerifyMode=false;atlasTabStrip=null;atlasFaultsTab=null;atlasVerifyTab=null;
+        atlasLastFaultWord=null;atlasLastDoubtWord=null;
         cleanup(this::closeInlineIndex);
         cleanup(this::dismissUnlocated);
         android.app.AlertDialog previousIndex=index;index=null;
@@ -695,6 +730,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         reopenRail=false;
         if(selected==null||!selected.word.equals(e.word))listenedCorrectionWord=null;
         closeInlineIndex();cancelReread();closeAudio();selected=e;
+        if(atlasWordReview()){
+            if(atlasVerifyMode)atlasLastDoubtWord=e.word;else atlasLastFaultWord=e.word;
+        }
         reopenRail=keepRail;
         int category=category(e);
         Snapshot snap=new RecitationJournalStore(activity).snapshot(Instant.now());
@@ -739,7 +777,9 @@ final class VoiceQuickReview implements MushafView.Listener {
                 &&!new VoiceTakeStore(activity).hasEvaluatedNativeReview(session))
             return heading+"\n"+activity.getString(BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_v4_page_unassessed:R.string.voice_hikma_no_match);
         if(atlasWordReview()&&!provisional){
-            List<Event> unique=atlasIndexEntries();
+            List<Event> unique=atlasUniqueWords();
+            if(!atlasFolded&&!activePageUnassessed&&!unique.isEmpty())return activity.getString(R.string.voice_atlas_tray_title);
+            if(!atlasFolded&&activePageUnassessed)return activity.getString(R.string.voice_v4_page_unassessed);
             int faults=(int)unique.stream().filter(e->!VoiceCorrectionLevel.neutral(e)).count();
             int doubts=unique.size()-faults;
             String count=faults>0?activity.getString(R.string.voice_atlas_fix_count,faults):"";
@@ -809,10 +849,14 @@ final class VoiceQuickReview implements MushafView.Listener {
         int visibility=folded?View.GONE:View.VISIBLE;
         if(atlasActions!=null)atlasActions.setVisibility(visibility);
         if(detailHost!=null)detailHost.setVisibility(visibility);
+        updateAtlasTabs();
         updateCorrectionNavigation();
         int label=folded?R.string.voice_atlas_expand:R.string.voice_atlas_fold;
-        atlasFoldButton.setText(label);
+        atlasFoldButton.setRotation(folded?90f:-90f);
         atlasFoldButton.setContentDescription(activity.getString(label));
+        int folio=requestedPage>0?requestedPage:contextualFolio;
+        title.setText(nativeHeading(folio,selected==null?null:selected.word,mainCaptureBusy.getAsBoolean()));
+        title.setContentDescription(title.getText());
     }
 
     void hideDuplicateBadgeCount(Button badge){
@@ -820,15 +864,55 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(open()&&atlasWordReview()&&badge!=null&&badge.length()>0)badge.setText("");
     }
 
-    private List<Event> atlasIndexEntries(){
+    private List<Event> atlasUniqueWords(){
         return ReviewWordNavigation.stops(rows,e->true,e->e.word,
             Comparator.<Event,Boolean>comparing(VoiceCorrectionLevel::neutral)
                 .thenComparing(CORRECTION_ORDER).thenComparingInt(e->Objects.equals(e.session,session)?0:1));
     }
 
-    private List<Event> atlasStops(){
-        return ReviewWordNavigation.stops(rows,e->!VoiceCorrectionLevel.neutral(e),e->e.word,
-            CORRECTION_ORDER.thenComparingInt(e->Objects.equals(e.session,session)?0:1));
+    private List<Event> atlasIndexEntries(){
+        List<Event> matches=atlasUniqueWords();
+        matches.removeIf(e->VoiceCorrectionLevel.neutral(e)!=atlasVerifyMode);
+        return matches;
+    }
+
+    private List<Event> atlasPaintRows(){
+        // The tabs only filter presentation. Never edit journal, pending rows, or page guards.
+        if(mainCaptureBusy.getAsBoolean())return rows;
+        Set<Word> visible=new HashSet<>();
+        for(Event e:atlasIndexEntries())visible.add(e.word);
+        List<Event> matches=new ArrayList<>();
+        for(Event e:rows)if(visible.contains(e.word))matches.add(e);
+        return matches;
+    }
+
+    private List<Event> atlasStops(){return atlasIndexEntries();}
+
+    private void updateAtlasTabs(){
+        if(atlasTabStrip==null)return;
+        List<Event> unique=atlasUniqueWords();
+        atlasTabStrip.setVisibility(atlasFolded||unique.isEmpty()?View.GONE:View.VISIBLE);
+        int faults=(int)unique.stream().filter(e->!VoiceCorrectionLevel.neutral(e)).count();
+        setAtlasTab(atlasFaultsTab,activity.getString(R.string.voice_atlas_faults_tab,faults),!atlasVerifyMode);
+        setAtlasTab(atlasVerifyTab,activity.getString(R.string.voice_atlas_doubts_tab,unique.size()-faults),atlasVerifyMode);
+    }
+
+    private void setAtlasTab(Button tab,String label,boolean active){
+        if(!label.contentEquals(tab.getText()))tab.setText(label);
+        tab.setSelected(active);
+        tab.setTypeface(Ui.typeface(activity,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL));
+        int underline=android.graphics.Paint.UNDERLINE_TEXT_FLAG;
+        tab.setPaintFlags(active?tab.getPaintFlags()|underline:tab.getPaintFlags()&~underline);
+    }
+
+    private void switchAtlasGroup(boolean verify){
+        if(atlasVerifyMode==verify||atlasFolded||!open())return;
+        atlasVerifyMode=verify;
+        Word previous=verify?atlasLastDoubtWord:atlasLastFaultWord;
+        List<Event> targets=atlasIndexEntries();
+        for(Event entry:targets)if(entry.word.equals(previous)){select(entry);return;}
+        if(targets.isEmpty())showEmptyPage(requestedPage>0?requestedPage:contextualFolio);
+        else select(targets.get(0));
     }
 
     private int atlasPosition(List<Event> stops){
@@ -913,7 +997,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         int label=inlineIndex==null?R.string.voice_review_show_words:R.string.voice_review_close_words;
         reviewWordsButton.setText(label);
         reviewWordsButton.setContentDescription(activity.getString(label));
-        reviewWordsButton.setVisibility(rows.isEmpty()?View.GONE:View.VISIBLE);
+        reviewWordsButton.setVisibility((atlasWordReview()?atlasIndexEntries():rows).isEmpty()?View.GONE:View.VISIBLE);
     }
 
     private int reviewWordLabel(Event event){
@@ -922,6 +1006,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     private void updateNativeDetail(){
+        updateAtlasTabs();
         updateReviewWordsButton();
         updateCorrectionNavigation();
         if(nativeDetail==null)return;
@@ -1426,7 +1511,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(!open()||painted<1||pageView==null||!pageView.isPaintedFolio(painted))return;
         // Markers and buttons describe the same frame, so project the journal just once.
         Map<String,Verdict> verdicts=new RecitationJournalStore(activity).snapshot(Instant.now()).verdicts;
-        markers(pageView,painted,rows,selected==null?null:selected.id,true,verdicts,
+        markers(pageView,painted,atlasWordReview()?atlasPaintRows():rows,selected==null?null:selected.id,true,verdicts,
             faultRail==null?null:railCallback(),!mainCaptureBusy.getAsBoolean());
         if(reopenRail&&inlineIndex==null&&!rows.isEmpty()){
             reopenRail=false;showInlineIndex(new ArrayList<>(rows),true);return;

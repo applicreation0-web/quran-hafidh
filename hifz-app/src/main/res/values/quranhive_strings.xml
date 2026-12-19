@@ -19,4 +19,7 @@
     <string name="voice_atlas_expand">Déplier</string>
     <string name="voice_atlas_fix_count">%1$d à corriger</string>
     <string name="voice_atlas_check_count">%1$d à vérifier</string>
+    <string name="voice_atlas_tray_title">Correction</string>
+    <string name="voice_atlas_faults_tab">À corriger · %1$d</string>
+    <string name="voice_atlas_doubts_tab">Non reconnus · %1$d</string>
 </resources>
