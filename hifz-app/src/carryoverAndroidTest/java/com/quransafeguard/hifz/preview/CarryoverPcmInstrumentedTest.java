@@ -28,9 +28,15 @@ public final class CarryoverPcmInstrumentedTest {
         int folio = Integer.parseInt(args.getString("folio", "1"));
         String preset = args.getString("preset", "normal");
         int firstSurah = Integer.parseInt(args.getString("first_surah", "0"));
-        if(firstSurah!=0)assertTrue("Only the anchored 49:1 witness is packaged",folio==515&&firstSurah==49);
-        String witness="folio-"+folio+(firstSurah==49?"-from-49-1":"");
-        byte[] pcm = fixture(witness+".pcm");
+        int firstAyah = Integer.parseInt(args.getString("first_ayah",firstSurah==49?"1":"0"));
+        int trailingMs = Integer.parseInt(args.getString("trailing_ms","0"));
+        assertTrue("Only the explicitly staged anchors are allowed",
+            firstSurah==0&&firstAyah==0 || folio==5&&firstSurah==2&&firstAyah==27
+            || folio==515&&firstSurah==49&&(firstAyah==1||firstAyah==4));
+        assertTrue(trailingMs==0||trailingMs==1500);
+        String witness="folio-"+folio+(firstSurah==0?"":"-from-"+firstSurah+"-"+firstAyah);
+        byte[] rawPcm = fixture(witness+".pcm");
+        byte[] pcm = Arrays.copyOf(rawPcm,rawPcm.length+trailingMs*32);
         JSONArray verses = new JSONArray(new String(fixture(witness+".json"), StandardCharsets.UTF_8));
         JSONObject passage = new JSONObject().put("v4ReferenceVerses", verses)
             .put("v4MatchingStrictness", preset);
@@ -118,7 +124,7 @@ public final class CarryoverPcmInstrumentedTest {
                 result.putInt("haafidh_carryover_consonant_replacements", consonants);
                 result.putInt("haafidh_carryover_vowel_replacements", vowels);
                 result.putInt("haafidh_carryover_other_native_errors", other);
-                if(folio==515){
+                if(folio==515||firstAyah!=0){
                     for(int i=0;i<verses.length();i++){
                         JSONObject verse=verses.getJSONObject(i);
                         int s=verse.getInt("surah"), a=verse.getInt("ayah");
@@ -173,7 +179,7 @@ public final class CarryoverPcmInstrumentedTest {
                         assertEquals("Mismatch at " + ayah + ":" + index, recognized, projected);
                     }
                 }
-                verifyLedger(batch.get(), visible, expectedWords, folio, firstSurah);
+                verifyLedger(batch.get(), visible, expectedWords, folio, firstSurah, firstAyah);
                 if(folio==515)assertTrue("The isolated SDK witness reaches the terminal word",lastObserved);
                 if (folio == 604) {
                     Set<Integer> recognizedSurahs = new HashSet<>();
@@ -281,7 +287,7 @@ public final class CarryoverPcmInstrumentedTest {
                 result.putInt("haafidh_carryover_last_word_native_warnings", finalWordNativeWarnings);
                 result.putInt("haafidh_carryover_last_word", lastObserved ? 1 : 0);
                 InstrumentationRegistry.getInstrumentation().sendStatus(0, result);
-                verifyLedger(finalBatch.get(), visible, expectedWords, 5, 0);
+                verifyLedger(finalBatch.get(), visible, expectedWords, 5, 0, 0);
                 assertTrue("No live projection in 2:27", liveAyahs.contains(27));
                 assertTrue("Folio 5 last word absent from final observation", lastObserved);
                 assertTrue("Folio 5 last word requires a non-skip native verdict",
@@ -294,11 +300,12 @@ public final class CarryoverPcmInstrumentedTest {
     }
 
     private static void verifyLedger(JSONObject batch, JSONArray visible, int expectedWords, int folio,
-            int firstSurah) throws Exception {
+            int firstSurah,int firstAyah) throws Exception {
         List<WordGeometryRepository.WordBox> boxes = WordGeometryRepository.shared(
             InstrumentationRegistry.getInstrumentation().getTargetContext()).wordsForPage(folio);
         List<String> keys = new ArrayList<>();
-        for (WordGeometryRepository.WordBox box : boxes) if(firstSurah==0||box.surah==firstSurah)keys.add(box.key);
+        for (WordGeometryRepository.WordBox box : boxes)
+            if(firstSurah==0 || box.surah==firstSurah && box.ayah>=firstAyah) keys.add(box.key);
         VoiceWordScope scope = VoiceWordScope.freeze(Collections.singletonMap(folio, boxes), keys);
         assertEquals(expectedWords, scope.words().size());
         Set<RecitationJournal.Word> observed = new HashSet<>();

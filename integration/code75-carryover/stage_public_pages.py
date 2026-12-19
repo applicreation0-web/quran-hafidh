@@ -15,6 +15,9 @@ sys.path.insert(0, str(repository / "scripts"))
 from prepare_husary_muallim_audio import BASE, upstream_manifest
 
 pages = tuple(map(int, sys.argv[2:])) or (14, 48, 77, 604)
+# Paired witness for the transport comparison; leave other staging callers unchanged.
+if pages == (515,):
+    pages = (5, 515)
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 boxes = repository / "hifz-app/src/main/word-source/quran-ws-v1.1.2"
@@ -64,6 +67,13 @@ for folio in pages:
         (out / "folio-515-from-49-1.pcm").write_bytes(b"".join(part))
         (out / "folio-515-from-49-1.json").write_text(
             json.dumps([verse for verse in verses if verse["surah"] == 49]), encoding="utf-8")
+    for surah, ayah in {5: ((2, 27),), 515: ((49, 4),)}.get(folio, ()):
+        selected = [(v, pcm) for v, (pcm, _, _) in zip(verses, decoded)
+                    if v["surah"] == surah and v["ayah"] >= ayah]
+        assert selected and selected[0][0]["ayah"] == ayah
+        stem = out / f"folio-{folio}-from-{surah}-{ayah}"
+        stem.with_suffix(".pcm").write_bytes(b"".join(pcm for _, pcm in selected))
+        stem.with_suffix(".json").write_text(json.dumps([v for v, _ in selected]), encoding="utf-8")
     (out / f"folio-{folio}.json").write_text(json.dumps(verses), encoding="utf-8")
     if os.environ.get("HAAFIDH_MICROPHONE_OMISSION") == "1:3" and folio == 1:
         assert sum(v["surah"] == 1 and v["ayah"] == 3 for v in verses) == 1
