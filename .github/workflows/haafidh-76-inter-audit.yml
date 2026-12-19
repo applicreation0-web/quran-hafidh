@@ -2,7 +2,7 @@
 name: Haafidh 76 — audit Inter FR EN WO
 on:
   push:
-    branches: [fix/haafidh-76-inter-ui]
+    branches: [fix/haafidh-76-inter-ui, fix/haafidh-76-reception-preview]
 permissions:
   contents: read
 concurrency:
