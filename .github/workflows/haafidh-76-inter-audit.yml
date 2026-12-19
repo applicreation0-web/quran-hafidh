@@ -1,5 +1,5 @@
 # Isolated visual QA: no release stage and no APK artifacts.
-name: Haafidh 76 — Al-Hujurat : distinguer la fin manuelle du passage automatique
+name: "Haafidh 76 — Al-Hujurat : distinguer la fin manuelle du passage automatique"
 on:
   push:
     branches: [fix/haafidh-76-reception-hujurat-stop]
