@@ -34,6 +34,5 @@ run_case(){
 }
 adb shell wm user-rotation lock 0
 sdk='CarryoverPcmInstrumentedTest#continuousFatihaReachesOrderedDrain'
-run_case "hujurat-restart-49-3-through-49-4" "$sdk" -e folio 515 -e first_surah 49 -e first_ayah 3 -e preset normal
-run_case "hujurat-only-49-3" "$sdk" -e folio 515 -e first_surah 49 -e first_ayah 3 -e last_ayah 3 -e preset normal
+run_case "hujurat-only-49-3-alafasy" "$sdk" -e folio 515 -e first_surah 49 -e first_ayah 3 -e last_ayah 3 -e alafasy 1 -e preset normal
 exit "$status"

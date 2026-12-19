@@ -30,6 +30,8 @@ public final class CarryoverPcmInstrumentedTest {
         int firstSurah = Integer.parseInt(args.getString("first_surah", "0"));
         int firstAyah = Integer.parseInt(args.getString("first_ayah",firstSurah==49?"1":"0"));
         int lastAyah = Integer.parseInt(args.getString("last_ayah","0"));
+        boolean alafasy = "1".equals(args.getString("alafasy","0"));
+        assertTrue(!alafasy || (folio==515&&firstSurah==49&&firstAyah==3&&lastAyah==3));
         int trailingMs = Integer.parseInt(args.getString("trailing_ms","0"));
         assertTrue("Only the explicitly staged anchors are allowed",
             firstSurah==0&&firstAyah==0 || folio==5&&firstSurah==2&&firstAyah==27
@@ -38,6 +40,7 @@ public final class CarryoverPcmInstrumentedTest {
         assertTrue(trailingMs==0||trailingMs==1500);
         String witness="folio-"+folio+(firstSurah==0?"":"-from-"+firstSurah+"-"+firstAyah);
         if(lastAyah>0)witness+="-to-"+lastAyah;
+        if(alafasy)witness+="-alafasy";
         byte[] rawPcm = fixture(witness+".pcm");
         byte[] pcm = Arrays.copyOf(rawPcm,rawPcm.length+trailingMs*32);
         JSONArray verses = new JSONArray(new String(fixture(witness+".json"), StandardCharsets.UTF_8));

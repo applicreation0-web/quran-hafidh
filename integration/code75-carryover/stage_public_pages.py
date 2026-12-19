@@ -5,6 +5,7 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -78,6 +79,29 @@ for folio in pages:
         stem = out / (f"folio-{folio}-from-{surah}-{ayah}" + (f"-to-{last}" if last else ""))
         stem.with_suffix(".pcm").write_bytes(b"".join(pcm for _, pcm in selected))
         stem.with_suffix(".json").write_text(json.dumps([v for v, _ in selected]), encoding="utf-8")
+    if folio == 515:
+        # Independent public speaker/source for the exact same verse and Android transport.
+        alafasy = "https://everyayah.com/data/Alafasy_128kbps"
+        audio = download(f"{alafasy}/049003.mp3")
+        manifest = download(f"{alafasy}/000_checksum.md5").decode("utf-8-sig")
+        matched = re.findall(r"(?m)^([0-9a-fA-F]{32})\s+\*?049003\.mp3[ \t\r]*$", manifest)
+        assert matched == ["c30963ed50a482e50389104c893aefbc"]
+        declared = matched[0]
+        assert hashlib.md5(audio).hexdigest() == declared
+        sha = hashlib.sha256(audio).hexdigest()
+        assert sha == "2398388cccc0c324209f4207df4a2db257699d9b65a961a5700050d9556dd14c"
+        alt = subprocess.run(
+            ["ffmpeg", "-xerror", "-v", "error", "-f", "mp3", "-i", "pipe:0",
+             "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "pipe:1"],
+            input=audio, stdout=subprocess.PIPE, check=True, timeout=60,
+        ).stdout
+        assert alt and len(alt) % 2 == 0
+        exact = [v for v in verses if (v["surah"], v["ayah"]) == (49, 3)]
+        assert len(exact) == 1 and exact[0]["words"] == 17
+        stem = out / "folio-515-from-49-3-to-3-alafasy"
+        stem.with_suffix(".pcm").write_bytes(alt)
+        stem.with_suffix(".json").write_text(json.dumps(exact), encoding="utf-8")
+        print(f"Independent Alafasy 49:3 MP3 SHA-256 {sha}; PCM bytes={len(alt)}", flush=True)
     (out / f"folio-{folio}.json").write_text(json.dumps(verses), encoding="utf-8")
     if os.environ.get("HAAFIDH_MICROPHONE_OMISSION") == "1:3" and folio == 1:
         assert sum(v["surah"] == 1 and v["ayah"] == 3 for v in verses) == 1
