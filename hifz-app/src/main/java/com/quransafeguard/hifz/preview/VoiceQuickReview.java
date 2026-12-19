@@ -147,7 +147,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         return blockingRows(a,pending(a,candidates));
     }
     private static final String DEFERRED_PREFS="haafidh-deferred-voice-references";
-    private static android.content.SharedPreferences deferredPreferences(android.content.Context a){
+    static android.content.SharedPreferences deferredPreferences(android.content.Context a){
         return a.getSharedPreferences(DEFERRED_PREFS,android.content.Context.MODE_PRIVATE);
     }
     static boolean deferred(android.content.Context a,Event report){

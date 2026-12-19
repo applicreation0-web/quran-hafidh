@@ -1227,6 +1227,53 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    @Test public void deferredExactWordSurvivesBackupAndInterruptedRestore() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        String session="backup-word-"+UUID.randomUUID();
+        var first=report(session,"READING",new Word(4,2,17,1),"normal",Category.NATIVE_PRONUNCIATION);
+        var second=report(session,"READING",new Word(4,2,17,2),"normal",Category.NATIVE_PRONUNCIATION);
+        try(ActivityScenario<StudyReaderActivity> opened=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,4))){
+            awaitPage(opened);
+        }
+        var journal=new RecitationJournalStore(app);
+        assertTrue(journal.append(List.of(first,second)));
+        var local=VoiceQuickReview.deferredPreferences(app);
+        assertTrue(local.edit().putBoolean(first.id,true).commit());
+        JSONObject backup=HifzBackup.export(app);
+        assertEquals(1,backup.getJSONObject("deferred_voice_words").length());
+        assertTrue(backup.getJSONObject("deferred_voice_words").getJSONObject(first.id).getBoolean("v"));
+        assertTrue(local.edit().clear().commit());
+        HifzBackup.restore(app,backup);
+        assertTrue(VoiceQuickReview.deferred(app,first));
+        assertFalse(VoiceQuickReview.deferred(app,second));
+        assertEquals(Verdict.SIGNALLED,journal.snapshot(Instant.now()).verdicts.get(first.id));
+        JSONObject old=new JSONObject(backup.toString());
+        old.remove("deferred_voice_words");
+        HifzBackup.restore(app,old);
+        assertTrue("Older files do not erase a surviving local deferral",VoiceQuickReview.deferred(app,first));
+        JSONObject broken=new JSONObject(backup.toString());
+        broken.getJSONObject("deferred_voice_words").put("unlinked",
+            new JSONObject().put("t","b").put("v",true));
+        String revision=HifzBackup.restoreRevision(app);
+        try{HifzBackup.restore(app,broken);fail("Orphan deferral must be rejected");}
+        catch(org.json.JSONException expected){assertEquals(revision,HifzBackup.restoreRevision(app));}
+        assertTrue(local.edit().clear().putBoolean(second.id,true).commit());
+        HifzBackup.failAfterStoreForTest="DEFERRED_WORDS";
+        try {
+            HifzBackup.restore(app,backup);
+            fail("Expected simulated interruption");
+        } catch(AssertionError simulated) {
+            assertEquals("Simulated process death after DEFERRED_WORDS",simulated.getMessage());
+        } finally {HifzBackup.failAfterStoreForTest=null;}
+        HifzBackup.recoverIfNecessary(app);
+        assertFalse(VoiceQuickReview.deferred(app,first));
+        assertTrue(VoiceQuickReview.deferred(app,second));
+        assertEquals(Verdict.SIGNALLED,journal.snapshot(Instant.now()).verdicts.get(second.id));
+        assertTrue("Not a correction decision in either direction",
+            journal.events().stream().noneMatch(e->first.id.equals(e.report)||second.id.equals(e.report)));
+    }
+
     /** Disposable emulator only. Exercise a real cache miss and failed audio request, never just a mock error. */
     @Test public void coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();

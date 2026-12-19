@@ -1,8 +1,8 @@
 # Isolated visual QA: no release stage and no APK artifacts.
-name: Haafidh 76 — audit Inter FR EN WO
+name: Haafidh 76 — audit continuité et restauration
 on:
   push:
-    branches: [fix/haafidh-76-reception-ui-scope]
+    branches: [fix/haafidh-76-reception-continuity]
 permissions:
   contents: read
 concurrency:

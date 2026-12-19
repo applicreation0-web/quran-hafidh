@@ -29,6 +29,7 @@ final class HifzBackup {
     private static final int VERSION = 3;
     private static final int PREVIOUS_VERSION = 2;
     private static final String VOICE_OPTIONS = "voice_options";
+    private static final String DEFERRED_WORDS = "deferred_voice_words";
     private static final String FREE_MEM_NAME = "free_mem_preview";
     private static final String JOURNAL_NAME = "quran_hifz_restore_journal_v1";
     private static final String JOURNAL_KEY = "pending_restore";
@@ -50,8 +51,10 @@ final class HifzBackup {
     }
 
     private static JSONObject snapshot(Context context) throws JSONException {
+        JSONObject values=encoded(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getAll());
         return new JSONObject()
-            .put("values", encoded(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getAll()))
+            .put("values", values)
+            .put(DEFERRED_WORDS, exportDeferredWords(context,values))
             .put("dashboard", encoded(context.getSharedPreferences(DASHBOARD_NAME, Context.MODE_PRIVATE).getAll()))
             .put("j10", encoded(context.getSharedPreferences(J10ReviewStore.NAME, Context.MODE_PRIVATE).getAll()))
             .put("legacy_gates", encoded(context.getSharedPreferences(LEGACY_GATES, Context.MODE_PRIVATE).getAll()))
@@ -59,6 +62,46 @@ final class HifzBackup {
             .put(VOICE_OPTIONS, new JSONObject()
                 .put(CarryoverTolerance.KEY, CarryoverTolerance.read(context).key)
                 .put(VoiceCorrectionLevel.KEY, VoiceCorrectionLevel.read(context).key));
+    }
+
+    private static Set<String> eligibleDeferredWords(JSONObject values) throws JSONException {
+        String raw=(String)typedUniversalValue(values,RecitationJournalStore.KEY,"s",String.class,"");
+        try{
+            RecitationJournal.Snapshot journal=RecitationJournal.project(
+                RecitationJournalStore.decode(raw),java.time.Instant.MAX);
+            Set<String> eligible=new LinkedHashSet<>();
+            for(RecitationJournal.Event event:journal.reports)
+                if(event.origin==RecitationJournal.Origin.VOICE
+                        &&journal.verdicts.get(event.id)==RecitationJournal.Verdict.SIGNALLED
+                        &&!VoiceCorrectionLevel.neutral(event))
+                    eligible.add(event.id);
+            return eligible;
+        }catch(RuntimeException invalid){throw new JSONException("Invalid deferred word journal");}
+    }
+
+    private static JSONObject exportDeferredWords(Context context,JSONObject values) throws JSONException {
+        Map<String,?> saved=VoiceQuickReview.deferredPreferences(context).getAll();
+        Map<String,Boolean> valid=new TreeMap<>();
+        if(!saved.isEmpty())
+            for(String id:eligibleDeferredWords(values))
+                if(Boolean.TRUE.equals(saved.get(id)))valid.put(id,true);
+        return encoded(valid);
+    }
+
+    private static JSONObject deferredWords(JSONObject root) throws JSONException {
+        return root.has(DEFERRED_WORDS)?root.getJSONObject(DEFERRED_WORDS):null;
+    }
+
+    private static void validateDeferredWords(JSONObject values,JSONObject deferred) throws JSONException {
+        if(deferred==null||deferred.length()==0)return;
+        Set<String> eligible=eligibleDeferredWords(values);
+        for(Iterator<String> ids=deferred.keys();ids.hasNext();){
+            String id=ids.next();
+            JSONObject entry=deferred.getJSONObject(id);
+            if(!eligible.contains(id)||entry.length()!=2||!"b".equals(entry.opt("t"))
+                    ||!Boolean.TRUE.equals(entry.opt("v")))
+                throw new JSONException("Invalid deferred word reference");
+        }
     }
 
     private static JSONObject voiceOptions(JSONObject root) throws JSONException {
@@ -146,6 +189,8 @@ final class HifzBackup {
                     // Pre-v3 pending journals do not contain a free-memory snapshot.
                     JSONObject freeMem=before.optJSONObject("free_mem");
                     JSONObject voice=voiceOptions(before);
+                    JSONObject deferred=deferredWords(before);
+                    validateDeferredWords(values,deferred);
                     checkValues(values);checkValues(dashboard);
                     checkValues(oldJ10);checkValues(gates);
                     if(freeMem!=null)checkValues(freeMem);
@@ -155,6 +200,7 @@ final class HifzBackup {
                     replace(context.getSharedPreferences(LEGACY_GATES,Context.MODE_PRIVATE),gates);
                     if(freeMem!=null)replace(context.getSharedPreferences(FREE_MEM_NAME,Context.MODE_PRIVATE),freeMem);
                     restoreVoiceOptions(context,voice);
+                    if(deferred!=null)replace(VoiceQuickReview.deferredPreferences(context),deferred);
                     if(!journal.edit().remove(JOURNAL_KEY).commit())
                         throw new JSONException("Unable to finalize restore recovery.");
                 }catch(JSONException invalid) {
@@ -193,6 +239,7 @@ final class HifzBackup {
             // V1/V2 never contained free-memory progress: preserve the current local state.
             JSONObject freeMem=version==VERSION?root.getJSONObject("free_mem"):null;
             JSONObject voice=voiceOptions(root);
+            JSONObject deferred=deferredWords(root);
             checkValues(values);checkValues(dashboard);
             checkValues(j10);checkValues(gates);
             validateProgression(values);
@@ -213,6 +260,7 @@ final class HifzBackup {
                     throw new JSONException("Invalid recitation journal");
                 }
             }
+            validateDeferredWords(values,deferred);
             if(values.has(NativeFragilitySchedule.KEY)){
                 try{NativeFragilitySchedule.decode((String)typedUniversalValue(values,NativeFragilitySchedule.KEY,"s",String.class,"[]"));}
                 catch(RuntimeException invalid){throw new JSONException("Invalid native fragility schedule");}
@@ -272,6 +320,10 @@ final class HifzBackup {
                     }
                     restoreVoiceOptions(context,voice);
                     if(voice!=null)injectedProcessDeath("VOICE");
+                    if(deferred!=null){
+                        replace(VoiceQuickReview.deferredPreferences(context),deferred);
+                        injectedProcessDeath("DEFERRED_WORDS");
+                    }
                     if(!journal.edit().remove(JOURNAL_KEY).commit())
                         throw new JSONException("Unable to complete restore.");
                 }catch(JSONException | RuntimeException failure) {
