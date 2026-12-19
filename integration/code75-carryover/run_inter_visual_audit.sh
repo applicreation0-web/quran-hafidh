@@ -30,17 +30,9 @@ run_case(){
     adb pull "$p" "$out/"
   done <<< "$paths"
 }
-adb shell wm user-rotation lock 0
-nav='CarryoverDashboardInstrumentedTest#atlasCountsDistinctWordsAndRemovesOnlyAnAcknowledgedHighlight'
-dense='CarryoverDashboardInstrumentedTest#densePageTwelveKeepsVerseSignsAndOptionalDoubtsSeparate'
-adb shell wm size 1200x1600
-adb shell wm density 240
-run_case "atlas-boox-fr" "$nav" -e auditVisual profil-boox -e inter_locale fr
-adb shell wm size 360x800
-adb shell wm density 160
-adb shell settings put system font_scale 1.3
-run_case "atlas-smartphone-wo" "$dense" -e auditVisual smartphone -e inter_locale wo
-adb shell settings put system font_scale 1.0
-adb shell wm size 800x1280
-run_case "atlas-tablette-en" "$nav" -e auditVisual tablette -e inter_locale en
+suiteTest='CarryoverDashboardInstrumentedTest'
+run_case "audio-mot-non-cache-hors-ligne" "$suiteTest#coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords"
+run_case "sauvegarde-restauration-interrompue" "$suiteTest#deferredExactWordSurvivesBackupAndInterruptedRestore"
+run_case "continuite-veille-micro" "$suiteTest#mainRecitationContinuesThroughScreenOffAndWake"
+run_case "hifz-apres-an-nas" "$suiteTest#personalPostNasUsesHizbWithoutDisplacingStartedJuki"
 exit "$status"
