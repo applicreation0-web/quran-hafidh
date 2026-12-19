@@ -92,13 +92,13 @@ final class HifzAudioDialog {
         panel.addView(title);
 
         if (!targetedVerse)
-            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_previous, activity.getString(R.string.reading_next), v -> next()));
-        playPause = Ui.iconButton(activity, R.drawable.ic_ui_audio, activity.getString(R.string.audio_play), v -> toggle());
+            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_previous, activity.getString(R.string.voice_review_next_verse), v -> next()));
+        playPause = Ui.iconButton(activity, R.drawable.ic_ui_play, activity.getString(R.string.audio_play), v -> toggle());
         Button repeat = Ui.iconButton(activity, R.drawable.ic_ui_repeat, activity.getString(R.string.audio_repeat_verse), v -> playCurrent(false));
         Button close = Ui.iconButton(activity, R.drawable.ic_ui_close, activity.getString(R.string.ui_close), v -> detachInline());
         panel.addView(playPause);
         if (!targetedVerse)
-            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_next, activity.getString(R.string.reading_previous), v -> previous()));
+            panel.addView(Ui.iconButton(activity, R.drawable.ic_ui_next, activity.getString(R.string.voice_review_previous_verse), v -> previous()));
         panel.addView(repeat);
         panel.addView(close);
         host.addView(panel, new LinearLayout.LayoutParams(
@@ -279,10 +279,12 @@ final class HifzAudioDialog {
     private void setPlayIcon(boolean playing) {
         if (playPause == null) return;
         int pauseIcon=correctionControl?VoiceQuickReview.pauseIcon():R.drawable.ic_ui_pause;
-        Ui.setButtonIcon(playPause, playing ? pauseIcon : R.drawable.ic_ui_audio);
+        Ui.setButtonIcon(playPause, playing ? pauseIcon
+            :correctionControl&&!BuildConfig.TAJWEEDFORMER_CARRYOVER?R.drawable.ic_ui_audio:R.drawable.ic_ui_play);
         Ui.setIconDescription(playPause, activity.getString(playing ? R.string.session_pause_action
             : paused ? R.string.session_resume_action
-            : correctionControl ? R.string.voice_correction_listen : R.string.audio_play));
+            : correctionControl ? (BuildConfig.TAJWEEDFORMER_CARRYOVER
+                ?R.string.voice_review_husary_verse:R.string.voice_correction_listen) : R.string.audio_play));
         if (host != null) eink.local(host, prefs);else eink.local(playPause,prefs);
     }
 

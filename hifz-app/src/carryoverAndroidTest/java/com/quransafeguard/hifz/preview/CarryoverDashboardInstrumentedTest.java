@@ -893,6 +893,86 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    @Test public void atlasCountsDistinctWordsAndRemovesOnlyAnAcknowledgedHighlight() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        setAuditProfile(app);
+        final int page=4;
+        String session="atlas-navigation-"+UUID.randomUUID();
+        Word firstWord=new Word(page,2,17,1), secondWord=new Word(page,2,17,2), doubtWord=new Word(page,2,17,3);
+        Event first=report(session,"MASKED_READING",firstWord,"normal",Category.NATIVE_PRONUNCIATION);
+        Event extra=report(session,"MASKED_READING",firstWord,"tashkeel",Category.NATIVE_VOWEL);
+        Event second=report(session,"MASKED_READING",secondWord,"normal",Category.NATIVE_PRONUNCIATION);
+        Event doubt=report(session,"MASKED_READING",doubtWord,null,Category.NATIVE_PRONUNCIATION);
+        List<Event> fixture=List.of(first,extra,second,doubt);
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,page))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                setField(activity,"readingVoiceSession",session);
+                setField(activity,"readingVoicePage",page);
+                setField(activity,"readingPageUnassessed",false);
+                assertTrue(VoiceCorrectionLevel.ESSENTIAL.save(activity));
+                assertTrue(new RecitationJournalStore(activity).append(fixture));
+                assertFalse("Outstanding assessed words hold this folio",allowTurn(activity,page));
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var position=(android.widget.TextView)field(review,"correctionPosition");
+                assertEquals("Same word with two signals only gets one stop",
+                    activity.getString(R.string.voice_review_word_position,1,2),position.getText().toString());
+                var prev=(Button)field(review,"previousWord");
+                var next=(Button)field(review,"nextWord");
+                assertFalse("First stop cannot wrap",prev.isEnabled());
+                assertTrue(next.isEnabled()&&next.performClick());
+                assertEquals(secondWord,((Event)field(review,"selected")).word);
+                assertEquals(activity.getString(R.string.voice_review_word_position,2,2),position.getText().toString());
+                assertFalse("Last stop cannot wrap",next.isEnabled());
+                assertTrue(prev.isEnabled()&&prev.performClick());
+                assertEquals(firstWord,((Event)field(review,"selected")).word);
+                assertFalse("Navigation cannot acknowledge a word",((Button)field(review,"ack")).isEnabled());
+            });
+            auditCapture("10-atlas-deux-mots-avant");
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                // This fixture isolates the screen transition after the exact audio ends.
+                // The real online/offline media gates are exercised in separate scenarios.
+                setField(review,"listenedCorrectionWord",firstWord);
+                call(review,"paint",new Class<?>[0]);
+                var ack=(Button)field(review,"ack");
+                assertTrue(ack.isEnabled()&&ack.performClick());
+                var snapshot=new RecitationJournalStore(activity).snapshot(Instant.now());
+                assertEquals(Verdict.ACKNOWLEDGED,snapshot.verdicts.get(first.id));
+                assertEquals(Verdict.ACKNOWLEDGED,snapshot.verdicts.get(extra.id));
+                assertEquals(Verdict.SIGNALLED,snapshot.verdicts.get(second.id));
+                assertEquals(secondWord,((Event)field(review,"selected")).word);
+                var position=(android.widget.TextView)field(review,"correctionPosition");
+                assertEquals(activity.getString(R.string.voice_review_word_position,1,1),position.getText().toString());
+                assertFalse("The next word cannot inherit the previous listening receipt",ack.isEnabled());
+            });
+            assertRendered(screen,"readingQuickReview",
+                "(()=>{const a=[...document.querySelectorAll('#voice-anomaly-highlights g[data-voice-ids]')];"
+                +"const find=id=>a.find(e=>e.dataset.voiceIds.split(' ').includes(id));"
+                +"const pending=find("+JSONObject.quote(second.id)+");"
+                +"return !find("+JSONObject.quote(first.id)+")&&!find("+JSONObject.quote(extra.id)+")"
+                +"&&pending&&!!pending.querySelector('[data-voice-mark=highlight][stroke=none]');})()");
+            auditCapture("11-atlas-un-mot-apres");
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                setField(review,"listenedCorrectionWord",secondWord);
+                call(review,"paint",new Class<?>[0]);
+                var ack=(Button)field(review,"ack");
+                assertTrue(ack.isEnabled()&&ack.performClick());
+                var position=(android.widget.TextView)field(review,"correctionPosition");
+                assertEquals(activity.getResources().getQuantityString(R.plurals.voice_review_words_remaining,0,0),
+                    position.getText().toString());
+                assertTrue("One optional doubt never blocks turning",allowTurn(activity,page));
+            });
+        }
+    }
+
     @Test public void densePageTwelveKeepsVerseSignsAndOptionalDoubtsSeparate() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
         setAuditProfile(app);
@@ -950,6 +1030,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 android.graphics.Rect window=new android.graphics.Rect();
                 assertTrue("The word list action has a visible hit area",action.getGlobalVisibleRect(window));
                 assertEquals("The action is not clipped vertically",action.getHeight(),window.height());
+                assertTrue("The list entry is not hidden off the edge",window.width()>=Math.min(action.getWidth(),48));
                 assertTrue(action.performClick());
                 assertEquals(activity.getString(R.string.voice_review_close_words),action.getText().toString());
                 var list=wordChoices((android.view.View)field(review,"inlineIndex"));

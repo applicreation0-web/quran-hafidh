@@ -28,4 +28,18 @@
     <string name="voice_review_close_words">Tëj lim bi</string>
     <string name="voice_review_unrecognized_word">Baat bi app bi ràññeewul</string>
     <string name="voice_review_verse_word">Aaya %1$d, baat %2$d</string>
+    <string name="voice_review_previous_word">Baat bi jiitu</string>
+    <string name="voice_review_next_word">Baat bi topp</string>
+    <string name="voice_review_previous_short">Jiitu</string>
+    <string name="voice_review_next_short">Topp</string>
+    <string name="voice_review_word_position">%1$d ci %2$d</string>
+    <plurals name="voice_review_words_remaining">
+        <item quantity="one">%1$d baat bu war a jubbanti</item>
+        <item quantity="other">%1$d baat yu war a jubbanti</item>
+    </plurals>
+    <string name="voice_review_husary_open">Ubbi jumtukaayu déglu Al-Husary</string>
+    <string name="voice_review_husary_close">Tëj jumtukaayu déglu Al-Husary</string>
+    <string name="voice_review_husary_verse">Aaya bépp · Al-Husary</string>
+    <string name="voice_review_previous_verse">Aaya bi jiitu</string>
+    <string name="voice_review_next_verse">Aaya bi topp</string>
 </resources>

@@ -112,6 +112,6 @@
     <string name="voice_carryover_detected_label">Li app bi gis</string>
     <string name="voice_carryover_sound_unknown">Xaatu baat bi leerul</string>
     <string name="voice_carryover_optional_short">Lu wóorul: jàngaat sa coobare</string>
-    <string name="voice_carryover_correct_first_short">Jubbanti laata nga wëlbati</string>
+    <string name="voice_carryover_correct_first_short">Jubbanti laata nga jël xët bu ci toppu</string>
     <string name="voice_carryover_page_ready_short">Xët wi pare na</string>
 </resources>

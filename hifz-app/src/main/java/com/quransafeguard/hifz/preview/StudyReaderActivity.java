@@ -335,7 +335,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         freeActiveMaskButton.setVisibility(View.VISIBLE);
         readerActions.addView(freeActiveMaskButton);
         if(!mapPreview&&(voiceInspectionWord==null||tilawaCorrection!=null)){
-            readingAudioButton=Ui.iconButton(this,R.drawable.ic_ui_audio,getString(R.string.free_mem_audio),v->toggleReadingAudio());
+            readingAudioButton=Ui.iconButton(this,R.drawable.ic_ui_audio,getString(R.string.voice_review_husary_open),v->toggleReadingAudio());
             readerActions.addView(readingAudioButton);
         }
         updateFreeActiveMaskButton();
@@ -386,6 +386,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         readingAudioHost=Ui.column(this);
         readingAudioHost.setVisibility(View.GONE);
+        readingAudioHost.getViewTreeObserver().addOnGlobalLayoutListener(this::syncReadingAudioButton);
         readerStack.addView(readingAudioHost,new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         pageRail = Ui.row(this);
@@ -846,6 +847,14 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     }
     private void closeReadingAudio(){
         if(readingAudio!=null){readingAudio.close();readingAudio=null;}
+        syncReadingAudioButton();
+    }
+    private void syncReadingAudioButton(){
+        if(readingAudioButton==null)return;
+        boolean show=readingAudioHost!=null&&readingAudioHost.getVisibility()==View.VISIBLE;
+        if(readingAudioButton.isSelected()==show&&readingAudioButton.getContentDescription()!=null)return;
+        readingAudioButton.setSelected(show);
+        Ui.setIconDescription(readingAudioButton,getString(show?R.string.voice_review_husary_close:R.string.voice_review_husary_open));
     }
     private void toggleReadingAudio(){
         if(VoiceCorrectionLevel.nativeDashboard()&&readingQuickReview!=null)readingQuickReview.close();
@@ -865,6 +874,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             if(verses.isEmpty())return;
             readingAudio=new HifzAudioDialog(this,mushaf,verses);
             readingAudio.attachInline(readingAudioHost);
+            syncReadingAudioButton();
             showControls();
         }catch(RuntimeException invalid){readingVoiceError();}
     }
@@ -1242,6 +1252,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
         String description=semanticCuesEnabled?getString(R.string.reading_anchors_hide)
             :getString(R.string.reading_anchors_show);
         Ui.setIconDescription(semanticButton,description);
+        if(freeActiveMaskButton!=null&&!mapPreview&&ayahThemesCues!=null)
+            androidx.core.view.ViewCompat.replaceAccessibilityAction(freeActiveMaskButton,
+                androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                description,(view,args)->view.performLongClick());
         int icon=R.drawable.ic_ui_semantic_anchor;
         if (icon != 0) Ui.setButtonIcon(semanticButton, icon);
     }

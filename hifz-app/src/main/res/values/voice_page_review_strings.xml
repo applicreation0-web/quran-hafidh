@@ -28,4 +28,18 @@
     <string name="voice_review_close_words">Fermer la liste</string>
     <string name="voice_review_unrecognized_word">Mot non reconnu</string>
     <string name="voice_review_verse_word">Verset %1$d, mot %2$d</string>
+    <string name="voice_review_previous_word">Mot précédent</string>
+    <string name="voice_review_next_word">Mot suivant</string>
+    <string name="voice_review_previous_short">Précédent</string>
+    <string name="voice_review_next_short">Suivant</string>
+    <string name="voice_review_word_position">%1$d sur %2$d</string>
+    <plurals name="voice_review_words_remaining">
+        <item quantity="one">%1$d mot à corriger</item>
+        <item quantity="other">%1$d mots à corriger</item>
+    </plurals>
+    <string name="voice_review_husary_open">Ouvrir le lecteur Al-Husary</string>
+    <string name="voice_review_husary_close">Fermer le lecteur Al-Husary</string>
+    <string name="voice_review_husary_verse">Verset entier · Al-Husary</string>
+    <string name="voice_review_previous_verse">Verset précédent</string>
+    <string name="voice_review_next_verse">Verset suivant</string>
 </resources>

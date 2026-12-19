@@ -38,7 +38,9 @@ final class VoiceQuickReview implements MushafView.Listener {
     private FrameLayout overlay;
     private MushafView pageView;
     private Button listenButton;
-    private TextView title;
+    private TextView title, correctionPosition;
+    private Button previousWord, nextWord;
+    private LinearLayout correctionNavigation;
     private TextView nativeDetail, expectedUnit, detectedUnit, audioScope, correctionExplanation;
     private LinearLayout comparison;
     private List<VoiceTakeStore.UnlocatedDiagnostic> unlocated=Collections.emptyList();
@@ -198,7 +200,11 @@ final class VoiceQuickReview implements MushafView.Listener {
             ?finalPending:combined(finalPending,preview));
     }
     static String countLabel(List<Event> reports){
-        if(VoiceCorrectionLevel.nativeDashboard())return Long.toString(reports.stream().filter(e->!VoiceCorrectionLevel.neutral(e)).count());
+        if(VoiceCorrectionLevel.nativeDashboard()){
+            var confirmed=reports.stream().filter(e->!VoiceCorrectionLevel.neutral(e));
+            return Long.toString(BuildConfig.TAJWEEDFORMER_CARRYOVER
+                ?confirmed.map(e->e.word).distinct().count():confirmed.count());
+        }
         int certain=0,uncertain=0;
         for(Event e:reports){if(e.verdict==Verdict.UNCERTAIN)uncertain++;else certain++;}
         // Count individually actionable reports, not distinct words. Geometry still groups by word.
@@ -213,7 +219,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         reports=VoiceCorrectionLevel.actionable(b.getContext(),reports);
         int count=reports.size();
         long verify=reports.stream().filter(VoiceCorrectionLevel::neutral).count();
-        long faults=count-verify;
+        long faults=BuildConfig.TAJWEEDFORMER_CARRYOVER
+            ?reports.stream().filter(e->!VoiceCorrectionLevel.neutral(e)).map(e->e.word).distinct().count():count-verify;
         String label=countLabel(reports);
         if(verify>0&&!BuildConfig.TAJWEEDFORMER_CARRYOVER)label+=" · "+verify+"□";
         if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&!evaluated&&faults==0)label="";
@@ -229,7 +236,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(visible&&(verify>0||!label.isEmpty())){
             if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
                 if(evaluated||faults>0)description+=" · "+b.getResources().getQuantityString(
-                    R.plurals.voice_hikma_report_count,(int)faults,faults);
+                    R.plurals.voice_review_words_remaining,(int)faults,faults);
                 if(verify>0)description+=" · "+b.getContext().getString(R.string.voice_page_optional_marks);
             }else description+=" "+label;
         }
@@ -357,7 +364,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             rows.removeIf(e->e.word.page!=preferredPage);
             List<Event> blockers=blockingRows(activity,rows);
             selected=rows.isEmpty()?null:(!BuildConfig.TAJWEEDFORMER_CARRYOVER||blockers.isEmpty()
-                ?rows.get(0):blockers.get(0));
+                ?rows.get(0):Collections.min(blockers,CORRECTION_ORDER));
             if(preferredId!=null)for(Event e:rows)if(e.id.equals(preferredId)){selected=e;break;}
         }
         boolean contextual=contextualHost!=null;
@@ -395,10 +402,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         header.addView(title,new LinearLayout.LayoutParams(0,contextual?-2:Ui.dp(activity,48),1f));
         if(contextual){title.setTextSize(activePageReview?(compactPhoneSide()?14f:16f):13f);title.setIncludeFontPadding(false);title.setEllipsize(android.text.TextUtils.TruncateAt.END);}
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
-        if(reviewWordsButton!=null){
-            column.addView(reviewWordsButton,new LinearLayout.LayoutParams(-2,-2));
-            updateReviewWordsButton();
-        }
+        if(atlasWordReview())column.addView(buildCorrectionNavigation(),new LinearLayout.LayoutParams(-1,-2));
+        else if(reviewWordsButton!=null)column.addView(reviewWordsButton,new LinearLayout.LayoutParams(-2,-2));
+        updateReviewWordsButton();
         // Use the existing Haafidh consultation convention: a fixed action strip,
         // with independently scrollable content. Portrait keeps the full page width.
         final int windowWidth=Ui.windowWidthDp(activity), windowHeight=Ui.windowHeightDp(activity);
@@ -474,7 +480,9 @@ final class VoiceQuickReview implements MushafView.Listener {
             correctionBody.addView(unlocatedDetail,new LinearLayout.LayoutParams(-1,-2));
         }
         LinearLayout bar=Ui.row(activity);bar.setGravity(Gravity.CENTER);
-        listenButton=Ui.iconButton(activity,R.drawable.ic_ui_audio,activity.getString(VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
+        listenButton=Ui.iconButton(activity,BuildConfig.TAJWEEDFORMER_CARRYOVER?R.drawable.ic_ui_play:R.drawable.ic_ui_audio,
+            activity.getString(BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_review_husary_verse:
+                VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_listen:R.string.voice_husary),v->listen());
         rereadButton=Ui.iconButton(activity,R.drawable.ic_ui_voice_mic,activity.getString(R.string.voice_microphone),v->reread());
         if(BuildConfig.TAJWEEDFORMER_CARRYOVER){
             wordListenButton=Ui.smallButton(activity,0,
@@ -487,7 +495,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             LinearLayout optionalVerse=Ui.row(activity);
             optionalVerse.setGravity(Gravity.CENTER);
             optionalVerse.addView(listenButton);
-            TextView verseLabel=Ui.text(activity,activity.getString(R.string.voice_review_listen_verse),13f,false);
+            TextView verseLabel=Ui.text(activity,activity.getString(BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_review_husary_verse:R.string.voice_review_listen_verse),13f,false);
             verseLabel.setOnClickListener(v->{if(listenButton.isEnabled())listen();});
             verseLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             optionalVerse.addView(verseLabel,new LinearLayout.LayoutParams(-2,-2));
@@ -501,7 +509,11 @@ final class VoiceQuickReview implements MushafView.Listener {
             VoiceCorrectionLevel.nativeDashboard()?R.string.voice_correction_acknowledge:R.string.voice_retain),v->acknowledge());
         bar.addView(ack);
         nextButton=Ui.iconButton(activity,R.drawable.ic_ui_jump_next,activity.getString(R.string.fragility_next),v->next());
-        bar.addView(nextButton);
+        if(atlasWordReview()&&reviewWordsButton!=null){
+            reviewWordsButton.setTextSize(13f);
+            reviewWordsButton.setPadding(Ui.dp(activity,6),0,Ui.dp(activity,6),0);
+            bar.addView(reviewWordsButton,new LinearLayout.LayoutParams(-2,Ui.dp(activity,48)));
+        }else bar.addView(nextButton);
         listenButton.setEnabled(false);rereadButton.setEnabled(false);ack.setEnabled(false);nextButton.setEnabled(false);
         if(VoiceCorrectionLevel.nativeDashboard()){
             Ui.quietDisabledIcon(listenButton);Ui.quietDisabledIcon(rereadButton);
@@ -602,8 +614,9 @@ final class VoiceQuickReview implements MushafView.Listener {
         HifzAudioDialog previous=audio;audio=null;
         if(previous!=null)previous.close();
         if(VoiceCorrectionLevel.nativeDashboard()&&listenButton!=null){
-            Ui.setButtonIcon(listenButton,R.drawable.ic_ui_audio);
-            Ui.setIconDescription(listenButton,activity.getString(R.string.voice_correction_listen));
+            Ui.setButtonIcon(listenButton,BuildConfig.TAJWEEDFORMER_CARRYOVER?R.drawable.ic_ui_play:R.drawable.ic_ui_audio);
+            Ui.setIconDescription(listenButton,activity.getString(BuildConfig.TAJWEEDFORMER_CARRYOVER
+                ?R.string.voice_review_husary_verse:R.string.voice_correction_listen));
         }
     }
     void close(){
@@ -630,7 +643,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(previousPage!=null)previousPage.setListener(null);
         cleanup(this::cancelReread);
         cleanup(this::closeAudio);
-        selectedWordLabel=null;wordAudioStatus=null;wordListenButton=null;wordPostponeButton=null;reviewWordsButton=null;wordReference=null;
+        selectedWordLabel=null;wordAudioStatus=null;wordListenButton=null;wordPostponeButton=null;reviewWordsButton=null;correctionNavigation=null;correctionPosition=null;previousWord=null;nextWord=null;wordReference=null;
         cleanup(this::closeInlineIndex);
         cleanup(this::dismissUnlocated);
         android.app.AlertDialog previousIndex=index;index=null;
@@ -672,7 +685,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             String heading=nativeHeading(e.word.page,e.word,provisional||mainCaptureBusy.getAsBoolean());
             List<Event> sameWord=new ArrayList<>();
             for(Event other:rows)if(e.word.equals(other.word))sameWord.add(other);
-            if(sameWord.size()>1)heading+=" · "+(sameWord.indexOf(e)+1)+"/"+sameWord.size();
+            if(!atlasWordReview()&&sameWord.size()>1)heading+=" · "+(sameWord.indexOf(e)+1)+"/"+sameWord.size();
             title.setText(heading);
             title.setContentDescription(heading+" · "+label+" · "+activity.getString(R.string.voice_review_remaining));
         }else title.setText(label+" · "+detail);
@@ -713,7 +726,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         // Keep the action visible independently of the number of readings on small screens.
         if(BuildConfig.TAJWEEDFORMER_CARRYOVER&&activePageReview&&contextualHost!=null&&!provisional){
             StringBuilder compact=new StringBuilder(heading);
-            if(!number.isEmpty())compact.append('\n').append(number);
+            if(!atlasWordReview()&&!number.isEmpty())compact.append('\n').append(number);
             int state=blockers.isEmpty()?(activePageUnassessed?R.string.voice_v4_page_unassessed:
                 R.string.voice_carryover_page_ready_short):R.string.voice_carryover_correct_first_short;
             // Put the required action ahead of optional notes in the narrow side column.
@@ -753,6 +766,91 @@ final class VoiceQuickReview implements MushafView.Listener {
         return unit;
     }
 
+    private boolean atlasWordReview(){
+        return BuildConfig.TAJWEEDFORMER_CARRYOVER&&contextualHost!=null&&activePageReview;
+    }
+
+    private List<Event> atlasStops(){
+        return ReviewWordNavigation.stops(rows,e->!VoiceCorrectionLevel.neutral(e),e->e.word,
+            CORRECTION_ORDER.thenComparingInt(e->Objects.equals(e.session,session)?0:1));
+    }
+
+    private int atlasPosition(List<Event> stops){
+        if(selected!=null)
+            for(int i=0;i<stops.size();i++)if(stops.get(i).word.equals(selected.word))return i;
+        return -1;
+    }
+
+    private void moveAtlasWord(int direction){
+        List<Event> stops=atlasStops();
+        int next=ReviewWordNavigation.step(atlasPosition(stops),direction,stops.size());
+        if(next>=0)select(stops.get(next));
+    }
+
+    private LinearLayout buildCorrectionNavigation(){
+        correctionNavigation=Ui.row(activity);
+        correctionNavigation.setGravity(Gravity.CENTER_VERTICAL);
+        boolean compact=compactPhoneSide();
+        if(compact){
+            previousWord=Ui.iconButton(activity,R.drawable.ic_ui_back,
+                activity.getString(R.string.voice_review_previous_word),button->moveAtlasWord(-1));
+            nextWord=Ui.iconButton(activity,R.drawable.ic_ui_jump_next,
+                activity.getString(R.string.voice_review_next_word),button->moveAtlasWord(1));
+        }else{
+            previousWord=Ui.smallButton(activity,0,activity.getString(R.string.voice_review_previous_short),button->moveAtlasWord(-1));
+            nextWord=Ui.smallButton(activity,0,activity.getString(R.string.voice_review_next_short),button->moveAtlasWord(1));
+            for(Button button:new Button[]{previousWord,nextWord}){
+                button.setTextSize(13f);
+                button.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
+            }
+        }
+        previousWord.setContentDescription(activity.getString(R.string.voice_review_previous_word));
+        nextWord.setContentDescription(activity.getString(R.string.voice_review_next_word));
+        correctionNavigation.addView(previousWord,new LinearLayout.LayoutParams(-2,Ui.dp(activity,48)));
+        LinearLayout progress=Ui.row(activity);
+        progress.setGravity(Gravity.CENTER);
+        View rings=new View(activity){
+            private final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(android.graphics.Canvas canvas){
+                float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(x,y);
+                ink.setColor(Ui.INK);
+                ink.setStrokeWidth(Ui.dp(activity,1));
+                ink.setStyle(android.graphics.Paint.Style.STROKE);
+                canvas.drawCircle(x,y,r*.88f,ink);
+                canvas.drawCircle(x,y,r*.61f,ink);
+                ink.setStyle(android.graphics.Paint.Style.FILL);
+                canvas.drawCircle(x,y,r*.28f,ink);
+            }
+        };
+        rings.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        rings.setClickable(false);
+        LinearLayout.LayoutParams ringParams=new LinearLayout.LayoutParams(Ui.dp(activity,20),Ui.dp(activity,20));
+        ringParams.rightMargin=Ui.dp(activity,4);
+        progress.addView(rings,ringParams);
+        correctionPosition=Ui.text(activity,"",14f,true);
+        correctionPosition.setGravity(Gravity.CENTER);
+        correctionPosition.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        progress.addView(correctionPosition,new LinearLayout.LayoutParams(-2,-2));
+        correctionNavigation.addView(progress,new LinearLayout.LayoutParams(0,-2,1f));
+        correctionNavigation.addView(nextWord,new LinearLayout.LayoutParams(-2,Ui.dp(activity,48)));
+        return correctionNavigation;
+    }
+
+    private void updateCorrectionNavigation(){
+        if(correctionNavigation==null)return;
+        List<Event> stops=atlasStops();
+        int current=atlasPosition(stops), remaining=stops.size();
+        boolean provisional=mainCaptureBusy.getAsBoolean()||activePageUnassessed;
+        correctionNavigation.setVisibility(provisional&&remaining==0?View.GONE:View.VISIBLE);
+        String label=current>=0
+            ?activity.getString(R.string.voice_review_word_position,current+1,remaining)
+            :activity.getResources().getQuantityString(R.plurals.voice_review_words_remaining,remaining,remaining);
+        if(!label.contentEquals(correctionPosition.getText()))correctionPosition.setText(label);
+        boolean covered=inlineIndex!=null&&!inlineRail;
+        previousWord.setEnabled(!covered&&ReviewWordNavigation.step(current,-1,remaining)>=0);
+        nextWord.setEnabled(!covered&&ReviewWordNavigation.step(current,1,remaining)>=0);
+    }
+
     private void updateReviewWordsButton(){
         if(reviewWordsButton==null)return;
         int label=inlineIndex==null?R.string.voice_review_show_words:R.string.voice_review_close_words;
@@ -768,6 +866,7 @@ final class VoiceQuickReview implements MushafView.Listener {
 
     private void updateNativeDetail(){
         updateReviewWordsButton();
+        updateCorrectionNavigation();
         if(nativeDetail==null)return;
         JSONObject diagnostic=selectedDiagnostics().optJSONObject(0);
         boolean lexical=selected!=null&&(selected.category==Category.OMITTED_WORD||selected.category==Category.SKIPPED_PASSAGE);
@@ -1006,6 +1105,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     private void navigate(int page){
+        updateCorrectionNavigation();
         ack.setEnabled(false);rereadButton.setEnabled(false);listenButton.setEnabled(false);
         if(nextButton!=null)nextButton.setEnabled(!rows.isEmpty());
         if(contextualHost!=null){
@@ -1165,6 +1265,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         panel.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
         inlineIndex=panel;inlineRail=false;
         updateReviewWordsButton();
+        updateCorrectionNavigation();
         if(contextualHost!=null){
             // Keep two full-size choices visible instead of cropping the second line.
             // Larger lists scroll in the same detail area. The action strip stays in place.
@@ -1258,6 +1359,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         if(inlineIndex.getParent() instanceof ViewGroup)((ViewGroup)inlineIndex.getParent()).removeView(inlineIndex);
         inlineIndex=null;inlineRail=false;
         updateReviewWordsButton();
+        updateCorrectionNavigation();
         if(detailScroll!=null)detailScroll.setVisibility(View.VISIBLE);
         if(pageView!=null)pageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         if(open()&&painted>0)paint();
@@ -1283,7 +1385,7 @@ final class VoiceQuickReview implements MushafView.Listener {
         boolean captureBusy=mainCaptureBusy.getAsBoolean();
         listenButton.setEnabled(reread==null&&(!VoiceCorrectionLevel.nativeDashboard()||!captureBusy));
         if(VoiceCorrectionLevel.nativeDashboard()&&audio==null)
-            Ui.setIconDescription(listenButton,activity.getString(R.string.voice_review_listen_verse));
+            Ui.setIconDescription(listenButton,activity.getString(BuildConfig.TAJWEEDFORMER_CARRYOVER?R.string.voice_review_husary_verse:R.string.voice_review_listen_verse));
         Verdict verdict=verdicts.get(selected.id);
         // A live preview is view-only until Tilawa has finalized the take.
         boolean finalized=verdict==Verdict.SIGNALLED||verdict==Verdict.UNCERTAIN;
@@ -1441,13 +1543,19 @@ final class VoiceQuickReview implements MushafView.Listener {
                 ||painted!=selected.word.page
                 ||BuildConfig.TAJWEEDFORMER_CARRYOVER&&!selected.word.equals(listenedCorrectionWord))return;
         Event e=selected;RecitationJournalStore journal=new RecitationJournalStore(activity);
-        Instant now=Instant.now();Verdict v=journal.snapshot(now).verdicts.get(e.id);
+        Instant now=Instant.now();Map<String,Verdict> snapshot=journal.snapshot(now).verdicts;
+        Verdict v=snapshot.get(e.id);
         try{
             if(v!=Verdict.SIGNALLED&&v!=Verdict.UNCERTAIN)return;
             List<Event> resolved=new ArrayList<>();
-            for(Event row:rows)if(row==e||CARRYOVER_ENGINE.equals(e.engine)&&e.word.equals(row.word)
-                    &&(!BuildConfig.TAJWEEDFORMER_CARRYOVER||e.session.equals(row.session)&&e.mode.equals(row.mode)))
-                resolved.add(row);
+            for(Event row:rows){
+                Verdict rowVerdict=snapshot.get(row.id);
+                boolean finalized=rowVerdict==Verdict.SIGNALLED||rowVerdict==Verdict.UNCERTAIN;
+                boolean sameWord=e.word.equals(row.word);
+                if(row==e||finalized&&sameWord&&(atlasWordReview()
+                        ||CARRYOVER_ENGINE.equals(e.engine)&&(!BuildConfig.TAJWEEDFORMER_CARRYOVER
+                            ||e.session.equals(row.session)&&e.mode.equals(row.mode))))resolved.add(row);
+            }
             Verdict resolution=VoiceCorrectionLevel.nativeDashboard()?Verdict.ACKNOWLEDGED:Verdict.RETAINED;
             List<Event> decisions=new ArrayList<>();
             List<Event> confirmed=new ArrayList<>();
@@ -1470,6 +1578,14 @@ final class VoiceQuickReview implements MushafView.Listener {
             reopenRail=keepRail&&!rows.isEmpty();
             if(rows.isEmpty()){
                 if(VoiceCorrectionLevel.nativeDashboard())showEmptyPage(e.word.page);else close();
+                return;
+            }
+            if(atlasWordReview()){
+                List<Event> stops=atlasStops();
+                Event following=null;
+                for(Event stop:stops)if(CORRECTION_ORDER.compare(stop,e)>0){following=stop;break;}
+                if(following==null&&!stops.isEmpty())following=stops.get(stops.size()-1);
+                if(following==null)showEmptyPage(e.word.page);else select(following);
                 return;
             }
             Event remaining=rows.get(Math.min(i,rows.size()-1));
@@ -2038,7 +2154,7 @@ final class VoiceQuickReview implements MushafView.Listener {
     }
 
     private static String heekmaMarkerScript(JSONArray rows,int page,long generation,boolean showWords,String reportLabel,boolean nativeRail,String wordCountLabel){
-        return "(function(rows,page,generation,showWords,reportLabel,nativeRail,rightRail,wordCountLabel){\nif(window.__voiceMarkersDispose)window.__voiceMarkersDispose();\nvar svg=document.querySelector('#mushaf svg'),host=document.getElementById('box');\nif(!svg||!host||!svg.viewBox||svg.viewBox.baseVal.width!==345||svg.viewBox.baseVal.height!==550)return [];\nvar directWord="+BuildConfig.TAJWEEDFORMER_CARRYOVER+";\nif(showWords&&!nativeRail&&!directWord){document.body.dataset.voiceRail=rightRail?'right':'left';document.body.dataset.voiceClean='1';document.body.style.setProperty('--voice-rail-width','32px');updateSideMarks();updateCenterMark();updatePageBadge();}\nif(!rows.length)return [];\nvar ns='http://www.w3.org/2000/svg';\n// The reader sidecar is normalized; pages 1 and 2 retain nonzero SVG origins. Convert once for every overlay and hit target.\nrows=rows.filter(function(r){return validWordBox(r.b);}).map(function(r){return Object.assign({},r,{b:wordBoxInSvgSpace(r.b,svg)});}).filter(function(r){return r.b!==null;});\nif(!rows.length)return [];\nvar vb=svg.viewBox.baseVal;\nvar countsOnly="+BuildConfig.TAJWEEDFORMER_CARRYOVER+";\nfunction distinctWords(rs){return new Set(rs.map(function(r){return r.wordKey||r.id;})).size;}\nfunction wordBadge(n){return n===1?'●':String(n);}\n// Reuse the outside blank space on height-limited landscape screens.\n// Keep the full 15px diacritics, never squeeze adjacent rows vertically.\nfunction collectRailGroups(){\n var t=svg.getScreenCTM(),f=host.getBoundingClientRect(),groups=[];\n if(!t||!f.height)return groups;\n var bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\n rows.filter(function(r){return !r.neutral;}).forEach(function(r){var cy=(r.b[1]+r.b[3])/2;var band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\n var mid=band?(Number(band.top)+Number(band.bottom))/2:cy;\n var y=new DOMPoint(0,mid).matrixTransform(t).y-f.top;\n var key=band?'line:'+String(band.id):'word:'+r.b.join(',');\n var a=groups.find(function(g){return g.key===key;});if(!a){a={key:key,y:y,rows:[]};groups.push(a);}a.rows.push(r);});\n return groups.sort(function(a,b){return a.y-b.y;});\n}\nfunction assignRailLanes(groups,height){\n var ends=[],h=Math.min(24,height);\n groups.forEach(function(a){a.top=Math.max(0,Math.min(height-h,a.y-h/2));a.height=h;\n var lane=ends.findIndex(function(end){return end+1<=a.top;});\n if(lane<0)lane=ends.length;\n ends[lane]=a.top+h;a.lane=lane;});\n return Math.max(1,ends.length);\n}\n// Pack the portrait column at integral CSS-pixel boundaries. A real gap\n// prevents fractional WebView rounding from making adjacent buttons overlap.\n// Prefer the original line centre, shifting only as much as the available height requires.\nfunction packRailGroups(groups,height,lanes){\n var H=Math.max(1,Math.floor(height)),gap=1;\n for(var lane=0;lane<lanes;lane++){\n   var col=groups.filter(function(a,i){return i%lanes===lane;});\n   var h=Math.max(1,Math.min(24,Math.floor((H-gap*Math.max(0,col.length-1))/Math.max(1,col.length))));\n   var previous=-gap;\n   col.forEach(function(a,i){\n     var lower=previous+gap,upper=Math.max(lower,H-h-(col.length-1-i)*(h+gap));\n     a.top=Math.max(lower,Math.min(upper,Math.round(a.y-h/2)));\n     a.height=h;a.lane=lane;previous=a.top+h;\n   });\n }\n}\nfunction fitVoiceRail(){\n if(nativeRail||!showWords)return {width:32,laneWidth:32,lanes:1,stagger:false};\n var groups=collectRailGroups(),ctx=document.createElement('canvas').getContext('2d'),desired=32;\n if(ctx)groups.forEach(function(a){var label=countsOnly?wordBadge(distinctWords(a.rows)):lineLabel(a.rows.map(function(r){return r.symbol;}));ctx.font='700 12px sans-serif';var measured=ctx.measureText(label).width;var marks=label.match(/◌[ًٌٍَُِّْ]/g)||[];marks.forEach(function(mark){ctx.font='700 12px sans-serif';var base=ctx.measureText(mark).width;ctx.font='700 15px sans-serif';measured+=Math.max(0,ctx.measureText(mark).width-base);});desired=Math.max(desired,Math.ceil(measured)+10);});\n var cap=Math.max(32,Math.min(88,Math.floor(host.clientWidth*0.22)));\n var laneWidth=Math.min(desired,cap),lanes=1,stagger=false;\n // Reserve multiple columns only when the full height-limited Mushaf and\n // its original 72px decoration gutters still fit. No portrait widening.\n var spare=Math.floor(host.clientWidth-(Math.max(0,host.clientHeight-4)*345/550)-72);\n var needed=assignRailLanes(groups,host.clientHeight);\n if(host.clientWidth>host.clientHeight&&needed>1&&spare>=needed*32){\n   lanes=needed;laneWidth=Math.min(desired,88,Math.floor(Math.min(spare,264)/lanes));\n   if(laneWidth>=32)stagger=true;else{lanes=1;laneWidth=Math.min(desired,cap);}\n }\n // On portrait phones reuse the existing width budget for a second column\n // only if a 24px row cannot be retained in one column. Do not steal more\n // page width than the original cap.\n if(!stagger){\n   var capacity=Math.max(1,Math.floor((host.clientHeight+1)/25));\n   var count=Math.max(1,Math.ceil(groups.length/capacity));\n   var permitted=Math.max(1,Math.floor(cap/32));\n   lanes=Math.min(count,permitted);\n   laneWidth=Math.min(desired,Math.floor(cap/lanes));\n }\n var width=laneWidth*lanes;\n document.body.style.setProperty('--voice-rail-width',width+'px');\n updateSideMarks();updateCenterMark();updatePageBadge();\n return {width:width,laneWidth:laneWidth,lanes:lanes,stagger:stagger};\n}\nif(!directWord)fitVoiceRail();\nfunction make(tag,attrs,parent){var el=document.createElementNS(ns,tag);Object.keys(attrs).forEach(function(k){el.setAttribute(k,attrs[k]);});if(parent)parent.appendChild(el);return el;}\nvar marks=make('g',{id:'voice-anomaly-highlights'},svg);marks.style.pointerEvents='none';\nvar hits=make('g',{id:'voice-word-hit-targets'},svg);hits.style.pointerEvents='none';\nvar words=new Map();\nrows.forEach(function(r){var b=r.b;if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1])return;\nvar key=b.join(','),a=words.get(key);if(!a){a={b:b,rows:[]};words.set(key,a);}a.rows.push(r);});\nfunction send(id){HifzNative.voiceMarkerTap(id,page,generation);}\nvar audioExclusion=null;\n// Apply only to audio polygons, only in this correction document. Preserve the\n// black glyphs; remove the audio tint below confirmed anomaly backgrounds.\nif(showWords){\n var certainBoxes=Array.from(words.values()).filter(function(a){return a.rows.some(function(r){return r.word;});});\n if(certainBoxes.length){\n  audioExclusion=make('defs',{},svg);\n  var mask=make('mask',{id:'heekma-audio-exclusion',maskUnits:'userSpaceOnUse',maskContentUnits:'userSpaceOnUse',x:vb.x,y:vb.y,width:vb.width,height:vb.height},audioExclusion);\n  make('rect',{x:vb.x,y:vb.y,width:vb.width,height:vb.height,fill:'white'},mask);\n  certainBoxes.forEach(function(a){var b=a.b;make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'black'},mask);});\n  var css=make('style',{},audioExclusion);\n  css.textContent='#mushaf svg .ayahPolygon.audio { mask: url(#heekma-audio-exclusion); }';\n }\n}\n// Round-trip physical QCF boxes once; use screen pixels for a real gap at every zoom.\nvar carryoverMono="+BuildConfig.TAJWEEDFORMER_CARRYOVER+";\nvar ink=(typeof pageWordBoxes!=='undefined')?pageWordBoxes.map(function(p){return wordBoxInSvgSpace(p,svg);}).filter(Boolean):[];\nvar matrix=carryoverMono?svg.getScreenCTM():null;\nvar sx=matrix?Math.abs(matrix.a):0,sy=matrix?Math.abs(matrix.d):0;\nvar verseSigns=carryoverMono?voiceAyahSignBoxes(svg,sx,sy):[];\nvar hitCandidates=[];\nwords.forEach(function(a){\nvar b=a.b,rs=a.rows.filter(function(r){return r.word;});if(!rs.length)return;\nvar target=rs.find(function(r){return r.selected;})||rs[0];\nvar selected=rs.some(function(r){return r.selected;});\nvar deferred=directWord&&rs.some(function(r){return r.deferred;});\n// Presentation priority only: preserve every native event and its independent acknowledgement.\n// An omission stays paper-coloured even if the live reader had revealed that exact word.\n// Use the existing sheet colour (white E-Ink, cream LCD), never the surrounding UI paper.\nvar confirmed=rs.filter(function(r){return !r.uncertain;});\nvar omission=confirmed.some(function(r){return r.omission;});\nvar memory=confirmed.some(function(r){return !r.phonetic&&!r.omission;});\nvar style=omission?'omission':memory?'memory':confirmed.length?'phonetic':'uncertain';\nif(style==='uncertain'&&rs.every(function(r){return r.neutral;}))style='neutral';\nvar shade=!directWord&&style==='memory'?(selected?'.18':'.14'):'0';\nvar mark=make('g',{'data-voice-style':style,'data-voice-selected':selected?'true':'false','data-voice-box':b.join(','),'data-voice-ids':rs.map(function(r){return r.id;}).join(' '),'data-voice-deferred':deferred?'1':'0'},marks);\n// A fixed 10-unit band in the physical line, with a small horizontal inset,\n// keeps adjacent diagnostic marks separate and never changes the source mask.\nvar bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\nvar cy=(b[1]+b[3])/2;\nvar band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\nvar h=10,mid=band?(Number(band.top)+Number(band.bottom))/2:cy;\nvar y=mid-h/2;\nvar inset=Math.min(1.1,(b[2]-b[0])*0.12);\nvar box={x:b[0]+inset,y:y,width:b[2]-b[0]-2*inset,height:h,rx:1.1,stroke:'none'};\nvar neighbors=ink.filter(function(p){return p.some(function(v,i){return Math.abs(v-b[i])>0.01;});});\nif(omission){\n // Preserve the existing omission mask; never erase adjacent words or verse signs.\n rectMinus([b],neighbors.concat(verseSigns)).forEach(function(p){make('rect',{x:p[0],y:p[1],width:p[2]-p[0],height:p[3]-p[1],stroke:'none',fill:'var(--sheet)'},mark);});\n}else if(shade!=='0')make('rect',Object.assign({},box,{fill:'#000','fill-opacity':shade}),mark);\nif(directWord){\n // Corrections use one translucent wash, with no outline or glyph.\n // Unselected doubts stay available in the report without painting the page.\n if(confirmed.length||selected){\n   var alpha=selected?(confirmed.length&&!deferred?'.36':confirmed.length?'.16':'.10'):(deferred?'.10':'.29');\n   rectMinus([b],neighbors.concat(verseSigns)).forEach(function(p){\n     make('rect',{x:p[0],y:p[1],width:p[2]-p[0],height:p[3]-p[1],fill:'#000',\n       'fill-opacity':alpha,stroke:'none','data-voice-mark':'highlight'},mark);\n   });\n }\n}else{\nif(style==='neutral')make('rect',Object.assign({},box,{fill:rs.some(function(r){return r.softNeutral;})?'var(--sheet)':'none','fill-opacity':'.18',stroke:'#555','stroke-width':'.6','stroke-dasharray':'1.4 1.4'}),mark);\nif(style==='phonetic'&&confirmed.some(function(r){return r.shortVowel;})){\n var sy=y+h;\n [sy-2.6,sy-1.0].forEach(function(yy){\n   make('line',{x1:box.x,x2:box.x+box.width,y1:yy,y2:yy,stroke:'#222','stroke-width':'.55'},mark);\n });\n}\nif((style==='phonetic'||style==='uncertain')&&(style==='uncertain'||confirmed.some(function(r){return !r.shortVowel;}))){\n var patternId='haafidh-voice-'+(style==='uncertain'?'dots':'hatch');\n if(!document.getElementById(patternId)){\n  var defs=marks.querySelector('defs')||make('defs',{},marks);\n  var pattern=make('pattern',{id:patternId,width:4,height:4,patternUnits:'userSpaceOnUse'},defs);\n  if(style==='uncertain')make('circle',{cx:2,cy:2,r:.45,fill:'#000','fill-opacity':'.28'},pattern);\n  else make('path',{d:'M-1 1L1 -1M0 4L4 0M3 5L5 3',stroke:'#000','stroke-width':'.65','stroke-opacity':'.25',fill:'none'},pattern);\n }\n make('rect',Object.assign({},box,{fill:'url(#'+patternId+')'}),mark);\n}\n}\nif(showWords){var hit=make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'transparent'},hits);\nhit.style.pointerEvents='all';hit.setAttribute('data-voice-ids',rs.map(function(r){return r.id;}).join(' '));\nif(directWord)hitCandidates.push({box:b,wordKey:target.wordKey||b.join(','),ids:[target.id]});\nhit.onclick=function(ev){\n ev.stopPropagation();\n if(directWord){\n   var m=svg.getScreenCTM(), choices=[];\n   if(m)try{var p=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(m.inverse());choices=voiceHitChoices(hitCandidates,p.x,p.y);}catch(invalid){}\n   if(choices.length>1){HifzNative.voiceRailTap(JSON.stringify(choices),page,generation);return;}\n   if(choices.length===1){send(choices[0]);return;}\n }\n send(target.id);\n};}\n});\nrefreshVoiceDiagnosticVisibility(svg);\nif(directWord){\n window.__voiceMarkersDispose=function(){marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\n return [];\n}\nfunction lineLabel(symbols){\n var counts=new Map();\n symbols.forEach(function(symbol){var key=symbol||'·';counts.set(key,(counts.get(key)||0)+1);});\n return Array.from(counts.entries()).map(function(pair){return (counts.size>1||pair[1]>1?pair[1]:'')+pair[0];}).join(' ')||'·';\n}\nif(nativeRail){\n window.__voiceMarkersDispose=function(){marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\n var f=host.getBoundingClientRect(),t=svg.getScreenCTM(),lines=new Map();\n if(!t||!f.height)return [];\n var bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\n rows.filter(function(r){return !r.neutral;}).forEach(function(r){\n  var cy=(r.b[1]+r.b[3])/2;\n  var band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\n  if(!band)return;\n  var mid=(Number(band.top)+Number(band.bottom))/2;\n  var y=(new DOMPoint(0,mid).matrixTransform(t).y-f.top)/f.height;\n  if(y<0||y>1)return;\n  var line=lines.get(band.id);if(!line){line={y:y,ids:[],selected:false,symbols:[],words:new Set()};lines.set(band.id,line);}\n  line.ids.push(r.id);line.selected=line.selected||r.selected;line.symbols.push(r.symbol);line.words.add(r.wordKey||r.id);\n });\n return Array.from(lines.values()).sort(function(a,b){return a.y-b.y;}).map(function(line){line.label=countsOnly?wordBadge(line.words.size):lineLabel(line.symbols);line.count=countsOnly?line.words.size:String(line.ids.length);line.mixed=!countsOnly&&(line.symbols.some(function(s){return s!==line.symbols[0];})||(line.symbols.length>1&&line.symbols[0]==='·'));delete line.words;return line;});\n}\nvar layer=document.createElement('div');layer.id='voice-anomaly-margin';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:12';host.appendChild(layer);\nvar frame=0,disposed=false;\nfunction overlap(a,b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}\nfunction layout(){\n if(disposed)return;layer.replaceChildren();\n var plan=fitVoiceRail();\n var f=host.getBoundingClientRect(),q=svg.getBoundingClientRect();if(!f.width||!f.height)return;\n var groups=collectRailGroups();\n var lanes=assignRailLanes(groups,f.height);\n var stagger=plan.stagger&&lanes<=plan.lanes;\n if(!stagger)packRailGroups(groups,f.height,plan.lanes);\n var width=Math.max(30,plan.laneWidth-2);\n var base=rightRail?f.width-width-1:1;\n var thread=document.createElement('div');thread.setAttribute('aria-hidden','true');thread.style.cssText='position:absolute;left:'+(base+width/2)+'px;top:'+(q.top-f.top)+'px;height:'+q.height+'px;width:1px;background:#777;pointer-events:none';layer.appendChild(thread);\n groups.forEach(function(a,i){\n var h=a.height,y=a.top;\n var x=base+(rightRail?-1:1)*a.lane*plan.laneWidth;\n var b=document.createElement('button');b.type='button';b.dir='ltr';b.style.unicodeBidi='isolate';\n var symbols=a.rows.map(function(r){return r.symbol;});\n var mixed=!countsOnly&&(symbols.some(function(s){return s!==symbols[0];})||(symbols.length>1&&symbols[0]==='·'));\n var selected=a.rows.some(function(r){return r.selected;});\n var wordCount=distinctWords(a.rows);b.textContent=countsOnly?wordBadge(wordCount):lineLabel(symbols);b.dataset.voiceIds=a.rows.map(function(r){return r.id;}).join(' ');b.dataset.mixed=String(mixed);b.dataset.selected=String(selected);b.dataset.lane=String(a.lane);b.dataset.anchorY=String(a.y);\n b.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;width:'+width+'px;height:'+h+'px;box-sizing:border-box;min-height:0;min-width:0;appearance:none;padding:0 2px;background:'+(!countsOnly&&selected?'#222':'var(--paper)')+';color:'+(!countsOnly&&selected?'#fff':'#222')+';border:'+(countsOnly&&selected?'2px solid #222':mixed?'1px solid #222':'0')+';border-radius:4px;font-size:12px;line-height:18px;font-weight:700;font-family:sans-serif;unicode-bidi:isolate;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;pointer-events:auto';\n if(b.textContent.includes('◌')){var label=b.textContent;b.replaceChildren();label.split(/(◌[ًٌٍَُِّْ])/).forEach(function(part){if(!part)return;if(/^◌[ًٌٍَُِّْ]$/.test(part)){var glyph=document.createElement('span');glyph.textContent=part;glyph.style.cssText='font-size:15px;font-weight:700;line-height:1;vertical-align:baseline;-webkit-text-stroke:0.22px currentColor';b.appendChild(glyph);}else b.appendChild(document.createTextNode(part));});}\n b.setAttribute('aria-label',countsOnly?(wordCountLabel?wordCountLabel.replace('12345',String(wordCount)):reportLabel+' '+wordCount):reportLabel+' '+b.textContent);\n b.onclick=function(ev){ev.stopPropagation();if("+BuildConfig.TAJWEEDFORMER_CARRYOVER+"){HifzNative.voiceRailTap(JSON.stringify(a.rows.map(function(r){return r.id;})),page,generation);return;}var idx=a.rows.findIndex(function(r){return r.selected;});send(a.rows[(idx+1)%a.rows.length].id);};\n layer.appendChild(b);\n // Dense lines may scroll horizontally inside the reserved gutter; never cover Quran ink or replace types by a bare count.\n if(b.scrollWidth>b.clientWidth){b.style.textAlign='start';b.dataset.overflow='true';}else b.dataset.overflow='false';\n });\n}\nfunction resize(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}\nwindow.addEventListener('resize',resize);\nwindow.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\nlayout();\n})"+"("+rows+","+page+","+generation+","+showWords+","+JSONObject.quote(reportLabel)+","+nativeRail+","+railOnRight(page)+","+JSONObject.quote(wordCountLabel)+");";
+        return "(function(rows,page,generation,showWords,reportLabel,nativeRail,rightRail,wordCountLabel){\nif(window.__voiceMarkersDispose)window.__voiceMarkersDispose();\nvar svg=document.querySelector('#mushaf svg'),host=document.getElementById('box');\nif(!svg||!host||!svg.viewBox||svg.viewBox.baseVal.width!==345||svg.viewBox.baseVal.height!==550)return [];\nvar directWord="+BuildConfig.TAJWEEDFORMER_CARRYOVER+";\nif(showWords&&!nativeRail&&!directWord){document.body.dataset.voiceRail=rightRail?'right':'left';document.body.dataset.voiceClean='1';document.body.style.setProperty('--voice-rail-width','32px');updateSideMarks();updateCenterMark();updatePageBadge();}\nif(!rows.length)return [];\nvar ns='http://www.w3.org/2000/svg';\n// The reader sidecar is normalized; pages 1 and 2 retain nonzero SVG origins. Convert once for every overlay and hit target.\nrows=rows.filter(function(r){return validWordBox(r.b);}).map(function(r){return Object.assign({},r,{b:wordBoxInSvgSpace(r.b,svg)});}).filter(function(r){return r.b!==null;});\nif(!rows.length)return [];\nvar vb=svg.viewBox.baseVal;\nvar countsOnly="+BuildConfig.TAJWEEDFORMER_CARRYOVER+";\nfunction distinctWords(rs){return new Set(rs.map(function(r){return r.wordKey||r.id;})).size;}\nfunction wordBadge(n){return n===1?'●':String(n);}\n// Reuse the outside blank space on height-limited landscape screens.\n// Keep the full 15px diacritics, never squeeze adjacent rows vertically.\nfunction collectRailGroups(){\n var t=svg.getScreenCTM(),f=host.getBoundingClientRect(),groups=[];\n if(!t||!f.height)return groups;\n var bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\n rows.filter(function(r){return !r.neutral;}).forEach(function(r){var cy=(r.b[1]+r.b[3])/2;var band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\n var mid=band?(Number(band.top)+Number(band.bottom))/2:cy;\n var y=new DOMPoint(0,mid).matrixTransform(t).y-f.top;\n var key=band?'line:'+String(band.id):'word:'+r.b.join(',');\n var a=groups.find(function(g){return g.key===key;});if(!a){a={key:key,y:y,rows:[]};groups.push(a);}a.rows.push(r);});\n return groups.sort(function(a,b){return a.y-b.y;});\n}\nfunction assignRailLanes(groups,height){\n var ends=[],h=Math.min(24,height);\n groups.forEach(function(a){a.top=Math.max(0,Math.min(height-h,a.y-h/2));a.height=h;\n var lane=ends.findIndex(function(end){return end+1<=a.top;});\n if(lane<0)lane=ends.length;\n ends[lane]=a.top+h;a.lane=lane;});\n return Math.max(1,ends.length);\n}\n// Pack the portrait column at integral CSS-pixel boundaries. A real gap\n// prevents fractional WebView rounding from making adjacent buttons overlap.\n// Prefer the original line centre, shifting only as much as the available height requires.\nfunction packRailGroups(groups,height,lanes){\n var H=Math.max(1,Math.floor(height)),gap=1;\n for(var lane=0;lane<lanes;lane++){\n   var col=groups.filter(function(a,i){return i%lanes===lane;});\n   var h=Math.max(1,Math.min(24,Math.floor((H-gap*Math.max(0,col.length-1))/Math.max(1,col.length))));\n   var previous=-gap;\n   col.forEach(function(a,i){\n     var lower=previous+gap,upper=Math.max(lower,H-h-(col.length-1-i)*(h+gap));\n     a.top=Math.max(lower,Math.min(upper,Math.round(a.y-h/2)));\n     a.height=h;a.lane=lane;previous=a.top+h;\n   });\n }\n}\nfunction fitVoiceRail(){\n if(nativeRail||!showWords)return {width:32,laneWidth:32,lanes:1,stagger:false};\n var groups=collectRailGroups(),ctx=document.createElement('canvas').getContext('2d'),desired=32;\n if(ctx)groups.forEach(function(a){var label=countsOnly?wordBadge(distinctWords(a.rows)):lineLabel(a.rows.map(function(r){return r.symbol;}));ctx.font='700 12px sans-serif';var measured=ctx.measureText(label).width;var marks=label.match(/◌[ًٌٍَُِّْ]/g)||[];marks.forEach(function(mark){ctx.font='700 12px sans-serif';var base=ctx.measureText(mark).width;ctx.font='700 15px sans-serif';measured+=Math.max(0,ctx.measureText(mark).width-base);});desired=Math.max(desired,Math.ceil(measured)+10);});\n var cap=Math.max(32,Math.min(88,Math.floor(host.clientWidth*0.22)));\n var laneWidth=Math.min(desired,cap),lanes=1,stagger=false;\n // Reserve multiple columns only when the full height-limited Mushaf and\n // its original 72px decoration gutters still fit. No portrait widening.\n var spare=Math.floor(host.clientWidth-(Math.max(0,host.clientHeight-4)*345/550)-72);\n var needed=assignRailLanes(groups,host.clientHeight);\n if(host.clientWidth>host.clientHeight&&needed>1&&spare>=needed*32){\n   lanes=needed;laneWidth=Math.min(desired,88,Math.floor(Math.min(spare,264)/lanes));\n   if(laneWidth>=32)stagger=true;else{lanes=1;laneWidth=Math.min(desired,cap);}\n }\n // On portrait phones reuse the existing width budget for a second column\n // only if a 24px row cannot be retained in one column. Do not steal more\n // page width than the original cap.\n if(!stagger){\n   var capacity=Math.max(1,Math.floor((host.clientHeight+1)/25));\n   var count=Math.max(1,Math.ceil(groups.length/capacity));\n   var permitted=Math.max(1,Math.floor(cap/32));\n   lanes=Math.min(count,permitted);\n   laneWidth=Math.min(desired,Math.floor(cap/lanes));\n }\n var width=laneWidth*lanes;\n document.body.style.setProperty('--voice-rail-width',width+'px');\n updateSideMarks();updateCenterMark();updatePageBadge();\n return {width:width,laneWidth:laneWidth,lanes:lanes,stagger:stagger};\n}\nif(!directWord)fitVoiceRail();\nfunction make(tag,attrs,parent){var el=document.createElementNS(ns,tag);Object.keys(attrs).forEach(function(k){el.setAttribute(k,attrs[k]);});if(parent)parent.appendChild(el);return el;}\nvar marks=make('g',{id:'voice-anomaly-highlights'},svg);marks.style.pointerEvents='none';\nvar hits=make('g',{id:'voice-word-hit-targets'},svg);hits.style.pointerEvents='none';\nvar words=new Map();\nrows.forEach(function(r){var b=r.b;if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1])return;\nvar key=b.join(','),a=words.get(key);if(!a){a={b:b,rows:[]};words.set(key,a);}a.rows.push(r);});\nfunction send(id){HifzNative.voiceMarkerTap(id,page,generation);}\nvar audioExclusion=null;\n// Apply only to audio polygons, only in this correction document. Preserve the\n// black glyphs; remove the audio tint below confirmed anomaly backgrounds.\nif(showWords){\n var certainBoxes=Array.from(words.values()).filter(function(a){return a.rows.some(function(r){return r.word;});});\n if(certainBoxes.length){\n  audioExclusion=make('defs',{},svg);\n  var mask=make('mask',{id:'heekma-audio-exclusion',maskUnits:'userSpaceOnUse',maskContentUnits:'userSpaceOnUse',x:vb.x,y:vb.y,width:vb.width,height:vb.height},audioExclusion);\n  make('rect',{x:vb.x,y:vb.y,width:vb.width,height:vb.height,fill:'white'},mask);\n  certainBoxes.forEach(function(a){var b=a.b;make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'black'},mask);});\n  var css=make('style',{},audioExclusion);\n  css.textContent='#mushaf svg .ayahPolygon.audio { mask: url(#heekma-audio-exclusion); }';\n }\n}\n// Round-trip physical QCF boxes once; use screen pixels for a real gap at every zoom.\nvar carryoverMono="+BuildConfig.TAJWEEDFORMER_CARRYOVER+";\nvar ink=(typeof pageWordBoxes!=='undefined')?pageWordBoxes.map(function(p){return wordBoxInSvgSpace(p,svg);}).filter(Boolean):[];\nvar matrix=carryoverMono?svg.getScreenCTM():null;\nvar sx=matrix?Math.abs(matrix.a):0,sy=matrix?Math.abs(matrix.d):0;\nvar verseSigns=carryoverMono?voiceAyahSignBoxes(svg,sx,sy):[];\nvar hitCandidates=[];\nwords.forEach(function(a){\nvar b=a.b,rs=a.rows.filter(function(r){return r.word;});if(!rs.length)return;\nvar target=rs.find(function(r){return r.selected;})||rs[0];\nvar selected=rs.some(function(r){return r.selected;});\nvar deferred=directWord&&rs.some(function(r){return r.deferred;});\n// Presentation priority only: preserve every native event and its independent acknowledgement.\n// An omission stays paper-coloured even if the live reader had revealed that exact word.\n// Use the existing sheet colour (white E-Ink, cream LCD), never the surrounding UI paper.\nvar confirmed=rs.filter(function(r){return !r.uncertain;});\nvar omission=confirmed.some(function(r){return r.omission;});\nvar memory=confirmed.some(function(r){return !r.phonetic&&!r.omission;});\nvar style=omission?'omission':memory?'memory':confirmed.length?'phonetic':'uncertain';\nif(style==='uncertain'&&rs.every(function(r){return r.neutral;}))style='neutral';\nvar shade=!directWord&&style==='memory'?(selected?'.18':'.14'):'0';\nvar mark=make('g',{'data-voice-style':style,'data-voice-selected':selected?'true':'false','data-voice-box':b.join(','),'data-voice-ids':rs.map(function(r){return r.id;}).join(' '),'data-voice-deferred':deferred?'1':'0'},marks);\n// A fixed 10-unit band in the physical line, with a small horizontal inset,\n// keeps adjacent diagnostic marks separate and never changes the source mask.\nvar bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\nvar cy=(b[1]+b[3])/2;\nvar band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\nvar h=10,mid=band?(Number(band.top)+Number(band.bottom))/2:cy;\nvar y=mid-h/2;\nvar inset=Math.min(1.1,(b[2]-b[0])*0.12);\nvar box={x:b[0]+inset,y:y,width:b[2]-b[0]-2*inset,height:h,rx:1.1,stroke:'none'};\nvar neighbors=ink.filter(function(p){return p.some(function(v,i){return Math.abs(v-b[i])>0.01;});});\nif(omission){\n // Preserve the existing omission mask; never erase adjacent words or verse signs.\n rectMinus([b],neighbors.concat(verseSigns)).forEach(function(p){make('rect',{x:p[0],y:p[1],width:p[2]-p[0],height:p[3]-p[1],stroke:'none',fill:'var(--sheet)'},mark);});\n}else if(shade!=='0')make('rect',Object.assign({},box,{fill:'#000','fill-opacity':shade}),mark);\nif(directWord){\n // Corrections use one translucent wash, with no outline or glyph.\n // Unselected doubts stay available in the report without painting the page.\n if(confirmed.length||selected){\n   var alpha=selected?(confirmed.length&&!deferred?'.45':confirmed.length?'.16':'.10'):(deferred?'.10':'.29');\n   rectMinus([b],neighbors.concat(verseSigns)).forEach(function(p){\n     make('rect',{x:p[0],y:p[1],width:p[2]-p[0],height:p[3]-p[1],fill:'#000',\n       'fill-opacity':alpha,stroke:'none','data-voice-mark':'highlight'},mark);\n   });\n }\n}else{\nif(style==='neutral')make('rect',Object.assign({},box,{fill:rs.some(function(r){return r.softNeutral;})?'var(--sheet)':'none','fill-opacity':'.18',stroke:'#555','stroke-width':'.6','stroke-dasharray':'1.4 1.4'}),mark);\nif(style==='phonetic'&&confirmed.some(function(r){return r.shortVowel;})){\n var sy=y+h;\n [sy-2.6,sy-1.0].forEach(function(yy){\n   make('line',{x1:box.x,x2:box.x+box.width,y1:yy,y2:yy,stroke:'#222','stroke-width':'.55'},mark);\n });\n}\nif((style==='phonetic'||style==='uncertain')&&(style==='uncertain'||confirmed.some(function(r){return !r.shortVowel;}))){\n var patternId='haafidh-voice-'+(style==='uncertain'?'dots':'hatch');\n if(!document.getElementById(patternId)){\n  var defs=marks.querySelector('defs')||make('defs',{},marks);\n  var pattern=make('pattern',{id:patternId,width:4,height:4,patternUnits:'userSpaceOnUse'},defs);\n  if(style==='uncertain')make('circle',{cx:2,cy:2,r:.45,fill:'#000','fill-opacity':'.28'},pattern);\n  else make('path',{d:'M-1 1L1 -1M0 4L4 0M3 5L5 3',stroke:'#000','stroke-width':'.65','stroke-opacity':'.25',fill:'none'},pattern);\n }\n make('rect',Object.assign({},box,{fill:'url(#'+patternId+')'}),mark);\n}\n}\nif(showWords){var hit=make('rect',{x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1],fill:'transparent'},hits);\nhit.style.pointerEvents='all';hit.setAttribute('data-voice-ids',rs.map(function(r){return r.id;}).join(' '));\nif(directWord)hitCandidates.push({box:b,wordKey:target.wordKey||b.join(','),ids:[target.id]});\nhit.onclick=function(ev){\n ev.stopPropagation();\n if(directWord){\n   var m=svg.getScreenCTM(), choices=[];\n   if(m)try{var p=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(m.inverse());choices=voiceHitChoices(hitCandidates,p.x,p.y);}catch(invalid){}\n   if(choices.length>1){HifzNative.voiceRailTap(JSON.stringify(choices),page,generation);return;}\n   if(choices.length===1){send(choices[0]);return;}\n }\n send(target.id);\n};}\n});\nrefreshVoiceDiagnosticVisibility(svg);\nif(directWord){\n window.__voiceMarkersDispose=function(){marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\n return [];\n}\nfunction lineLabel(symbols){\n var counts=new Map();\n symbols.forEach(function(symbol){var key=symbol||'·';counts.set(key,(counts.get(key)||0)+1);});\n return Array.from(counts.entries()).map(function(pair){return (counts.size>1||pair[1]>1?pair[1]:'')+pair[0];}).join(' ')||'·';\n}\nif(nativeRail){\n window.__voiceMarkersDispose=function(){marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\n var f=host.getBoundingClientRect(),t=svg.getScreenCTM(),lines=new Map();\n if(!t||!f.height)return [];\n var bands=(typeof pageGeo!=='undefined'&&pageGeo&&pageGeo.lines)||[];\n rows.filter(function(r){return !r.neutral;}).forEach(function(r){\n  var cy=(r.b[1]+r.b[3])/2;\n  var band=bands.find(function(l){return cy>=Number(l.top)&&cy<=Number(l.bottom);});\n  if(!band)return;\n  var mid=(Number(band.top)+Number(band.bottom))/2;\n  var y=(new DOMPoint(0,mid).matrixTransform(t).y-f.top)/f.height;\n  if(y<0||y>1)return;\n  var line=lines.get(band.id);if(!line){line={y:y,ids:[],selected:false,symbols:[],words:new Set()};lines.set(band.id,line);}\n  line.ids.push(r.id);line.selected=line.selected||r.selected;line.symbols.push(r.symbol);line.words.add(r.wordKey||r.id);\n });\n return Array.from(lines.values()).sort(function(a,b){return a.y-b.y;}).map(function(line){line.label=countsOnly?wordBadge(line.words.size):lineLabel(line.symbols);line.count=countsOnly?line.words.size:String(line.ids.length);line.mixed=!countsOnly&&(line.symbols.some(function(s){return s!==line.symbols[0];})||(line.symbols.length>1&&line.symbols[0]==='·'));delete line.words;return line;});\n}\nvar layer=document.createElement('div');layer.id='voice-anomaly-margin';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:12';host.appendChild(layer);\nvar frame=0,disposed=false;\nfunction overlap(a,b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}\nfunction layout(){\n if(disposed)return;layer.replaceChildren();\n var plan=fitVoiceRail();\n var f=host.getBoundingClientRect(),q=svg.getBoundingClientRect();if(!f.width||!f.height)return;\n var groups=collectRailGroups();\n var lanes=assignRailLanes(groups,f.height);\n var stagger=plan.stagger&&lanes<=plan.lanes;\n if(!stagger)packRailGroups(groups,f.height,plan.lanes);\n var width=Math.max(30,plan.laneWidth-2);\n var base=rightRail?f.width-width-1:1;\n var thread=document.createElement('div');thread.setAttribute('aria-hidden','true');thread.style.cssText='position:absolute;left:'+(base+width/2)+'px;top:'+(q.top-f.top)+'px;height:'+q.height+'px;width:1px;background:#777;pointer-events:none';layer.appendChild(thread);\n groups.forEach(function(a,i){\n var h=a.height,y=a.top;\n var x=base+(rightRail?-1:1)*a.lane*plan.laneWidth;\n var b=document.createElement('button');b.type='button';b.dir='ltr';b.style.unicodeBidi='isolate';\n var symbols=a.rows.map(function(r){return r.symbol;});\n var mixed=!countsOnly&&(symbols.some(function(s){return s!==symbols[0];})||(symbols.length>1&&symbols[0]==='·'));\n var selected=a.rows.some(function(r){return r.selected;});\n var wordCount=distinctWords(a.rows);b.textContent=countsOnly?wordBadge(wordCount):lineLabel(symbols);b.dataset.voiceIds=a.rows.map(function(r){return r.id;}).join(' ');b.dataset.mixed=String(mixed);b.dataset.selected=String(selected);b.dataset.lane=String(a.lane);b.dataset.anchorY=String(a.y);\n b.style.cssText='position:absolute;left:'+x+'px;top:'+y+'px;width:'+width+'px;height:'+h+'px;box-sizing:border-box;min-height:0;min-width:0;appearance:none;padding:0 2px;background:'+(!countsOnly&&selected?'#222':'var(--paper)')+';color:'+(!countsOnly&&selected?'#fff':'#222')+';border:'+(countsOnly&&selected?'2px solid #222':mixed?'1px solid #222':'0')+';border-radius:4px;font-size:12px;line-height:18px;font-weight:700;font-family:sans-serif;unicode-bidi:isolate;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;pointer-events:auto';\n if(b.textContent.includes('◌')){var label=b.textContent;b.replaceChildren();label.split(/(◌[ًٌٍَُِّْ])/).forEach(function(part){if(!part)return;if(/^◌[ًٌٍَُِّْ]$/.test(part)){var glyph=document.createElement('span');glyph.textContent=part;glyph.style.cssText='font-size:15px;font-weight:700;line-height:1;vertical-align:baseline;-webkit-text-stroke:0.22px currentColor';b.appendChild(glyph);}else b.appendChild(document.createTextNode(part));});}\n b.setAttribute('aria-label',countsOnly?(wordCountLabel?wordCountLabel.replace('12345',String(wordCount)):reportLabel+' '+wordCount):reportLabel+' '+b.textContent);\n b.onclick=function(ev){ev.stopPropagation();if("+BuildConfig.TAJWEEDFORMER_CARRYOVER+"){HifzNative.voiceRailTap(JSON.stringify(a.rows.map(function(r){return r.id;})),page,generation);return;}var idx=a.rows.findIndex(function(r){return r.selected;});send(a.rows[(idx+1)%a.rows.length].id);};\n layer.appendChild(b);\n // Dense lines may scroll horizontally inside the reserved gutter; never cover Quran ink or replace types by a bare count.\n if(b.scrollWidth>b.clientWidth){b.style.textAlign='start';b.dataset.overflow='true';}else b.dataset.overflow='false';\n });\n}\nfunction resize(){cancelAnimationFrame(frame);frame=requestAnimationFrame(layout);}\nwindow.addEventListener('resize',resize);\nwindow.__voiceMarkersDispose=function(){disposed=true;cancelAnimationFrame(frame);window.removeEventListener('resize',resize);layer.remove();marks.remove();hits.remove();if(audioExclusion)audioExclusion.remove();window.__voiceMarkersDispose=null;};\nlayout();\n})"+"("+rows+","+page+","+generation+","+showWords+","+JSONObject.quote(reportLabel)+","+nativeRail+","+railOnRight(page)+","+JSONObject.quote(wordCountLabel)+");";
     }
 
 }

@@ -28,4 +28,18 @@
     <string name="voice_review_close_words">Close word list</string>
     <string name="voice_review_unrecognized_word">Unrecognized word</string>
     <string name="voice_review_verse_word">Verse %1$d, word %2$d</string>
+    <string name="voice_review_previous_word">Previous correction word</string>
+    <string name="voice_review_next_word">Next correction word</string>
+    <string name="voice_review_previous_short">Previous</string>
+    <string name="voice_review_next_short">Next</string>
+    <string name="voice_review_word_position">%1$d of %2$d</string>
+    <plurals name="voice_review_words_remaining">
+        <item quantity="one">%1$d word to correct</item>
+        <item quantity="other">%1$d words to correct</item>
+    </plurals>
+    <string name="voice_review_husary_open">Open Al-Husary player</string>
+    <string name="voice_review_husary_close">Close Al-Husary player</string>
+    <string name="voice_review_husary_verse">Full verse · Al-Husary</string>
+    <string name="voice_review_previous_verse">Previous verse</string>
+    <string name="voice_review_next_verse">Next verse</string>
 </resources>
