@@ -1033,6 +1033,7 @@ public final class CarryoverDashboardInstrumentedTest {
             assertRendered(screen,"readingQuickReview",
                 "(()=>{const s=document.querySelector('#mushaf svg'),m=s.querySelector('#voice-anomaly-highlights');"
                 +"if(!m||m.querySelectorAll('g[data-voice-style=neutral]').length!==24)return false;"
+                +"const spine=document.getElementById('centermark');if(!spine||getComputedStyle(spine).visibility!=='hidden')return false;"
                 +"const signs=[...s.querySelectorAll('#ayah_markers > g')].map(e=>e.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);"
                 +"const cues=[...m.querySelectorAll('[data-voice-mark]')].filter(e=>getComputedStyle(e).visibility==='visible');"
                 +"const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;"
