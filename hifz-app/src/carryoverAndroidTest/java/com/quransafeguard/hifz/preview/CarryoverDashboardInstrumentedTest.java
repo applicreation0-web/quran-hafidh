@@ -962,7 +962,7 @@ public final class CarryoverDashboardInstrumentedTest {
             });
             assertRendered(screen,"readingQuickReview",
                 "(()=>{const g=document.querySelector('#voice-anomaly-highlights g[data-voice-style=neutral][data-voice-selected=true]');"
-                +"return !!g&&!!g.querySelector('[data-voice-mark]');})()");
+                +"const light=g&&g.querySelector('[data-voice-mark]'), dark=[...document.querySelectorAll('#voice-anomaly-highlights [data-voice-mark]')].find(e=>e.getAttribute('fill-opacity')==='.29');return !!light&&!!dark&&Number(dark.getAttribute('fill-opacity'))-Number(light.getAttribute('fill-opacity'))>.17;})()");
             auditCapture("07-page12-mot-a-verifier-selectionne");
             screen.onActivity(activity->{
                 var journal=new RecitationJournalStore(activity);
