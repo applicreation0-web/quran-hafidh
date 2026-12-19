@@ -100,12 +100,12 @@ public final class CarryoverPcmInstrumentedTest {
                 JSONArray diagnostics = batch.get().getJSONArray("diagnostics");
                 JSONObject lastVerse = verses.getJSONObject(verses.length() - 1);
                 int lastSurah = lastVerse.getInt("surah");
-                int lastAyah = lastVerse.getInt("ayah");
+                int terminalAyah = lastVerse.getInt("ayah");
                 int lastWord = lastVerse.getInt("words");
                 boolean lastObserved = false;
                 for (int i = 0; i < visible.length(); i++) {
                     JSONObject word = visible.getJSONObject(i);
-                    if (word.getInt("surah") == lastSurah && word.getInt("ayah") == lastAyah
+                    if (word.getInt("surah") == lastSurah && word.getInt("ayah") == terminalAyah
                             && word.getInt("word") == lastWord) lastObserved = true;
                 }
                 Bundle result = new Bundle();
