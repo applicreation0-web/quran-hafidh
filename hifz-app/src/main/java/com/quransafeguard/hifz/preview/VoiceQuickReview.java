@@ -402,8 +402,12 @@ final class VoiceQuickReview implements MushafView.Listener {
         header.addView(title,new LinearLayout.LayoutParams(0,contextual?-2:Ui.dp(activity,48),1f));
         if(contextual){title.setTextSize(activePageReview?(compactPhoneSide()?14f:16f):13f);title.setIncludeFontPadding(false);title.setEllipsize(android.text.TextUtils.TruncateAt.END);}
         column.addView(header,new LinearLayout.LayoutParams(-1,-2));
-        if(atlasWordReview())column.addView(buildCorrectionNavigation(),new LinearLayout.LayoutParams(-1,-2));
-        else if(reviewWordsButton!=null)column.addView(reviewWordsButton,new LinearLayout.LayoutParams(-2,-2));
+        if(atlasWordReview()){
+            int width=sidePanel?-1:Math.min(Ui.dp(activity,424),Ui.dp(activity,Ui.windowWidthDp(activity)-12));
+            LinearLayout.LayoutParams navigationParams=new LinearLayout.LayoutParams(width,-2);
+            navigationParams.gravity=Gravity.CENTER_HORIZONTAL;
+            column.addView(buildCorrectionNavigation(),navigationParams);
+        }else if(reviewWordsButton!=null)column.addView(reviewWordsButton,new LinearLayout.LayoutParams(-2,-2));
         updateReviewWordsButton();
         // Use the existing Haafidh consultation convention: a fixed action strip,
         // with independently scrollable content. Portrait keeps the full page width.
@@ -511,6 +515,8 @@ final class VoiceQuickReview implements MushafView.Listener {
         nextButton=Ui.iconButton(activity,R.drawable.ic_ui_jump_next,activity.getString(R.string.fragility_next),v->next());
         if(atlasWordReview()&&reviewWordsButton!=null){
             reviewWordsButton.setTextSize(13f);
+            Ui.quietDisabledIcon(reviewWordsButton);
+            reviewWordsButton.setPaintFlags(reviewWordsButton.getPaintFlags()|android.graphics.Paint.UNDERLINE_TEXT_FLAG);
             reviewWordsButton.setPadding(Ui.dp(activity,6),0,Ui.dp(activity,6),0);
             bar.addView(reviewWordsButton,new LinearLayout.LayoutParams(-2,Ui.dp(activity,48)));
         }else bar.addView(nextButton);
@@ -801,6 +807,7 @@ final class VoiceQuickReview implements MushafView.Listener {
             nextWord=Ui.smallButton(activity,0,activity.getString(R.string.voice_review_next_short),button->moveAtlasWord(1));
             for(Button button:new Button[]{previousWord,nextWord}){
                 button.setTextSize(13f);
+                Ui.quietDisabledIcon(button);
                 button.setPadding(Ui.dp(activity,4),0,Ui.dp(activity,4),0);
             }
         }
