@@ -943,6 +943,28 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"&&signs.every(r=>!intersects(r,e.getBoundingClientRect())));})()");
             auditCapture("05-page12-quarante-signalements");
             screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                assertTrue(((android.widget.TextView)field(review,"title")).performClick());
+                var list=wordChoices((android.view.View)field(review,"inlineIndex"));
+                assertNotNull("The actual report header opens the word list",list);
+                int position=-1;
+                for(int i=0;i<list.getAdapter().getCount();i++){
+                    if(VoiceCorrectionLevel.neutral((Event)list.getAdapter().getItem(i))){position=i;break;}
+                }
+                assertTrue("At least one optional word is in the real list",position>=0);
+                assertTrue(list.performItemClick(null,position,list.getAdapter().getItemId(position)));
+            });
+            awaitReviewState(screen,"readingQuickReview","Selected optional word is shown without becoming a fault",review->{
+                Event selected=(Event)field(review,"selected");
+                var label=(android.widget.TextView)field(review,"selectedWordLabel");
+                return selected!=null&&VoiceCorrectionLevel.neutral(selected)
+                    && label.isShown()&&label.getText().length()>0;
+            });
+            assertRendered(screen,"readingQuickReview",
+                "(()=>{const g=document.querySelector('#voice-anomaly-highlights g[data-voice-style=neutral][data-voice-selected=true]');"
+                +"return !!g&&!!g.querySelector('[data-voice-mark]');})()");
+            auditCapture("07-page12-mot-a-verifier-selectionne");
+            screen.onActivity(activity->{
                 var journal=new RecitationJournalStore(activity);
                 java.util.Set<String> ids=new java.util.HashSet<>();
                 for(Event e:fixture)ids.add(e.id);

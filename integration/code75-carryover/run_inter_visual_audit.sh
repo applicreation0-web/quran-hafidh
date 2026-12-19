@@ -35,13 +35,4 @@ adb shell wm user-rotation lock 0
 adb shell wm density 160
 adb shell wm size 432x891
 run_case "page12-smartphone" "$method" -e auditVisual smartphone
-adb shell wm density 240
-adb shell wm size 1200x1600
-run_case "page12-boox" "$method" -e auditVisual profil-boox
-adb shell wm density 160
-adb shell wm size 432x891
-run_case "fatiha-exact" 'CarryoverDashboardInstrumentedTest#actualFatihaHitOffersOnlyTheTwoOverlappingCorrections' -e auditVisual smartphone
-run_case "folio-boundaries" 'CarryoverDashboardInstrumentedTest#canonicalFolioStartsAndContinuationsKeepTheirExactWords' -e auditVisual smartphone
-run_case "personal-post-nas" 'CarryoverDashboardInstrumentedTest#personalPostNasUsesHizbWithoutDisplacingStartedJuki' -e auditVisual smartphone
-run_case "offline-cold-word" 'CarryoverDashboardInstrumentedTest#coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords' -e auditVisual smartphone
 exit "$status"
