@@ -938,6 +938,11 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertTrue("The word tray folds using its own visible action",fold.isShown()&&fold.performClick());
                 assertFalse(((android.view.View)field(review,"detailHost")).isShown());
                 assertEquals(firstWord,((Event)field(review,"selected")).word);
+            });
+            auditCapture("09-atlas-bandeau-replie");
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var fold=(Button)field(review,"atlasFoldButton");
                 assertTrue(fold.isShown()&&fold.performClick());
                 assertTrue(((android.view.View)field(review,"detailHost")).isShown());
                 assertEquals(firstWord,((Event)field(review,"selected")).word);
