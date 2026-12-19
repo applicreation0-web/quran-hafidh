@@ -1480,23 +1480,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
                 assertTrue("Start from the real reading toolbar",((Button)field(activity,"readingMic")).performClick());
             });
-            android.graphics.Rect choice=null;
-            for(int i=0;i<30&&choice==null;i++){
-                var root=ui.getRootInActiveWindow();
-                if(root!=null){
-                    for(var row:root.findAccessibilityNodeInfosByText("49:1")){
-                        String label=row.getText()==null?"":row.getText().toString().trim();
-                        if(!label.startsWith("49:1")||!label.contains("الحجرات"))continue;
-                        var bounds=new android.graphics.Rect();
-                        row.getBoundsInScreen(bounds);
-                        if(!bounds.isEmpty()){choice=bounds;break;}
-                    }
-                }
-                if(choice==null)android.os.SystemClock.sleep(120);
-            }
-            assertNotNull("Offer the actual 49:1 start, even when Al-Fath is earlier on the same folio",choice);
-            auditCapture("06-al-hujurat-choix");
-            shell("input tap "+choice.centerX()+" "+choice.centerY());
+            tapAlHujuratChoice(ui);
             var selectedScope=new AtomicReference<ActiveVoicePassage>();
             for(int i=0;i<30&&selectedScope.get()==null;i++){
                 screen.onActivity(activity->{
@@ -1511,6 +1495,115 @@ public final class CarryoverDashboardInstrumentedTest {
             assertTrue("The real take starts at 49:1 and never sends Al-Fath as missing words",
                 words.stream().allMatch(w->w.surah==49));
         }
+    }
+
+    private static void tapAlHujuratChoice(android.app.UiAutomation ui) throws Exception {
+        android.graphics.Rect choice=null;
+        for(int i=0;i<30&&choice==null;i++){
+            var root=ui.getRootInActiveWindow();
+            if(root!=null){
+                for(var row:root.findAccessibilityNodeInfosByText("49:1")){
+                    String label=row.getText()==null?"":row.getText().toString().trim();
+                    if(!label.startsWith("49:1")||!label.contains("الحجرات"))continue;
+                    var bounds=new android.graphics.Rect();
+                    row.getBoundsInScreen(bounds);
+                    if(!bounds.isEmpty()){choice=bounds;break;}
+                }
+            }
+            if(choice==null)android.os.SystemClock.sleep(120);
+        }
+        assertNotNull("Offer the actual 49:1 start, even when Al-Fath is earlier on the same folio",choice);
+        auditCapture("06-al-hujurat-choix");
+        shell("input tap "+choice.centerX()+" "+choice.centerY());
+    }
+
+    @Test public void actualMaskedRecitationOfHujuratStartsAtSourateAndReachesFolioEdge() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        var ui=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        ui.grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
+        byte[] reading=audioFixture("folio-515-from-49-1.pcm");
+        var fed=new java.util.concurrent.atomic.AtomicInteger();
+        try(ActivityScenario<StudyReaderActivity> screen=ActivityScenario.launch(
+                new Intent(app,StudyReaderActivity.class).putExtra(StudyReaderActivity.EXTRA_JUMP_PAGE,515))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                assertTrue(((Button)field(activity,"freeActiveMaskButton")).performClick());
+            });
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
+                call(activity,"ensureReadingVoiceController",new Class<?>[0]);
+                connectActiveWitness(activity,(ActiveVoiceController)field(activity,"readingVoice"),reading,fed);
+                assertTrue(((Button)field(activity,"readingMic")).performClick());
+            });
+            tapAlHujuratChoice(ui);
+            verifyHujuratFolioWitness(screen,"readingVoice","readingQuickReview","page",reading,fed);
+        }
+    }
+
+    @Test public void actualActiveRecitationOfHujuratStartsAtSourateAndReachesFolioEdge() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        var ui=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        ui.grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
+        byte[] reading=audioFixture("folio-515-from-49-1.pcm");
+        var fed=new java.util.concurrent.atomic.AtomicInteger();
+        var geometry=GeometryRepository.get(app);
+        var prefs=new HifzPrefs(app);
+        var start=new VerseRef(49,1);
+        assertTrue(prefs.setV6AcquiredRanges(List.of(new VerseRange(start,new VerseRef(49,18))),geometry));
+        prefs.setActiveMurajaahCursor(start);
+        try(ActivityScenario<HifzSessionActivity> screen=ActivityScenario.launch(
+                new Intent(app,HifzSessionActivity.class)
+                    .putExtra(HifzSessionActivity.EXTRA_MODE,HifzSessionActivity.MURAJAAH_ACTIVE)
+                    .putExtra(HifzSessionActivity.EXTRA_SCHEDULED_DATE,"2026-12-19"))){
+            awaitPage(screen);
+            screen.onActivity(activity->{
+                assertEquals(515,field(activity,"currentPage"));
+                call(activity,"ensureActiveVoiceController",new Class<?>[0]);
+                connectActiveWitness(activity,(ActiveVoiceController)field(activity,"voiceController"),reading,fed);
+                assertTrue(((Button)field(activity,"voiceMicButton")).performClick());
+            });
+            verifyHujuratFolioWitness(screen,"voiceController","voiceQuickReview","currentPage",reading,fed);
+        }
+    }
+
+    private static <T extends Activity> void verifyHujuratFolioWitness(ActivityScenario<T> screen,
+            String voiceField,String reviewField,String pageField,byte[] reading,
+            java.util.concurrent.atomic.AtomicInteger fed) throws Exception {
+        var confirmedStart=new AtomicReference<ActiveVoicePassage>();
+        long deadline=android.os.SystemClock.elapsedRealtime()+reading.length/32+95_000;
+        while(fed.get()<reading.length*4/5&&android.os.SystemClock.elapsedRealtime()<deadline){
+            screen.onActivity(activity->{
+                var voice=(ActiveVoiceController)field(activity,voiceField);
+                if(voice!=null&&field(voice,"passage") instanceof ActiveVoicePassage)
+                    confirmedStart.set((ActiveVoicePassage)field(voice,"passage"));
+            });
+            android.os.SystemClock.sleep(250);
+        }
+        assertTrue("The paced PCM actually reached the production recorder",fed.get()>=reading.length*4/5);
+        assertNotNull("Started scope obtained from the live controller",confirmedStart.get());
+        var words=confirmedStart.get().scope.wordsOnPage(515);
+        assertEquals("Only Al-Hujurat appears in this take",63,words.size());
+        assertTrue(words.stream().allMatch(w->w.surah==49));
+        assertTrue(words.contains(new Word(515,49,1,1)));
+        awaitReviewState(screen,reviewField,"Actual end-of-page review for folio 515",review->{
+            return review.open()&&(Integer)field(review,"painted")==515&&!(Boolean)field(review,"activePageUnassessed");
+        });
+        screen.onActivity(activity->{
+            var controller=(ActiveVoiceController)field(activity,voiceField);
+            var review=(VoiceQuickReview)field(activity,reviewField);
+            assertTrue("Last word of Al-Hujurat on the folio reached the official matcher",controller.nativePageTailObserved());
+            @SuppressWarnings("unchecked") List<Event> reports=(List<Event>)field(review,"rows");
+            assertTrue("There must be no spill from earlier Al-Fath",reports.stream().allMatch(e->e.word.surah==49));
+            var result=new android.os.Bundle();
+            result.putInt("haafidh_hujurat_recited_pcm_bytes",fed.get());
+            result.putInt("haafidh_hujurat_confirmed_reports",VoiceQuickReview.blockingPending(activity,reports).size());
+            InstrumentationRegistry.getInstrumentation().sendStatus(0,result);
+            assertTrue("Clean reference recording should allow actual transition to folio 516",allowTurn(activity,515));
+            review.onPageSwipe(1);
+            assertEquals("Real UI next folio",516,field(activity,pageField));
+        });
     }
 
     private static void verifyFolio515StartScopes(Context activity)throws Exception{

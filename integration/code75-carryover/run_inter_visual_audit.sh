@@ -31,10 +31,6 @@ run_case(){
   done <<< "$paths"
 }
 adb shell wm user-rotation lock 0
-run_case "backup-deferred" "CarryoverDashboardInstrumentedTest#deferredExactWordSurvivesBackupAndInterruptedRestore"
-run_case "backup-varied" "BackupSchemaRejectedInstrumentedTest#variedValidBackupsRoundTripTwiceWithoutChangingOtherStores"
-run_case "backup-offline" "CarryoverDashboardInstrumentedTest#coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords"
-run_case "hifz-repeated-end" "CarryoverDashboardInstrumentedTest#actualPassageDialogLetsTheReaderChooseTheRightLap"
-run_case "hifz-post-nas" "CarryoverDashboardInstrumentedTest#personalPostNasUsesHizbWithoutDisplacingStartedJuki"
-run_case "both-modes" "CarryoverDashboardInstrumentedTest#actualLearnerScreensBlockAndRedrawAfterCorrection"
+run_case "hujurat-masked-real-pcm" "CarryoverDashboardInstrumentedTest#actualMaskedRecitationOfHujuratStartsAtSourateAndReachesFolioEdge"
+run_case "hujurat-active-real-pcm" "CarryoverDashboardInstrumentedTest#actualActiveRecitationOfHujuratStartsAtSourateAndReachesFolioEdge"
 exit "$status"

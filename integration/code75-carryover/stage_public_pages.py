@@ -58,6 +58,10 @@ for folio in pages:
     with (out / f"folio-{folio}.pcm").open("wb") as target:
         for pcm, _, _ in decoded:
             target.write(pcm)
+    if folio == 515:
+        part = [pcm for verse, (pcm, _, _) in zip(verses, decoded) if verse["surah"] == 49]
+        assert [v["ayah"] for v in verses if v["surah"] == 49] == [1, 2, 3, 4]
+        (out / "folio-515-from-49-1.pcm").write_bytes(b"".join(part))
     (out / f"folio-{folio}.json").write_text(json.dumps(verses), encoding="utf-8")
     if os.environ.get("HAAFIDH_MICROPHONE_OMISSION") == "1:3" and folio == 1:
         assert sum(v["surah"] == 1 and v["ayah"] == 3 for v in verses) == 1
