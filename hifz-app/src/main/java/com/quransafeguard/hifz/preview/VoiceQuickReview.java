@@ -815,6 +815,11 @@ final class VoiceQuickReview implements MushafView.Listener {
         atlasFoldButton.setContentDescription(activity.getString(label));
     }
 
+    void hideDuplicateBadgeCount(Button badge){
+        // Retain the existing toolbar shortcut and accessibility label.
+        if(open()&&atlasWordReview()&&badge!=null&&badge.length()>0)badge.setText("");
+    }
+
     private List<Event> atlasIndexEntries(){
         return ReviewWordNavigation.stops(rows,e->true,e->e.word,
             Comparator.<Event,Boolean>comparing(VoiceCorrectionLevel::neutral)

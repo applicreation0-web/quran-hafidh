@@ -718,6 +718,7 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 VoiceQuickReview.counter(readingReport,pending,readingVoiceSession!=null||busy
                     ||VoiceCorrectionLevel.nativeDashboard()&&(!reports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(session)!=null),
                     !busy&&!readingPageUnassessed&&session!=null);
+                if(readingQuickReview!=null)readingQuickReview.hideDuplicateBadgeCount(readingReport);
                 refreshReadingQuickMarkers();
             }else{
                 boolean available=!readingReports(session).isEmpty()||new VoiceTakeStore(this).hasAnyRecording();
@@ -797,7 +798,10 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 ?readingQuickReview.showContextual(reports,page,id,readingPreview,session,
                     side?sideTafsir:bottomCorrection,mushaf,readingMic,side)
                 :readingQuickReview.show(reports,page,id,readingPreview,session);
-            if(shown&&VoiceCorrectionLevel.nativeDashboard())showControls();
+            if(shown&&VoiceCorrectionLevel.nativeDashboard()){
+                readingQuickReview.hideDuplicateBadgeCount(readingReport);
+                showControls();
+            }
             if(shown&&index)readingQuickReview.openIndex();
             if(!shown){
                 if(VoiceCorrectionLevel.nativeDashboard()){readingVoiceError();return;}

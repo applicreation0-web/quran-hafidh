@@ -921,6 +921,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 assertFalse("Outstanding assessed words hold this folio",allowTurn(activity,page));
                 var review=(VoiceQuickReview)field(activity,"readingQuickReview");
                 var position=(android.widget.TextView)field(review,"correctionPosition");
+                assertEquals("The visible tray is the single place for the count","",((Button)field(activity,"readingReport")).getText().toString());
                 assertEquals("Same word with two signals only gets one stop",
                     activity.getString(R.string.voice_review_word_position,1,2),position.getText().toString());
                 var prev=(Button)field(review,"previousWord");

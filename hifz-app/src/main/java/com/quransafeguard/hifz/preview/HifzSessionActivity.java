@@ -634,6 +634,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             VoiceQuickReview.counter(voiceReportButton,pending,voiceExerciseStarted||busy
                 ||VoiceCorrectionLevel.nativeDashboard()&&(!pending.isEmpty()||!voiceReports.isEmpty()||new VoiceTakeStore(this).latestFinalizedNativeReview(voiceSessionId())!=null),
                 !busy&&!voicePageUnassessed&&voiceReviewedFolio==currentPage);
+            if(voiceQuickReview!=null)voiceQuickReview.hideDuplicateBadgeCount(voiceReportButton);
             if(VoiceCorrectionLevel.nativeDashboard()&&voiceQuickReview!=null&&voiceQuickReview.open()){
                 voiceQuickReview.contextualPageShown(currentPage);
             }else if(voiceDisplayedPage==currentPage)VoiceQuickReview.markers(mushaf,currentPage,pending,null,VoiceCorrectionLevel.nativeDashboard(),Collections.emptyMap());
@@ -670,7 +671,10 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
                 ?voiceQuickReview.showContextual(voiceFeedbackReports(),currentPage,id,voicePreview,voiceSessionId(),
                     side?sideVoiceCorrection:bottomVoiceCorrection,mushaf,voiceMicButton,side)
                 :voiceQuickReview.show(voiceReports,currentPage,id,voicePreview,voiceSessionId());
-            if(shown&&VoiceCorrectionLevel.nativeDashboard())updateQuickVoiceBar();
+            if(shown&&VoiceCorrectionLevel.nativeDashboard()){
+                voiceQuickReview.hideDuplicateBadgeCount(voiceReportButton);
+                updateQuickVoiceBar();
+            }
             if(shown&&index)voiceQuickReview.openIndex();
             if(!shown){
                 if(VoiceCorrectionLevel.nativeDashboard()){voiceNotice();return;}
