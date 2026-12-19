@@ -3289,9 +3289,14 @@ public final class HifzPrefs {
     }
 
     boolean usesJuzMaintenance() {
-        if (universalProfile()) return universalMaintenanceFor(p, HifzClock.today());
-        return itqanPostNasMaintenance() && !legacyItqanCheckpoint()
-            && !p.contains(ItqanPhysicalProof11711.KEY) && !ItqanFourSessionStore.hasPlan(p);
+        LocalDate today = HifzClock.today();
+        if (universalProfile()) return universalMaintenanceFor(p, today);
+        // New personal post-An-Nās sessions use the existing hizb rotation.
+        // Keep a started juki, and let a just-completed juki retain this day's receipt screen.
+        return itqanPostNasMaintenance()
+            && (JuzMaintenanceStore.hasDraft(p) || p.contains(JuzMaintenanceStore.RECEIPT + today))
+            && !legacyItqanCheckpoint() && !p.contains(ItqanPhysicalProof11711.KEY)
+            && !ItqanFourSessionStore.hasPlan(p);
     }
 
     JuzMaintenanceStore juzMaintenance() { return new JuzMaintenanceStore(p); }

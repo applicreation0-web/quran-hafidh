@@ -41,4 +41,7 @@ run_case "page12-boox" "$method" -e auditVisual profil-boox
 adb shell wm density 160
 adb shell wm size 432x891
 run_case "fatiha-exact" 'CarryoverDashboardInstrumentedTest#actualFatihaHitOffersOnlyTheTwoOverlappingCorrections' -e auditVisual smartphone
+run_case "folio-boundaries" 'CarryoverDashboardInstrumentedTest#canonicalFolioStartsAndContinuationsKeepTheirExactWords' -e auditVisual smartphone
+run_case "personal-post-nas" 'CarryoverDashboardInstrumentedTest#personalPostNasUsesHizbWithoutDisplacingStartedJuki' -e auditVisual smartphone
+run_case "offline-cold-word" 'CarryoverDashboardInstrumentedTest#coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords' -e auditVisual smartphone
 exit "$status"

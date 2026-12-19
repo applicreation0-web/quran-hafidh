@@ -1316,6 +1316,61 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    @Test public void canonicalFolioStartsAndContinuationsKeepTheirExactWords() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        setAuditProfile(app);
+        verifyFolio515StartScopes(app);
+        var geometry=GeometryRepository.get(app);
+        var boxes=WordGeometryRepository.shared(app);
+        var traverse=List.of(new VerseRef(2,281),new VerseRef(2,282),new VerseRef(2,283));
+        var middle=ActiveVoicePassage.createPageAt(geometry,boxes,traverse,1,48).scope.wordsOnPage(48);
+        assertEquals("A whole folio is one long verse here",128,middle.size());
+        assertTrue(middle.contains(new Word(48,2,282,128)));
+        var after=ActiveVoicePassage.createPageAt(geometry,boxes,traverse,2,49).scope.wordsOnPage(49);
+        assertTrue(after.contains(new Word(49,2,283,1)));
+        assertTrue(after.stream().allMatch(w->w.surah==2&&w.ayah==283));
+        var folioEnd=ActiveVoicePassage.readingRoute(geometry,604);
+        int nasEnd=folioEnd.indexOf(new VerseRef(114,6));
+        assertTrue(nasEnd>=0);
+        var terminal=ActiveVoicePassage.createPageAt(geometry,boxes,folioEnd,nasEnd,604).scope.wordsOnPage(604);
+        assertEquals(3,terminal.size());
+        assertTrue(terminal.contains(new Word(604,114,6,3)));
+        chooseAlHujuratOnTheActualFolio(app);
+    }
+
+    @Test public void personalPostNasUsesHizbWithoutDisplacingStartedJuki() {
+        Context app=ApplicationProvider.getApplicationContext();
+        String name="post-nas-audit-"+UUID.randomUUID();
+        var store=app.getSharedPreferences(name,Context.MODE_PRIVATE);
+        var today=java.time.LocalDate.of(2026,12,19);
+        try {
+            HifzClock.setClockForTests(java.time.Clock.fixed(
+                today.atStartOfDay(java.time.ZoneOffset.UTC).toInstant(),java.time.ZoneOffset.UTC));
+            assertTrue(store.edit().putBoolean(ItqanRegimeStore.INITIAL_TAIL_COMPLETED,true)
+                .putString(JuzMaintenanceStore.RECEIPT+today.minusDays(1),"acquis").commit());
+            var prefs=new HifzPrefs(store);
+            assertTrue(prefs.itqanPostNasMaintenance());
+            var before=new HashMap<>(store.getAll());
+            assertFalse("New personal sessions are routed to the existing hizb engine",prefs.usesJuzMaintenance());
+            assertEquals(before,store.getAll());
+            String draft="{\"juz\":7,\"opened\":\"2026-12-18\",\"phase\":\"RECALL\",\"index\":2,\"revealed\":[]}";
+            assertTrue(store.edit().putString(JuzMaintenanceStore.DRAFT,draft).commit());
+            assertTrue(new HifzPrefs(store).usesJuzMaintenance());
+            assertEquals(draft,store.getString(JuzMaintenanceStore.DRAFT,""));
+            assertTrue(store.edit().remove(JuzMaintenanceStore.DRAFT)
+                .putString(JuzMaintenanceStore.RECEIPT+today,"fait").commit());
+            assertTrue("The completion screen remains on the old route for this day",new HifzPrefs(store).usesJuzMaintenance());
+            HifzClock.setClockForTests(java.time.Clock.fixed(
+                today.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant(),java.time.ZoneOffset.UTC));
+            assertFalse("The next day's new session returns to hizb",new HifzPrefs(store).usesJuzMaintenance());
+            assertEquals("fait",store.getString(JuzMaintenanceStore.RECEIPT+today,""));
+            assertEquals("acquis",store.getString(JuzMaintenanceStore.RECEIPT+today.minusDays(1),""));
+        } finally {
+            HifzClock.resetClockForTests();
+            app.deleteSharedPreferences(name);
+        }
+    }
+
     private static void chooseAlHujuratOnTheActualFolio(Context app)throws Exception{
         var ui=InstrumentationRegistry.getInstrumentation().getUiAutomation();
         ui.grantRuntimePermission(app.getPackageName(),android.Manifest.permission.RECORD_AUDIO);
@@ -1346,6 +1401,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 if(choice==null)android.os.SystemClock.sleep(120);
             }
             assertNotNull("Offer the actual 49:1 start, even when Al-Fath is earlier on the same folio",choice);
+            auditCapture("06-al-hujurat-choix");
             shell("input tap "+choice.centerX()+" "+choice.centerY());
             var selectedScope=new AtomicReference<ActiveVoicePassage>();
             for(int i=0;i<30&&selectedScope.get()==null;i++){
@@ -1381,6 +1437,15 @@ public final class CarryoverDashboardInstrumentedTest {
         var continuous=ActiveVoicePassage.createPageAt(geometry,boxes,route,start-1,folio).scope.wordsOnPage(folio);
         assertTrue("A continuous same-folio take includes both surahs",
             continuous.contains(new Word(folio,48,29,1))&&continuous.contains(new Word(folio,49,1,1)));
+        assertEquals(117,continuous.size());
+        assertEquals(63,direct.size());
+        assertTrue(continuous.contains(new Word(folio,48,29,54)));
+        assertTrue(direct.contains(new Word(folio,49,4,9)));
+        int next=route.indexOf(new VerseRef(49,5));
+        assertTrue(next>start);
+        var nextPage=ActiveVoicePassage.createPageAt(geometry,boxes,route,next,516).scope.wordsOnPage(516);
+        assertTrue(nextPage.contains(new Word(516,49,5,1)));
+        assertFalse(nextPage.contains(new Word(folio,49,4,9)));
     }
 
     private static void verifyListeningFinishesOnlyTheSelectedWordWithoutRecording(Context app,int folio,
