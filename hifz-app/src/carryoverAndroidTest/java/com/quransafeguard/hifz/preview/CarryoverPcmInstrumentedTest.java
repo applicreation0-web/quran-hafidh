@@ -281,7 +281,7 @@ public final class CarryoverPcmInstrumentedTest {
                 result.putInt("haafidh_carryover_last_word_native_warnings", finalWordNativeWarnings);
                 result.putInt("haafidh_carryover_last_word", lastObserved ? 1 : 0);
                 InstrumentationRegistry.getInstrumentation().sendStatus(0, result);
-                verifyLedger(finalBatch.get(), visible, expectedWords, 5);
+                verifyLedger(finalBatch.get(), visible, expectedWords, 5, 0);
                 assertTrue("No live projection in 2:27", liveAyahs.contains(27));
                 assertTrue("Folio 5 last word absent from final observation", lastObserved);
                 assertTrue("Folio 5 last word requires a non-skip native verdict",
