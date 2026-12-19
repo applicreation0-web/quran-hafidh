@@ -6,6 +6,7 @@ on:
       - work/haafidh-code75-8-quran-tarteel-carryover
       - fix/haafidh-code76-integration-reception
       - fix/haafidh-76-corrections-audit
+      - fix/haafidh-76-reception-unsigned-preparation
     paths:
       - 'integration/code75-carryover/**'
       - 'hifz-app/src/main/res/**'
