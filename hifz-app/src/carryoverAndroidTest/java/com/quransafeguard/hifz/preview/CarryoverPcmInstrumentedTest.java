@@ -29,12 +29,15 @@ public final class CarryoverPcmInstrumentedTest {
         String preset = args.getString("preset", "normal");
         int firstSurah = Integer.parseInt(args.getString("first_surah", "0"));
         int firstAyah = Integer.parseInt(args.getString("first_ayah",firstSurah==49?"1":"0"));
+        int lastAyah = Integer.parseInt(args.getString("last_ayah","0"));
         int trailingMs = Integer.parseInt(args.getString("trailing_ms","0"));
         assertTrue("Only the explicitly staged anchors are allowed",
             firstSurah==0&&firstAyah==0 || folio==5&&firstSurah==2&&firstAyah==27
-            || folio==515&&firstSurah==49&&(firstAyah==1||firstAyah==4));
+            || folio==515&&firstSurah==49&&(firstAyah==1||firstAyah==3||firstAyah==4));
+        assertTrue(lastAyah==0 || folio==515&&firstSurah==49&&firstAyah==3&&lastAyah==3);
         assertTrue(trailingMs==0||trailingMs==1500);
         String witness="folio-"+folio+(firstSurah==0?"":"-from-"+firstSurah+"-"+firstAyah);
+        if(lastAyah>0)witness+="-to-"+lastAyah;
         byte[] rawPcm = fixture(witness+".pcm");
         byte[] pcm = Arrays.copyOf(rawPcm,rawPcm.length+trailingMs*32);
         JSONArray verses = new JSONArray(new String(fixture(witness+".json"), StandardCharsets.UTF_8));
@@ -43,6 +46,14 @@ public final class CarryoverPcmInstrumentedTest {
         int expectedWords = 0;
         for (int i = 0; i < verses.length(); i++) expectedWords += verses.getJSONObject(i).getInt("words");
         if (folio == 1) assertEquals(29, expectedWords);
+        if(folio==515&&firstSurah==49&&firstAyah==3){
+            assertEquals("Only the requested verse(s) may enter the recovery witness",lastAyah==3?1:2,verses.length());
+            assertEquals("Expected word scope",lastAyah==3?17:26,expectedWords);
+            for(int i=0;i<verses.length();i++){
+                assertEquals(49,verses.getJSONObject(i).getInt("surah"));
+                assertEquals(firstAyah+i,verses.getJSONObject(i).getInt("ayah"));
+            }
+        }
 
         LinkedBlockingQueue<String> acks = new LinkedBlockingQueue<>();
         AtomicReference<VoiceInference> engine = new AtomicReference<>();
@@ -179,7 +190,9 @@ public final class CarryoverPcmInstrumentedTest {
                         assertEquals("Mismatch at " + ayah + ":" + index, recognized, projected);
                     }
                 }
-                verifyLedger(batch.get(), visible, expectedWords, folio, firstSurah, firstAyah);
+                verifyLedger(batch.get(), visible, expectedWords, folio, firstSurah, firstAyah,lastAyah);
+                if(folio==515&&firstSurah==49&&firstAyah==3)
+                    assertEquals("Recovery must recognize all scoped words, not merely the terminal one",expectedWords,visible.length());
                 if(folio==515)assertTrue("The isolated SDK witness reaches the terminal word",lastObserved);
                 if (folio == 604) {
                     Set<Integer> recognizedSurahs = new HashSet<>();
@@ -287,7 +300,7 @@ public final class CarryoverPcmInstrumentedTest {
                 result.putInt("haafidh_carryover_last_word_native_warnings", finalWordNativeWarnings);
                 result.putInt("haafidh_carryover_last_word", lastObserved ? 1 : 0);
                 InstrumentationRegistry.getInstrumentation().sendStatus(0, result);
-                verifyLedger(finalBatch.get(), visible, expectedWords, 5, 0, 0);
+                verifyLedger(finalBatch.get(), visible, expectedWords, 5, 0, 0, 0);
                 assertTrue("No live projection in 2:27", liveAyahs.contains(27));
                 assertTrue("Folio 5 last word absent from final observation", lastObserved);
                 assertTrue("Folio 5 last word requires a non-skip native verdict",
@@ -300,12 +313,12 @@ public final class CarryoverPcmInstrumentedTest {
     }
 
     private static void verifyLedger(JSONObject batch, JSONArray visible, int expectedWords, int folio,
-            int firstSurah,int firstAyah) throws Exception {
+            int firstSurah,int firstAyah,int lastAyah) throws Exception {
         List<WordGeometryRepository.WordBox> boxes = WordGeometryRepository.shared(
             InstrumentationRegistry.getInstrumentation().getTargetContext()).wordsForPage(folio);
         List<String> keys = new ArrayList<>();
         for (WordGeometryRepository.WordBox box : boxes)
-            if(firstSurah==0 || box.surah==firstSurah && box.ayah>=firstAyah) keys.add(box.key);
+            if(firstSurah==0 || box.surah==firstSurah && box.ayah>=firstAyah && (lastAyah==0 || box.ayah<=lastAyah)) keys.add(box.key);
         VoiceWordScope scope = VoiceWordScope.freeze(Collections.singletonMap(folio, boxes), keys);
         assertEquals(expectedWords, scope.words().size());
         Set<RecitationJournal.Word> observed = new HashSet<>();

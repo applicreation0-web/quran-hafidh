@@ -67,11 +67,15 @@ for folio in pages:
         (out / "folio-515-from-49-1.pcm").write_bytes(b"".join(part))
         (out / "folio-515-from-49-1.json").write_text(
             json.dumps([verse for verse in verses if verse["surah"] == 49]), encoding="utf-8")
-    for surah, ayah in {5: ((2, 27),), 515: ((49, 4),)}.get(folio, ()):
+    for surah, ayah, last in {5: ((2, 27, 0),),
+                             515: ((49, 4, 0), (49, 3, 0), (49, 3, 3))}.get(folio, ()):
         selected = [(v, pcm) for v, (pcm, _, _) in zip(verses, decoded)
-                    if v["surah"] == surah and v["ayah"] >= ayah]
+                    if v["surah"] == surah and v["ayah"] >= ayah
+                    and (not last or v["ayah"] <= last)]
         assert selected and selected[0][0]["ayah"] == ayah
-        stem = out / f"folio-{folio}-from-{surah}-{ayah}"
+        if last:
+            assert selected[-1][0]["ayah"] == last
+        stem = out / (f"folio-{folio}-from-{surah}-{ayah}" + (f"-to-{last}" if last else ""))
         stem.with_suffix(".pcm").write_bytes(b"".join(pcm for _, pcm in selected))
         stem.with_suffix(".json").write_text(json.dumps([v for v, _ in selected]), encoding="utf-8")
     (out / f"folio-{folio}.json").write_text(json.dumps(verses), encoding="utf-8")
