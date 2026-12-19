@@ -31,6 +31,6 @@ run_case(){
   done <<< "$paths"
 }
 adb shell wm user-rotation lock 0
-run_case "hujurat-masked-real-pcm" "CarryoverDashboardInstrumentedTest#actualMaskedRecitationOfHujuratStartsAtSourateAndReachesFolioEdge"
+run_case "hujurat-actual-picker" "CarryoverDashboardInstrumentedTest#canonicalFolioStartsAndContinuationsKeepTheirExactWords"
 run_case "hujurat-active-real-pcm" "CarryoverDashboardInstrumentedTest#actualActiveRecitationOfHujuratStartsAtSourateAndReachesFolioEdge"
 exit "$status"

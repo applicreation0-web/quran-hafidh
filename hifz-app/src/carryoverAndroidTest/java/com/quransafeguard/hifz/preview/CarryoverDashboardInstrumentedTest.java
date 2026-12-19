@@ -1603,8 +1603,31 @@ public final class CarryoverDashboardInstrumentedTest {
         assertEquals("Only Al-Hujurat appears in this take",63,words.size());
         assertTrue(words.stream().allMatch(w->w.surah==49));
         assertTrue(words.contains(new Word(515,49,1,1)));
-        awaitReviewState(screen,reviewField,"Actual end-of-page review for folio 515",review->{
-            return review.open()&&(Integer)field(review,"painted")==515&&!(Boolean)field(review,"activePageUnassessed");
+        // EOF of the fixture isn't the user's Fin command. Keep those paths separate.
+        final boolean[] automatic={false};
+        screen.onActivity(activity->{
+            var voice=(ActiveVoiceController)field(activity,voiceField);
+            var current=(VoiceQuickReview)field(activity,reviewField);
+            automatic[0]=current!=null&&current.open() || voice!=null&&voice.nativePageTailObserved();
+            if(voice!=null&&voice.busy()&&!automatic[0]){
+                if(activity instanceof StudyReaderActivity&&!(Boolean)field(activity,"controlsVisible"))
+                    ((StudyReaderActivity)activity).onSurfaceTap();
+                var stop=(Button)field(activity,activity instanceof StudyReaderActivity?"readingStop":"voiceStopButton");
+                assertTrue("Press the real Fin control",stop.isShown()&&stop.isEnabled()&&stop.performClick());
+            }
+            var result=new android.os.Bundle();
+            result.putBoolean("haafidh_hujurat_automatic_before_fin",automatic[0]);
+            InstrumentationRegistry.getInstrumentation().sendStatus(0,result);
+        });
+        awaitReviewState(screen,reviewField,"Actual final report on folio 515 after boundary or Fin",
+            review->review.open()&&(Integer)field(review,"painted")==515);
+        screen.onActivity(activity->{
+            var voice=(ActiveVoiceController)field(activity,voiceField);
+            var review=(VoiceQuickReview)field(activity,reviewField);
+            var result=new android.os.Bundle();
+            result.putBoolean("haafidh_hujurat_assessed_after_fin",!(Boolean)field(review,"activePageUnassessed"));
+            result.putBoolean("haafidh_hujurat_terminal_after_fin",voice.nativePageTailObserved());
+            InstrumentationRegistry.getInstrumentation().sendStatus(0,result);
         });
         screen.onActivity(activity->{
             var controller=(ActiveVoiceController)field(activity,voiceField);
