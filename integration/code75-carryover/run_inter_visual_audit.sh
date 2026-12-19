@@ -16,9 +16,9 @@ run_case(){
   adb shell am force-stop "$app"
   adb shell pm clear "$app" >/dev/null
   echo "Android visual case: $id"
-  timeout 340 adb shell am instrument -w -r -e class "$suite.$class" "$@" "$runner" > "$out/$id.log" || true
+  timeout 480 adb shell am instrument -w -r -e class "$suite.$class" "$@" "$runner" > "$out/$id.log" || true
   if grep -Eq '^OK \([0-9]+ tests?\)' "$out/$id.log"; then
-    grep -E '^OK \([0-9]+ tests?\)|haafidh_hujurat_' "$out/$id.log"
+    grep -E '^OK \([0-9]+ tests?\)|haafidh_scope_' "$out/$id.log"
   else
     tail -60 "$out/$id.log"
     status=1
@@ -30,17 +30,5 @@ run_case(){
     adb pull "$p" "$out/"
   done <<< "$paths"
 }
-adb shell wm user-rotation lock 0
-nav='CarryoverDashboardInstrumentedTest#atlasCountsDistinctWordsAndRemovesOnlyAnAcknowledgedHighlight'
-dense='CarryoverDashboardInstrumentedTest#densePageTwelveKeepsVerseSignsAndOptionalDoubtsSeparate'
-adb shell wm size 1200x1600
-adb shell wm density 240
-run_case "atlas-boox-fr" "$nav" -e auditVisual profil-boox -e inter_locale fr
-adb shell wm size 360x800
-adb shell wm density 160
-adb shell settings put system font_scale 1.3
-run_case "atlas-smartphone-wo" "$dense" -e auditVisual smartphone -e inter_locale wo
-adb shell settings put system font_scale 1.0
-adb shell wm size 800x1280
-run_case "atlas-tablette-en" "$nav" -e auditVisual tablette -e inter_locale en
+run_case "exact-qcf-matrix" "CarryoverDashboardInstrumentedTest#everyQcfStartFreezesOnlyThePermittedReferenceWords"
 exit "$status"

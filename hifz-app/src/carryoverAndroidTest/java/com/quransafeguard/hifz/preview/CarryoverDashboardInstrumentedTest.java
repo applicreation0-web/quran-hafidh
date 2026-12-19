@@ -893,6 +893,68 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
+    @Test public void everyQcfStartFreezesOnlyThePermittedReferenceWords() throws Exception {
+        Context app=ApplicationProvider.getApplicationContext();
+        assertTrue("Use the actual carryover request configuration",BuildConfig.TAJWEEDFORMER_CARRYOVER);
+        var geometry=GeometryRepository.get(app);
+        var words=WordGeometryRepository.shared(app);
+        List<VerseRef> full=geometry.allVersesInOrder();
+        assertEquals(6236,full.size());
+        var folios=new java.util.LinkedHashMap<Integer,List<VerseRef>>();
+        for(VerseRef v:full)folios.computeIfAbsent(geometry.pageForVerse(v),p->new ArrayList<>()).add(v);
+        assertEquals(604,folios.size());
+        int starts=0, preslice=0, surahStarts=0, exactWords=0;
+        for(int page=1;page<=604;page++){
+            final int folio=page;
+            List<VerseRef> pageVerses=folios.get(page);
+            assertNotNull(pageVerses);
+            var counts=new java.util.LinkedHashMap<VerseRef,Integer>();
+            for(var box:words.wordsForPage(page))counts.merge(new VerseRef(box.surah,box.ayah),1,Integer::sum);
+            assertEquals("Sidecar reference order",pageVerses,new ArrayList<>(counts.keySet()));
+            exactWords+=counts.values().stream().mapToInt(Integer::intValue).sum();
+            List<VerseRef> route=new ArrayList<>(pageVerses);
+            if(page<604)route.add(folios.get(page+1).get(0)); // A real next page must not leak into this take.
+            for(int start=0;start<pageVerses.size();start++){
+                starts++;
+                if(start>0)preslice++;
+                if(start>0&&pageVerses.get(start).getSurah()!=pageVerses.get(start-1).getSurah())surahStarts++;
+                var passage=ActiveVoicePassage.createPageAt(geometry,words,route,start,folio);
+                assertEquals(start,passage.firstRouteIndex);
+                assertEquals(pageVerses.size()-1,passage.lastRouteIndex);
+                var exact=passage.request.getJSONArray("pageVerses");
+                var reference=passage.request.getJSONArray("v4ReferenceVerses");
+                assertEquals(pageVerses.size()-start,exact.length());
+                assertEquals(exact.length(),reference.length());
+                int total=0;
+                for(int i=0;i<exact.length();i++){
+                    VerseRef v=pageVerses.get(i+start);
+                    var p=exact.getJSONObject(i);var r=reference.getJSONObject(i);
+                    assertEquals(v.getSurah(),p.getInt("surah"));assertEquals(v.getAyah(),p.getInt("ayah"));
+                    assertEquals(v.getSurah(),r.getInt("surah"));assertEquals(v.getAyah(),r.getInt("ayah"));
+                    int n=counts.get(v);assertEquals(n,r.getInt("words"));total+=n;
+                    assertEquals(new Word(folio,v.getSurah(),v.getAyah(),1),passage.scope.resolve(v.getSurah(),v.getAyah(),1));
+                    assertEquals(new Word(folio,v.getSurah(),v.getAyah(),n),passage.scope.resolve(v.getSurah(),v.getAyah(),n));
+                    assertNull(passage.scope.resolve(v.getSurah(),v.getAyah(),n+1));
+                }
+                assertEquals(total,passage.scope.words().size());
+                if(start>0){VerseRef v=route.get(start-1);assertNull(passage.scope.resolve(v.getSurah(),v.getAyah(),1));}
+                if(page<604){VerseRef v=route.get(route.size()-1);assertNull(passage.scope.resolve(v.getSurah(),v.getAyah(),1));}
+            }
+        }
+        assertEquals(77432,exactWords);assertEquals(6236,starts);assertEquals(5632,preslice);assertEquals(64,surahStarts);
+        List<VerseRef> sampled=new ArrayList<>(folios.get(515));
+        int at=sampled.indexOf(new VerseRef(49,1));assertTrue(at>0);
+        assertEquals(117,ActiveVoicePassage.createPageAt(geometry,words,sampled,0,515).scope.words().size());
+        assertEquals(63,ActiveVoicePassage.createPageAt(geometry,words,sampled,at,515).scope.words().size());
+        sampled.remove(at+1);
+        assertEquals("Do not infer missing verses when the plan has a hole",at,
+            ActiveVoicePassage.createPageAt(geometry,words,sampled,at,515).lastRouteIndex);
+        var b=new android.os.Bundle();
+        b.putInt("haafidh_scope_starts",starts);b.putInt("haafidh_scope_midpage",preslice);
+        b.putInt("haafidh_scope_surah_midpage",surahStarts);b.putInt("haafidh_scope_words",exactWords);
+        InstrumentationRegistry.getInstrumentation().sendStatus(0,b);
+    }
+
     @Test public void atlasCountsDistinctWordsAndRemovesOnlyAnAcknowledgedHighlight() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
         setAuditProfile(app);

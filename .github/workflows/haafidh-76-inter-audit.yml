@@ -1,8 +1,8 @@
 # Isolated visual QA: no release stage and no APK artifacts.
-name: Haafidh 76 — navigation Atlas et état des mots
+name: Haafidh 76 - référence exacte sur 604 folios
 on:
   push:
-    branches: [fix/haafidh-76-atlas-compact-tray]
+    branches: [fix/haafidh-76-reference-scopes-matrix]
 permissions:
   contents: read
 concurrency:
@@ -90,28 +90,6 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -no-audio
           script: bash integration/code75-carryover/run_inter_visual_audit.sh
-      - name: Chiffrer exclusivement les captures
-        if: ${{ !cancelled() }}
-        id: seal
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/haafidh-visual"
-          shopt -s nullglob
-          proofs=(*.png *.log)
-          test "${#proofs[@]}" -gt 0
-          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > source-commit.txt
-          sha256sum -- "${proofs[@]}" > SHA256SUMS
-          zip -q "$RUNNER_TEMP/haafidh-ecrans.zip" -- "${proofs[@]}" SHA256SUMS source-commit.txt
-          openssl cms -encrypt -binary -aes-256-cbc -outform DER \
-            -in "$RUNNER_TEMP/haafidh-ecrans.zip" -out "$RUNNER_TEMP/haafidh-ecrans.cms" \
-            "$GITHUB_WORKSPACE/integration/code75-carryover/inter-audit-recipient.pem"
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
-        with:
-          name: haafidh-76-inter-audit-chiffre
-          path: ${{ runner.temp }}/haafidh-ecrans.cms
-          if-no-files-found: error
-          retention-days: 1
       - name: Nettoyer les fichiers temporaires
         if: always()
         run: rm -rf hifz-app/build/outputs/apk "$RUNNER_TEMP/haafidh-visual" "$RUNNER_TEMP/haafidh-ecrans.zip"
