@@ -2791,8 +2791,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             ItqanFourSessionPolicy.Session slot=frozenItqan.plan.sessions.get(frozenItqan.sessionIndex);
             String where=QuranSurahNames.block(geometry,currentLineIds,
                 QuranSurahNames.range(itqanUnit.start,itqanUnit.end));
-            int anchorCount = itqanTargetReps - ItqanMaintenancePolicy.VISIBLE_REPS;
-        if (localized) {
+            if (localized) {
                 String block = getString(R.string.itqan_reader_block, frozenItqan.blockIndex + 1,
                     slot.blocks.size(), where, frozenItqan.targetReps());
                 return frozenItqan.weeklyPage() ? block
@@ -2815,6 +2814,7 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
         String where=itqanRegime==ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE
             ?unitRange:QuranSurahNames.block(geometry,currentLineIds,unitRange);
         if (universalSession) return getString(R.string.itqan_reader_unit, where, itqanTargetReps);
+        int anchorCount = itqanTargetReps - ItqanMaintenancePolicy.VISIBLE_REPS;
         if (localized) {
             String label = getString(R.string.itqan_reader_unit, where, itqanTargetReps);
             if (itqanRegime == ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE)
