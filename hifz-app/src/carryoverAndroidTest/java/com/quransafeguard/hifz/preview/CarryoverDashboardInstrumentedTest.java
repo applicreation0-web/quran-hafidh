@@ -1961,13 +1961,19 @@ public final class CarryoverDashboardInstrumentedTest {
         assertRendered(screen, reviewField,
             "(function(){const has=(selector,id)=>Array.from(document.querySelectorAll(selector))"
             +".some(e=>e.dataset.voiceIds.split(' ').includes(id));"
-            +"return document.body.dataset.voiceRail==='right'"
-            +"&&has('#voice-anomaly-highlights [data-voice-ids]',"+id+")"
-            +"&&has('#voice-anomaly-highlights [data-voice-style=neutral]',"+neutralId+")"
-            +"&&has('#voice-anomaly-margin [data-voice-ids]',"+id+")"
+            +"const group=(id)=>[...document.querySelectorAll('#voice-anomaly-highlights g[data-voice-ids]')]"
+            +".find(e=>e.dataset.voiceIds.split(' ').includes(id));"
+            +"const fault=group("+id+"),doubt=group("+neutralId+");"
+            +"return fault&&doubt&&doubt.dataset.voiceStyle==='neutral'"
+            +"&&!!fault.querySelector('[data-voice-mark=highlight][stroke=none]')"
+            +"&&!doubt.querySelector('[data-voice-mark]')"
+            +"&&!has('#voice-anomaly-margin [data-voice-ids]',"+id+")"
             +"&&!has('#voice-anomaly-margin [data-voice-ids]',"+neutralId+");})()");
         HifzAndMapRuntimeSmokeInstrumentedTest.saveScreenshot(screenshot);
-        if ("MASKED_READING".equals(mode)) verifyPlaybackAndCorrectiveMicrophone(screen, reviewField);
+        screen.onActivity(activity->{
+            var review=(VoiceQuickReview)field(activity,reviewField);
+            assertFalse("Without an exact listen the review cannot be acknowledged",((Button)field(review,"ack")).isEnabled());
+        });
         screen.onActivity(activity -> {
             Event target = fault.get();
             VoiceQuickReview review = (VoiceQuickReview) field(activity, reviewField);
@@ -2280,7 +2286,7 @@ public final class CarryoverDashboardInstrumentedTest {
             if (returned.await(1, TimeUnit.SECONDS) && "true".equals(result.get())) return;
             android.os.SystemClock.sleep(250);
         }
-        fail("Le Mushaf réel et la frise ne reflètent pas le registre");
+        fail("Le Mushaf réel ne reflète pas le registre");
     }
 
     private static Object field(Object owner, String name) {
