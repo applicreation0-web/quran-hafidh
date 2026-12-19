@@ -1229,6 +1229,8 @@ public final class CarryoverDashboardInstrumentedTest {
 
     @Test public void deferredExactWordSurvivesBackupAndInterruptedRestore() throws Exception {
         Context app=ApplicationProvider.getApplicationContext();
+        new HifzPrefs(app);
+        new DashboardLedger(app);
         String session="backup-word-"+UUID.randomUUID();
         var first=report(session,"READING",new Word(4,2,17,1),"normal",Category.NATIVE_PRONUNCIATION);
         var second=report(session,"READING",new Word(4,2,17,2),"normal",Category.NATIVE_PRONUNCIATION);

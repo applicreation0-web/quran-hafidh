@@ -73,6 +73,10 @@ jobs:
           export HAAFIDH_CARRYOVER_REPO="$RUNNER_TEMP/carryover/module/build/host/outputs/repo"
           export HAAFIDH_CARRYOVER_TEST_ASSETS="$RUNNER_TEMP/carryover-test-assets"
           mkdir -p "$HAAFIDH_CARRYOVER_TEST_ASSETS/functional"
+          curl -fsSL --retry 2 https://everyayah.com/data/Husary_Muallim_128kbps/002017.mp3 \
+            -o "$HAAFIDH_CARRYOVER_TEST_ASSETS/functional/002017.mp3"
+          printf '%s  %s\n' d90f7a07d2911e91ad516f71bbc581e3c25db50111d4f07cecc2c2e83361a642 \
+            "$HAAFIDH_CARRYOVER_TEST_ASSETS/functional/002017.mp3" | sha256sum -c -
           gradle --no-daemon --no-build-cache --no-configuration-cache \
             --init-script scripts/synthetic_reading.init.gradle \
             :hifz-app:assembleDebug :hifz-app:assembleDebugAndroidTest

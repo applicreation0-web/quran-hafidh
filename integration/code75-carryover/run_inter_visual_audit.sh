@@ -32,6 +32,7 @@ run_case(){
 }
 adb shell wm user-rotation lock 0
 run_case "backup-deferred" "CarryoverDashboardInstrumentedTest#deferredExactWordSurvivesBackupAndInterruptedRestore"
+run_case "backup-varied" "BackupSchemaRejectedInstrumentedTest#variedValidBackupsRoundTripTwiceWithoutChangingOtherStores"
 run_case "backup-offline" "CarryoverDashboardInstrumentedTest#coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords"
 run_case "hifz-repeated-end" "CarryoverDashboardInstrumentedTest#actualPassageDialogLetsTheReaderChooseTheRightLap"
 run_case "hifz-post-nas" "CarryoverDashboardInstrumentedTest#personalPostNasUsesHizbWithoutDisplacingStartedJuki"
