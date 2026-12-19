@@ -37,11 +37,12 @@ adb shell wm size 432x891
 run_case "page12-smartphone" "$method" -e auditVisual smartphone
 adb shell wm density 240
 adb shell wm size 1200x1600
-run_case "page12-boox" "$method" -e auditVisual profil-boox
+run_case "page12-boox-fr" "$method" -e auditVisual profil-boox -e inter_locale fr
+adb shell wm size 800x1280
 adb shell wm density 160
-adb shell wm size 432x891
-run_case "fatiha-exact" 'CarryoverDashboardInstrumentedTest#actualFatihaHitOffersOnlyTheTwoOverlappingCorrections' -e auditVisual smartphone
-run_case "folio-boundaries" 'CarryoverDashboardInstrumentedTest#canonicalFolioStartsAndContinuationsKeepTheirExactWords' -e auditVisual smartphone
-run_case "personal-post-nas" 'CarryoverDashboardInstrumentedTest#personalPostNasUsesHizbWithoutDisplacingStartedJuki' -e auditVisual smartphone
-run_case "offline-cold-word" 'CarryoverDashboardInstrumentedTest#coldWordAudioInAirplaneModeCanBeDeferredWithoutCorrectingOtherWords' -e auditVisual smartphone
+run_case "page12-tablette-en" "$method" -e auditVisual tablette -e inter_locale en
+adb shell wm size 360x800
+adb shell wm density 160
+adb shell settings put system font_scale 1.3
+run_case "page12-smartphone-wo" "$method" -e auditVisual smartphone -e inter_locale wo
 exit "$status"

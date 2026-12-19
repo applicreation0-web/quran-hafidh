@@ -24,4 +24,8 @@
     <string name="voice_v4_gap_title">Omission ou diction à vérifier</string>
     <string name="voice_v4_gap_explanation">Relis ce mot pour vérifier la récitation.</string>
     <string name="voice_v4_pending_word_count">%1$d mot(s) à traiter</string>
+    <string name="voice_review_show_words">Voir les mots</string>
+    <string name="voice_review_close_words">Fermer la liste</string>
+    <string name="voice_review_unrecognized_word">Mot non reconnu</string>
+    <string name="voice_review_verse_word">Verset %1$d, mot %2$d</string>
 </resources>

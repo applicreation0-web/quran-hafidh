@@ -2791,7 +2791,8 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             ItqanFourSessionPolicy.Session slot=frozenItqan.plan.sessions.get(frozenItqan.sessionIndex);
             String where=QuranSurahNames.block(geometry,currentLineIds,
                 QuranSurahNames.range(itqanUnit.start,itqanUnit.end));
-            if (localized) {
+            int anchorCount = itqanTargetReps - ItqanMaintenancePolicy.VISIBLE_REPS;
+        if (localized) {
                 String block = getString(R.string.itqan_reader_block, frozenItqan.blockIndex + 1,
                     slot.blocks.size(), where, frozenItqan.targetReps());
                 return frozenItqan.weeklyPage() ? block
@@ -2818,14 +2819,14 @@ public final class HifzSessionActivity extends HaafidhActivity implements Mushaf
             String label = getString(R.string.itqan_reader_unit, where, itqanTargetReps);
             if (itqanRegime == ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE)
                 label = getString(R.string.session_feedback_itqan_hizb, label,
-                    ItqanMaintenancePolicy.VISIBLE_REPS, ItqanMaintenancePolicy.ANCHOR_REPS);
+                    ItqanMaintenancePolicy.VISIBLE_REPS, anchorCount);
             if (anchoringEntry.origin == AnchoringQueue.Origin.FORCED_PROMOTION)
                 label = getString(R.string.session_feedback_itqan_forced_promotion, label);
             return label;
         }
         return "Stabilisation · "+where+" · ×"+itqanTargetReps
             +(itqanRegime==ItqanMaintenancePolicy.Regime.POST_NAS_MAINTENANCE
-                ?" · répétition d’un hizb · "+ItqanMaintenancePolicy.VISIBLE_REPS+" lectures + "+ItqanMaintenancePolicy.ANCHOR_REPS+" avec ancrages":"")
+                ?" · répétition d’un hizb · "+ItqanMaintenancePolicy.VISIBLE_REPS+" lectures + "+anchorCount+" avec ancrages":"")
             +(anchoringEntry.origin==AnchoringQueue.Origin.FORCED_PROMOTION?" · promotion de sécurité":"");
     }
 

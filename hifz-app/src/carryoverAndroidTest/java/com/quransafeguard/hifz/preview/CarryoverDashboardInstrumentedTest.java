@@ -943,6 +943,50 @@ public final class CarryoverDashboardInstrumentedTest {
                 +"&&signs.every(r=>!intersects(r,e.getBoundingClientRect())));})()");
             auditCapture("05-page12-quarante-signalements");
             screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var action=(android.widget.Button)field(review,"reviewWordsButton");
+                assertTrue("The word list action is visible and focusable",action.isShown()&&action.isFocusable());
+                assertEquals(activity.getString(R.string.voice_review_show_words),action.getText().toString());
+                android.graphics.Rect window=new android.graphics.Rect();
+                assertTrue("The word list action has a visible hit area",action.getGlobalVisibleRect(window));
+                assertEquals("The action is not clipped vertically",action.getHeight(),window.height());
+                assertTrue(action.performClick());
+                assertEquals(activity.getString(R.string.voice_review_close_words),action.getText().toString());
+                var list=wordChoices((android.view.View)field(review,"inlineIndex"));
+                assertNotNull("Tapping See words opens the actual list",list);
+            });
+            auditCapture("08-page12-liste-des-mots");
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var list=wordChoices((android.view.View)field(review,"inlineIndex"));
+                assertNotNull(list);
+                int position=-1;
+                for(int i=0;i<list.getAdapter().getCount();i++){
+                    if(VoiceCorrectionLevel.neutral((Event)list.getAdapter().getItem(i))){position=i;break;}
+                }
+                assertTrue("At least one optional word is in the real list",position>=0);
+                var row=(android.widget.TextView)list.getAdapter().getView(position,null,list);
+                assertTrue(row.getText().toString().contains(activity.getString(R.string.voice_review_unrecognized_word)));
+                assertTrue(list.performItemClick(null,position,list.getAdapter().getItemId(position)));
+            });
+            awaitReviewState(screen,"readingQuickReview","Selected optional word is shown without becoming a fault",review->{
+                Event selected=(Event)field(review,"selected");
+                var label=(android.widget.TextView)field(review,"selectedWordLabel");
+                return selected!=null&&VoiceCorrectionLevel.neutral(selected)
+                    && label.isShown()&&label.getText().length()>0;
+            });
+            screen.onActivity(activity->{
+                var review=(VoiceQuickReview)field(activity,"readingQuickReview");
+                var detail=(android.widget.TextView)field(review,"nativeDetail");
+                assertEquals(activity.getString(R.string.voice_review_unrecognized_word),detail.getText().toString());
+                var action=(android.widget.Button)field(review,"reviewWordsButton");
+                assertEquals(activity.getString(R.string.voice_review_show_words),action.getText().toString());
+            });
+            assertRendered(screen,"readingQuickReview",
+                "(()=>{const g=document.querySelector('#voice-anomaly-highlights g[data-voice-style=neutral][data-voice-selected=true]');"
+                +"const light=g&&g.querySelector('[data-voice-mark]'), dark=[...document.querySelectorAll('#voice-anomaly-highlights [data-voice-mark]')].find(e=>e.getAttribute('fill-opacity')==='.29');return !!light&&!!dark&&Number(dark.getAttribute('fill-opacity'))-Number(light.getAttribute('fill-opacity'))>.17;})()");
+            auditCapture("07-page12-mot-a-verifier-selectionne");
+            screen.onActivity(activity->{
                 var journal=new RecitationJournalStore(activity);
                 java.util.Set<String> ids=new java.util.HashSet<>();
                 for(Event e:fixture)ids.add(e.id);
@@ -1096,11 +1140,12 @@ public final class CarryoverDashboardInstrumentedTest {
 
     private static void setAuditProfile(Context context) {
         String suffix=InstrumentationRegistry.getArguments().getString("auditVisual","");
-        if(suffix.equals("smartphone")||suffix.equals("profil-boox")){
+        if(suffix.equals("smartphone")||suffix.equals("profil-boox")||suffix.equals("tablette")){
             String language=InstrumentationRegistry.getArguments().getString("inter_locale","fr");
             assertTrue(HaafidhActivity.setLanguage(context,"wo".equals(language)?2:"en".equals(language)?1:0));
             assertTrue(HaafidhActivity.setDisplayProfile(context,suffix.equals("smartphone")
-                ?HaafidhActivity.DisplayProfile.SMARTPHONE:HaafidhActivity.DisplayProfile.BOOX));
+                ?HaafidhActivity.DisplayProfile.SMARTPHONE:suffix.equals("tablette")
+                    ?HaafidhActivity.DisplayProfile.TABLET:HaafidhActivity.DisplayProfile.BOOX));
         }
     }
 
