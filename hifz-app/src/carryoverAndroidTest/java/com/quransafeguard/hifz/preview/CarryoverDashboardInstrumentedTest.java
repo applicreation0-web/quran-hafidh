@@ -1561,7 +1561,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 if(!(Boolean)field(activity,"controlsVisible"))activity.onSurfaceTap();
                 assertTrue("Start from the real reading toolbar",((Button)field(activity,"readingMic")).performClick());
             });
-            tapAlHujuratChoice(ui);
+            tapAlHujuratChoice(screen);
             var selectedScope=new AtomicReference<ActiveVoicePassage>();
             for(int i=0;i<30&&selectedScope.get()==null;i++){
                 screen.onActivity(activity->{
@@ -1578,24 +1578,25 @@ public final class CarryoverDashboardInstrumentedTest {
         }
     }
 
-    private static void tapAlHujuratChoice(android.app.UiAutomation ui) throws Exception {
-        android.graphics.Rect choice=null;
-        for(int i=0;i<30&&choice==null;i++){
-            var root=ui.getRootInActiveWindow();
-            if(root!=null){
-                for(var row:root.findAccessibilityNodeInfosByText("49:1")){
-                    String label=row.getText()==null?"":row.getText().toString().trim();
-                    if(!label.startsWith("49:1")||!label.contains("الحجرات"))continue;
-                    var bounds=new android.graphics.Rect();
-                    row.getBoundsInScreen(bounds);
-                    if(!bounds.isEmpty()){choice=bounds;break;}
-                }
+    private static void tapAlHujuratChoice(ActivityScenario<StudyReaderActivity> screen) {
+        screen.onActivity(activity->{
+            var chooser=(android.app.AlertDialog)field(activity,"fixtureReadingStartDialog");
+            assertNotNull("The real start chooser was presented",chooser);
+            assertTrue(chooser.isShowing());
+            var list=chooser.getListView();
+            assertTrue("Start list is on screen",list.isShown());
+            int target=-1;
+            boolean firstPage=false;
+            for(int i=0;i<list.getAdapter().getCount();i++){
+                String label=String.valueOf(list.getAdapter().getItem(i));
+                if(label.matches("(?s).*?(?<![0-9])49:1(?![0-9]).*"))target=i;
+                if(label.matches("(?s).*?(?<![0-9])48:29(?![0-9]).*"))firstPage=true;
             }
-            if(choice==null)android.os.SystemClock.sleep(120);
-        }
-        assertNotNull("Offer the actual 49:1 start, even when Al-Fath is earlier on the same folio",choice);
-        auditCapture("06-al-hujurat-choix");
-        shell("input tap "+choice.centerX()+" "+choice.centerY());
+            assertTrue("A start at the beginning of the folio remains available",firstPage);
+            assertTrue("Start at 49:1 is an actual selectable row",target>=0);
+            var child=list.getChildAt(target-list.getFirstVisiblePosition());
+            list.performItemClick(child,target,list.getAdapter().getItemId(target));
+        });
     }
 
     @Test public void actualMaskedRecitationOfHujuratStartsAtSourateAndReachesFolioEdge() throws Exception {
@@ -1618,7 +1619,7 @@ public final class CarryoverDashboardInstrumentedTest {
                 connectActiveWitness(activity,(ActiveVoiceController)field(activity,"readingVoice"),reading,fed);
                 assertTrue(((Button)field(activity,"readingMic")).performClick());
             });
-            tapAlHujuratChoice(ui);
+            tapAlHujuratChoice(screen);
             verifyHujuratFolioWitness(screen,"readingVoice","readingQuickReview","page",reading,fed);
         }
     }

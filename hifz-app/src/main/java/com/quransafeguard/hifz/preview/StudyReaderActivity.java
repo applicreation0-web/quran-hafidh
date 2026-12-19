@@ -67,6 +67,8 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
     private VoiceReviewDialog readingVoiceReview;
     private VoiceQuickReview readingQuickReview;
     private Button readingStop, readingAudioButton;
+    // Instrumentation witness; release never retains the chooser.
+    private AlertDialog fixtureReadingStartDialog;
     private boolean readingStopForReview;
     private boolean readingPageFinalizing;
     private boolean readingRequestedPageEnd;
@@ -958,12 +960,17 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
             }
             // Single eligible passage needs no redundant selection. Multiple surahs still require a choice.
             if(starts.size()==1){startReadingVoice(route,starts.get(0),folio,false);return;}
-            new AlertDialog.Builder(this).setTitle(R.string.voice_select_passage)
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.voice_select_passage)
                 .setItems(labels.toArray(new String[0]),(d,index)->{
                     if(page==folio&&readingResumed&&!annotationEnabled&&!isTafsirOpen()
                             &&java.util.Objects.equals(recoverySession,currentReadingReportSession()))
                         startReadingVoice(route,starts.get(index),folio,recovered>=0&&index==0);
-                }).setNegativeButton(R.string.voice_cancel,null).show();
+                }).setNegativeButton(R.string.voice_cancel,null).create();
+            if(BuildConfig.CARRYOVER_PCM_FIXTURE){
+                fixtureReadingStartDialog=dialog;
+                dialog.setOnDismissListener(d->{if(fixtureReadingStartDialog==dialog)fixtureReadingStartDialog=null;});
+            }
+            dialog.show();
         }catch(RuntimeException invalid){readingVoiceError();}
     }
     private String readingStartLabel(VerseRef verse){

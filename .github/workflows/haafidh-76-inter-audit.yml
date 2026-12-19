@@ -1,8 +1,8 @@
 # Isolated visual QA: no release stage and no APK artifacts.
-name: Haafidh 76 — navigation Atlas et état des mots
+name: "Haafidh 76 — contrôle du vrai sélecteur Al-Hujurat"
 on:
   push:
-    branches: [fix/haafidh-76-atlas-word-navigation]
+    branches: [fix/haafidh-76-reception-hujurat-picker]
 permissions:
   contents: read
 concurrency:
