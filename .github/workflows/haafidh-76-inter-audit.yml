@@ -2,7 +2,7 @@
 name: "Haafidh 76 — Al-Hujurat : distinguer la fin manuelle du passage automatique"
 on:
   push:
-    branches: [fix/haafidh-76-reception-hujurat-stop]
+    branches: [fix/haafidh-76-terminal-evidence]
 permissions:
   contents: read
 concurrency:

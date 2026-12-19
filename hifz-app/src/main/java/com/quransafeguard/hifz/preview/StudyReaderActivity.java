@@ -946,6 +946,15 @@ public final class StudyReaderActivity extends HaafidhNavigationActivity impleme
                 }
                 i=segment.last+1;
             }
+            if(BuildConfig.CARRYOVER_PCM_FIXTURE&&folio==515){
+                int has49=0;
+                for(int index:starts){
+                    VerseRef at=route.get(index);
+                    if(at.getSurah()==49&&at.getAyah()==1)has49=1;
+                }
+                android.util.Log.i("HaafidhTerminalTrace","picker page=515 choiceCount="+starts.size()
+                    +" includes49="+has49+" pageReview="+nativeReadingPageReview());
+            }
             // Single eligible passage needs no redundant selection. Multiple surahs still require a choice.
             if(starts.size()==1){startReadingVoice(route,starts.get(0),folio,false);return;}
             new AlertDialog.Builder(this).setTitle(R.string.voice_select_passage)

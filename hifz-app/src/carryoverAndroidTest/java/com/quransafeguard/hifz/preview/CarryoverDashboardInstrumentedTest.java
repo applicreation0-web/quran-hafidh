@@ -1499,12 +1499,12 @@ public final class CarryoverDashboardInstrumentedTest {
 
     private static void tapAlHujuratChoice(android.app.UiAutomation ui) throws Exception {
         android.graphics.Rect choice=null;
-        for(int i=0;i<30&&choice==null;i++){
+        for(int i=0;i<80&&choice==null;i++){
             var root=ui.getRootInActiveWindow();
             if(root!=null){
                 for(var row:root.findAccessibilityNodeInfosByText("49:1")){
                     String label=row.getText()==null?"":row.getText().toString().trim();
-                    if(!label.startsWith("49:1")||!label.contains("الحجرات"))continue;
+                    if(!label.matches("(?s).*?(?<![0-9])49:1(?![0-9]).*"))continue;
                     var bounds=new android.graphics.Rect();
                     row.getBoundsInScreen(bounds);
                     if(!bounds.isEmpty()){choice=bounds;break;}

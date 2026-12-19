@@ -449,8 +449,31 @@ final class ActiveVoiceController implements OfflineTilawa.Listener {
             Set<Word> observed=tracker.visibleForRender();
             List<Word> scoped=passage.scope.words();
             boolean tailObserved=observed.contains(scoped.get(scoped.size()-1));
-            carryoverReview=new CarryoverReview(passage.scope,payload.getJSONObject(0),observed,
+            JSONObject drained=payload.getJSONObject(0);
+            carryoverReview=new CarryoverReview(passage.scope,drained,observed,
                 captureSession,takeId,captureMode,tailObserved);
+            if(BuildConfig.CARRYOVER_PCM_FIXTURE&&passage.reviewPage==515){
+                Word tail=scoped.get(scoped.size()-1);
+                JSONArray evidence=drained.getJSONArray("diagnostics");
+                int located=0,officialTail=0;
+                String state="missing";
+                for(int i=0;i<evidence.length();i++){
+                    JSONObject piece=evidence.getJSONObject(i);
+                    Word position=CarryoverReview.location(passage.scope,piece);
+                    if(position!=null)located++;
+                    if(tail.equals(position)){
+                        officialTail++;
+                        String kind=piece.optString("verdict");
+                        state="correct".equals(kind)||"tajweedWarning".equals(kind)||"skipped".equals(kind)
+                            ?kind:"other";
+                    }
+                }
+                android.util.Log.i("HaafidhTerminalTrace","diagnostic page=515 scope="+scoped.size()
+                    +" live="+observed.size()+" liveTail="+tailObserved+" nativeLocated="+located
+                    +" nativeTailCount="+officialTail+" nativeTailState="+state
+                    +" recognized="+carryoverReview.recognized.size()
+                    +" finalTail="+carryoverReview.recognized.contains(tail));
+            }
             if(!carryoverReview.reports.isEmpty()&&!journal.append(carryoverReview.reports))
                 throw new IllegalStateException("Journal write");
             Set<Integer> folios=new LinkedHashSet<>();
