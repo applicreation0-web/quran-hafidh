@@ -42,7 +42,7 @@ jobs:
             }
             public static void main(String[] args) throws Exception {
               final String CERT="66adc4f0dcf70d716a8050fd4b0195266307576aa2f9bd54c9cbf2851a330e14";
-              final String SIGNED_DATA="ea2fb863cdedaaffa24e2c44e88f711600db6a22f0f96686a1aa62c49a83cc73";
+              final String SIGNED_DATA="e7e34909445e9268844689fab64a38f879339a78b24c3b415d16d066eaa08394";
               byte[] data=Base64.getMimeDecoder().decode(Files.readString(Path.of("signing-input/signed_data_210V101Code76.b64")));
               if(data.length!=1449 || !hex(MessageDigest.getInstance("SHA-256").digest(data)).equals(SIGNED_DATA))
                 throw new SecurityException("Refusing unapproved APK metadata input");
